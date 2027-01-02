@@ -76,8 +76,8 @@ export function words(s: towers.State): Words {
     const [x, y] = way.two.map((i) => over(towers.rows(task)[i] ?? a));
     return { name, text: hint ?? `${x} ו-${y} כבר ביחד: ${over(a)}. עכשיו שוברים עם ${over(b)}` };
   }
-  if (c) return { name, text: hint ?? next("שוברים את שלושתם יחד, או קודם רק שניים") };
-  return { name, text: hint ?? next("לאיזה חלק אפשר לשבור את שניהם?") };
+  if (c) return { name, text: hint ?? "סופרים רק חלקים שווים. שוברים שלושה, או קודם שניים" };
+  return { name, text: hint ?? "סופרים רק חלקים שווים. לאיזה גודל לשבור את שניהם?" };
 }
 /** Other towers, solved step by step. */
 export function shown(task: TowersTask): readonly Words[] {

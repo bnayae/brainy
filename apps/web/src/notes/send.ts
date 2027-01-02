@@ -65,8 +65,8 @@ function hold(all: Waiting[]) {
   }
 }
 
-/** True: it is there, or it never will be. False: it waits. */
-async function post(note: Note): Promise<boolean> {
+/** "no": the box doesn't take this one, now or ever. "later": it can't take any now. */
+async function post(note: Note): Promise<"gone" | "no" | "later"> {
   try {
     const { status } = await fetch(import.meta.env.VITE_NOTES_URL as string, {
       method: "POST",
@@ -77,20 +77,23 @@ async function post(note: Note): Promise<boolean> {
       signal: AbortSignal.timeout(20_000),
     });
     if (status === 200) remember(note);
-    return status === 200 || status === 400 || status === 413;
+    return status === 200 ? "gone" : status === 400 || status === 413 ? "no" : "later";
   } catch {
-    return false;
+    return "later";
   }
 }
 
 let going: Promise<void> | undefined;
-/** Sends what waits, one after another, and stops at the first that can't go now. */
+/**
+ * Sends what waits, one after another, and stops when the box can't be reached. A note that was refused is kept as well, and
+ * nobody is told that it has gone: the fault may be ours, and then it goes after it was mended. It doesn't hold up the others.
+ */
 export function sendWaiting(): Promise<void> {
   going ??= (async () => {
-    for (let next = waiting()[0]; next; next = waiting()[0]) {
-      const { id } = next.note;
-      if (!(await post(next.note))) break;
-      hold(waiting().filter((w) => w.note.id !== id));
+    for (const { note } of waiting()) {
+      const answer = await post(note);
+      if (answer === "later") break;
+      if (answer === "gone") hold(waiting().filter((w) => w.note.id !== note.id));
     }
     // What is over its time goes too.
     hold(waiting());

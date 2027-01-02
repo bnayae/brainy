@@ -156,6 +156,20 @@ const arm = (e: number) =>
 /** What it is doing: it looks around, takes apples up into its basket, or eats the half that one gave it. */
 export type Mood = "sits" | "takes" | "waits" | "eats";
 
+/** What it does with its hands for now: where each of them is, as the monkey sees it, and how it holds its head. */
+export interface Plays {
+  left: T.Vector3;
+  right: T.Vector3;
+  /** Down, to its left, and to a side. */
+  nod: number;
+  side: number;
+  tilt: number;
+  /** How far it leans to the front. */
+  lean?: number;
+}
+const SHOULDER = [0.165, 0.5, 0.02] as const;
+const LONG = Math.hypot(...HAND);
+
 export class Monkey {
   readonly group = new T.Group();
   readonly #calm: boolean;
@@ -167,14 +181,21 @@ export class Monkey {
   /** How far each part is turned, on its way to what it does. */
   #now = { nod: 0, look: 0, tilt: 0, left: 0, right: 0, out: 0 };
 
+  /** As long as this is there its hands go where it says. */
+  plays: Plays | null = null;
+  readonly #aims = [0, 1].map(() => ({ turn: new T.Quaternion(), size: 1 }));
+  #aimed = 0;
+  #leans = 0;
+
   constructor(craft: Craft, calm: boolean) {
     this.#calm = calm;
+    this.group.rotation.order = "YXZ";
     const fur: Paint = { map: hair(craft), line: 0.0011 };
     this.#head = thing(craft, head(), fur);
     this.#head.position.set(0, 0.6, 0.045);
     this.#arms = [-1, 1].map((e) => {
       const a = thing(craft, arm(e), fur);
-      a.position.set(e * 0.165, 0.5, 0.02);
+      a.position.set(e * SHOULDER[0], SHOULDER[1], SHOULDER[2]);
       return a;
     });
     this.#half = new T.Group();
@@ -192,6 +213,30 @@ export class Monkey {
   /** Where it holds its right hand when it waits for something, as what it sits on sees it. */
   get hand() {
     return new T.Vector3(0.2, 0.52, 0.34).multiplyScalar(this.group.scale.x).add(this.group.position);
+  }
+  /** Its mouth, and what hangs on its head goes with it. */
+  mouth(to = new T.Vector3()) {
+    return to.set(0, 0.005, 0.2).applyQuaternion(this.#head.quaternion).add(this.#head.position);
+  }
+  /** And its left hand, wherever that is now. */
+  get palm() {
+    const a = this.#arms[0] as T.Object3D;
+    return new T.Vector3(-HAND[0], HAND[1], HAND[2])
+      .multiplyScalar(a.scale.x)
+      .applyQuaternion(a.quaternion)
+      .add(a.position);
+  }
+  /** Turns an arm from its shoulder to where its hand should be. It gets a little longer or shorter for it. */
+  #aim(i: 0 | 1, to: T.Vector3) {
+    const e = i ? 1 : -1;
+    const way = new T.Vector3(to.x - e * SHOULDER[0], to.y - SHOULDER[1], to.z - SHOULDER[2]);
+    const aim = this.#aims[i];
+    if (!aim) return;
+    aim.size = Math.min(1.25, Math.max(0.72, way.length() / LONG));
+    aim.turn.setFromUnitVectors(
+      new T.Vector3(e * HAND[0], HAND[1], HAND[2]).divideScalar(LONG),
+      way.normalize(),
+    );
   }
   do(mood: Mood) {
     if (mood === this.#mood) return;
@@ -223,6 +268,15 @@ export class Monkey {
               : -0.05,
       out: mood === "eats" ? -0.42 : 0,
     };
+    const { plays } = this;
+    if (plays) {
+      to.nod = plays.nod;
+      to.look = plays.side;
+      to.tilt = plays.tilt;
+      this.#aim(0, plays.left);
+      this.#aim(1, plays.right);
+    }
+    this.#aimed += ((plays ? 1 : 0) - this.#aimed) * (this.#calm ? 1 : 1 - Math.exp(-dt * 11));
     const k = this.#calm ? 1 : 1 - Math.exp(-dt * (mood === "takes" ? 22 : 8));
     for (const key of Object.keys(to) as (keyof typeof to)[])
       this.#now[key] += (to[key] - this.#now[key]) * k;
@@ -230,7 +284,13 @@ export class Monkey {
     this.#head.rotation.set(nod, side, tilt, "YXZ");
     this.#arms[0]?.rotation.set(left, 0, 0);
     this.#arms[1]?.rotation.set(right, out, 0, "YXZ");
+    this.#arms.forEach((a, i) => {
+      const { turn, size } = this.#aims[i] as { turn: T.Quaternion; size: number };
+      a.quaternion.slerp(turn, this.#aimed);
+      a.scale.setScalar(1 + (size - 1) * this.#aimed);
+    });
     this.#half.visible = mood === "eats";
-    this.group.rotation.x = live * Math.sin(t * 1.9) * 0.012;
+    this.#leans += ((plays?.lean ?? 0) - this.#leans) * (this.#calm ? 1 : 1 - Math.exp(-dt * 9));
+    this.group.rotation.x = live * Math.sin(t * 1.9) * 0.012 + this.#leans;
   }
 }

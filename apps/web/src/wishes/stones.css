@@ -29,11 +29,11 @@
   font-weight: 600;
   text-wrap: balance;
 }
-/* ---- One was found: words above, and the stone on the ground between the two thumbs. */
+/* ---- One was found: words above, and the stone on the ground between the two thumbs, under the button for running. */
 .wb-found {
   position: fixed;
   z-index: 5;
-  bottom: calc(env(safe-area-inset-bottom) + 34px);
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
   left: 50%;
   width: 96px;
   padding: 0;

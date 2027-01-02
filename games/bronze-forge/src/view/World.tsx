@@ -13,6 +13,8 @@ interface Told {
   onAside(side: "left" | "right" | null): void;
   onThrough(to: string): void;
   onTrip(to: string | null): void;
+  /** Whether what leads on from here may show itself now. */
+  grows(): boolean;
   /** This device can't show it. */
   onOff(): void;
 }
@@ -72,6 +74,7 @@ export function World({
         onAside: (side) => now.current.onAside(side),
         onThrough: (to) => now.current.onThrough(to),
         onTrip: (to) => now.current.onTrip(to),
+        grows: () => now.current.grows(),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = town;

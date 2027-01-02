@@ -133,10 +133,17 @@ describe("a note is kept here until it has gone", () => {
     await write("broken");
     expect(gone()).toEqual([{ id: sent[0]?.id, kind: "idea" }]);
   });
-  it("what the server will never take doesn't stand in the way", async () => {
+  it("what the box refuses is never told as sent: it stays here, and doesn't stand in the way", async () => {
     answers.push(400);
-    expect(await write("idea")).toBe(true);
-    expect(sent).toEqual([]);
+    expect(await write("idea")).toBe(false);
+    expect(held().map((w) => w.note.kind)).toEqual(["idea"]);
+    answers.push(413, 200);
+    expect(await write("broken")).toBe(true);
+    expect(sent.map((n) => n.kind)).toEqual(["broken"]);
+    expect(held().map((w) => w.note.kind)).toEqual(["idea"]);
+    // The fault was ours and was mended.
+    await sendWaiting();
+    expect(held()).toEqual([]);
   });
   it("is forgotten after thirty days, and no more than ten wait", async () => {
     answers.push("down");

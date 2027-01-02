@@ -1,5 +1,5 @@
 import { LETTERS, pieces } from "@brainy/world/forge";
-import type { Metal } from "../logic";
+import type { Metal, PAIR } from "../logic";
 
 /**
  * What is painted in the circle of a reason: a small drawing, or an exercise written there. Everything is in a square of
@@ -8,7 +8,8 @@ import type { Metal } from "../logic";
 type Pen = CanvasRenderingContext2D;
 type Dot = readonly [x: number, y: number];
 
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 interface Paints {
   line: string;
   copper: string;
@@ -26,7 +27,7 @@ function lines(c: Pen, ...all: (readonly Dot[])[]) {
     });
   c.stroke();
 }
-function ball(c: Pen, x: number, y: number, r: number, fill: string) {
+export function ball(c: Pen, x: number, y: number, r: number, fill: string) {
   c.beginPath();
   c.arc(x, y, r, 0, 7);
   c.fillStyle = fill;
@@ -47,7 +48,7 @@ function bar(c: Pen, x: number, y: number, wide: number, fill: string) {
   c.stroke();
 }
 /** An arrow from left to right, or down. */
-const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
+export const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
   const turn = Math.atan2(Y - y, X - x);
   const back = (by: number): Dot => [X - Math.cos(turn + by) * head, Y - Math.sin(turn + by) * head];
   lines(
@@ -63,7 +64,7 @@ const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
  * What something is made of, in letters, around a point. They stand before a soft shadow, as all letters over the
  * world. `on`: on the metal itself, where only dark letters can be read.
  */
-function letters(c: Pen, formula: string, x: number, y: number, size: number, on = false) {
+export function letters(c: Pen, formula: string, x: number, y: number, size: number, on = false) {
   c.save();
   const all = pieces(formula);
   c.font = `700 ${size}px ${token("--font-text")}`;
@@ -290,6 +291,36 @@ export const barDrawing = (of: Metal, named: boolean) => (c: Pen, wide: number) 
       [52, 16],
     ],
   );
+};
+
+/** A plate that was only left to cool, or one that was hammered too. */
+export const plateDrawing = (of: (typeof PAIR)[number]) => (c: Pen, wide: number) => {
+  ready(c, wide);
+  c.lineWidth = 4;
+  c.fillStyle = metal("bronze");
+  c.beginPath();
+  c.moveTo(14, 80);
+  c.lineTo(24, 62);
+  c.lineTo(76, 62);
+  c.lineTo(86, 80);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  if (of === "hammered") {
+    c.moveTo(38, 16);
+    c.lineTo(62, 28);
+    c.lineTo(56, 40);
+    c.lineTo(32, 28);
+    c.closePath();
+    c.moveTo(50, 34);
+    c.lineTo(80, 52);
+  } else
+    for (const x of [34, 50, 66]) {
+      c.moveTo(x, 50);
+      c.bezierCurveTo(x - 8, 42, x + 8, 32, x, 22);
+    }
+  c.stroke();
 };
 
 /** Paints what a reason shows into a square canvas. */

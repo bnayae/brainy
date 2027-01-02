@@ -41,6 +41,8 @@ interface Opened {
   Game: GameView["default"];
   view: GameView;
 }
+/** Places that something in a game leads on to, next to where one came from. */
+export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {

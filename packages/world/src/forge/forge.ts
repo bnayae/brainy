@@ -8,6 +8,7 @@ import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
 import { Ink } from "./ink";
+import { Pair } from "./pair";
 import {
   ANVIL,
   ahead,
@@ -39,7 +40,10 @@ const between = (a: Point, b: Point, k: number, high = 0): Point => [
 const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
 /** How big the hammer is in the hands, next to how it was made. */
 export const HAMMER = 0.82;
-/** How much a plate still glows when it comes to the anvil. It cools there, under the hammer. */
+/**
+ * How much a plate still glows when it comes out of the mould. It is cold before it lies on the anvil: bronze breaks
+ * when it is hammered hot, and only blows on cold bronze make it harder.
+ */
 const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
@@ -80,6 +84,8 @@ export class Forge implements Live {
   readonly #high = { value: 800 };
   readonly #metal: ReturnType<typeof molten>;
   readonly #casting: Casting;
+  /** Two plates on the bench, for whoever finds out why they are hammered. */
+  readonly #pair: Pair;
   /** What lies on the bench and around it, the bellows, what is ready of the giant, and the bars where it isn't. */
   readonly #shop: Heap;
   readonly #hearth: Heap;
@@ -94,6 +100,8 @@ export class Forge implements Live {
   /** What is in the mould and on the anvil, in letters. */
   #alloy = LETTERS.bronze;
   readonly #names = new NameSet(6);
+  /** One looks into the plate through a glass, and it has the letters. */
+  inside = false;
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
@@ -121,6 +129,7 @@ export class Forge implements Live {
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));
     this.#casting = new Casting(scene, tex.talos);
+    this.#pair = new Pair(scene, tex.talos);
     this.#metal = molten(this.#time);
     const part = (name: string) => parts.find((p) => p.name === name);
     this.#spots = Object.fromEntries(
@@ -146,6 +155,7 @@ export class Forge implements Live {
       this.#giant.mesh,
       this.#frames.mesh,
       this.#casting.mesh,
+      ...this.#pair.meshes,
       this.#metal.mesh,
       ...this.glows,
     );
@@ -220,6 +230,29 @@ export class Forge implements Live {
   tells() {
     this.#told = true;
   }
+  /** Two plates of the same bronze lie on the bench, or are gone. `loaded`: with the weight on them already. */
+  pair(on: boolean, loaded = false) {
+    const p = this.#pair;
+    if (p.on === on && p.down >= 1 === loaded) return;
+    p.on = on;
+    p.down = loaded ? 1 : -1;
+    p.bend = loaded ? 1 : 0;
+    this.#stale = true;
+  }
+  /** The same weight comes down on both. `onLand`: it lies there, and now they bend as much as they do. */
+  async load(onLand: () => void) {
+    const p = this.#pair;
+    await this.#move(1.5, (k) => {
+      p.down = soft(k);
+      this.#stale = true;
+    });
+    onLand();
+    await this.#move(0.9, (k) => {
+      p.bend = soft(k);
+      this.#stale = true;
+    });
+    await this.#wait(0.9);
+  }
   /** How hot the fire burns, from 0 to 1. The bellows work for it. */
   burn(heat: number) {
     this.#goal = heat;
@@ -285,7 +318,7 @@ export class Forge implements Live {
       mesh.position.set(...between(mould, there, soft(k), 1.3));
       mesh.rotation.y = mix(0.95, ANVIL.turn, soft(k));
       mesh.scale.setScalar(mix(1, SMALL, soft(k)));
-      this.#casting.set("hot", mix(1, WARM, k));
+      this.#casting.set("hot", mix(WARM, 0, soft(Math.min(1, k * 1.4))));
     });
     this.#metal.heat.value = 1;
   }
@@ -322,7 +355,6 @@ export class Forge implements Live {
       this.#burst.at.value.copy(blow.at);
       if (!this.#o.calm) this.#burst.born.value = this.#time.value;
       const before = (n - 1) / 3;
-      const warm = WARM * (1 - before);
       await this.#move(cast === "brittle" ? 0.95 : 0.75, (k) => {
         // It stays on the metal for a moment, and is heavy on its way up.
         blow.up = n < 3 ? soft(Math.min(1, Math.max(0, (k - 0.12) / 0.8))) : 0;
@@ -330,7 +362,6 @@ export class Forge implements Live {
         this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
         this.#casting.dent(n - 1, 0.5 + 0.5 * Math.exp(-k * 5));
         this.#casting.set("flat_", mix(before, n / 3, Math.min(1, k * 12)));
-        this.#casting.set("hot", mix(warm + 0.25 * Math.exp(-k * 9), WARM * (1 - n / 3), k));
         if (cast === "soft") this.#casting.set("bend", much * mix(before, n / 3, Math.min(1, k * 9)));
         if (cast === "brittle" && n === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 7));
       });
@@ -375,6 +406,7 @@ export class Forge implements Live {
     this.#burst.born.value = -9;
     const { blow } = this;
     blow.there = blow.swing = blow.up = 0;
+    this.pair(false);
     this.#metal.heat.value = 1;
     this.#metal.run.value = this.#metal.full.value = 0;
     this.#much.value = 0.2;
@@ -456,10 +488,17 @@ export class Forge implements Live {
         const [x, y, z] = this.#pan(i ? 1 : -1);
         if (metal) tell(`pan ${i}`, LETTERS[metal], [x, y - 0.7, z], 0.34, HIGH);
       });
+    if (this.#pair.on && !this.inside) {
+      // First what the plates are made of, and then what presses on them.
+      if (this.#pair.down < 0)
+        for (const i of [0, 1] as const) tell(`pair ${i}`, LETTERS.bronze, this.#pair.at(i), 0.3, HIGH);
+      if (this.#pair.down >= 1)
+        for (const i of [0, 1] as const) tell(`weight ${i}`, LETTERS.copper, this.#pair.at(i), 0.3, HIGH);
+    }
     const { full } = this.#metal;
     const { mesh } = this.#casting;
     if (full.value > 0.25) tell("mould", this.#alloy, ahead(7.15, 0.62), 0.55, LARGE);
-    if (mesh.visible && this.blow.swing < 0.3)
+    if (mesh.visible && !this.inside && this.blow.swing < 0.3)
       tell("plate", this.#alloy, [mesh.position.x, mesh.position.y, mesh.position.z], 0.34, LARGE);
     // Beside the giant, when he gets a part and waves.
     if (this.#flies || this.#waves > 0)
@@ -525,6 +564,7 @@ export class Forge implements Live {
         size: b.size * (0.4 + 0.6 * k),
       });
     }
+    things.push(...this.#pair.lay());
     things.push(this.#hammer());
     things.push({ part: "smith-tongs", at: onBench(1.72, 0.3), turn: 1.1 });
     for (const [x = 0, y = 0, z = 0, t = 0] of this.#spots["wheeled-table"] ?? [])
@@ -587,6 +627,7 @@ export class Forge implements Live {
   dispose() {
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();
+    this.#pair.dispose();
     this.#ink.dispose();
     this.#names.dispose();
     this.#moves = [];

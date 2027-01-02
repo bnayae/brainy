@@ -3,8 +3,8 @@ import { type Explanation, explanations, Talk } from "@brainy/world/explain";
 import { Formula } from "@brainy/world/formula";
 import type { Sound } from "@brainy/world/street";
 import type { Made, Town } from "@brainy/world/town";
+import { underOnward } from "@brainy/world/town/under";
 import { useEffect, useRef, useState } from "react";
-import { underOnward } from "./onward";
 
 /** How far one may go from a thing until its sign goes away, in metres. */
 const FAR = 7;
