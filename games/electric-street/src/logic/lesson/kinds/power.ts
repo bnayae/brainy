@@ -1,6 +1,6 @@
 import type { Solution } from "../../circuits";
 import { say } from "../../circuits";
-import { amps, type Board, CELL, cells, LETTERS, lamp, run } from "../board";
+import { amps, type Board, CELL, cells, LETTERS, type Leaf, lamp, run } from "../board";
 import { type KindOf, near } from "../exercise";
 
 /** What a part turns into light and heat in every second, in watts. */
@@ -151,4 +151,126 @@ const energy: KindOf = {
   },
 };
 
-export const power = { rate, more, energy };
+/** Lamps beside each other, each on a way of its own to the same cells. */
+const street = (many: number, lamps: number, ohms: number): Board => ({
+  cells: cells(many),
+  load:
+    lamps === 1
+      ? lamp("lamp", ohms)
+      : { side: Array.from({ length: lamps }, (_, i): Leaf => lamp(i ? `lamp${i}` : "lamp", ohms)) },
+});
+const COUNT = ["", "פנס אחד", "שני פנסים", "שלושה פנסים", "ארבעה פנסים", "חמישה פנסים"] as const;
+/**
+ * One more street lamp, and one more: each on a way of its own to the same cells. The push on each of them stays as it was, and what the
+ * cells give grows with each: one, two, three times. That is the sum that one makes before the street is lit.
+ */
+const adds: KindOf = {
+  stage: "power",
+  from: 0,
+  make(d, level) {
+    const many = d.whole(1, 4);
+    const v = many * CELL;
+    const ohms = d.pick([1, 2, 3, 4, 6, 12]);
+    const lamps = level === 0 ? 2 : d.whole(2, level + 2);
+    const before = street(many, lamps - 1, ohms);
+    const after = street(many, lamps, ohms);
+    const now = run(after);
+    const i = amps(now, "lamp");
+    const p = round(watts(now, "lamp"));
+    if (!Number.isInteger(i) || !Number.isInteger(p)) return null;
+    const how = [
+      "לכל פנס דרך משלו אל אותן סוללות, ולכן המתח עליו לא משתנה",
+      "אם המתח לא משתנה, גם הזרם וההספק של כל פנס לא משתנים",
+      "מה שהסוללות נותנות הוא של כל הפנסים יחד, ולכן סופרים את כולם",
+    ];
+    const boards = [before];
+    if (level === 0 && d.chance(40))
+      return {
+        boards,
+        after,
+        ask: "מוסיפים עוד פנס, עם דרך משלו. מה נשאר בדיוק כמו שהיה?",
+        choices: d.mix([
+          { id: "volts", name: "המתח על כל פנס", tells: `על כל פנס עדיין ${v} וולט` },
+          {
+            id: "amps",
+            name: "הזרם מהסוללות",
+            tells: `הזרם מהסוללות גדל, מ-${i} ל-${2 * i} אמפר`,
+          },
+          { id: "watts", name: "ההספק של כולם", tells: `ההספק של כולם גדל, מ-${p} ל-${2 * p} ואט` },
+        ]),
+        answer: "volts",
+        because: `על כל פנס ${v} וולט, ולכן כל אחד מאיר כמו קודם. הזרם וההספק מהסוללות גדלו פי 2`,
+        how,
+      };
+    if (level === 0) {
+      const all = round(Math.abs(now.amps.cell0 ?? 0));
+      return {
+        boards,
+        after,
+        ask: `פנס אחד לוקח ${i} אמפר. מוסיפים עוד אחד כמוהו, עם דרך משלו. כמה אמפר נותנות הסוללות?`,
+        choices: near(
+          d,
+          all,
+          [i, i + 1, i * 3, i * i, v].filter((n) => n > 0),
+        ).map((n) => ({
+          id: String(n),
+          name: `${n} אמפר`,
+          tells:
+            n === all ? `בכל דרך ${i}, ומהסוללות ${all}` : `בכל דרך ${i}. מהסוללות יוצאים ${all}, ולא ${n}`,
+        })),
+        answer: String(all),
+        because: `${i} אמפר לכל פנס, פעמיים: ${all}. המתח על כל אחד נשאר ${v} וולט`,
+        how,
+      };
+    }
+    if (level === 2 && d.chance(50)) {
+      const most = p * lamps + (p > 1 ? d.whole(0, p - 1) : 0);
+      return {
+        boards: [street(many, 1, ohms)],
+        after,
+        ask: `הסוללות נותנות עד ${most} ואט, וכל פנס לוקח ${p}. כמה פנסים יאירו יחד?`,
+        choices: near(
+          d,
+          lamps,
+          [1, lamps - 1, lamps + 1, lamps + 2].filter((n) => n > 0 && n < COUNT.length),
+        ).map((n) => ({
+          id: String(n),
+          name: COUNT[n] as string,
+          tells:
+            n > lamps
+              ? `${COUNT[n]} צריכים ${n * p} ואט. זה יותר מ-${most}`
+              : n < lamps
+                ? `${COUNT[n]} לוקחים ${n * p} ואט. נשאר מקום לעוד אחד`
+                : `${COUNT[n]} לוקחים ${n * p} ואט, ועוד אחד כבר לא ייכנס`,
+        })),
+        answer: String(lamps),
+        because: `${lamps} כפול ${p} הם ${lamps * p} ואט. עוד פנס היה צריך ${(lamps + 1) * p}, יותר מ-${most}`,
+        how: [
+          "כל פנס מוסיף את אותו הספק",
+          "מוסיפים פנס אחרי פנס וסופרים ואטים",
+          "עוצרים לפני שעוברים את מה שיש",
+        ],
+      };
+    }
+    const all = p * lamps;
+    return {
+      boards,
+      after,
+      ask: `${v} וולט, ובכל פנס ${i} אמפר. מה ההספק של ${COUNT[lamps]} יחד?`,
+      choices: near(
+        d,
+        all,
+        [p, v + i, all + p, v * lamps, i * lamps, all + v].filter((n) => n > 0),
+      ).map((n) => ({
+        id: String(n),
+        name: `${n} ואט`,
+        tells: n === all ? `מד ההספק מראה ${all} ואט` : `מד ההספק מראה ${all} ואט, ולא ${n}`,
+      })),
+      answer: String(all),
+      because: `פנס אחד: ${v} כפול ${i} הם ${p} ואט. ${COUNT[lamps]}: ${lamps} כפול ${p} הם ${all}`,
+      how: ["מוצאים קודם את ההספק של פנס אחד: מתח כפול זרם", ...how.slice(1)],
+    };
+  },
+};
+
+export const power = { adds, rate, more, energy };

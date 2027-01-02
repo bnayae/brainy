@@ -198,6 +198,55 @@ const views: Readonly<Record<string, ReactNode>> = {
       <path className="es-way" d="M84 78V52M77 60l7 -9 7 9M-84 52V78M-91 70l7 9 7 -9" />
     </g>
   ),
+  // Two that look the same way push together.
+  "volts-0": (
+    <g data-runs>
+      <Wire id="es-j" from={-110} to={110} />
+      {[-34, 42].map((x) => (
+        <g key={x} transform={`translate(${x} 0) scale(.56)`}>
+          <path className="es-knob" d={KNOB} />
+          <path className="es-cell" d={CELL} />
+          <path className="es-top" d="M-22 -37H-52Q-58 -37 -58 -31V31Q-58 37 -52 37H-22Z" />
+          <text className="es-count" x={18} y={14}>
+            3V
+          </text>
+        </g>
+      ))}
+      <path className="es-way" d="M62 -44H-10M-2 -51l-9 7 9 7" />
+      <path className="es-way" d="M-14 -44H-62M-54 -51l-9 7 9 7" />
+      <text className="es-count" y={64}>
+        6V
+      </text>
+    </g>
+  ),
+  // The push is there before anything moves. What moves because of it is the current.
+  "volts-1": (
+    <g>
+      <g data-runs>
+        <Wire id="es-k" from={-110} to={110} y={34} />
+      </g>
+      <path className="es-way" d="M24 62H-24M-16 55l-9 7 9 7" />
+      <g className="es-pushes">
+        <path className="es-big" d="M58 -50H-14V-68L-58 -36L-14 -4V-22H58Z" />
+        <text className="es-count" x={10} y={-22}>
+          V
+        </text>
+      </g>
+      <text className="es-unit" y={90}>
+        A
+      </text>
+    </g>
+  ),
+  // Too much goes through it, and the thread tears: the way is cut.
+  "volts-2": (
+    <g>
+      <path className="es-glass es-dark" d={BULB} transform="translate(0 -4) scale(1.16)" />
+      <path className="es-torn" d="M-16 84V46L-24 -6L-16 -22L-9 -8M16 84V46L24 -6L16 -22L11 -2" />
+      <path className="es-spark" d="M-1 -18V-30M-10 -14l-7 -8M8 -14l7 -8" />
+      <path className="es-air" d="M-10 -46q5 -7 0 -14t0 -14M10 -44q5 -7 0 -14t0 -14" />
+      <path className="es-ink" d="M-23 62H23M-23 72H23" />
+    </g>
+  ),
 };
 
 /** What is drawn on the button of each point, in a square of 24. */
@@ -211,6 +260,9 @@ export const ideas: Readonly<Record<string, string>> = {
   "same-1": "M7 7.500a4.500 4.500 0 1 0 .01 0M18 9.500a2.500 2.500 0 1 0 .01 0M7 7.500l11 2M7 16.500l11-2",
   "same-2":
     "M9 17c0-3-3.500-4-3.500-8a6.500 6.500 0 0 1 13 0c0 4-3.500 5-3.500 8zM9.500 20.500h5M10 17V11l2 2 2-2v6",
+  "volts-0": "M3 9h8v6H3zM13 9h8v6h-8zM11 11h2v2h-2M5.500 12h3M17 10.500v3M15.500 12h3",
+  "volts-1": "M4 12l7-6v3.500h9v5h-9V18z",
+  "volts-2": "M8.500 17c0-3-3-4-3-8a6.500 6.500 0 0 1 13 0c0 4-3 5-3 8zM9.500 20.500h5M10 14l1-3M14 14l-1-3",
   "source-2": "M5 7.500h13v9H5zM18 10h2.500v4H18M8 12h3M14 10.500v3M12.500 12h3",
 };
 

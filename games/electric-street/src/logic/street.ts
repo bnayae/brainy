@@ -19,7 +19,7 @@ export interface Options {
 }
 
 /** The stages that already stand on the wall of the street. The others wait, and the way isn't lit to them. */
-export const READY = ["loop", "source", "same"] as const satisfies readonly StageId[];
+export const READY = ["loop", "source", "same", "volts"] as const satisfies readonly StageId[];
 type Ready = (typeof READY)[number];
 const isReady = (s: StageId): s is Ready => (READY as readonly StageId[]).includes(s);
 
@@ -44,6 +44,7 @@ export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? run(boa
  * that lets nothing through: then that is seen first, and after it one that works.
  */
 export function works(e: Exercise): Board {
+  if (e.after) return e.after;
   // Here the current flows while one is asked, and the answer is what the meters show.
   if (e.stage === "same") return reads(e.boards[0] as Board);
   const own = e.choices.find((c) => c.id === e.answer)?.board;
@@ -82,8 +83,8 @@ export type Scene =
   | "street";
 
 /**
- * The street from the blackout to the light: the first circuit, and then the lesson, where every circuit that is closed
- * lights one more lamp. It never knows how anything looks. What takes time is told from outside when it is over.
+ * The street from the blackout to the light: the first circuit, and then the lesson. The first stage is all about one lamp, and every other one lights
+ * something else in the street, more of it with every circuit. It never knows how anything looks. What takes time is told from outside when it is over.
  */
 export class Street {
   readonly lesson: Lesson;
@@ -174,7 +175,11 @@ export class Street {
     if (this.#first) return 0;
     if (this.#came.has(stage)) return Number.POSITIVE_INFINITY;
     const now = stage === this.stage && this.lesson.phase === "solved";
-    return Number(stage === "loop") + this.lesson.solved(stage) - Number(now);
+    return this.lesson.solved(stage) - Number(now);
+  }
+  /** The first lamp is lit for good once its stage is over. Until then every circuit is its own, and it waits for it in the dark. */
+  get lamp() {
+    return !this.#first && (this.lesson.stage !== "loop" || this.#back);
   }
   /** Everything that stands in the street is lit. */
   get whole() {

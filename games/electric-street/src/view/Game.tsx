@@ -227,7 +227,8 @@ export default function Game({
                 show.touched();
               }}
               onLamp={() => {
-                sound.play("right");
+                // It may shine after a try that isn't the answer: too weak, or too strong.
+                if (street.scene !== "ask") sound.play("right");
                 street.arrived();
                 street.shone();
               }}

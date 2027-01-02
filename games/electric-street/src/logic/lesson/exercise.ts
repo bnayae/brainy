@@ -23,6 +23,8 @@ export interface Exercise {
   boards: readonly Board[];
   /** How it is laid on the wall: on which side the cells are, and whether it is mirrored. It changes nothing but the look. */
   laid: { side: number; mirror: boolean };
+  /** The circuit as it is at last, where it isn't one of those: one more lamp beside the others. */
+  after?: Board;
   ask: string;
   choices: readonly Choice[];
   /** The id of the one choice that is right. */

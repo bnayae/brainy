@@ -23,10 +23,15 @@ export interface PlanPart {
   /** The letter by which a question speaks of it, and what is written on it. */
   mark?: string;
   name?: string;
+  /** Only its letter, and nothing of glass: the name of a whole circuit. */
+  bare?: true;
   /** Where on the way around it begins, in units. */
   from: number;
   /** Whether there is a current in it. */
   on: boolean;
+  /** How strong a lamp shines: 1 is as it should. And one whose thread is torn, because it was too much. */
+  much?: number;
+  burnt?: boolean;
 }
 export interface PlanLine {
   points: readonly On[];
@@ -61,6 +66,9 @@ export const DIAL = 0.44;
 /** Where the wall with the circuit looks. */
 const OUT = [1, 0, 0] as const;
 const R = 0.048;
+/** What a lamp looks like that gets too little, and one that gets more than it can bear. */
+const WEAK = "#a5661c";
+const TOO = "#ffe7a8";
 const X = WALL.x + 0.06;
 /** What never lights up. */
 const NEVER = 1e9;
@@ -241,11 +249,18 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
         return own(r * Math.cos(t), r * Math.sin(t));
       });
       const d = r * 0.7;
-      const gold = { colour: GOLD, at: shines(p) };
+      const { much = 1 } = p;
+      const gold = { colour: much < 0.8 ? WEAK : much > 1.3 ? TOO : GOLD, at: shines(p) };
       tubes.push({ ...gold, points: ring, r: 0.042, halo: 0 });
       tubes.push({ ...gold, points: line([-d, -d], [d, d]), r: 0.034, halo: 0.1 });
       tubes.push({ ...gold, points: line([-d, d], [d, -d]), r: 0.034, halo: 0.1 });
-      rounds.push({ at: on(p.at), r: r * u, colour: GOLD, when: shines(p), halo: 0.9 });
+      rounds.push({
+        at: on(p.at),
+        r: r * u,
+        colour: gold.colour,
+        when: shines(p),
+        halo: 0.9 * Math.min(1.5, much),
+      });
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
     } else if (p.sign === "switch") {
       const end: [number, number] = p.open ? [0.24, -0.5] : [p.half, 0];
@@ -286,13 +301,25 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
       dials.push({ text: p.name ?? "", at: p.at, on: p.on });
     } else if (p.sign === "bar") bars.push({ name: p.name ?? "", at: p.at, upright: Math.abs(s) > 0.5 });
-    else if (p.sign === "mark") dot(on(p.at), CYAN, at(p.on));
+    else if (p.sign === "mark" && !p.bare) dot(on(p.at), CYAN, at(p.on));
     else if (p.sign === "gap")
       // Two bare ends, and nothing between them.
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, NEVER);
+    // How hard it pushes stands beside it.
+    if (p.sign === "battery" && p.name)
+      words.push({
+        text: p.name,
+        // Beside the plates it is as wide as it is high above them.
+        at: [p.at[0] - p.out[0] * 0.92, p.at[1] - p.out[1] * 0.76],
+        high: 0.4,
+      });
     if (p.mark) {
       const by = p.sign === "mark" ? 0.5 : p.sign === "meter" ? 0.92 : 0.72;
-      words.push({ text: p.mark, at: [p.at[0] - p.out[0] * by, p.at[1] - p.out[1] * by], high: 0.62 });
+      words.push({
+        text: p.mark,
+        at: [p.at[0] - p.out[0] * by, p.at[1] - p.out[1] * by],
+        high: p.bare ? 1.1 : 0.62,
+      });
     }
   }
   /** A drop of glass: as wide as a wire and a half. */
@@ -329,9 +356,9 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
     words,
     bars,
     dials,
-    things: plan.parts.flatMap(({ sign, at: where, turn, mirror, turned }) =>
+    things: plan.parts.flatMap(({ sign, at: where, turn, mirror, turned, much, burnt, on: flows }) =>
       sign === "battery" || sign === "lamp" || sign === "switch" || sign === "meter"
-        ? [{ kind: sign, at: where, turn, mirror, turned }]
+        ? [{ kind: sign, at: where, turn, mirror, turned, much, burnt, dark: !flows }]
         : [],
     ),
     rings: plan.parts.filter((p) => p.sign === plan.shows).map((p) => p.at),

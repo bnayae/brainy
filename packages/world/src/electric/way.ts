@@ -58,6 +58,15 @@ export const SHOPS = [
   { name: "lamps", side: 1, z: -5.9, y: 4.7, wide: 1.75, flat: 1.4, room: [4.6, -6.1] },
   { name: "bakery", side: 1, z: -14, y: 4.9, wide: 1.7, flat: 1.4, room: [-7.4, -13.9] },
 ] as const;
+/** The houses with their windows, in the order in which they light up: on which side of the street, and from where to where along it. */
+export const HOMES = [
+  [-1, 2.9, -5.2],
+  [-1, -5.2, -11.9],
+  [1, 4.6, -6.1],
+  [1, -7.3, -13.9],
+  [-1, -12, -18.5],
+  [-1, 13, 2.9],
+] as const;
 /** The middle of a sign, across the street. */
 export const signX = ({ side, z, wide }: (typeof SHOPS)[number]) => mid(z) + side * (HALF + 1.12 - wide / 2);
 /** The puddle in front of the wall: its middle, and how far it goes across the street and along it. */

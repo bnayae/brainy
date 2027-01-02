@@ -26,7 +26,7 @@ const root = document.querySelector("#stages") as HTMLElement;
 
 function boards(e: Exercise, live: boolean, chosen?: string) {
   const c = e.choices.find((x) => x.id === chosen);
-  const all = c?.board ? [c.board] : e.boards;
+  const all = c?.board ? [c.board] : chosen === e.answer && e.after ? [e.after] : e.boards;
   const volts =
     STAGES.indexOf(e.stage) >= 3 ||
     all.some((b) => new Set(b.cells.map((x) => x.kind === "cell" && x.volts)).size > 1);
@@ -61,7 +61,7 @@ const SHOWN: readonly (readonly [string, number, number])[] = [
   ["wire", 0, 4],
   ["strong", 1, 6],
   ["guard", 1, 2],
-  ["more", 0, 3],
+  ["adds", 1, 2],
   ["bypass", 0, 2],
 ];
 class Card {

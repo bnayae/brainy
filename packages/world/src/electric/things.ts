@@ -12,6 +12,11 @@ export interface Thing {
   mirror: boolean;
   /** A battery that looks the other way. */
   turned?: boolean;
+  /** How strong it shines, and whether its thread is torn. */
+  much?: number;
+  burnt?: boolean;
+  /** Nothing flows in it, whatever shines beside it. */
+  dark?: boolean;
 }
 
 const INK = "#0f0c18";
@@ -38,14 +43,14 @@ const PLATE =
 const CASE =
   "M-.50 -.56H.50Q.58 -.56 .58 -.48V.56Q.58 .64 .50 .64H-.50Q-.58 .64 -.58 .56V-.48Q-.58 -.56 -.50 -.56Z";
 
-const coats: Readonly<Record<Thing["kind"], (lit: boolean) => readonly Coat[]>> = {
+const coats: Readonly<Record<Thing["kind"], (lit: boolean, burnt?: boolean) => readonly Coat[]>> = {
   battery: () => [
     [BODY, "#4b4468", 1],
     [TOP, "#b4603f"],
     ["M.40 -.15H.48Q.52 -.15 .52 -.11V.11Q.52 .15 .48 .15H.40Z", "#9aa0b0"],
   ],
-  lamp: (lit) => [
-    [GLASS, lit ? "#ffc766" : "#7f88a3", 1],
+  lamp: (lit, burnt) => [
+    [GLASS, burnt ? "#3a3440" : lit ? "#ffc766" : "#7f88a3", 1],
     [CAP, lit ? "#c98f42" : "#8a6a3c"],
   ],
   switch: () => [
@@ -89,14 +94,17 @@ export function spray(c: CanvasRenderingContext2D, t: Thing, u: number, lit: boo
   c.lineCap = c.lineJoin = "round";
   const warm = lit && t.kind === "lamp";
   if (warm) {
-    const glow = c.createRadialGradient(0, -0.1 * u, 0.3 * u, 0, -0.1 * u, 1.35 * u);
+    const much = Math.min(1.6, t.much ?? 1);
+    c.globalAlpha = Math.min(1, much);
+    const glow = c.createRadialGradient(0, -0.1 * u, 0.3 * u, 0, -0.1 * u, 1.35 * Math.max(1, much) * u);
     glow.addColorStop(0, "#ffb63ca8");
     glow.addColorStop(0.45, "#ffa42e4d");
     glow.addColorStop(1, "#ffa42e00");
     c.fillStyle = glow;
-    c.fillRect(-1.4 * u, -1.5 * u, 2.8 * u, 2.8 * u);
+    c.fillRect(-2.3 * u, -2.4 * u, 4.6 * u, 4.6 * u);
+    c.globalAlpha = 1;
   }
-  const all = coats[t.kind](lit);
+  const all = coats[t.kind](lit, t.burnt);
   for (const [d, paint, cloud] of all) {
     const p = shape(d);
     c.fillStyle = paint;
@@ -125,6 +133,7 @@ export function spray(c: CanvasRenderingContext2D, t: Thing, u: number, lit: boo
   }
   if (warm) {
     c.clip(shape(GLASS));
+    c.globalAlpha = Math.min(1, (t.much ?? 1) ** 1.5);
     const core = c.createRadialGradient(0, -0.08 * u, 0, 0, -0.08 * u, 0.6 * u);
     core.addColorStop(0, "#fff3cf");
     core.addColorStop(0.55, "#ffdf95cc");

@@ -125,6 +125,25 @@ const PROOF: Record<string, (e: Exercise) => void> = {
     const l = leaves(board(e).load).find((p) => p.kind === "lamp") as Leaf & { ohms: number; good: number };
     expect(force(board(e)) / (l.ohms + num(e))).toBeCloseTo(l.good, 6);
   },
+  "power:adds": (e) => {
+    const [before, after] = [run(board(e)), run(e.after as Exercise["boards"][number])];
+    const v = force(board(e));
+    const given = (s: typeof after) => Math.abs(s.amps.cell0 ?? 0);
+    // Whatever is asked: on each lamp the push stays, and the cells give more.
+    expect(Math.abs(after.volts.lamp ?? 0)).toBeCloseTo(Math.abs(before.volts.lamp ?? 0), 2);
+    expect(given(after)).toBeGreaterThan(given(before));
+    if (e.answer === "volts") return;
+    const one = v * amps(after, "lamp");
+    if (e.ask.includes("עד ")) {
+      const most = Number(e.ask.match(/\d+/)?.[0]);
+      expect(one * num(e)).toBeLessThanOrEqual(most + 0.01);
+      expect(one * (num(e) + 1)).toBeGreaterThan(most);
+    } else
+      expect(given(after) * (e.ask.includes("ואט") || e.ask.includes("ההספק") ? v : 1)).toBeCloseTo(
+        num(e),
+        1,
+      );
+  },
   "power:rate": (e) => {
     const s = run(board(e));
     expect(Math.abs((s.amps.cell0 ?? 0) * force(board(e)))).toBeCloseTo(num(e), 4);

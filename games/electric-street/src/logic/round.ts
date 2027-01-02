@@ -27,6 +27,6 @@ export const round = z.object({
   /** It says where to look, and never what to press. */
   hint: line,
   /** Of every stage that stands in the street. */
-  stages: z.object({ loop: stage, source: stage, same: stage }),
+  stages: z.object({ loop: stage, source: stage, same: stage, volts: stage }),
 });
 export type Round = z.infer<typeof round>;

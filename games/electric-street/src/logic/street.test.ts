@@ -90,12 +90,12 @@ test("every sign is shown on a circuit that works before the first question", ()
   expect(words.slice(0, 3)).toEqual(["מטענים", "סוללה", "נורה"]);
   expect(street.scene).toBe("ask");
 });
-test("a mistake says what is so in this circuit, and every circuit that works lights one more lamp", () => {
+test("a mistake says what is so in this circuit, and every circuit that works brings one more moth to the same lamp", () => {
   const { street } = start();
   close(street);
-  for (let lamps = 1; lamps < 4; lamps++) {
+  for (let moths = 0; moths < 3; moths++) {
     const e = asks(street);
-    expect(street.kept()).toBe(lamps);
+    expect([street.kept(), street.lamp]).toEqual([moths, false]);
     const other = e.choices.find((c) => c.id !== e.answer);
     street.choose(other?.id ?? "");
     expect(street.scene).toBe("ask");
@@ -105,10 +105,13 @@ test("a mistake says what is so in this circuit, and every circuit that works li
     // That it shines is said only once it does.
     expect([street.bright, street.told.title]).toEqual([false, e.ask]);
     street.shone();
-    expect([street.bright, street.told]).toEqual([true, { title: "עוד פנס מאיר", more: e.because }]);
+    expect([street.bright, street.told]).toEqual([
+      true,
+      { title: "הפנס מאיר, ועוד פרפר לילה הגיע", more: e.because },
+    ]);
     street.on();
   }
-  expect(street.kept()).toBe(4);
+  expect(street.kept()).toBe(3);
 });
 test("help gives two hints, and then another circuit that one goes through and comes back from", () => {
   const { street } = start();
@@ -150,8 +153,9 @@ test("whoever can do all of a stage brings back its light, once, and another sta
   expect(made).toBeGreaterThanOrEqual(5);
   expect(onFinish).toHaveBeenCalledExactlyOnceWith({ correct: made, total: made, durationMs: 9000 });
   expect(onMoment).toHaveBeenLastCalledWith("loop");
-  expect(street.told.title).toBe("כל פנסי הרחוב מאירים");
-  // All the lamps are lit, and none of the shops.
+  expect(street.told.title).toBe("הפנס נשאר דולק, וכל פרפרי הלילה סביבו");
+  expect(street.lamp).toBe(true);
+  // All that belongs to the lamp is there, and none of the shops.
   expect([street.kept("loop"), street.kept("source"), street.whole]).toEqual([
     Number.POSITIVE_INFINITY,
     0,

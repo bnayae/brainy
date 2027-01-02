@@ -59,13 +59,13 @@ test("then come circuits that one thinks about, and each try says what is so in 
   expect(ask).toMatch(/\?/);
   for (const c of choices().map((b) => b.textContent ?? "")) {
     fireEvent.click(button(c));
-    if (screen.queryByRole("heading", { name: "עוד פנס מאיר" })) break;
+    if (screen.queryByRole("heading", { name: "הפנס מאיר, ועוד פרפר לילה הגיע" })) break;
     expect(document.querySelector(".es-ask h2")?.textContent).toBe(ask);
     expect(document.querySelector(".es-ask p")?.textContent?.length).toBeGreaterThan(8);
   }
-  await title("עוד פנס מאיר");
+  await title("הפנס מאיר, ועוד פרפר לילה הגיע");
   fireEvent.click(button("למעגל הבא"));
-  expect(screen.queryByRole("heading", { name: "עוד פנס מאיר" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "הפנס מאיר, ועוד פרפר לילה הגיע" })).toBeNull();
 });
 test("help gives hints, and then another circuit with a way back from every step", async () => {
   start();

@@ -253,6 +253,25 @@
   stroke-width: 7;
   stroke-dasharray: 0.1 17;
 }
+.es-big {
+  fill: var(--es-lit);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-pushes .es-count {
+  fill: var(--es-ink);
+}
+.es-glass.es-dark {
+  fill: var(--es-crack);
+}
+.es-torn {
+  stroke: var(--es-air);
+  stroke-width: 4;
+}
+.es-spark {
+  stroke: var(--es-lit);
+  stroke-width: 3;
+}
 .es-push {
   stroke: var(--es-chalk);
   stroke-width: 2.6;
@@ -293,6 +312,9 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-runs] .es-charges {
     animation: es-runs 0.9s linear infinite;
+  }
+  .es-pushes {
+    animation: es-pushes 1.8s ease-in-out infinite;
   }
   .es-links {
     animation: es-chain 0.63s linear infinite;
@@ -337,6 +359,11 @@
 @keyframes es-runs {
   to {
     transform: translateX(-17px);
+  }
+}
+@keyframes es-pushes {
+  50% {
+    transform: translateX(-9px);
   }
 }
 @keyframes es-chain {

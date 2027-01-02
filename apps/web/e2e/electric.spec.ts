@@ -17,7 +17,7 @@ const cheap = (c: Awaited<ReturnType<typeof look>>) => {
   expect.soft(c.textures + c.shapes).toBeLessThanOrEqual(260);
 };
 
-test("one closes the first circuit by hand, and then one that was made just now, and two lamps shine", async ({
+test("one closes the first circuit by hand, and then one that was made just now, and the same lamp shines again", async ({
   page,
 }) => {
   test.setTimeout(500_000);
@@ -62,7 +62,7 @@ test("one closes the first circuit by hand, and then one that was made just now,
     await page.waitForTimeout(600);
     if (!(await circles.count())) break;
   }
-  await says(page, "עוד פנס מאיר");
+  await says(page, "הפנס מאיר, ועוד פרפר לילה הגיע");
   await page.waitForTimeout(6000);
   await shot("second");
   cheap(await look(page));

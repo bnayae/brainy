@@ -126,7 +126,7 @@ export class Words {
       for (const t of things) {
         c.save();
         c.translate(...place(t.at));
-        spray(c, t, u, this.#lit);
+        spray(c, t, u, this.#lit && !t.dark);
         c.restore();
       }
       for (const { name, at, upright } of bars) {

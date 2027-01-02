@@ -1,7 +1,8 @@
 import { type Electric, picks, views } from "@brainy/world/electric";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { opening, type Street, shines, works } from "../logic";
+import type { Board } from "../logic";
+import { opening, rest, type Street, shines, works } from "../logic";
 import { drawingOf } from "./picks";
 import { firstPlan, plans } from "./plan";
 
@@ -13,8 +14,11 @@ const READS = 1900;
 /** And how long one sees what stops it, before one that works takes its place. */
 const STOPS = 1700;
 
+/** So long a lamp bears more than it can, and then its thread tears. */
+const BEARS = 700;
+
 /** What the circuits of each stage light. */
-const GOES = { loop: "lamps", source: "shops", same: "rows" } as const;
+const GOES = { loop: "moths", source: "shops", same: "rows", volts: "homes" } as const;
 
 /** Shows in the street what the lesson says. It asks what is now, and changes only what is different. */
 export class Scene {
@@ -30,6 +34,8 @@ export class Scene {
   #later = 0;
   /** The right answer is what stops the circuit, and it is seen first. */
   #stops = false;
+  /** What is tried is too much for the lamp. */
+  #burns: Board | null = null;
 
   constructor(street: Street, sound: Sound) {
     this.#street = street;
@@ -66,6 +72,13 @@ export class Scene {
   /** The hand has closed the circuit. */
   touched() {
     const { scene, closed } = this.#street;
+    const burns = this.#burns;
+    this.#burns = null;
+    if (burns) {
+      clearTimeout(this.#later);
+      this.#later = window.setTimeout(() => this.#plan && this.#live?.breaks(this.#plan(burns, true)), BEARS);
+      return;
+    }
     if (scene !== "solved" && !(scene === "first" && closed)) return;
     clearTimeout(this.#later);
     if (this.#stops) {
@@ -105,8 +118,16 @@ export class Scene {
     const { scene, lesson, stage } = street;
     // Everything that was lit before stays so, and what is on the wall lights the next of its stage.
     const lit = {
-      lit: { lamps: street.kept("loop"), shops: street.kept("source"), rows: street.kept("same") },
-      to: GOES[stage],
+      lit: {
+        lamps: Number(street.lamp),
+        moths: street.kept("loop"),
+        shops: street.kept("source"),
+        rows: street.kept("same"),
+        homes: street.kept("volts"),
+      },
+      // Every circuit of the first stage is that of the first lamp, and each time one more moth comes to it.
+      to: stage === "loop" ? ("lamps" as const) : GOES[stage],
+      ...(stage === "loop" && { at: 0, brings: true }),
     };
     /** Here the current flows while one is asked what the meters show. */
     const runs = stage === "same";
@@ -135,9 +156,10 @@ export class Scene {
         const sign = street.meet?.sign;
         const part =
           sign === "battery" || sign === "lamp" || sign === "switch" || sign === "bar" || sign === "meter";
-        live.draw(firstPlan(street.shown, part ? sign : undefined), {
+        live.draw(firstPlan(street.shown, part ? sign : undefined, { volts: stage === "volts" }), {
           ...lit,
           to: "lamps",
+          brings: false,
           at: 0,
           live: true,
         });
@@ -160,7 +182,7 @@ export class Scene {
     } else if (scene === "solved" && lesson.chosen !== this.#tried) this.#try(lesson.chosen);
     else if (scene === "street") {
       live.ends(GOES[stage]);
-      town.look(views.street);
+      town.look(stage === "loop" ? views.lamp : views.street);
     }
   }
   /** The hand does it, and then one sees what comes of it. */
@@ -182,7 +204,9 @@ export class Scene {
         : right || id === "lights"
           ? exercise.boards[0]
           : undefined);
-    this.#stops = right && !!board && !shines(board);
+    // Three that are compared shine all at once, each as strong as it can.
+    this.#stops = right && !!board && exercise.boards.length < 2 && !shines(board);
+    this.#burns = board && rest(board).length > 1 ? board : null;
     if (this.#plan && board) this.#live?.tries(this.#plan(board));
   }
 }
