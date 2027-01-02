@@ -8,5 +8,8 @@
     "טאלוס": "Talos",
     "הקיקלופים": "the Cyclopes",
     "פרומתאוס": "Prometheus"
+  },
+  "packages/world/src/forge/things/shield-work.ts": {
+    "בערך {0} שנות עבודה": "About {0} years of work"
   }
 }
