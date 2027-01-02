@@ -96,11 +96,10 @@ export const views = {
   /** The board, seen in the same way from the other side. */
   slope: { ...board, free: true, circles: true },
   slides: {
-    ...board,
-    stand: {
-      wide: [1.55, BOARD.z + 1.95, 0.5 + Math.PI / 2],
-      tall: [2.2, BOARD.z + 1.27, 0.35 + Math.PI / 2],
-    },
+    wide: { from: [BOARD.x - 5.7, 2.8, BOARD.z], to: [BOARD.x, 1.85, BOARD.z], fov: 40 },
+    tall: { from: [BOARD.x - 6.3, 2.9, BOARD.z - 0.12], to: [BOARD.x, 1.6, BOARD.z - 0.12], fov: 57 },
+    // Whoever plays goes aside so far that nothing of it is hidden.
+    stand: { wide: [1.7, BOARD.z + 2.7, 0.5 + Math.PI / 2], tall: [1.9, BOARD.z + 2.6, 0.35 + Math.PI / 2] },
   },
   /** On the way from the water up to the board, and to the small earth: where one goes next. */
   ahead: {

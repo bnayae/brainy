@@ -39,7 +39,7 @@ export interface Tilt {
 /** The hinge, how long and wide the board is, and how far the box is from the hinge, above and below. */
 const HINGE = [-1.4, 0.62] as const;
 const [LONG, WIDE] = [2.75, 1.3];
-const [HIGH_UP, LOW_DOWN] = [1.95, 0.34];
+const [HIGH_UP, LOW_DOWN] = [1.72, 0.4];
 const BOX = { wide: 0.44, tall: 0.32 };
 const RAIL = 0.95;
 const FRONT = WIDE / 2 + 0.19;
@@ -331,10 +331,10 @@ export class Slope {
     this.#forces(a, Math.max(now.forces ? show : 0, idea === "pulls" ? k : 0), say, on_);
     this.#marks(idea === "layers" ? k : 0, show, say);
     // Wood and rubber are made of many things, and ice of one.
-    if (this.#kind.value === 0) say("H₂O", on_(1.5, -0.3, FRONT), 16, COLOURS.h2o, show);
+    if (this.#kind.value === 0) say("H₂O", on_(1.15, 0.3, 0), 16, COLOURS.h2o, show);
     if (now.two) {
-      say("ריק", on_(this.#s - 0.1, BOX.tall / 2, 0.58), 15, undefined, show);
-      say("מלא", on_(this.#s + 0.1, BOX.tall + 0.34, -0.33), 15, undefined, show);
+      say("ריק", on_(this.#s + 0.45, BOX.tall / 2, 0.5), 15, undefined, show);
+      say("מלא", on_(this.#s + 0.5, BOX.tall + 0.14, -0.33), 15, undefined, show);
     }
     const lens = idea === "rub" || idea === "begin" ? k : 0;
     this.#lens.visible = lens > 0.02;
@@ -362,8 +362,8 @@ export class Slope {
     down.put(new T.Vector3(this.#s - BOX.wide / 2 - 0.02, up, z), pull, GOLD, much, Math.PI / 2);
     back.put(new T.Vector3(this.#s + BOX.wide / 2 + 0.02, up, z), hold, BLUE, much, -Math.PI / 2);
     if (much < 0.02) return;
-    say("המשיכה", on(this.#s - BOX.wide / 2 - pull * 0.55, up + 0.24, z), 15, GOLD, much);
-    say("החיכוך", on(this.#s + BOX.wide / 2 + hold * 0.55, up + 0.24, z), 15, BLUE, much);
+    say("המשיכה", on(this.#s - BOX.wide / 2 - 0.35, up + 0.4, z), 15, GOLD, much);
+    say("החיכוך", on(this.#s + BOX.wide / 2 + 0.1, up + 0.44, z), 15, BLUE, much);
   }
   /** How far each of them held, or what somebody thought. */
   #marks(
@@ -391,7 +391,10 @@ export class Slope {
       ball.scale.setScalar(Math.max(0.01, m.much));
       ball.material.color.setStyle(colour, T.LinearSRGBColorSpace);
       line.put(at(0.16), at(far), m.much * 0.75);
-      say(m.name, at(far + 0.07 + 0.032 * m.name.length), 15, colour, m.much);
+      // While the two forces are there the name stays out of their way.
+      const word = at(far + 0.07 + 0.032 * m.name.length);
+      if (this.#now.forces && m.at > 20) word.set(at(far).x - 0.42, at(far).y + 0.12, FRONT + 0.03);
+      say(m.name, word, 15, colour, m.much);
     });
   }
 }

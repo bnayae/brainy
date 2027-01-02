@@ -81,8 +81,10 @@ export class Circles implements Rings {
       if (!text) return [];
       const [rx, rz] = STANDS[s.stage].right;
       const at = new T.Vector3(s.x - rz * s.r * 0.25, 0.1, s.z + rx * s.r * 0.25);
-      // From afar it is only a place.
-      const near = Math.min(1, Math.max(0, (12.5 - at.distanceTo(eye.position)) / 2.5));
+      // From afar all of them are only places, and none of them is read before the others.
+      const { x, z } = STANDS[s.stage];
+      const far = Math.hypot(x - eye.position.x, z - eye.position.z);
+      const near = Math.min(1, Math.max(0, (9.8 - far) / 1.5));
       const size = /\d/.test(text) ? 23 : 17;
       return [{ key: "in", text, lies: true, at, size, show: near * this.#floor.seen(i) }];
     });

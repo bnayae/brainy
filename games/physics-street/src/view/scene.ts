@@ -171,7 +171,8 @@ export class Scene {
     if (now.show && now.show !== was.show) void this.#play(now.show);
     else if (now.point !== was.point) this.#think(now);
     else if (now.angle !== was.angle) this.#turns(now, was);
-    else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens) this.#begin(now);
+    else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens)
+      this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id));
     this.#signs();
   }
   /** One looks up the way, to where it goes on, and may walk meanwhile. */
@@ -194,12 +195,13 @@ export class Scene {
     }
     this.#orchard?.slope.turn(now.angle);
   }
-  #begin(now: State) {
+  /** `goes`: it goes on at another place. */
+  #begin(now: State, goes: boolean) {
     const turn = ++this.#turn;
     this.#chooses = false;
     if (now.opens) this.#town?.look(views.way);
     else this.#back();
-    if (stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
+    if (goes && stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
     if (!this.#orchard) return;
     // The circles come once what was there before is gone.
     this.#changes = true;
