@@ -22,6 +22,7 @@
     "./rain": "./src/rain/index.ts",
     "./physics": "./src/physics/index.ts",
     "./electric": "./src/electric/index.ts",
+    "./states": "./src/states/index.ts",
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
     "./mirrors": "./src/mirrors/index.ts",

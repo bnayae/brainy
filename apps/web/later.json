@@ -67,6 +67,10 @@
     "files": ["explain/*.mp3"],
     "stays": []
   },
+  "states": {
+    "files": ["town/states/*"],
+    "stays": []
+  },
   "places": {
     "files": [
       "town/*/*",

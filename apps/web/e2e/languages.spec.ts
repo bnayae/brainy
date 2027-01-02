@@ -706,6 +706,7 @@ test.describe("all of it in English", () => {
     "wind-sailing",
     "vessel-journey",
     "physics-street",
+    "states-journey",
   ];
   for (const game of games) {
     if (skips(game)) continue;

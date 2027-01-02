@@ -178,6 +178,11 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^first-way$/, "cycle-on-a-clock"],
     [/^(longer-way|two-gulps)$/, "fits-in-the-gap"],
   ],
+  // The mountain: the snow drinks before anything comes down, and what melts it is heat that somebody gave.
+  states: [
+    [/^wall-(sees|why)$/, "wet-snow"],
+    [/^wall-heat$/, "heat-moves", "wet-snow"],
+  ],
   winds: [
     [/^behind$/, "wind-pushes"],
     [/^beside$/, "trims-a-sail"],
