@@ -78,6 +78,7 @@ export const together =
       draw: (gl, cam, guests) => second.draw?.(gl, cam, guests),
       tap: (x, y, cam) => now().tap(x, y, cam) ?? (second.on ? null : second.tap(x, y, cam)),
       hold: (x, y, cam) => now().hold?.(x, y, cam) ?? null,
+      leaps: (at, turn, runs) => now().leaps?.(at, turn, runs) ?? null,
       dispose() {
         for (const play of made) play.dispose();
       },

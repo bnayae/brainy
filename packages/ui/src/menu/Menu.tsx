@@ -23,7 +23,7 @@ interface Open {
   heard?: true;
   /** The page at the foot of the menu. */
   page?: true;
-  /** What is open inside that page. */
+  /** What is open inside that page, and inside that: "wishes/3". */
   inside?: string;
 }
 /**
@@ -69,7 +69,8 @@ export function useMenu(open: boolean, close: () => void): MenuState {
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
   const deeper = at.find !== undefined || at.topic || at.heard || at.inside;
-  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item ? 1 : 0) : 0;
+  const deepest = at.inside?.lastIndexOf("/") ?? -1;
+  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item || deepest > 0 ? 1 : 0) : 0;
   return {
     at,
     go,
@@ -77,6 +78,7 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     close,
     back() {
       if (at.item) go({ topic: at.topic });
+      else if (deepest > 0) go({ page: true, inside: at.inside?.slice(0, deepest) });
       else if (at.inside) go({ page: true });
       else if (steps > 1) go({});
       else {

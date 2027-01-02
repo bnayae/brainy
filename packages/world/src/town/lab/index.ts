@@ -1,11 +1,12 @@
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
+import type { Wall } from "../../moves";
 import { Names } from "../plays/named";
 import type { Cloud, LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
 import { neon } from "./neon";
-import { table, tilesOf } from "./table";
+import { climbOf, table, tilesOf } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
 
@@ -29,6 +30,8 @@ export interface LabOptions extends LabUniforms {
   compile?(o: T.Object3D): Promise<unknown>;
 }
 
+/** How much darker the wall is for whoever climbs it, from 0 to 1. */
+const DIMS = 0.4;
 /** Rust begins in spots, joins, and leaves a paler orange where it is newest. */
 const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust.xyz);if(rust.w<.01||d>rust.w+.8)return c;
  float n=vn(p.zy*7.+3.)*.55+vn(p.zy*17.)*.3+vn(p.zy*41.)*.15,far=rust.w-d+(n-.5)*1.1,k=smoothstep(0.,.34,far),l=dot(c,vec3(.3,.59,.11));
@@ -46,6 +49,10 @@ export class Lab {
   readonly names: Names;
   /** Where the pool is: x, height, z, and how wide it is from its middle. */
   readonly pool: readonly [x: number, y: number, z: number, r: number];
+  #climbs = false;
+  #dims = 0;
+  /** What can be climbed here. */
+  readonly climbs: readonly Wall[];
   readonly #wakes: ReturnType<typeof wakes>;
   readonly #wall: ReturnType<typeof table> | null;
   /** What may stand before the wall. */
@@ -98,6 +105,16 @@ export class Lab {
     this.#rest = [...houses.values()].flat().filter((m) => m !== mesh);
     this.#wall = mesh ? table({ ...data.wall, mesh, time }) : null;
     if (this.#wall) scene.add(this.#wall.group);
+    this.climbs = this.#wall ? [climbOf(data.wall)] : [];
+  }
+  /** Who climbs the wall has an element before them, and it is a little brighter. Null: nobody climbs. */
+  climbed(at: { u: number; v: number } | null) {
+    this.#climbs = !!at;
+    return this.#wall?.here(at?.u ?? 0, at?.v ?? 0, !!at) ?? null;
+  }
+  /** The element before whoever climbs is chosen, which is always up to them. */
+  picks(z: number): Told | null {
+    return this.#wall?.choose(z) ?? null;
   }
   /** What shows the mirror of the place, and so isn't drawn into it. */
   get shows(): T.Object3D[] {
@@ -119,10 +136,12 @@ export class Lab {
   ) {
     const { joins } = this;
     // The street as it is, before a stage takes the picture.
-    const named = (i: number) => !joins.on && joins.opens(joins.places[i]?.id ?? "");
+    const named = (i: number) => !joins.on && !this.#climbs && joins.opens(joins.places[i]?.id ?? "");
     this.names.step(dt, [at.x, at.z], cam, (1 - joins.look) * (1 - hint), calm, named);
     const more = joins.step(dt, at, cam, calm);
-    this.#wall?.step(dt, this.joins.quiet.wall, this.joins.lit);
+    // Behind whoever climbs the wall is a little darker, so that the element before them stands out.
+    this.#dims += ((this.#climbs ? DIMS : 0) - this.#dims) * (1 - Math.exp(-dt * 4));
+    this.#wall?.step(dt, Math.max(this.joins.quiet.wall, this.#dims), this.joins.lit);
     this.#dusk.value = this.joins.quiet.street;
     this.#awake =
       this.#wakes.step(dt, at, cam, [w, h, ratio], calm, more, this.joins.on, this.joins.gate) ||
