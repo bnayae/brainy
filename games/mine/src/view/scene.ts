@@ -119,7 +119,7 @@ export class Scene {
       town.over(mine.works);
       mine.set(seen(now));
       // Whoever comes back is already on the lower floor.
-      if (now.floor === "song") town.put(1.35, 3.6, Math.PI, views.song);
+      if (now.floor === "song") town.put(1.3, 0.05, Math.PI, views.song);
       else town.put(0.28, 0.1, Math.PI, views.hall);
       if (now.opens) town.look(now.floor === "air" ? views.opens : views.songOpens);
       else this.#back();
@@ -174,7 +174,7 @@ export class Scene {
     const { floor } = now;
     const moves = floor !== was.floor && !(was.round.id === "down" && was.done);
     if (moves && floor === "air") this.#town?.put(0.28, 0.1, Math.PI, views.hall);
-    else if (moves) this.#town?.put(1.35, 3.6, Math.PI, views.song);
+    else if (moves) this.#town?.put(1.3, 0.05, Math.PI, views.song);
     if (now.opens) this.#town?.look(floor === "air" ? views.opens : views.songOpens);
     else this.#back();
     if (!this.#mine) return;

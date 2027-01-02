@@ -111,7 +111,7 @@ interface Stand {
 }
 const row = { ring: { wide: 0.64, tall: 0.48 }, apart: { wide: 1.6, tall: 1.08 } };
 export const STANDS: Record<StageName, Stand> = {
-  air: { x: 0.28, z: 1.6, right: [1, 0], ...row },
+  air: { x: 0.28, z: 1.35, right: [1, 0], ...row },
   lift: { x: 4.5, z: 2.2, right: [1, 0], ...row },
   cage: { x: 0, z: 0.55, right: [1, 0], ...row },
   // The circle of ●●● isn't there yet when one listens: two are.
@@ -122,7 +122,7 @@ export const STANDS: Record<StageName, Stand> = {
     ring: { wide: 0.6, tall: 0.55 },
     apart: { wide: 1.58, tall: 1.58 },
   },
-  song: { x: 0, z: 1.9, right: [1, 0], ...row },
+  song: { x: 0, z: 1.15, right: [1, 0], ...row, apart: { wide: 1.95, tall: 1.08 } },
 };
 /** From right to left, as one reads. */
 export const spots: readonly (Spot & { id: string; stage: StageName; side: number; r: number })[] =

@@ -162,8 +162,8 @@ async function until(seconds = 20, reads = 2.4) {
   await wait(reads);
 }
 /** The circles, from right to left. */
-const air = (i) => walk(0.28 + (1 - i) * 1.08, 1.6);
-const song = (i) => walk((1 - i) * 1.08, 1.9);
+const air = (i) => walk(0.28 + (1 - i) * 1.08, 1.35);
+const song = (i) => walk((1 - i) * 1.08, 1.15);
 const PARTS = {
   feather: ["יש כאן רוח", async () => { await wait(3.4); await press("הלאה"); await wait(1.6); await air(1); await press("נוצה"); await until(14); }],
   enters: ["מאיפה ייכנס אוויר", async () => { await wait(1.8); await press("להבה"); await wait(2.6); await press("להבה"); await air(2); await press("הפיר שכאן"); await until(14, 3); }],
@@ -173,7 +173,7 @@ const PARTS = {
   moved: ["ואם האש תעבור", async () => { await wait(1.8); await air(0); await press("תתהפך"); await until(16, 2.6); }],
   down: ["יורדים במעלית", async () => { await wait(1.2); await walk(4.5, 2.2); await press("יורדים"); await until(20, 2.2); }],
   cage: ["מי שרה כאן", async () => { await wait(2.6); await press("הלאה"); await wait(1.2); await walk(0, 0.55); await press("הכלוב"); await until(16, 2); }],
-  listen: ["מקשיבים ליד המנהרות", async () => { await wait(1.4); await walk(-3.16, -4.5); await press("●"); await wait(7.2); await walk(0, -4.5); await press("●●"); await until(16, 2.4); }],
+  listen: ["מקשיבים ליד המנהרות", async () => { await wait(1.4); await walk(1.1, -2.6); await walk(-3.16, -4.5); await press("●"); await wait(7.2); await walk(0, -4.5); await press("●●"); await until(16, 2.4); }],
   half: ["כמה צלילים יהיו", async () => { await wait(1.8); await song(1); await press("2"); await until(16, 2.4); }],
   tired: ["עוזרים לכנרית", async () => { await wait(1.8); await song(1); await press("להתרחק"); await until(18, 2.4); }],
   first: ["למה היא לפנינו", async () => { await wait(1.8); await song(1); await press("נושמת מהר"); await until(14, 2.4); }],

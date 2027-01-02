@@ -40,13 +40,13 @@ async function fits(page: Page) {
 async function pick(page: Page, at: "air" | "lift" | "cage" | "tunnels" | "song", i: number, name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const [x, z] = {
-    air: [0.28, 1.6],
+    air: [0.28, 1.35],
     lift: [4.5, 2.2],
     cage: [0, 0.55],
     tunnels: [-1.58, -4.5],
-    song: [0, 1.9],
+    song: [0, 1.15],
   }[at] as [number, number];
-  const apart = at === "tunnels" ? 1.58 : width < height ? 1.08 : 1.6;
+  const apart = at === "tunnels" ? 1.58 : width < height ? 1.08 : at === "song" ? 1.95 : 1.6;
   await walk(page, [x + (1 - i) * apart, z], 0.25);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();

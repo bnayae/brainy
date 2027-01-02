@@ -24,7 +24,9 @@ void main(){int i=int(shade*12.75+.5);tag=float(i);mat4 m=parts[i];vec3 p=positi
  // Her feathers go on from the body to the head without a joint, so the neck turns a part of the way.
  if(i==0){float k=smoothstep(.100,.132,p.y+p.z*.12);m=parts[0]*(1.-k)+parts[1]*k;}
  // Her eyes are a little larger than life, so that one can read them from where one stands.
- if(i==6||i==8){vec3 o=vec3(sign(p.x)*.0192,.1450,.0385);p=o+(p-o)*1.22;}
+ if(i==6||i==8){vec3 o=vec3(sign(p.x)*.0192,.1450,.0385);p=o+(p-o)*1.22;
+  // Lids that want to close hang to the outside, so that she looks sleepy, and never cross.
+  if(i==6){float a=-sign(o.x)*(.10+.62*puff);vec2 e=p.xy-o.xy;p.xy=o.xy+vec2(e.x*cos(a)-e.y*sin(a),e.x*sin(a)+e.y*cos(a));}}
  // Her chest goes out and in, and when she is tired all of her feathers stand off a little, as they do on a bird that rests.
  float soft=i==${BODY}||i==${HEAD}?1.:0.;float chest=exp(-pow(length((p-vec3(0.,.085,.030))/vec3(.05,.05,.04)),2.));
  p+=normal*soft*(puff*.0062+breath*.0030*chest);
