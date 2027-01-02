@@ -129,7 +129,7 @@ export class Carry implements Doing {
         h.from = [0.074, 0.004, 0.022 + g.round / tall / 2];
       } else {
         h.along.set(...g.along);
-        h.from = [0.088, 0.004, 0.014 + g.round / tall];
+        h.from = [0.088, 0.004, 0.024 + g.round / tall];
       }
       h.along.applyQuaternion(facing);
       h.palm.applyQuaternion(facing);

@@ -9,7 +9,7 @@ import { joined, thing, toned } from "./inked";
 // Whoever plays opens an orange with both hands, and squeezes half of it over a glass: with each press more juice comes.
 // Then the monkey gets the glass, and drinks it through a straw until it is empty.
 
-const WIDE = 0.23;
+const WIDE = 0.2;
 const REACH = 0.42;
 const LIFT = 0.5;
 const TURNS = 0.45;
@@ -34,10 +34,13 @@ const GLASS = new T.Vector3(BARREL[0] - 0.1, ON, BARREL[1] + 0.05);
 const LEFT = new T.Vector3(BARREL[0] + 0.24, ON + 0.1, BARREL[1] + 0.08);
 /** Before the chest, as whoever plays sees it. */
 const CHEST: Point = [-0.02, 1.2, 0.33];
-const OVER = new T.Vector3(GLASS.x, ON + HIGH + 0.15, GLASS.z);
+const OVER = new T.Vector3(GLASS.x, ON + HIGH + 0.1, GLASS.z);
 const JUICE = ["#ffa726", "#ffb640", "#f58a1f"] as const;
-/** The tip of the straw, from the foot of the glass. */
-const TIP = [-0.05, 0.415, 0] as const;
+/** The tip of the straw, from the foot of the glass, and how far the glass leans to whoever drinks from it. */
+const TIP = [-0.0496, 0.4286, 0] as const;
+const LEANS = 0.24;
+/** The straw goes so far into the mouth. */
+const IN = 0.022;
 
 const around = (points: readonly (readonly [number, number])[], n = 32) =>
   new T.LatheGeometry(
@@ -226,14 +229,12 @@ export class Squeeze extends Feat {
       return;
     }
     const lets = now === "dress" ? 1 - this.part(0.35, 0.15) : ends ? 0 : 1;
-    this.#has(
-      "Right",
-      mine.position,
-      lets,
-      WIDE * (0.94 - 0.3 * squeezed - 0.12 * less),
-      mix([0.45, 0.9, 0.1], [0.35, -0.95, 0.1], goes),
-      mix([0.35, 0.1, 0.9], [0.2, -0.3, 0.9], goes),
-    );
+    // The hand lies on it as it is now, flatter with each press, and the fingers close on its side.
+    const palm = mix([0.45, 0.9, 0.1], [0.5, -0.85, 0.05], goes);
+    const long = Math.hypot(...palm);
+    const { x: rx, y: ry } = mine.scale;
+    const wide = 1 / Math.hypot(Math.hypot(palm[0], palm[2]) / long / rx, palm[1] / long / ry);
+    this.#has("Right", mine.position, lets, wide, palm, mix([0.35, 0.1, 0.9], [0.1, -0.15, 1], goes));
     load.lean = (now === "moves" ? goes : 1 - ends) * (0.14 + 0.1 * squeezed);
     // The left hand puts the other half down, and then it holds the glass.
     const { Left } = load.hands;
@@ -269,13 +270,17 @@ export class Squeeze extends Feat {
   #glass(now: string, dt: number) {
     const { b } = this;
     const c = this.#corner;
-    const s = c.monkey.group.scale.x;
     const k = now === "serves" ? this.part(0, SERVES) : now === "gone" ? 1 : 0;
     const drinks = now === "serves" ? this.part(SERVES + 0.35, DRINKS - 0.5) : now === "gone" ? 1 : 0;
-    // On its lap, with the straw at its mouth.
-    const lap = c.out(0.035, 0.6 - TIP[1] / s, 0.3);
+    // It leans on its lap, and the straw ends in its mouth, also while it nods.
+    const turn = new T.Quaternion()
+      .setFromAxisAngle(new T.Vector3(0, 1, 0), c.turn)
+      .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -LEANS));
+    const mouth = c.monkey.mouth();
+    mouth.z -= IN;
+    const lap = c.out(mouth.x, mouth.y, mouth.z).sub(new T.Vector3(...TIP).applyQuaternion(turn));
     this.#cup.position.copy(arc(GLASS, lap, k, 0.16));
-    this.#cup.rotation.y = c.turn * k;
+    this.#cup.quaternion.identity().slerp(turn, k);
     const to = (this.#did / PRESSES) * FULL;
     this.#level += (to - this.#level) * (b.calm || !dt ? 1 : 1 - Math.exp(-dt * 5));
     const high = 0.012 + this.#level * (1 - drinks);

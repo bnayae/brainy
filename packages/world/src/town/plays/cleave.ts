@@ -18,7 +18,7 @@ const TURNS = 0.5;
 const PUTS = 0.45;
 const TAKES = 0.42;
 const RAISES = 0.4;
-const DOWN = 0.14;
+const DOWN = 0.24;
 const OPENS = 0.5;
 const STICKS = 0.45;
 const GIVES = 0.95;
@@ -30,7 +30,7 @@ const HELD: Point = [0, 1.02, 0.4];
 const GRIP = 0.12;
 /** The knife stands in the board, with its grip up. */
 const REST = { at: [0.12, 0.27, -0.24], to: [-0.16, -1, 0.08] } as const;
-const RAISED: Point = [-0.25, 1.68, 0.1];
+const RAISED: Point = [-0.1, 1.2, 0.2];
 const LOW: Point = [-0.03, 0.845, 0.235];
 /** One bite at the edge that is nearest to whoever eats it. */
 const BITE = [
@@ -218,7 +218,7 @@ export class Cleave extends Feat {
     const ahead = new T.Vector3(Math.sin(TO), 0, Math.cos(TO));
     const raised = {
       at: this.mine(RAISED),
-      to: ahead.clone().multiplyScalar(-0.75).addScaledVector(UP, 0.8).normalize(),
+      to: ahead.clone().addScaledVector(UP, 0.28).normalize(),
     };
     const low = { at: this.mine(LOW), to: ahead.clone().addScaledVector(UP, -0.05).normalize() };
     let [at, to] = [rest, sticks];
@@ -249,7 +249,7 @@ export class Cleave extends Feat {
       const k = b.calm ? 1 : Math.min(1, b.t / DOWN) ** 2;
       go(raised, low, k);
       // The blade goes round in front of it, and not straight down.
-      at.addScaledVector(ahead, 0.1 * Math.sin(Math.PI * k));
+      at.addScaledVector(ahead, 0.05 * Math.sin(Math.PI * k));
       load.lean = 0.5 * k;
       load.low = 0.5 * k;
     } else if (now === "sticks") {
