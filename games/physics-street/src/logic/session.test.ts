@@ -3,18 +3,7 @@ import game from "../index";
 import guide from "../packs/guide.json" with { type: "json" };
 import { rolls } from "./cart";
 import { solves } from "./fall";
-import {
-  type Act,
-  DENSE,
-  falls,
-  flies,
-  floats,
-  layers,
-  type Options,
-  onRails,
-  Session,
-  slips,
-} from "./index";
+import { type Act, DENSE, falls, flies, floats, layers, make, type Options, Session, slips } from "./index";
 import { LOWER, MARKS, stops } from "./slope";
 
 const rounds = game.packs[0]?.items ?? [];
@@ -34,8 +23,8 @@ const begin = (more: Partial<Options> = {}) => {
 /** What is right at the board, one round after the other. */
 const slope = ["rubber", "coarse", "mid", "goes", "together", "rough"] as const;
 /** And at the cart, where it depends on how it came out. */
-const answer = ({ state: { round, ride } }: Session) =>
-  round.choices.find((c) => solves(round.id, c.act, ride))?.act as Act;
+const answer = ({ state }: Session) =>
+  state.round.choices.find((c) => solves(state.round.id, c.act, state))?.act as Act;
 const wrong = (s: Session) => s.state.round.choices.find((c) => c.act !== answer(s))?.act as Act;
 /** Somebody turns the wheel until the box slides. */
 const up = (s: Session) => {
@@ -54,10 +43,10 @@ describe("the physics", () => {
   });
   test("what is lighter than as much water floats, whatever it weighs", () => {
     const all = Object.keys(DENSE) as (keyof typeof DENSE)[];
-    expect(all.filter(floats)).toEqual(["apple", "ice"]);
+    expect(all.filter(floats)).toEqual(["apple", "ice", "candle"]);
     // The numbers that are written are the real ones, rounded.
     expect([DENSE.apple, DENSE.ice].map((d) => d.toFixed(1))).toEqual(["0.8", "0.9"]);
-    expect(Math.round(DENSE.copper)).toBe(9);
+    expect(Math.round(DENSE.coin)).toBe(9);
   });
   test("what slides is held less than what stands, and so it goes on where it wouldn't begin", () => {
     for (const on of layers) expect(stops(on), on).toBeLessThan(slips(on));
@@ -84,8 +73,8 @@ describe("the physics", () => {
     }
   });
   test("every round has one answer, and every other choice is told why", () => {
-    // Those at the cart are in made.test.ts, because each time they come out another way.
-    for (const r of rounds.filter((r) => !onRails.includes(r.id))) {
+    // The others are in made.test.ts, because each time they come out another way.
+    for (const r of rounds.filter((r) => !make(r.id, () => 0))) {
       expect(r.choices.filter((c) => solves(r.id, c.act)).length, r.id).toBe(1);
       for (const { act } of r.choices)
         if (!solves(r.id, act)) expect(r.tells[act], `${r.id} ${act}`).toBeTruthy();

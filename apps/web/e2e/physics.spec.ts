@@ -38,26 +38,32 @@ async function fits(page: Page) {
 }
 
 /** The circles, from right to left. In a tall picture they stand closer (packages/world/src/physics/place.ts). */
-async function pick(
-  page: Page,
-  stage: "tree" | "water" | "slope" | "cart" | "earth",
-  i: number,
-  name: string,
-) {
+type Stage = "tree" | "water" | "slope" | "cart" | "earth";
+function circle(page: Page, stage: Stage, i: number): [number, number] {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const tall = width < height;
   // The water and the board are beside the way, so their circles go along it.
-  const at: [number, number] =
-    stage === "water"
-      ? [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)]
-      : stage === "slope"
-        ? [1.2, -10.3 + (1 - i) * (tall ? 0.83 : 1.2)]
-        : stage === "cart"
-          ? [-1.2, -10.3 - (1 - i) * (tall ? 0.83 : 1.2)]
-          : [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
+  if (stage === "water") return [-1.12, -1.9 - (1 - i) * (tall ? 0.83 : 1.2)];
+  if (stage === "slope") return [1.2, -10.3 + (1 - i) * (tall ? 0.83 : 1.2)];
+  if (stage === "cart") return [-1.2, -10.3 - (1 - i) * (tall ? 0.83 : 1.2)];
+  return [(1 - i) * (tall ? 1.06 : 1.55), stage === "tree" ? -2.3 : -10.3];
+}
+async function pick(page: Page, stage: Stage, i: number, name: string) {
+  const at = circle(page, stage, i);
   await walk(page, at, stage === "tree" || stage === "earth" ? 0.28 : 0.2);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
+}
+/** What one reads now. */
+const told = (page: Page) => page.locator(".ps-ask").innerText();
+/** The choice of this name, in whichever of the circles it is this time. */
+async function seek(page: Page, stage: "water" | "slope", name: string, all = [0, 1, 2]) {
+  for (const i of all) {
+    await walk(page, circle(page, stage, i), 0.2);
+    await page.waitForTimeout(1500);
+    if (await button(page, name).isVisible()) return button(page, name).click();
+  }
+  throw new Error(`no circle says ${name}`);
 }
 async function open(page: Page) {
   await page.goto("/#/game/physics-street");
@@ -111,12 +117,14 @@ test.describe("in the orchard of the street of physics", () => {
     await fits(page);
     await shot(page, "5a-size");
     await button(page, "גודל").click();
-    await pick(page, "water", 0, "המטבע");
-    await says(page, "הפתעה: הכבד צף, והקל שקע");
+    // What hangs there is another each time, but never do both of them float.
+    await pick(page, "water", 1, "שניהם");
+    await says(page, /^הפתעה/);
     await shot(page, "5b-floats");
     await button(page, "הלאה").click();
-    await pick(page, "water", 2, "צף");
-    await says(page, "נכון, הקרח צף");
+    await says(page, "אותו גודל, משקל אחר");
+    await seek(page, "water", (await told(page)).includes("0.9") ? "צף" : "שוקע", [0, 2]);
+    await says(page, /^נכון/);
     await fits(page);
     await shot(page, "5c-ice");
     expect(errors).toEqual([]);
@@ -131,32 +139,42 @@ test.describe("in the orchard of the street of physics", () => {
     await button(page, "חיכוך").click();
     await says(page, "מה מחזיק אותו?");
     await button(page, "חיכוך").click();
-    await pick(page, "slope", 2, "קרח");
-    await expect(page.getByText(/כמעט לא מחזיק/)).toBeVisible(slow);
+    // One is asked what holds most or what holds least, and wood is neither.
+    const ask = await told(page);
+    await seek(page, "slope", "עץ");
+    await expect(page.getByText(/העץ החזיק עד הסימן/)).toBeVisible(slow);
     await fits(page);
-    await shot(page, "5d-ice");
-    await pick(page, "slope", 0, "גומי");
-    await says(page, "הגומי מחזיק הכי חזק");
-    await shot(page, "5e-rubber");
+    await shot(page, "5d-wood");
+    await seek(page, "slope", ask.includes("ראשון") ? "קרח" : "גומי");
+    await says(page, /^(הגומי מחזיק הכי חזק|על הקרח הוא מחליק ראשון)$/);
+    await shot(page, "5e-layer");
     await button(page, "הגדרות").click();
     await choose(page, "לימוד", "מתי הוא יזוז");
-    await pick(page, "slope", 1, "באמצע");
+    const on = await told(page);
+    const mark = on.includes("גומי") ? 0 : on.includes("עץ חלק") ? 2 : 1;
+    await pick(page, "slope", mark, ["גבוה", "באמצע", "נמוך"][mark] as string);
     await expect(page.getByText(/מסובבים את הגלגל/)).toBeVisible(slow);
-    await button(page, "עוד עשר").press("Enter");
     await button(page, "עוד עשר").press("Enter");
     await fits(page);
     await shot(page, "5f-wheel");
-    await button(page, "עוד עשר").press("Enter");
+    // Smooth wood lets go after the next one, and rubber only after four more.
+    for (let i = [4, 2, 1][mark] as number; i > 0; i--) await button(page, "עוד עשר").press("Enter");
     await says(page, "נכון, ממש ליד הסימן");
     await fits(page);
     await shot(page, "5g-slides");
+    // And lowered a little or a lot, it goes on or it stops.
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "ייעצר או ימשיך");
+    await seek(page, "slope", (await told(page)).includes("קצת") ? "ימשיך" : "ייעצר", [0, 2]);
+    await says(page, /^נכון, הוא (ממשיך|נעצר)$/);
+    await fits(page);
+    await shot(page, "5g-start");
     expect(errors).toEqual([]);
   });
 
   test("the cart goes to the other side of the air, and each visit is made up anew", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    const told = () => page.locator(".ps-ask").innerText();
     /** The question before the first step, and then which way the mouth points this time. */
     const begin = async () => {
       await button(page, "הגדרות").click();
@@ -164,7 +182,7 @@ test.describe("in the orchard of the street of physics", () => {
       await says(page, "מה דוחף טיל למעלה?");
       await button(page, "הלאה").click();
       await says(page, "לאן תיסע העגלה?");
-      return (await told()).includes("פונה שמאלה") ? "שמאלה" : "ימינה";
+      return (await told(page)).includes("פונה שמאלה") ? "שמאלה" : "ימינה";
     };
     await open(page);
     const mouth = await begin();
@@ -184,7 +202,7 @@ test.describe("in the orchard of the street of physics", () => {
     for (let i = 0; i < 2; i++) {
       await button(page, "הלאה").click();
       await says(page, /^(מתי|מי|איזה)/);
-      const text = await told();
+      const text = await told(page);
       const stones = [...text.matchAll(/\d+/g)].map(Number);
       const [id, at, name] = text.startsWith("מתי")
         ? (["wall", 1, "אותו דבר"] as const)

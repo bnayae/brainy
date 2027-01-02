@@ -1,5 +1,5 @@
 import { type Show, shows, solves } from "./fall";
-import { type Chance, ordered, type Ride, ride, told } from "./made";
+import { type Chance, type Made, make, ordered, told } from "./made";
 import { type Act, type Id, type Idea, ideas, onRails, type Point, type Round, sideOf } from "./round";
 import { slips } from "./slope";
 
@@ -8,12 +8,10 @@ export interface Result {
   total: number;
   durationMs: number;
 }
-export interface State {
+export interface State extends Made {
   /** At which round. */
   at: number;
   round: Round;
-  /** At the cart: how this round came out. */
-  ride?: Ride;
   /** The question of the whole street is read, and nothing has begun yet. */
   opens: boolean;
   /** What is being shown now. Whoever plays may walk away meanwhile. */
@@ -98,9 +96,9 @@ export class Session {
   #since: number;
   #now: () => number;
   #first: Partial<Record<Id, boolean>> = {};
-  /** In the order of this time, and how each of those at the cart came out the last time. */
+  /** In the order of this time, and how each of those that are made up came out the last time. */
   #rounds: readonly Round[];
-  readonly #rides: Partial<Record<Id, Ride>> = {};
+  readonly #made: Partial<Record<Id, Made>> = {};
   readonly #chance: Chance;
   /** What waits for the end of a visit. */
   #waits: Begun | null = null;
@@ -115,8 +113,8 @@ export class Session {
     this.#state = this.#start(0);
     this.#resume(o.saved);
   }
-  #order(with_?: string) {
-    this.#rounds = ordered(this.#o.rounds, this.#chance, with_);
+  #order(now?: string, was?: (id: Id) => boolean) {
+    this.#rounds = ordered(this.#o.rounds, this.#chance, now, was);
   }
   /** Where this round is, and it is among them. -1: there is none. */
   #find(id: unknown) {
@@ -127,15 +125,18 @@ export class Session {
   }
   #resume(value: unknown) {
     const { round, tried, first } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
-    const at = this.#find(round);
-    if (at < 0) return;
-    const s = this.#start(at);
-    if (Array.isArray(tried) && !ONCE.includes(s.round.id))
-      s.tried = s.round.choices.map((c) => c.act).filter((a) => tried.includes(a) && !solves(s.round.id, a));
+    if (this.#find(round) < 0) return;
     for (const id of COUNT) {
       const was = typeof first === "object" ? first?.[id] : undefined;
       if (typeof was === "boolean") this.#first[id] = was;
     }
+    // What one did already stays behind, whatever comes first this time.
+    this.#order(round, (id) => this.#first[id] !== undefined);
+    const s = this.#start(this.#find(round));
+    if (Array.isArray(tried) && !ONCE.includes(s.round.id))
+      s.tried = s.round.choices
+        .map((c) => c.act)
+        .filter((a) => tried.includes(a) && !solves(s.round.id, a, s));
     this.#state = { ...s, opens: false };
   }
   /** What is in the middle now and is worth coming back to, or null. A visit isn't: what waits is what was there before it. */
@@ -167,11 +168,12 @@ export class Session {
   #start(at: number): State {
     const plain = this.#rounds[at] as Round;
     const { id } = plain;
-    const how = onRails.includes(id) ? ride(id, this.#chance, this.#rides[id]) : undefined;
-    if (how) this.#rides[id] = how;
+    const how = make(id, this.#chance, this.#made[id]);
+    if (how) this.#made[id] = how;
     const round = how ? told(plain, how) : plain;
     const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
-    return { at, round, ride: how, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
+    const { ride, board, wet, offers } = how ?? {};
+    return { ride, board, wet, offers, at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -184,16 +186,16 @@ export class Session {
     return !show && !done && !opens;
   }
   act(act: Act) {
-    const { round, tried, ride } = this.#state;
+    const { round, tried } = this.#state;
     const { id } = round;
     if (!this.ready || !round.choices.some((c) => c.act === act)) return;
-    const right = solves(id, act, ride);
+    const right = solves(id, act, this.#state);
     // First the mark, and then one turns it up and sees.
     if (id === "tilt" && this.#state.angle === null)
       return this.#set({ picked: act, angle: 0, point: null, hint: false });
     if (COUNT.includes(id)) this.#first[id] ??= right;
     this.#set({
-      show: shows(id, act, ride),
+      show: shows(id, act, this.#state),
       point: null,
       picked: act,
       missed: !right,
@@ -207,10 +209,10 @@ export class Session {
   }
   /** The board goes up, or down. Where it can't hold the box any more, the box slides. */
   turn(by: number): number {
-    const { angle, show, done, picked } = this.#state;
+    const { angle, show, done, picked, board } = this.#state;
     if (angle === null || show || done || !picked) return 0;
     const now = Math.min(HIGHEST, Math.max(0, angle + by));
-    if (now < slips("wood")) this.#set({ angle: now });
+    if (now < slips(board?.on ?? "wood")) this.#set({ angle: now });
     else this.act(picked);
     return now - angle;
   }
@@ -292,7 +294,7 @@ export class Session {
   #begin(at: number, visits = false) {
     if (!this.#rounds[at]) return;
     // What comes after the first one is another each time. It stands where it stood.
-    if (this.#rounds[at]?.id === "puff") this.#order();
+    if (["layer", "puff"].includes(this.#rounds[at]?.id ?? "")) this.#order();
     if (!visits) this.#waits = null;
     if (!at) {
       this.#since = this.#now();

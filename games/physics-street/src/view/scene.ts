@@ -27,6 +27,7 @@ import {
   type Show,
   type State,
   slips,
+  stops,
 } from "../logic";
 import { layerNames } from "./signs";
 
@@ -62,16 +63,25 @@ export function choiceAt(state: State, spot: string | null) {
     return null;
   return places(state.round)[i % 3] ?? null;
 }
-/** What one already knows from the rounds before. The last one tells of both sides of its answer, and not of it. */
+/** What one already knows from the rounds before. What one is asked about isn't among it. */
 const known: Partial<Record<Id, readonly Layer[]>> = {
-  ...{ layer: [], grain: [], dare: ["ice", "smooth", "coarse", "rubber"], tilt: ["ice", "rubber"] },
+  ...{ layer: [], grain: [], dare: ["ice", "smooth", "rough", "coarse", "rubber"] },
 };
 const markOf = (on: Layer) => ({ name: layerNames[on], at: slips(on) });
 /** What the board shows when it stands still. */
-function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: State): Tilt {
+function tiltOf({
+  round: { id },
+  board = { on: "wood" },
+  done,
+  tried,
+  picked,
+  point,
+  angle,
+  show,
+}: State): Tilt {
   const marks =
     id === "dare"
-      ? [{ name: "הסימן", at: slips("rough"), colour: "green" }]
+      ? [{ name: "הסימן", at: slips(board.on), colour: "green" }]
       : id === "tilt"
         ? picked && picked in MARKS
           ? [{ name: "סימנת כאן", at: MARKS[picked as keyof typeof MARKS] }]
@@ -81,21 +91,19 @@ function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: Stat
               markOf(a as Layer),
             )
           : [];
-  const on =
-    id === "layer" || id === "grain" || id === "dare"
-      ? done && picked
-        ? picked
-        : id === "grain"
-          ? "smooth"
-          : "wood"
-      : "wood";
+  const tries = id === "layer" || id === "grain" || id === "dare";
+  // Until one tries something else the dare has ordinary wood on it.
+  const on = (tries && done && picked ? picked : id === "dare" ? "wood" : board.on) as Layer;
+  const lowered = id === "start" && done;
+  const asks = id === "tilt" || id === "dare" ? board.on : null;
   return {
-    on: on as Layer,
-    angle: done ? slips(on as Layer) : (angle ?? REST),
-    slid: done,
+    on,
+    angle: lowered ? (board.to ?? REST) : done ? slips(on) : (angle ?? REST),
+    slid: done && !(lowered && (board.to ?? REST) < stops(on)),
+    halted: lowered && (board.to ?? REST) < stops(on),
     two: id === "load",
     marks,
-    known: (known[id] ?? (["ice", "wood", "rubber"] as const)).map(markOf),
+    known: (known[id] ?? (["ice", "wood", "rubber"] as const)).filter((l) => l !== asks).map(markOf),
     forces: id === "tilt" && angle !== null,
     idea: point as Thought | null,
   };
@@ -134,12 +142,12 @@ const seen = (state: State): Seen => {
   if (stage === "slope") return { ...still, tilt: tiltOf(state) };
   return stage === "cart" ? { ...still, rails: railsOf(state) } : orchardOf(state);
 };
-const orchardOf = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
+const orchardOf = ({ round: { id }, wet, done, tried, picked, point }: State): Seen => ({
   hour: id === "around" ? "night" : "noon",
   hangs: id === "story" && !done ? null : (hangs[id] ?? null),
   fell: id === "next" ? (done ? 4 : 3) : done && hangs[id] ? 4 : 0,
   guess: id === "next" && !done && tried.length ? Number(picked ?? tried.at(-1)) : null,
-  water: id === "float" ? "pair" : id === "same" ? "cubes" : null,
+  water: wet ? { left: wet.swapped ? wet.sinks : wet.floats, right: wet.swapped ? wet.floats : wet.sinks, cubes: id === "same" } : null, // biome-ignore format: in a line
   wet: done,
   idea: point as InWater | null,
   speeds: id === "around" ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(Number) : [],
@@ -349,7 +357,7 @@ export class Scene {
       case "lower":
         await orchard.slope.raise(show.on, show.from);
         this.#slides();
-        return orchard.slope.slide(show.to);
+        return orchard.slope.slide(show.to, show.stops);
       case "puff": {
         const state = { ...this.#session.state, show: null };
         this.#sound.play("throw");
