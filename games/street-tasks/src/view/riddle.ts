@@ -206,7 +206,7 @@ const make: MakePlay = (o) => {
     ),
     side: CAFE_SIDE,
     facing: () => CAFE_SIDE + Math.PI,
-    step(dt, { x, z }, cam) {
+    step(dt, { x, z }, cam, hint = 0) {
       const was = on;
       on = reach.square(on, x, z);
       // Whoever walks away from the help finds the riddle there again.
@@ -231,7 +231,7 @@ const make: MakePlay = (o) => {
       watch.step(dt, on, cafeShot(x, z, cam.aspect), cam);
       choices.step(dt, [x, z], 0.5, calm);
       const far = Math.hypot(...fromCafe(x, z));
-      name.step((1 - watch.look) * Math.min(1, Math.max(0, (13 - far) / 3)), cam, true);
+      name.step((1 - hint) * (1 - watch.look) * Math.min(1, Math.max(0, (13 - far) / 3)), cam, true);
       const near = Math.min(1, Math.max(0, (WAKES - far) / (WAKES - AWAKE)));
       cafe.step(dt, near * near * (3 - 2 * near), door?.open ?? 0, calm, cam);
       tell();

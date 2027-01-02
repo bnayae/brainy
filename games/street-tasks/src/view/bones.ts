@@ -109,7 +109,7 @@ const make: MakePlay = (o) => {
     side: 0,
     loose: true,
     facing: () => null,
-    step(dt, { x, z }, cam) {
+    step(dt, { x, z }, cam, hint = 0) {
       const was = on;
       [at.x, at.z] = [x, z];
       on = reach.body(on, x, z);
@@ -131,7 +131,7 @@ const make: MakePlay = (o) => {
       const to = SHOTS[look?.at ?? "person"][cam.aspect < 1 ? "tall" : "wide"];
       watch.step(dt, !!look, to, cam);
       const far = Math.hypot(x, z + 9.6);
-      name.step(on ? 0 : Math.min(1, Math.max(0, (17 - far) / 3)), cam);
+      name.step(on ? 0 : (1 - hint) * Math.min(1, Math.max(0, (17 - far) / 3)), cam);
       tell();
     },
     act() {
