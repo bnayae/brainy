@@ -302,6 +302,40 @@ test.describe("the cart with the apples", () => {
   });
 });
 
+test.describe("the stand with the strawberries", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the stand, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [10.2 + side * 0.315 - near * 0.949, 13.6 + side * 0.949 + near * 0.315] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+
+  test("one packs the baskets into a box, and dips a strawberry into chocolate", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 7.6), 0.4);
+    await expect(told(page)).toContainText(/אורזים \d+ ועוד \d+ תותים/, slow);
+    await shot(page, "berries-1-baskets");
+    await tries(page, three, /✓/, { near: 0.3 });
+    await page.waitForTimeout(6000);
+    await shot(page, "berries-2-packed");
+    await tries(page, three, /לוקחים תות/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await does(page, "לטבול בשוקולד");
+    await expect(told(page)).toContainText("תות בשוקולד", slow);
+    await shot(page, "berries-3-chocolate");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/אורזים \d+ ועוד \d+/, slow);
+    await shot(page, "berries-4-next");
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, 6]);
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

@@ -9,7 +9,7 @@ const sum = (t: BerriesTask) => ltr(`${t.parts.join(" + ")} = ${sumOf(t)}`);
 const pair = (t: BerriesTask) => pairOf(t).map((i) => t.parts[i] ?? 0) as [number, number, number];
 const asks = (t: BerriesTask): Words => ({
   name: `אורזים ${all(t)} תותים`,
-  text: "כמה מקומות צריך בארגז?",
+  text: "כמה מקומות להכין, כדי שכולם ייכנסו?",
 });
 /** They teach a way. What one works out on it is left to whoever plays. */
 const helps = ({ ask, parts: [a = 0, b = 0] }: BerriesTask): readonly [string, string] =>
