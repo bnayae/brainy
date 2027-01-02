@@ -862,7 +862,7 @@ export class Mine implements Live {
       const { n, many } = this.#counted;
       const all = Math.min(many, 4);
       // One after the other, in the wind above those who dig.
-      const [mid, high, apart, far] = tall ? [3.59, 2.14, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
+      const [mid, high, apart, far] = tall ? [3.59, 2.03, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
       for (let i = 0; i < Math.min(n, 4); i++)
         say("3", [mid + (i - (all - 1) / 2) * apart, high + 0.03 * Math.sin(i * 2), far], {
           key: `crew-${i}`,
