@@ -17,7 +17,8 @@ TIMES = os.path.join(HERE, "times.json")
 # Tests that need more than a build and a browser have a job of their own in the workflow. By file, and a pattern for the
 # title where only some of its tests do.
 OWN = {"rooms": "", "solo": "", "site": "", "speed": r"^what it costs to open"}
-# Most tests play the build of the players. These need another one.
+# Most tests play the build of the players. These need another one: with the microphone, as in the app, or with a game
+# that waits for an owner.
 BUILDS = {
     "voice": ({"VITE_VOICE": "1"}, {"menu", "characters", "about"}),
     "waiting": ({"VITE_WAITING_GAMES": "1"}, {"sailing"}),

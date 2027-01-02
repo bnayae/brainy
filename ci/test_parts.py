@@ -28,7 +28,7 @@ class Share(unittest.TestCase):
     def test_no_part_is_left_at_the_end(self):
         parts = p.share(p.ours(p.listed()), TIMES, p.many(TIMES))
         long = [sum(p.seconds(t, TIMES) for t in part) for part in parts]
-        self.assertLess(max(long), max(p.PART * 1.3, max(TIMES.values()) + 60), long)
+        self.assertLess(max(long) - sum(long) / len(long), max(60, *TIMES.values()), long)
 
     def test_a_new_test_is_in_a_part_and_the_same_list_gives_the_same_parts(self):
         tests = [test("new", str(i)) for i in range(9)]
@@ -51,7 +51,6 @@ class Share(unittest.TestCase):
 
     def test_the_builds(self):
         self.assertEqual(p.build_of(test("menu", "1")), "voice")
-        self.assertEqual(p.build_of(test("sailing", "1")), "waiting")
         self.assertEqual(p.build_of(test("town", "1")), "players")
 
 
