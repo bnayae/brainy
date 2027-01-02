@@ -10,6 +10,8 @@ const content = game.packs[0] as ContentPack<Round>;
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   localStorage.clear();
+  // As it was written.
+  localStorage.setItem("brainy.states.seed", "0");
 });
 afterEach(() => {
   cleanup();
@@ -56,10 +58,10 @@ test("first what it is for, and then from a guess to the flood", async () => {
 
 test("a point stops all the rest until it is closed, and never says the number", async () => {
   start({ saved: { round: "wall-heat", heat: 12, first: {} } });
-  fireEvent.click(await screen.findByRole("button", { name: "למה 3?" }));
-  await title("למה 3?");
+  fireEvent.click(await screen.findByRole("button", { name: "למה לשמור" }));
+  await title("למה לשמור");
   expect(screen.getByText(/סדק קפוא/)).toBeTruthy();
-  fireEvent.click(button("למה 3?"));
+  fireEvent.click(button("למה לשמור"));
   await title(/כמה חום יפרוץ/);
 });
 
@@ -80,4 +82,30 @@ test("one may begin from any of them", async () => {
   fireEvent.click(button(/^לימוד/));
   fireEvent.click(button(/^לפרוץ את החומה/));
   await title(/כמה חום יפרוץ/);
+});
+
+test("the numbers are others each time, and what is right follows them", async () => {
+  for (const [seed, heat] of [
+    ["3", 0],
+    ["4", 0],
+    ["8", 0],
+  ]) {
+    localStorage.setItem("brainy.states.seed", String(seed));
+    start();
+    await press("הלאה");
+    const holds = Number(
+      (await screen.findByRole("heading", { name: /מה יקרה למטה/ })).textContent?.match(/\d+/)?.[0],
+    );
+    expect(holds).toBeGreaterThan(Number(heat));
+    await press("כלום");
+    await press("הלאה");
+    await press("בין הגרגרים");
+    await press("הלאה");
+    const keep = Number((await title(/כמה חום יפרוץ/)).textContent?.match(/\d+/)?.[0]);
+    for (let i = 0; i < 12 - keep; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
+    await press(new RegExp(`לתת לשלג ${12 - keep}`));
+    await title("השלג נמס, והחומה נפרצה");
+    cleanup();
+    forget();
+  }
 });

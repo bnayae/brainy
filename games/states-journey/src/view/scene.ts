@@ -1,13 +1,16 @@
 import { type Scene as Seen, type States, spots, views } from "@brainy/world/states";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { counts, type Session, type State, type Station } from "../logic";
+import { counts, type Round, type Session, type State, type Station } from "../logic";
 
 /** The stations that one can walk in already. The others wait for their own place. */
 export const built: readonly Station[] = ["wall"];
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-/** The snow of the valley, for the rounds that ask nothing about it in numbers. */
-const SNOW = { blocks: 12, holds: 3, top: 6 };
+/** The snow of the valley as it is this time, also for the rounds that ask nothing about it in numbers. */
+const snowOf = (rounds: readonly Round[]) => {
+  const asks = rounds.find((r) => r.asks.what === "sees")?.asks;
+  return asks?.what === "sees" ? asks : { blocks: 12, holds: 3, top: 6 };
+};
 
 /** The points that are told with the snow seen from near. */
 const NEAR = ["grains", "ball", "drinks"];
@@ -22,11 +25,12 @@ export const atWheel = ({ round, opens, done, show }: State, spot: string | null
   spot === "wheel" && counts(round.asks) && !opens && !done && !show;
 
 /** What is seen when nothing moves. */
-function seen({ round: { asks }, tried, done, turned, heat }: State): Seen {
+function seen({ round: { asks }, tried, done, turned, heat }: State, rounds: readonly Round[]): Seen {
+  const { blocks, holds, top } = snowOf(rounds);
   if (asks.what === "heat")
     return { ...asks, heat: done ? turned : 0, turned, left: done ? asks.has - turned : heat, held: false };
-  const was = asks.what === "sees" ? (tried.length || done ? asks.heat : 0) : 3;
-  return { ...SNOW, heat: was, turned: was, left: 12 - was, held: false };
+  const was = asks.what === "sees" ? (tried.length || done ? asks.heat : 0) : holds;
+  return { blocks, holds, top, heat: was, turned: was, left: 12 - was, held: false };
 }
 
 /**
@@ -58,7 +62,7 @@ export class Scene {
     this.#holds = false;
     this.#session.shown();
     this.#was = this.#session.state;
-    valley?.set(seen(this.#was));
+    valley?.set(seen(this.#was, this.#session.rounds));
     if (valley) town?.over(valley.turns);
     town?.look(views.ledge);
     this.#signs();
@@ -89,7 +93,7 @@ export class Scene {
   async #begin() {
     const turn = ++this.#turn;
     this.hold(false);
-    const to = seen(this.#session.state);
+    const to = seen(this.#session.state, this.#session.rounds);
     // Another slope of snow comes only with a night, when what had melted freezes again.
     if (this.#valley && to.heat < this.#valley.heat) await this.#valley.freeze(to);
     else this.#valley?.set(to);
@@ -119,7 +123,14 @@ export class Scene {
     else if (asks.what === "sees" || asks.what === "heat") {
       const heat = asks.what === "heat" ? turned : asks.heat;
       const has = asks.what === "heat" ? asks.has : 12;
-      const to = { ...SNOW, ...asks, heat, turned: heat, left: has - heat, held: this.#holds };
+      const to = {
+        ...snowOf(this.#session.rounds),
+        ...asks,
+        heat,
+        turned: heat,
+        left: has - heat,
+        held: this.#holds,
+      };
       await valley.warm(to, (what) => {
         if (what === "breaks") this.#sound.play("thud");
       });

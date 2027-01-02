@@ -2,13 +2,15 @@ import { describe, expect, test, vi } from "vitest";
 import game from "../index";
 import { answer } from "./answer";
 import { freeze, give } from "./heat";
-import { came, counts, example, FULL, type Options, range, Session, stations } from "./index";
+import { came, counts, example, FULL, type Options, range, Session, stations, vary } from "./index";
 import { carries } from "./lake";
 import { comesOut, crosses, depth, HARD_MS, hardness } from "./pool";
 import { lifts, needs } from "./ship";
 import { atWall, least, melt } from "./snow";
 
-const rounds = game.packs[0]?.items ?? [];
+const written = game.packs[0]?.items ?? [];
+/** As it was written, with its words filled in. */
+const rounds = vary(written, 0);
 const of = (id: string) => rounds.find((r) => r.id === id) as (typeof rounds)[number];
 
 describe("the physics", () => {
@@ -147,6 +149,60 @@ const begin = (more: Partial<Options> = {}) => {
   };
   return { s, give, right, onFinish, onMoment };
 };
+
+describe("other numbers each time", () => {
+  const made = Array.from({ length: 400 }, (_, i) => vary(written, i + 1));
+  test("every one of them can be solved, leaves something for the way, and never says its number", () => {
+    for (const all of made)
+      for (const r of all) {
+        const right = answer(r);
+        expect(came(r, right as string | number), r.id).toBe("right");
+        const turns = range(r);
+        if (turns) expect((right as number) > turns.from && (right as number) < turns.to).toBe(true);
+        if (r.asks.what === "heat") expect(r.asks.has - (right as number)).toBe(r.asks.keep);
+        if (r.asks.what === "sees") expect(right).toBe("nothing");
+        expect(JSON.stringify(r)).not.toMatch(/\{\w+\}|undefined|null/);
+        if (turns)
+          for (const p of r.points) expect(p.text.match(/\d+/g) ?? [], p.id).not.toContain(String(right));
+        for (const s of example(r)) if (s.say === "all") expect(s.n).not.toBe(right);
+      }
+  });
+  test("they really differ, and what one chooses stands elsewhere", () => {
+    const seen = (id: string, what: (r: (typeof written)[number]) => unknown) =>
+      new Set(
+        made.map((all) => JSON.stringify(what(all.find((r) => r.id === id) as (typeof written)[number]))),
+      );
+    expect(seen("wall-heat", answer).size).toBe(4);
+    expect(seen("wall-heat", (r) => r.asks).size).toBe(8);
+    expect(seen("ship-litres", answer).size).toBe(4);
+    for (const r of written.filter((r) => r.choices.length === 3))
+      expect(seen(r.id, (r) => r.choices.map((c) => c.act)).size, r.id).toBe(6);
+  });
+  test("a station keeps its numbers to its end and for whoever comes back, and has others the next time", () => {
+    let n = 7;
+    const s = new Session({ rounds: written, onFinish: vi.fn(), onMoment: vi.fn(), seed: () => n++ });
+    s.station("wall");
+    const holds = () => s.rounds.flatMap((r) => ("holds" in r.asks ? [r.asks.holds] : []));
+    expect(new Set(holds()).size).toBe(1);
+    const was = s.rounds;
+    s.next();
+    s.act("nothing");
+    s.shown();
+    s.next();
+    expect(s.rounds).toBe(was);
+    const saved = JSON.parse(JSON.stringify(s.begun));
+    const back = new Session({
+      rounds: written,
+      onFinish: vi.fn(),
+      onMoment: vi.fn(),
+      seed: () => 99,
+      saved,
+    });
+    expect(back.rounds).toEqual(was);
+    s.station("wall");
+    expect(s.rounds).not.toBe(was);
+  });
+});
 
 describe("the game", () => {
   test("whoever knows everything comes to the end with four abilities", () => {

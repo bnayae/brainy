@@ -46,20 +46,20 @@ float lit=clamp(.55+p.y*.55-p.x*.25,0.,1.);vec3 c=mix(vec3(.62,.78,.90),vec3(1.)
 export function gauge(gap: T.Vector3, low: number, top: number, now: Now): T.Mesh {
   const [wide, over] = [0.62, 0.34];
   const high = top - low + 2 * over;
-  const { level, time } = now;
+  const { level, time, marks } = now;
   const m = new T.Mesh(
     new T.PlaneGeometry(wide, high),
     new T.ShaderMaterial({
       transparent: true,
-      uniforms: { high: now.high, night: now.night, level, time },
+      uniforms: { high: now.high, night: now.night, level, time, marks },
       vertexShader:
         "varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec2 p;uniform float level,time;${HOUR}
+      fragmentShader: `varying vec2 p;uniform float level,time,marks;${HOUR}
 float box(vec2 q,vec2 b,float r){vec2 d=abs(q)-b+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}
 void main(){float o=box(p,vec2(${(wide / 2 - 0.02).toFixed(3)},${(high / 2 - 0.02).toFixed(3)}),.12),i=box(p-vec2(-.07,0.),vec2(.12,${(high / 2 - over + 0.06).toFixed(3)}),.11);
-if(o>.02)discard;float y=(p.y+${((top - low) / 2).toFixed(4)})/${(top - low).toFixed(4)},k=y*6.;
+if(o>.02)discard;float y=(p.y+${((top - low) / 2).toFixed(4)})/${(top - low).toFixed(4)},k=y*marks;
 vec3 c=mix(vec3(.50,.29,.13),vec3(.94,.70,.36),smoothstep(-.02,-.09,o)*(.55+.45*smoothstep(-.3,.3,p.x*-1.)));
-float n=floor(k+.5),mark=smoothstep(.030,.018,abs(k-n)*${((top - low) / 6).toFixed(4)})*step(.5,n)*step(n,6.5)*step(.09,p.x)*step(p.x,.24);
+float n=floor(k+.5),mark=smoothstep(.030,.018,abs(k-n)*${(top - low).toFixed(4)}/marks)*step(.5,n)*step(n,marks+.5)*step(.09,p.x)*step(p.x,.24);
 c=mix(c,vec3(.10,.06,.09),mark);vec3 glass=mix(vec3(.14,.17,.28),vec3(.30,.36,.50),smoothstep(.10,-.14,p.x+.07));
 float up=level+.006*sin(p.x*30.+time*3.);vec3 w=mix(vec3(.10,.50,.72),vec3(.48,.88,.98),smoothstep(.08,-.10,p.x+.07));w=mix(w,vec3(.92,1.,1.),smoothstep(.030,.012,abs(y-up)));
 glass=mix(glass,w,step(y,up+.01)*step(.004,level));c=mix(c,hour(vec3(.07,.05,.10)),smoothstep(.045,.030,abs(i-.01)));c=mix(c,glass,step(i,-.012));

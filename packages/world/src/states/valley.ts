@@ -32,6 +32,8 @@ export interface Now {
   night: T.IUniform<number>;
   /** How high the lake behind the wall stands, from 0 to 1. */
   level: T.IUniform<number>;
+  /** How many marks the wall has up to its top. */
+  marks: T.IUniform<number>;
   /** Where the sun is in the picture when it is low, and when it is high. */
   sun: T.IUniform<T.Vector4>;
   /** How many seconds ago the wall broke. Less than 0: it stands. */
@@ -44,6 +46,7 @@ export const began = (): Now => ({
   melt: { value: 0 },
   night: { value: 0 },
   level: { value: 0 },
+  marks: { value: 6 },
   broke: { value: -1 },
   sun: { value: new T.Vector4(0.398, 0.87, 0.424, 0.938) },
 });

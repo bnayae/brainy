@@ -92,7 +92,8 @@ export class States implements Live {
   }
   #sun(heat: number, { blocks, holds, top }: Pick<Scene, "blocks" | "holds" | "top">) {
     this.heat = heat;
-    const { high, wet, melt, level } = this.#now;
+    const { high, wet, melt, level, marks } = this.#now;
+    marks.value = top;
     high.value = clamp(heat / DAY);
     wet.value = clamp(heat / holds);
     melt.value = clamp((heat - holds) / (blocks - holds)) * 1.05;
@@ -188,7 +189,7 @@ export class States implements Live {
     const wall = Number(broke.value < 0);
     words.push({
       key: "top",
-      text: "6",
+      text: String(this.#now.marks.value),
       size: 15,
       at: at(gap.x - 2.75, lake(1) + 0.62, gap.z + 0.7),
       show: 1,

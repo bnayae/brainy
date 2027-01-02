@@ -60,6 +60,8 @@ test.describe("on the mountain, before the snow and the wall", () => {
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
       localStorage.setItem("brainy.street.detail", "0");
+      // The numbers as they were written.
+      localStorage.setItem("brainy.states.seed", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );
@@ -107,11 +109,11 @@ test.describe("on the mountain, before the snow and the wall", () => {
     const errors = watch(page);
     await open(page, "לפרוץ את החומה");
     await says(page, /כמה חום יפרוץ/);
-    await button(page, "למה 3?").click();
-    await says(page, "למה 3?");
+    await button(page, "למה לשמור").click();
+    await says(page, "למה לשמור");
     await fits(page);
     await shot(page, "7-point");
-    await button(page, "למה 3?").click();
+    await button(page, "למה לשמור").click();
     await help(page, "איך שלג נעשה נחל?");
     await expect(page.getByText(/כמו בספוג/)).toBeVisible(slow);
     await shot(page, "8-guide");

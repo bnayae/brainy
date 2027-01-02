@@ -43,6 +43,9 @@ const names: Record<string, { name: string; note: string }> = {
   "wall-heat": { name: "לפרוץ את החומה", note: "כמה חום צריך" },
 };
 
+/** Other numbers each time. A test may hold them. */
+const seed = () => Number(localStorage.getItem("brainy.states.seed") ?? 1 + Math.floor(Math.random() * 1e9));
+
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
@@ -77,6 +80,7 @@ export default function Game({
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,
+      seed,
     });
     return kept.session;
   });

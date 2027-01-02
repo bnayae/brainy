@@ -1,6 +1,7 @@
 import { type Answer, came, range } from "./answer";
 import { FULL, freeze, give } from "./heat";
 import type { Point, Round, Station } from "./round";
+import { vary } from "./vary";
 
 export interface Result {
   correct: number;
@@ -34,13 +35,18 @@ export interface Begun {
   round: string;
   heat: number;
   first: Record<string, boolean>;
+  /** Which numbers it had, so that they are the same when one comes back. */
+  seed?: number;
 }
 export interface Options {
+  /** As they are written. Their numbers and their order are made anew (`vary.ts`). */
   rounds: readonly Round[];
   onFinish(result: Result): void;
   /** A station is behind one, or an ability was shown. */
   onMoment(name: string): void;
   saved?: unknown;
+  /** What the numbers come out of, each time that a station begins. Without it they stay as they were written. */
+  seed?(): number;
   now?(): number;
 }
 
@@ -52,19 +58,27 @@ export class Session {
   #since: number;
   #first: Record<string, boolean> = {};
   #state: State;
+  #seed = 0;
+  #rounds: readonly Round[] = [];
 
   constructor(o: Options) {
     if (!o.rounds.length) throw new Error("No rounds");
     this.#o = o;
     this.#now = o.now ?? Date.now;
     this.#since = this.#now();
+    this.#made(o.seed?.() ?? 0);
     this.#state = this.#start(0, 0);
     this.#resume(o.saved);
   }
+  #made(seed: number) {
+    this.#seed = seed;
+    this.#rounds = vary(this.#o.rounds, seed);
+  }
   #resume(value: unknown) {
-    const { round, heat, first } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
+    const { round, heat, first, seed } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
     const at = this.#o.rounds.findIndex((r) => r.id === round);
     if (at < 0) return;
+    this.#made(Number.isSafeInteger(seed) ? (seed as number) : 0);
     for (const r of this.#o.rounds.slice(0, at + 1)) {
       const was = typeof first === "object" && first ? first[r.id] : undefined;
       if (typeof was === "boolean") this.#first[r.id] = was;
@@ -75,13 +89,13 @@ export class Session {
     const { at, done, heat } = this.#state;
     const next = this.#o.rounds[done ? at + 1 : at];
     if (!next || next === this.#o.rounds[0]) return null;
-    return { round: next.id, heat, first: { ...this.#first } };
+    return { round: next.id, heat, first: { ...this.#first }, seed: this.#seed };
   }
   get state() {
     return this.#state;
   }
   get rounds() {
-    return this.#o.rounds;
+    return this.#rounds;
   }
   get last() {
     return this.#state.at + 1 >= this.#o.rounds.length;
@@ -95,7 +109,7 @@ export class Session {
     for (const f of this.#listeners) f();
   }
   #start(at: number, heat: number): State {
-    const round = this.#o.rounds[at] as Round;
+    const round = this.#rounds[at] as Round;
     const { misses = 0, hits = 0 } = this.#state ?? {};
     // The round says what has to be in the lantern, so that any station can be a beginning.
     const has = "has" in round.asks ? round.asks.has : heat;
@@ -221,6 +235,8 @@ export class Session {
       this.#since = this.#now();
       this.#first = {};
     }
+    // A station begins with numbers of its own, and keeps them to its end.
+    if (this.#o.rounds[at].aim && this.#o.seed) this.#made(this.#o.seed());
     this.#set(this.#start(at, heat));
   }
   /** The first round of a station, for whoever comes straight to it. */
