@@ -186,6 +186,8 @@ export default function Game({
   const [tale, setTale] = useState<Story | null>(null);
   const [taste, setTaste] = useState(false);
   const [guide, setGuide] = useState(false);
+  /** What one looks into at the anvil. */
+  const [look, setLook] = useState<string | null>(null);
   const help = useHelp();
   const [sky, setSky] = useState<{ card: string | null } | null>(null);
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
@@ -226,11 +228,18 @@ export default function Game({
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
   const act = useCallback(() => {
     if (session.state.open && session.choice) return session.choice.pick(pick);
+    if (look) return setLook(null);
     if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
     if (spot) return setTale(stories.find((s) => s.id === spot) ?? null);
     town?.goIn();
-  }, [spot, pick, town, session]);
+  }, [spot, pick, town, session, look]);
+  // It is there only while the plate waits for the hammer.
+  const waiting = state.open && state.phase === "strike" && !state.struck;
+  useEffect(() => {
+    if (!waiting) setLook(null);
+  }, [waiting]);
+  useEffect(() => scene.inside(!!look), [scene, look]);
   const onWalk = useCallback(() => {
     setWalked(true);
     // Between the circles of a question one walks, and only whoever goes further leaves it.
@@ -263,6 +272,7 @@ export default function Game({
     Number(!!card) +
     Number(!!sky) +
     Number(!!sky?.card) +
+    Number(!!look) +
     Number(state.open);
   const back = () => {
     if (menu) return signs.back();
@@ -272,6 +282,7 @@ export default function Game({
     if (tale) return setTale(null);
     if (card) return session.seen();
     if (sky) return setSky(sky.card ? { card: null } : null);
+    if (look) return setLook(null);
     if (state.open) return session.leave();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -285,7 +296,7 @@ export default function Game({
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
   const say =
     spot === BENCH
-      ? "כאן יוצקים ברונזה. לוחצים על הסדן."
+      ? "כאן יוצקים ברונזה ובונים ממנה ענק. לוחצים על הסדן."
       : story
         ? `כאן מחכה הסיפור על ${story.title}.`
         : door
@@ -376,6 +387,7 @@ export default function Game({
             <section className="b-message bf-sheet" data-long>
               <div className="b-panel bf-board">
                 <h2>מה עושים בנפחייה?</h2>
+                <p>מערבבים נחושת ובדיל למתכת קשה יותר, ברונזה, ובונים ממנה ענק.</p>
                 <Button onClick={() => session.come()}>יוצקים ברונזה</Button>
                 {stories.map((s) => (
                   <Button key={s.id} look="quiet" onClick={() => tell(s.id)}>
@@ -421,7 +433,17 @@ export default function Game({
           )}
           {state.open && (town || flat) && !over && (
             <div className="bf-bench" data-phase={state.phase}>
-              <Bench session={session} flat={flat} here={pick} onGo={(i) => town?.goToPick(i)} />
+              <Bench
+                session={session}
+                flat={flat}
+                here={pick}
+                onGo={(i) => town?.goToPick(i)}
+                look={look}
+                onLook={(id) => {
+                  sound.play("tap");
+                  setLook(id);
+                }}
+              />
             </div>
           )}
           {offer && (

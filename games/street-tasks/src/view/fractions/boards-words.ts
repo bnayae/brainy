@@ -43,7 +43,7 @@ export function words(s: boards.State): Words {
         (said < many ? "נשאר חלק לא מכוסה. הולכים אל מספר אחר" : "הם עוברים את הסוף. הולכים אל מספר אחר"),
     };
   }
-  return { name, text: hint ?? next(`כמה קרשים של ${over(board)} מכסים את התעלה?`) };
+  return { name, text: hint ?? `כמה קרשים של ${over(board)} מכסים את התעלה?` };
 }
 /** Another ditch, solved step by step. */
 export function shown(task: BoardsTask): readonly Words[] {
