@@ -94,7 +94,7 @@ export class PlaceScene {
   readonly #mirror: T.WebGLRenderTarget;
   readonly #mirrorEye = new T.PerspectiveCamera();
   readonly #sharp: number;
-  readonly #sky: T.Mesh;
+  readonly #sky: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** Its programs are built only before the first picture, so until then something may be added to how it is painted. */
   readonly #ground: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   /** What throws no shadow. */
@@ -106,6 +106,8 @@ export class PlaceScene {
   readonly paints: ((gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean)[] = [];
   /** The phone can't keep up, so the water shows something new only in every second picture. */
   sparing = false;
+  /** 1 on a device that can't keep up: the same lines, with fewer strokes of the brush between them. */
+  readonly plain = { value: 0 };
   /** The water shows something already, and it is from this very picture. */
   #mirrors = { any: false, fresh: false };
   /** How many pixels high the picture is, for the size of what glows. */
@@ -120,6 +122,8 @@ export class PlaceScene {
   readonly #castM = { value: new T.Matrix4() };
   readonly #asDepth = { value: 0 };
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
+  /** How far the power has come from where it is switched on, in metres (Mood.power). */
+  readonly power = { value: 0 };
   readonly #targets: T.WebGLRenderTarget[] = [];
   /** The houses, by the painting they wear. */
   readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
@@ -156,12 +160,14 @@ export class PlaceScene {
     const lamps: number[][] = spare ? [...lit, [0, -99, 0, 0, 0, 0]] : lit;
     const M = { ...o.mood, sharp: this.#sharp, inked };
     this.#shared = {
-      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low;\n${grade(M)}`,
+      HEAD: `precision highp float;\n#define NL ${lamps.length}\nuniform vec3 L[NL];uniform vec3 LC[NL];varying vec3 vP;varying vec2 vU;varying float vS;uniform sampler2D map;uniform float low,plain;\n${grade(M)}`,
       VERT,
       light: {
+        plain: this.plain,
         L: { value: lamps.map(([x, y, z]) => new T.Vector3(x, y, z)) },
         LC: { value: lamps.map(([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b)) },
         ...(o.mood.sun?.cast ? { shadeMap: this.#cast, castM: this.#castM, asDepth: this.#asDepth } : {}),
+        ...(o.mood.power ? { power: this.power } : {}),
       },
       low: { value: -1e3 },
       time: { value: 0 },
@@ -217,6 +223,10 @@ export class PlaceScene {
   /** The houses and what else stands there, by the painting they wear. */
   get houses(): ReadonlyMap<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]> {
     return this.#painted;
+  }
+  /** The sky, for a place that has the same one at another hour. */
+  get sky() {
+    return this.#sky;
   }
   get ground() {
     return this.#ground;
@@ -520,16 +530,16 @@ export class PlaceScene {
         vertexShader:
           "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
         fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2,soak=wet;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
+ void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
      : F.dry
        ? "c=lamps(grade(c,1.),vP,vec3(0.,1.,0.))+beam;gl_FragColor=vec4(mist(c,vP),1.);}"
        : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
- float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;
- vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
- float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud,0.,.88)*(1.-.45*on))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
+ float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;pud=max(pud,pool);edge*=1.-pool;
+ vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)if(plain<.5||k==2)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0006,pud))).rgb;r/=plain<.5?5.:1.;
+ float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud+.22*pool,0.,.88)*(1.-.45*on)*mix(gloss,1.,pud))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
  }`,
       }),
     );
@@ -700,6 +710,11 @@ export class PlaceScene {
     const { L, LC } = this.#shared.light as Record<"L" | "LC", T.IUniform<T.Vector3[]>>;
     L.value.at(-1)?.copy(at);
     LC.value.at(-1)?.set(colour.r, colour.g, colour.b).multiplyScalar(much);
+  }
+  /** How much light one of the lamps of the place gives now, and in which colour. */
+  lamp(i: number, r: number, g: number, b: number) {
+    const { LC } = this.#shared.light as Record<"LC", T.IUniform<T.Vector3[]>>;
+    LC.value[i]?.set(r, g, b);
   }
   /** Lets go of all of it but these, which are still drawn. */
   empty(keep: readonly T.Object3D[]) {
