@@ -82,6 +82,32 @@ export class Body {
     this.#set("shut", 1 - open);
     this.#set("smile", open);
   }
+  /** Where the lips are, in the world: in the middle of all that moves when the mouth does. It goes with the head. */
+  lips(to = new Vector3()): Vector3 {
+    this.#lips ??= this.#mouthAt();
+    return this.joint("Head").localToWorld(to.copy(this.#lips));
+  }
+  #lips?: Vector3;
+  #mouthAt() {
+    const head = this.joint("Head");
+    const [sum, p, d] = [new Vector3(), new Vector3(), new Vector3()];
+    let all = 0;
+    for (const m of this.#meshes) {
+      const i = m.morphTargetDictionary?.shut ?? m.morphTargetDictionary?.smile;
+      const moves = i === undefined ? undefined : m.geometry.morphAttributes.position?.[i];
+      const back = m.skeleton.boneInverses[m.skeleton.bones.indexOf(head)];
+      if (!moves || !back) continue;
+      const at = m.geometry.getAttribute("position");
+      for (let n = 0; n < at.count; n++) {
+        const much = d.fromBufferAttribute(moves, n).length();
+        if (!much) continue;
+        sum.addScaledVector(p.fromBufferAttribute(at, n).applyMatrix4(m.bindMatrix).applyMatrix4(back), much);
+        all += much;
+      }
+    }
+    // Without a mouth that moves it is where a mouth is.
+    return all ? sum.divideScalar(all) : sum.set(0, 0.04, 0.1);
+  }
   /** How far behind the hands their line lies, in metres. A hand that folds could show it through the fold. */
   line(deep: number) {
     for (const m of this.#meshes)

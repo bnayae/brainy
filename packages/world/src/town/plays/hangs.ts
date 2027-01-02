@@ -15,6 +15,8 @@ const HOOK = new T.Vector3(1.212, 3.565, 1.4);
 /** From where its hook hangs to the ground of the basket, and how large a point of its painting is. */
 const DOWN = 0.96;
 const WIDE = 1 / (5.57 * 240.4);
+/** From here down its front was cut out once more. */
+const FRONT = 620 / 1300;
 /** Where it hangs, and the middle of its ground. */
 const [TOP, FOOT] = [
   [0.53, 0.02],
@@ -27,7 +29,8 @@ export class Hangs {
   readonly #monkey: Monkey;
   readonly #calm: boolean;
   readonly #goes = new Spring([0, 0], 0.5, 0.09);
-  readonly #limbs: Limbs;
+  /** The basket, and its front edge, which is before what lies in it. */
+  readonly #limbs: readonly Limbs[];
   readonly #craft: Craft;
   #time = 0;
   constructor(craft: Craft, calm: boolean, monkey: Monkey) {
@@ -36,7 +39,7 @@ export class Hangs {
     this.#craft = craft;
     monkey.group.scale.setScalar(SIZE);
     craft.add(monkey.group);
-    this.#limbs = new Limbs(craft, 1, 3.5);
+    this.#limbs = [new Limbs(craft, 1, 2.8), new Limbs(craft, 1, 3.5)];
     this.step(0, false);
   }
   /** `busy`: somebody throws something to it, or waits for something, so it holds still. */
@@ -60,17 +63,19 @@ export class Hangs {
         new T.Vector3(HOOK.x + Math.sin(swings) * down, HOOK.y - Math.cos(swings) * down, HOOK.z),
       );
     this.#craft.group.updateWorldMatrix(true, false);
-    const l = this.#limbs;
-    l.begin();
-    l.put({
-      cut: "basket",
-      from: to(0),
-      to: to(DOWN),
-      a: TOP,
-      b: FOOT,
-      scale: WIDE,
-      near: 0.1,
+    this.#limbs.forEach((l, i) => {
+      const of = ([x, y]: readonly [number, number]) => [x, i ? (y - FRONT) / (1 - FRONT) : y] as const;
+      l.begin();
+      l.put({
+        cut: i ? "front" : "basket",
+        from: to(0),
+        to: to(DOWN),
+        a: of(TOP),
+        b: of(FOOT),
+        scale: WIDE,
+        near: i ? 0.3 : 0,
+      });
+      l.done();
     });
-    l.done();
   }
 }

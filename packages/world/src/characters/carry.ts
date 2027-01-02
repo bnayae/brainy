@@ -30,6 +30,8 @@ export interface Load {
   eyes: Vector3 | null;
   /** From 0 to 1. */
   glad: number;
+  /** How far the mouth is open, from 0 to 1. Less than 0: as it likes. */
+  mouth: number;
 }
 const grip = (w: number): Grip => ({
   much: 0,
@@ -46,6 +48,7 @@ export const newLoad = (): Load => ({
   twist: 0,
   eyes: null,
   glad: 0,
+  mouth: -1,
 });
 
 const SIDES = ["Left", "Right"] as const;
@@ -77,6 +80,14 @@ export class Carry implements Doing {
   out([x, y, z]: At, to = new Vector3()): Vector3 {
     this.#o.body.group.localToWorld(to.set(x, y, z));
     return this.#o.counted?.out(to) ?? to;
+  }
+  /** In the world: so far before the lips, and so much higher. */
+  lips(ahead: number, up = 0): Vector3 {
+    const { body, counted } = this.#o;
+    const at = body.lips();
+    v1.set(0, up, ahead).applyQuaternion(body.joint("Head").getWorldQuaternion(q));
+    at.add(v1);
+    return counted?.out(at) ?? at;
   }
   /** A direction of the world, as the body sees it. */
   way(to: Vector3): At {
@@ -110,6 +121,7 @@ export class Carry implements Doing {
   }
   hold() {
     const { body, tall, counted } = this.#o;
+    if (this.#load.mouth >= 0) body.mouth(this.#load.mouth);
     const facing = body.group.getWorldQuaternion(q);
     for (const side of SIDES) {
       const g = this.#load.hands[side];

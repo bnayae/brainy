@@ -141,7 +141,7 @@ export class AppleVan {
         P.y += Math.sin(Math.PI * k) * 0.55;
       }
       const size = APPLE * (0.55 + 0.45 * Math.min(1, k * 5));
-      Q.setFromEuler(E.set(i * 1.3 + k * 5, i, k * 3));
+      Q.setFromEuler(E.set(0, 0, i * 1.3 + k * 5));
       this.#taken.set(n++, M.compose(P, Q, S.setScalar(size)), i);
     }
     this.#taken.done(n);

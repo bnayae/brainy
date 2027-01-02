@@ -1,7 +1,6 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { AWAY_WITH_IT, arc, Feat, type Friend, type Fruit, mix, type Troupe } from "./feat";
-import { thing } from "./inked";
+import { AWAY_WITH_IT, arc, Feat, type Friend, type Fruit, mix, oneOf, type Troupe } from "./feat";
 import { type Point, upto1 } from "./steps";
 import { BOTH, SIDE } from "./toss";
 
@@ -14,7 +13,6 @@ const KEEPS = 2.4;
 /** Where both hands catch it, and where one bites into it. */
 const CATCH: Point = [0, 1.34, 0.44];
 const CHEST: Point = [0, 1.2, 0.34];
-const MOUTH: Point = [-0.02, 1.4, 0.225];
 const LEAF = ["#ffe9a8", "#ffd35c", "#fff6dc"] as const;
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 
@@ -36,7 +34,7 @@ export class Catch extends Feat {
     this.#friend = friend;
     this.#wide = fruit.wide;
     this.#up = fruit.up ?? 0;
-    this.#one = thing(craft, fruit.shape(24), fruit.skin(craft));
+    this.#one = oneOf(craft, fruit);
     this.b.group.add(this.#one);
     this.pose(0);
   }
@@ -86,18 +84,19 @@ export class Catch extends Feat {
     const comes = now === "ready" ? this.part(0.2, 0.55) : 1;
     const bobs = b.calm || now !== "ready" ? 0 : 0.03 * Math.sin(b.t * 5);
     // It reaches into its basket, and holds one up.
-    const hand = v(0.34, 0.5, 0.2)
-      .lerp(v(0.24, 0.62 + bobs, 0.42), comes)
-      .lerp(v(0.3, 0.78, 0.12), swing)
-      .lerp(v(0.14, 0.52, 0.5), lets);
+    const e = m.hung ? -1 : 1;
+    const hand = v(0.34 * e, 0.5, 0.2)
+      .lerp(v((m.hung ? 0.36 : 0.24) * e, 0.62 + bobs, 0.42), comes)
+      .lerp(v((m.hung ? 0.38 : 0.3) * e, 0.78, 0.12), swing)
+      .lerp(v((m.hung ? 0.42 : 0.14) * e, 0.52, 0.5), lets);
     const flown = now === "flies" ? (b.calm ? 1 : upto1((b.t - SWINGS) / FLIES)) : now === "gone" ? 1 : 0;
     m.plays = {
-      left: flown > 0.6 ? v(-0.3, 0.72, 0.28) : v(-0.18, 0.3, 0.38),
+      left: flown > 0.6 ? v(-0.3, 0.72, 0.28) : m.hung ? hand : v(-0.18, 0.3, 0.38),
       right: flown > 0.6 ? v(0.3, 0.72, 0.28) : hand,
       nod: 0.35,
       side: -0.25,
       tilt: 0.08,
-      face: "happy",
+      face: now === "ready" ? "smile" : "happy",
     };
     one.scale.setScalar(this.#wide);
     const from = up(hand.clone().add(v(0, 0.1, 0.03)));
@@ -108,10 +107,12 @@ export class Catch extends Feat {
     const chews = b.calm ? 0 : 0.01 * Math.sin(b.t * 9) * bites;
     const goes = after > 0 ? this.part(SWINGS + FLIES + KEEPS - 0.5, 0.45) : 0;
     const held = mix(mix(CATCH, CHEST, gives), AWAY_WITH_IT, goes);
-    const at = this.mine(mix(held, [MOUTH[0], MOUTH[1] + chews, MOUTH[2]], bites));
+    const at = this.mine(held).lerp(this.lips(this.#wide * 0.44, chews), bites);
+    if (after > 0) this.bite(SWINGS + FLIES + 0.6, SWINGS + FLIES + 1, SWINGS + FLIES + KEEPS - 0.3);
+    else load.mouth = -1;
     if (flown < 1) {
       one.position.copy(flown > 0 ? arc(from, this.mine(CATCH), flown, 0.35) : from);
-      one.rotation.set(flown * -6, 0, flown * 2);
+      one.rotation.set(0, 0, flown * -6);
     } else {
       one.position.copy(at);
       one.rotation.set(0, 0, 0);

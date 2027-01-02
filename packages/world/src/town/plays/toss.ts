@@ -9,11 +9,12 @@ import {
   HELD,
   LETS,
   LIFT,
+  manyOf,
   OPEN,
+  oneOf,
   REACH,
   type Troupe,
 } from "./feat";
-import { Crowd, thing } from "./inked";
 import { type Point, pops } from "./steps";
 
 // Whoever plays takes a fruit out of the box and throws it to the monkey on its swing. It catches it with its mouth, and
@@ -32,6 +33,8 @@ export const BOTH = (upright: boolean, up = 0): [Point, Point, number] =>
   upright ? [[0.3, 1.8, 9.3], [0.12, 2.2, 2.6], 42] : [[0.9, 1.6, 8.8], [0.1, 2.4 + up, 2.4], 36];
 /** Half to the street, and half to the monkey. */
 export const SIDE = 1.95;
+/** Where the one hand is that throws all of them, when the other one holds on. */
+const ALONE: Point = [-0.44, 0.3, 0.3];
 const M = new T.Matrix4();
 const Q = new T.Quaternion();
 const S = new T.Vector3();
@@ -46,7 +49,7 @@ export class Toss extends Feat {
   readonly #wide: number;
   readonly #up: number;
   readonly #one: T.Group;
-  readonly #ring: Crowd;
+  readonly #ring: ReturnType<typeof manyOf>;
   #name: T.Mesh | null = null;
   #named = 0;
 
@@ -55,9 +58,8 @@ export class Toss extends Feat {
     this.#friend = friend;
     this.#wide = fruit.wide;
     this.#up = fruit.up ?? 0;
-    const skin = fruit.skin(craft);
-    this.#one = thing(craft, fruit.shape(24), skin);
-    this.#ring = new Crowd(craft, fruit.shape(), MOST, skin);
+    this.#one = oneOf(craft, fruit);
+    this.#ring = manyOf(craft, fruit, MOST);
     this.b.group.add(this.#one, this.#ring.group);
     this.pose(0);
   }
@@ -105,7 +107,7 @@ export class Toss extends Feat {
       this.looks(mouth);
     } else if (now === "throws") {
       const flown = this.throws(one, mouth, this.#wide, this.#wide * IN);
-      one.rotation.set(flown * 5, 0, flown * 2);
+      one.rotation.set(0, 0, flown * 5);
     } else if (now === "plays" || now === "gone") {
       load.hands.Right.much = 0;
       this.rests();
@@ -135,7 +137,10 @@ export class Toss extends Feat {
     const { monkey: m, basket } = this.#friend;
     const n = this.#n;
     if (!m) return;
-    const hands = { left: new T.Vector3(-0.24, 0.36, 0.4), right: new T.Vector3(0.24, 0.36, 0.4) };
+    const hands = {
+      left: m.hung ? new T.Vector3(...ALONE) : new T.Vector3(-0.24, 0.36, 0.4),
+      right: new T.Vector3(0.24, 0.36, 0.4),
+    };
     if (now === "throws" && b.t >= LETS) {
       // It sees it come, and opens its arms.
       const k = this.part(LETS, FLIES);
@@ -179,10 +184,19 @@ export class Toss extends Feat {
         // Most of the time it is in the air, and it goes quickly from one hand to the other.
         const a = p < 0.86 ? (p / 0.86) * Math.PI : Math.PI + ((p - 0.86) / 0.14) * Math.PI;
         const low = a > Math.PI;
-        const at = new T.Vector3(
-          Math.cos(a) * (0.24 + (low ? 0 : Math.sin(a) * (wide - 0.24 + 0.14))),
-          0.5 + (low ? Math.sin(a) * 0.05 : Math.sin(a) * high),
-          0.42,
+        const at = (
+          m.hung
+            ? // Up on the one side of its one hand, and down on the other.
+              new T.Vector3(
+                ALONE[0] + Math.sin(p * Math.PI * 2) * wide * 0.72 * Math.sin(p * Math.PI),
+                ALONE[1] + 0.13 + Math.sin(p * Math.PI) ** 0.8 * (high + 0.16),
+                ALONE[2],
+              )
+            : new T.Vector3(
+                Math.cos(a) * (0.24 + (low ? 0 : Math.sin(a) * (wide - 0.24 + 0.14))),
+                0.5 + (low ? Math.sin(a) * 0.05 : Math.sin(a) * high),
+                0.42,
+              )
         )
           .multiplyScalar(s)
           .add(m.group.position);
@@ -190,7 +204,7 @@ export class Toss extends Feat {
         from.x += 0.1 * Math.cos(i * 2.4);
         from.z += 0.1 * Math.sin(i * 2.4);
         const to = arc(from, at, comes * (1 - goes), 0.3 * (1 - goes));
-        Q.setFromEuler(new T.Euler(b.t * 4 + i, i, b.t * 3));
+        Q.setFromEuler(new T.Euler(0, 0, b.t * 3 + i));
         this.#ring.set(seen++, M.compose(to, Q, S.setScalar(this.#wide)));
       }
     }

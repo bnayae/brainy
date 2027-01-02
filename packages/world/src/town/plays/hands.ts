@@ -3,6 +3,7 @@ import { Catch } from "./catch";
 import { Cleave } from "./cleave";
 import { Corner } from "./corner";
 import { Craft } from "./craft";
+import { applesOf } from "./cutouts";
 import { Dip } from "./dip";
 import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
@@ -23,6 +24,7 @@ const SHARES = 2;
 const APPLE: Fruit = {
   shape: apple,
   skin: (craft) => ({ shine: 0.9, map: blush(craft), line: 0.0012 }),
+  painted: (craft, most) => applesOf(craft, most),
   wide: 0.2,
 };
 const BERRY: Fruit = {
@@ -37,7 +39,7 @@ export const appleHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: F
   new Medley(
     [
       new Toss(craft, calm, troupe, friend, APPLE),
-      new Star(craft, calm, troupe, friend),
+      new Star(craft, calm, troupe, friend, APPLE),
       new Catch(craft, calm, troupe, friend, APPLE),
     ],
     LATELY,

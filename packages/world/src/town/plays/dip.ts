@@ -12,12 +12,19 @@ import { BOX } from "./toss";
 const COMES = 0.45;
 const DIPS = 1.35;
 const EATS = 2.3;
-/** Where the bowl is held, and the strawberry over it, in it, shown, and where one bites into it. */
+/** When it is at the lips, and when it is gone. */
+const THERE = 0.66;
+const GONE = 0.8;
+/** So much of its width lies before the lips as long as the mouth waits for it: then it goes in. */
+const TIP = 0.56;
+/** Where the bowl is held, and the strawberry over it, in it, and shown. */
 const BOWL: Point = [0.1, 1.03, 0.37];
 const OVER: Point = [0.03, 1.21, 0.39];
 const IN: Point = [0.1, 1.095, 0.37];
 const SHOWN: Point = [-0.17, 1.25, 0.42];
-const MOUTH: Point = [-0.02, 1.37, 0.235];
+/** The bowl goes down a little, so that it isn't before what one eats. */
+const LAP: Point = [0.17, 0.93, 0.33];
+const SIDEWAYS = -0.85;
 const BROWN = ["#4a2413", "#6b3820", "#5a2d18"] as const;
 /** The fingers hold it by its sides, near its leaves. */
 const HOLD: { palm: Point; along: Point } = { palm: [1, 0.15, 0.1], along: [0.35, -0.35, 0.85] };
@@ -66,9 +73,9 @@ export class Dip extends Feat {
       this.#bit = false;
       ends(DIPS, "eats");
     } else if (b.now === "eats") {
-      if (!this.#bit && b.over(0.72)) {
+      if (!this.#bit && b.over(GONE)) {
         this.#bit = true;
-        const { x, y, z } = this.mine(MOUTH);
+        const { x, y, z } = this.lips(0.03);
         b.spurt([x, y, z], 6, 0.6, 0.009, ["#ea4a42", ...BROWN]);
       }
       this.got = true;
@@ -81,13 +88,14 @@ export class Dip extends Feat {
     const one = this.#one;
     one.visible = this.took && now !== "gone";
     this.#bowl.visible = one.visible && now !== "grabs";
-    const eaten = now === "eats" && this.part(0.7, 0.01) > 0;
+    const eaten = now === "eats" && (b.calm || b.t > GONE);
     this.#skin.visible = !eaten;
     this.#left.visible = eaten;
     this.#coat.visible = !eaten && (now === "eats" || (now === "dips" && b.t > DIPS * 0.42));
     if (now === "take") this.looks(this.from);
     if (!one.visible) return;
-    this.faces = 0.12;
+    // One sees from the side how it goes in.
+    this.faces = now === "eats" && b.t < EATS - 0.7 ? SIDEWAYS : 0.12;
     if (now === "grabs") {
       // First one reaches for it, and then turns to the street with it.
       this.faces = b.t < REACH ? Math.PI : 0.9;
@@ -99,7 +107,8 @@ export class Dip extends Feat {
     one.scale.setScalar(this.#wide);
     const comes = now === "comes" ? this.part(0, COMES) : 1;
     const goes = now === "eats" ? this.part(1.5, 0.5) : 0;
-    const held = mix(mix(AWAY_WITH_IT, BOWL, comes), AWAY_WITH_IT, goes);
+    const low = now === "eats" ? this.part(0, 0.3) : 0;
+    const held = mix(mix(mix(AWAY_WITH_IT, BOWL, comes), LAP, low), AWAY_WITH_IT, goes);
     const at = this.mine(held);
     this.#bowl.position.copy(at);
     this.#bowl.visible = comes > 0.15 && goes < 0.9;
@@ -117,15 +126,26 @@ export class Dip extends Feat {
       }
     }
     if (now === "eats") {
-      const near = this.part(0.3, 0.36);
-      const back = this.part(0.95, 0.35);
-      to = mix(mix(mix(SHOWN, MOUTH, near), [-0.16, 1.2, 0.34], back), [-AWAY_WITH_IT[0], 0.82, -0.16], goes);
-      load.glad = pops(b.part(0.9, 0.4));
+      load.glad = pops(b.part(GONE + 0.2, 0.4));
+      this.bite(0.34, GONE - 0.03, EATS - 0.7);
+      to = SHOWN;
     }
     one.position.copy(this.mine(to));
-    one.rotation.set(0, this.yaw, now === "eats" ? 0.5 * this.part(0.3, 0.36) * (1 - goes) : 0);
+    one.rotation.set(0, this.yaw, 0);
+    if (now === "eats") {
+      // Its tip goes to the lips, and into the open mouth. What is left are its leaves.
+      const near = this.part(0.2, THERE - 0.2);
+      const back = this.part(GONE + 0.16, 0.35);
+      const goesIn = this.part(THERE, GONE - THERE);
+      const before = this.#wide * (TIP - 0.42 * goesIn);
+      one.position
+        .lerp(this.lips(before), near)
+        .lerp(this.mine([-0.16, 1.2, 0.34]), back)
+        .lerp(this.mine([-AWAY_WITH_IT[0], 0.82, -0.16]), goes);
+      one.rotation.set(1.35 * near * (1 - back), this.yaw, 0, "YXZ");
+    }
     if (goes > 0.9) one.visible = false;
     this.has("Right", one.position, 1 - goes, this.#wide, HOLD.palm, HOLD.along);
-    this.looks(now === "eats" && b.t > 0.9 ? null : one.position);
+    this.looks(now === "eats" ? (b.t > GONE ? null : this.mine([0, 1.36, 1])) : one.position);
   }
 }

@@ -140,9 +140,14 @@ export class Monkey {
     this.#gives();
     this.#rig = null;
   }
-  /** Where it holds its right hand when it waits for something, as what it sits on sees it. */
+  /** It hangs by its right hand, so it does everything with the left one. */
+  get hung() {
+    return !!this.#puppet && !!this.holds;
+  }
+  /** Where it holds its hand when it waits for something, as what it sits on sees it. */
   get hand() {
-    return WAITS.clone()
+    return (this.hung ? LEFT : WAITS)
+      .clone()
       .add(v(0, 0.06, 0.02))
       .multiplyScalar(this.group.scale.x)
       .add(this.group.position);
@@ -177,7 +182,7 @@ export class Monkey {
   /** What it does with itself as long as nobody asks it for something. */
   #sits(look: number): Wants {
     const t = this.#calm ? 2 : this.#time;
-    if (this.#puppet && this.holds) {
+    if (this.hung && this.holds) {
       // It hangs by one hand, and has an apple in the other. Now and then it looks at that, and lifts it a little.
       const sees = ease(upto1(((t % 9) - 5) / 0.5)) * (1 - ease(upto1(((t % 9) - 7.4) / 0.5)));
       return {
@@ -221,7 +226,13 @@ export class Monkey {
     };
   }
   #wants(look: number): Wants {
-    const { plays, holds } = this;
+    const w = this.#free(look);
+    // One hand does what the other would have done.
+    const { holds } = this;
+    return this.hung && holds ? { ...w, hands: [w.hands[0], holds], grips: [w.grips[0], 1], turn: 0 } : w;
+  }
+  #free(look: number): Wants {
+    const { plays, holds, hung } = this;
     const t = this.#for;
     if (this.rides && !plays)
       return {
@@ -265,7 +276,7 @@ export class Monkey {
       const k = this.#calm ? 0 : t * 13;
       const [a, b] = [at(k), at(k + Math.PI)];
       return {
-        hands: [a.setX(-0.16), b.setX(0.2)],
+        hands: [hung ? a.multiply(v(0, 0.8, 1)).add(v(-0.3, 0.1, 0)) : a.setX(-0.16), b.setX(0.2)],
         palms: [null, null],
         grips: [0.7, 0.7],
         nod: 0.42,
@@ -279,9 +290,9 @@ export class Monkey {
     }
     if (this.#mood === "waits")
       return {
-        hands: [holds ? v(-0.2, 0.28, 0.24) : v(-0.17, 0.2, 0.25), WAITS],
-        palms: [null, [-0.1, 0.95, 0.25]],
-        grips: [0.35, 0.12],
+        hands: [hung ? LEFT : holds ? v(-0.2, 0.28, 0.24) : v(-0.17, 0.2, 0.25), WAITS],
+        palms: [hung ? [0.1, 0.95, 0.25] : null, [-0.1, 0.95, 0.25]],
+        grips: [hung ? 0.12 : 0.35, 0.12],
         nod: 0.24,
         side: look * 0.4,
         tilt: 0.13,
@@ -298,9 +309,14 @@ export class Monkey {
       const chews = k > 0.45 ? Math.max(0, Math.sin(t * 17)) * 0.25 : 0;
       const at = v(0.08, 0.42, 0.25).lerp(v(0.012, 0.535, 0.262), up);
       return {
-        hands: [v(-0.17, 0.2, 0.25), at],
-        palms: [null, [-0.25, 0.45, -0.9]],
-        grips: [0.35, 0.62],
+        hands: [
+          hung
+            ? v(-0.24, 0.34, 0.25).lerp(Puppet.MOUTH.clone().add(v(-0.05, -0.05, 0.05)), up)
+            : v(-0.17, 0.2, 0.25),
+          at,
+        ],
+        palms: [hung ? [0.25, 0.45, -0.9] : null, [-0.25, 0.45, -0.9]],
+        grips: [hung ? 0.3 : 0.35, 0.62],
         nod: 0.1 + 0.12 * up,
         side: 0.05,
         tilt: 0.06 * Math.sin(t * 3),
@@ -337,7 +353,7 @@ export class Monkey {
     const rests = this.hangs && !eager && this.#mood === "sits";
     const kicks = live * Math.sin(t * 1.7);
     // Where it hangs by its hand both its feet do too.
-    const dangles = !!this.#puppet && !!this.holds;
+    const dangles = this.hung;
     const feet = dangles
       ? [
           [-0.065, 0.02 + 0.008 * kicks, 0.1 + 0.03 * kicks],
@@ -434,7 +450,7 @@ export class Monkey {
     put("chest", chestAt, chest, AT.chest);
     put("head", headAt, head, AT.head);
     const t = this.#calm ? 1 : this.#time;
-    const hangs = !!this.#puppet && !!this.holds;
+    const hangs = this.hung;
     const idle = !this.plays && this.#mood === "sits";
     const j: Joints = {
       head: { side, nod, tilt },
@@ -529,7 +545,7 @@ export class Monkey {
         hand.clone().multiply(turnX(0.25 + 0.9 * shut)),
         rest(HAND.thumb),
       );
-      if (i === 1) {
+      if (i === (this.hung ? 0 : 1)) {
         this.#half.visible = (!!rig || !!this.#puppet) && this.#mood === "eats" && !this.plays;
         this.#half.position.copy(end).add(v(e * 0.06, -0.01, 0.055).applyQuaternion(hand));
         this.#half.quaternion.setFromUnitVectors(v(0, 1, 0), v(-0.15, 0.25, 0.95).normalize());
@@ -579,6 +595,8 @@ export class Monkey {
 const CURLS = [0.02, 0.12, 0.3, 0.55, 0.78, 0.95, 1.05] as const;
 /** Its right hand is open there, and waits. */
 const WAITS = v(0.17, 0.46, 0.35);
+/** And its left one, when it hangs by the other. */
+const LEFT = v(-0.36, 0.42, 0.3);
 
 type Put = (
   name: string,

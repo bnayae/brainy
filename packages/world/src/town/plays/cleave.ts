@@ -298,7 +298,7 @@ export class Cleave extends Feat {
       }
       // Held before the chest, and then up to the mouth, with the edge to it.
       const chest = i ? c.out(0, 0.4, 0.4) : this.mine([-0.06, 1.12, 0.38]);
-      const mouth = i ? c.out(0, 0.53, 0.43) : this.mine([-0.01, 1.345, 0.335]);
+      const mouth = i ? c.out(0, 0.53, 0.43) : this.lips(0.135, -0.055);
       const turn = (i ? c.turn : this.yaw) + Math.PI;
       const at = arc(lie.at, chest, gives, 0.16).lerp(mouth, to * (1 - down * 0.75));
       at.y -= chews;
@@ -319,6 +319,7 @@ export class Cleave extends Feat {
     load.lean = 0.2 * (1 - this.part(0.3, 0.4)) + 0.12 * Math.sin(Math.PI * gives);
     load.twist = 10 * Math.sin(Math.PI * gives);
     load.glad = down;
+    this.bite(GIVES + MOUTH * 0.3, GIVES + MOUTH, GIVES + MOUTH + 1.2);
     this.looks(gives < 1 ? its : down > 0.5 ? c.out(0, 0.66, 0.2) : mine);
   }
   #watches(now: string) {

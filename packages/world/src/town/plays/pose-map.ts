@@ -54,7 +54,7 @@ export const TAIL = {
   ],
 } as const;
 export const SPOTS = {
-  mouth: [-0.0839, 0.5628, 0.085],
+  mouth: [-0.0905, 0.5301, 0.1017],
   shoulders: [
     [-0.1381, 0.4812, 0.01],
     [0.0748, 0.5107, 0.01],

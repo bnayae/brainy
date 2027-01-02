@@ -5,16 +5,18 @@ import {
   Feat,
   FLIES,
   type Friend,
+  type Fruit,
   HELD,
   LETS,
   LIFT,
   mix,
   OPEN,
+  oneOf,
   put,
   REACH,
   type Troupe,
 } from "./feat";
-import { apple, appleHalf, blush, face, starred } from "./fruits";
+import { appleHalf, blush, face, starred } from "./fruits";
 import { thing } from "./inked";
 import type { Mood } from "./monkey";
 import { type Point, pops } from "./steps";
@@ -47,11 +49,11 @@ export class Star extends Feat {
   readonly #halves: readonly T.Group[];
   readonly #glow: T.Sprite;
 
-  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend, fruit: Fruit) {
     super(craft, calm, troupe);
     this.#friend = friend;
     const [skin, inside] = [blush(craft), starred(craft)];
-    this.#whole = thing(craft, apple(24), { shine: 0.9, map: skin, line: 0.0012 });
+    this.#whole = oneOf(craft, fruit);
     this.#halves = [0, 1].map(() => {
       const g = new T.Group();
       g.add(
@@ -181,11 +183,12 @@ export class Star extends Feat {
     const chews = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * up;
     const goes = now === "eats" ? this.part(EATS - 0.5, 0.45) : 0;
     const held = mix([0.14, CHEST[1], CHEST[2]], AWAY_WITH_IT, goes);
-    const at = this.mine(mix(held, [0.03, 1.375 + chews, 0.185], up));
+    const at = this.mine(held).lerp(this.lips(0.045, chews - 0.01), up);
     put(mine, { at, turn: LIES }, WIDE);
     this.has("Left", at, 1, WIDE, mix([-0.3, 0.9, 0.3], [-0.5, 0.5, -0.6], up), [-0.25, 0.4, 0.85]);
     if (now !== "eats") return;
     load.glad = this.part(0.2, 0.3);
+    this.bite(0.4, 0.85, EATS - 0.5);
     this.looks(up > 0.4 ? null : this.#friend.at("mouth"));
   }
 }
