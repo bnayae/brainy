@@ -593,7 +593,7 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
-    await says(page, "מבקש פעמון");
+    await says(page, "פעמון");
     const text = await page.locator(".bf-ask p").first().innerText();
     const n = Number(text.match(/\d+/)?.[0]);
     const tin = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
@@ -659,7 +659,7 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
-    await says(page, "מבקש מראה");
+    await says(page, "מראה");
     const text = await page.locator(".bf-ask p").first().innerText();
     const n = Number(text.match(/\d+/)?.[0]);
     const tin = text.includes("ביחד") ? n / 4 : text.includes("חלקי נחושת, ועל") ? n / 3 : n;
@@ -722,7 +722,7 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
-    await says(page, "מבקש פרח");
+    await says(page, "פרח");
     const text = await page.locator(".bf-ask p").first().innerText();
     const n = Number(text.match(/\d+/)?.[0]);
     const zinc = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
@@ -743,7 +743,7 @@ test.describe("in the forge of Hephaestus", () => {
     await fits(page);
     await shot(page, "flower-3-open");
     await button(page, "הלאה").click();
-    await says(page, "איך יודעים מי הזהב?");
+    await says(page, "שניהם צהובים. איך יודעים מי הזהב?");
     await fits(page);
     await reason(page, 0, "הם ישקלו אותו דבר");
     await button(page, "לשחרר את המאזניים").click();
@@ -771,6 +771,91 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "הפרח עף למקום שלו").click();
     await says(page, "הפרח במקום");
     await shot(page, "flower-6-kept");
+    expect(errors).toEqual([]);
+  });
+
+  // Each size plays another of them, so that together they see three. The one that is left is played above.
+  const hurried = {
+    "galaxy-a16": { made: [], metals: ["gold", "silver"], parts: 3, kept: "המגן במקום" },
+    "galaxy-a16-sideways": {
+      made: ["shield", "bell"],
+      metals: ["copper", "tin"],
+      parts: 3,
+      kept: "המראה במקום",
+    },
+    desktop: { made: ["shield", "bell", "mirror"], metals: ["copper", "zinc"], parts: 4, kept: "הפרח במקום" },
+  };
+  test("whoever presses fast, also while something is shown, and walks away in the middle of it, is never stuck", async ({
+    page,
+  }) => {
+    const { made, metals, parts, kept } = hurried[test.info().project.name as keyof typeof hurried];
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript((things) => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", JSON.stringify({ made: 8, things }));
+    }, made);
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const few = text.includes("ביחד") ? n / (parts + 1) : /חלקי \S+, ועל/.test(text) ? n / parts : n;
+    await cast(page, few * parts, few, metals);
+    const title = page.locator(".bf-ask h2");
+    /** Where the last button was. A finger goes on there, also when nothing is under it any more. */
+    let corner: { x: number; y: number } | null = null;
+    const press = async () => {
+      const box = await page
+        .locator(".b-frame .b-action:visible, .b-next .b-go:visible")
+        .first()
+        .boundingBox({ timeout: 200 })
+        .catch(() => null);
+      if (box) corner = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      for (let i = 0; corner && i < 3; i++) await page.mouse.click(corner.x, corner.y);
+    };
+    let left = false;
+    let circle = 0;
+    await expect(async () => {
+      for (let i = 0; i < 4; i++) {
+        const now = await title.textContent({ timeout: 2000 }).catch(() => null);
+        if (now === kept) return;
+        // In the middle of what is shown one walks away, and comes back to what it came to.
+        if (!left && /^(אותן מכות על שניהם|מסובבים ובודקים|תולים ומשחררים)$/.test(now ?? "")) {
+          if (!(await page.locator(".b-frame .b-action").isVisible())) {
+            await walkAway(page);
+            await toBench(page);
+            left = true;
+            continue;
+          }
+        }
+        const asks = (await page.locator(".bf-heard button").count()) > 0;
+        if (asks && !(await page.locator(".b-frame .b-action").isVisible())) {
+          // One after the other, until one stands in a circle that wasn't chosen yet.
+          const at = await page.evaluate((i) => {
+            type Place = HTMLCanvasElement & { picks?(): ({ x: number; y: number } | null)[] };
+            const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.picks);
+            const all = canvas?.picks?.() ?? [];
+            const box = canvas?.getBoundingClientRect();
+            const p = all[i % Math.max(1, all.length)];
+            return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
+          }, circle++);
+          if (at) await page.mouse.click(at.x, at.y);
+          await page
+            .locator(".b-frame .b-action")
+            .waitFor({ timeout: 6000 })
+            .catch(() => {});
+          continue;
+        }
+        await press();
+      }
+      expect(await title.textContent({ timeout: 2000 })).toBe(kept);
+    }).toPass({ timeout: 8 * slow.timeout, intervals: [50] });
+    expect(left).toBe(true);
+    await leads(page);
+    await shot(page, "fast");
+    await button(page, "להזמנה הבאה").click();
+    await expect(page.locator(".bf-mix")).toBeVisible(slow);
     expect(errors).toEqual([]);
   });
 
