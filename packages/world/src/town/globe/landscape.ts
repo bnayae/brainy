@@ -78,6 +78,24 @@ export const picturesOf = (entry: Entry, up: boolean): string[] => [
     ...Object.values(entry.told ?? {}),
   ]),
 ];
+/** How many pixels a step in the picture takes on a phone at its finest. */
+const FINE = 3;
+/**
+ * How long the longer side of a picture has to be at most on the graphics chip, when a step in the picture is `px` pixels:
+ * what stands at a side no more than it is seen, and a small bird far less than close up in a telescope.
+ */
+export function mostOf(entry: Entry, up: boolean, url: string, px: number): number {
+  if (url === plumage) return 512;
+  const b = entry.boards[up ? "up" : "wide"].find((b) => b.picture === url);
+  if (!b || b.fills) return 2048;
+  const [from, to] = b.part ?? [0, 1];
+  return Math.min(2048, Math.ceil(Math.max(b.size[0] / (to - from), b.size[1]) * Math.max(FINE, px)));
+}
+/** The far painting is seen about as large as it is, so it needs no smaller copies of itself unless the screen is small. */
+export const plainOf = (entry: Entry, up: boolean, url: string, px: number): boolean =>
+  entry.boards[up ? "up" : "wide"].some(
+    (b) => b.fills && b.picture === url && Math.max(...b.size) * px * 2 > 2048,
+  );
 
 /** What the place around the globe becomes: paintings at several depths, a ground, and what moves between them. */
 export class Landscape {
