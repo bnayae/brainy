@@ -159,3 +159,18 @@ export function spray(c: CanvasRenderingContext2D, t: Thing, u: number, lit: boo
   }
   c.restore();
 }
+
+/** The same paints for what is shown from near, in the round glass over the wall. */
+export const PAINTS = {
+  "--es-wall": "#474a5c",
+  "--es-crack": "#2a2b3a",
+  "--es-ink": "#14101f",
+  "--es-coat": "#3fd6f2",
+  "--es-core": "#17475c",
+  "--es-charge": "#ffc25a",
+  "--es-edge": "#6b3a10",
+  "--es-chalk": "#fff8ea",
+  "--es-air": "#cfd6e6",
+  "--es-lit": "#ffc766",
+  "--es-hot": "#fff3cf",
+} as const;

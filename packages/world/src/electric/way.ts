@@ -34,15 +34,15 @@ export const ORDER: readonly number[] = [0, 1].flatMap((side) =>
   LAMPS.flatMap((_, i) => (i % 2 === side ? [i] : [])),
 );
 /**
- * The wires of the street run as in a real one: taut, and all of them as high as the brackets, one on the wall and one on every post
- * under its glass. ARM is how high that is, APART how far each of the two is from the middle, and FITS how high on a lamp they go in.
+ * The wires of the street run as in a real one: taut, and all of them as high as the sockets of the lamps. One goes past each side of a
+ * socket and touches it there, on a bracket under it, so nothing hangs and nothing goes up or down on the way. ARM is how high that is,
+ * and APART how far each of the two is from the middle.
  */
-export const ARM = 4.43;
-export const APART = 0.24;
-export const FITS = RISE + 4.74;
+export const ARM = RISE + 4.8;
+export const APART = 0.31;
 /** On each bracket, where its two wires are held. The first post across the street is a corner, so there it stands aslant. */
 export const HELD: readonly (readonly [Held, Held])[] = LAMPS.map(({ x, z }, i) => {
-  const [a, b] = i === 1 ? [0.18, 0.18] : [APART, 0];
+  const [a, b] = i === 1 ? [APART * 0.72, APART * 0.72] : [APART, 0];
   return [
     { x: x - a, z: z - b },
     { x: x + a, z: z + b },

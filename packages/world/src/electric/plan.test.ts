@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { draws, type Plan, type PlanPart } from "./plan";
 import type { Tube } from "./tubes";
-import { ARM, FITS, LAMPS, ORDER } from "./way";
+import { ARM, LAMPS, ORDER } from "./way";
 
 const part = (
   sign: PlanPart["sign"],
@@ -45,13 +45,13 @@ test("two straight wires go from the wall to the socket of the lamp, and side by
       const home = [...back].reverse();
       for (const one of [there, home]) {
         // Under the glass, at the socket, on both sides of it.
-        expect(far(one.at(-1) as never, [x, FITS, z])).toBeLessThan(0.2);
-        // All of it is as high as the brackets until it goes up into the lamp.
-        for (const p of one.slice(0, -2)) expect(p[1]).toBe(ARM);
+        expect(far(one.at(-1) as never, [x, ARM, z])).toBeLessThan(0.2);
+        // All of it is as high as the sockets: nothing hangs, and nothing goes up or down.
+        for (const p of one) expect(p[1]).toBe(ARM);
       }
       expect(far(there.at(-1) as never, home.at(-1) as never)).toBeGreaterThan(0.3);
       // They never meet on their way.
-      there.slice(0, -2).forEach((p, i) => {
+      there.slice(0, -1).forEach((p, i) => {
         expect(far(p, home[i] as never)).toBeGreaterThan(0.3);
       });
       // What goes through the air begins where the wire on the wall ends.

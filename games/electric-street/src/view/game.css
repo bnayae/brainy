@@ -114,9 +114,6 @@
   }
 }
 .es-lens {
-  --glass: #14101f;
-  --coat: #3fd6f2;
-  --charge: #ffc25a;
   position: absolute;
   z-index: 2;
   top: 29dvh;
@@ -137,10 +134,10 @@
   }
 }
 .es-lens .es-wall {
-  fill: #474a5c;
+  fill: var(--es-wall);
 }
 .es-lens .es-cracks {
-  stroke: #2a2b3a;
+  stroke: var(--es-crack);
   stroke-width: 1.6;
 }
 .es-lens .es-rim {
@@ -148,54 +145,54 @@
   stroke-width: 1.4;
 }
 .es-skin {
-  fill: var(--coat);
-  stroke: var(--glass);
+  fill: var(--es-coat);
+  stroke: var(--es-ink);
   stroke-width: 3.4;
 }
 .es-core {
-  fill: #17475c;
+  fill: var(--es-core);
 }
 .es-charges circle {
-  fill: var(--charge);
-  stroke: #6b3a10;
+  fill: var(--es-charge);
+  stroke: var(--es-edge);
   stroke-width: 1.2;
 }
 .es-charges path {
-  stroke: #6b3a10;
+  stroke: var(--es-edge);
   stroke-width: 1.7;
 }
 .es-way {
-  stroke: #fff8ea;
+  stroke: var(--es-chalk);
   stroke-width: 3.4;
 }
 .es-air {
-  stroke: #cfd6e6;
+  stroke: var(--es-air);
   stroke-width: 2;
 }
 .es-glass {
-  fill: #ffc766;
-  stroke: var(--glass);
+  fill: var(--es-lit);
+  stroke: var(--es-ink);
   stroke-width: 4;
 }
 .es-thread {
-  stroke: #fff3cf;
+  stroke: var(--es-hot);
   stroke-width: 3;
 }
 .es-ink {
-  stroke: var(--glass);
+  stroke: var(--es-ink);
   stroke-width: 2.6;
 }
 .es-sign {
-  stroke: var(--glass);
+  stroke: var(--es-ink);
   stroke-width: 8;
 }
 .es-sign path {
-  stroke: #fff3cf;
+  stroke: var(--es-hot);
   stroke-width: 5;
   paint-order: stroke;
 }
 .es-sign circle {
-  stroke: #fff3cf;
+  stroke: var(--es-hot);
   stroke-width: 5;
 }
 @media (prefers-reduced-motion: no-preference) {

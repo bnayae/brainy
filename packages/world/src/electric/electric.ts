@@ -9,7 +9,7 @@ import { Lamps } from "./lamps";
 import { Night } from "./night";
 import { evening, pen } from "./pen";
 import { spots } from "./place";
-import { CYAN, type Drawn, draws, GREEN, leads, PINK, type Plan, SHINES } from "./plan";
+import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, SHINES } from "./plan";
 import { Strings } from "./strings";
 import { type Tube, Tubes } from "./tubes";
 import { BRIDGE, HALF, KERB, LAMPS, mid, ORDER, onBridge, RISE, STRIPES, WALL } from "./way";
@@ -34,6 +34,8 @@ const HOUSES = [
   [WALL.x + 0.07, -3.64, 1.95, 3.65, 0.8, 0.2, 0.46],
   [HALF + 1.24, -9.27, 1.95, 3.58, 0.7, 0.22, 0.52],
 ] as const;
+/** How high the lines to the sign on the bridge go along the houses. */
+const LOW = 3.42;
 /** What a tube of this colour throws on them. */
 const THROWS: Readonly<Record<string, readonly [number, number, number]>> = {
   [CYAN]: [0.1, 0.62, 0.74],
@@ -46,26 +48,28 @@ const long = (points: readonly (readonly number[])[]) =>
 /** From the meters along the houses to the sign on the bridge: one line goes there, and one comes back. */
 function pairs(): { tubes: Tube[]; free: Tube[]; comes: number } {
   const x = WALL.x + 0.07;
-  const r = HALF + 1.3 - 0.06;
+  // The houses stand further back than the wall, and the lines stay on them.
+  const face = HALF + 1.18;
   const all = [0, 0.15].flatMap((o, k): Tube[] => {
-    // Level along the houses, straight up where the bridge begins, and level again to its sign.
-    const [low, high, deep] = [3.5 + o, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12];
+    // Level along the houses, over their awnings and under the signs of the shops, straight up where the bridge begins, and level again to its sign.
+    const [low, high, deep] = [LOW + o, BRIDGE.sign - 0.08 + o, BRIDGE.deep + 0.12];
     const left = [
       [x, 1.95, -3.48 - o],
       [x, low, -3.48 - o],
-      [x - 0.01, low, WALL.to + 0.05],
-      [mid(-9) - HALF + 0.02, low, -9.2],
-      [mid(-15.5) - HALF - 0.1, low, -15.5],
-      onBridge(-5.3 - o, low, deep),
-      onBridge(-5.3 - o, high, deep),
+      [x, low, WALL.to + 0.05],
+      // Over the gap between the wall and the house beside it, in one straight line.
+      [-face, low, -7.3],
+      [mid(-15.5) - face, low, -15.5],
+      onBridge(-5.9 - o, low, deep),
+      onBridge(-5.9 - o, high, deep),
       onBridge(-2.3, high, deep),
     ] as const;
     const right = [
-      [r, 1.95, -9.2 - o],
-      [r, low, -9.2 - o],
-      [mid(-15) + HALF - 0.1, low, -15],
-      onBridge(5.3 + o, low, deep),
-      onBridge(5.3 + o, high, deep),
+      [face, 1.95, -9.2 - o],
+      [face, low, -9.2 - o],
+      [mid(-15.5) + face, low, -15.5],
+      onBridge(5.9 + o, low, deep),
+      onBridge(5.9 + o, high, deep),
       onBridge(2.3, high, deep),
     ] as const;
     const one = { colour: k ? PINK : CYAN, at: 0, r: 0.045, halo: 0.7 };
@@ -212,8 +216,6 @@ export class Electric implements Live {
   readonly #pairs: Tubes;
   /** What goes through the air to the sign. On the wet stones it would only be scratches, so it isn't in their mirror. */
   readonly #free: Tubes;
-  /** The two short wires of every lamp, from its bracket into its socket. */
-  readonly #leads = new Tubes(leads(), 1);
   readonly #words = new Words();
   readonly #named = { value: 0 };
   readonly #load = newLoad();
@@ -307,11 +309,8 @@ export class Electric implements Live {
     const { tubes: lines, free, comes } = pairs();
     this.#pairs = new Tubes(lines, comes);
     this.#free = new Tubes(free, comes);
-    for (const o of [this.#pairs.group, this.#free.group, this.#leads.group, this.#swing, this.#words.mesh])
-      add(o);
-    scene.flat.push(this.#free.group, this.#leads.group);
-    // Under those of the circuit, whose small lights go into the lamp.
-    for (const o of this.#leads.group.children) o.renderOrder = 5.9;
+    for (const o of [this.#pairs.group, this.#free.group, this.#swing, this.#words.mesh]) add(o);
+    scene.flat.push(this.#free.group);
     const floor = scene.ground.material;
     Object.assign(floor.uniforms, this.#lines);
     floor.fragmentShader = floor.fragmentShader.replace(
@@ -531,7 +530,6 @@ export class Electric implements Live {
     this.#words.light(now.own > 0.3);
     this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
-    this.#leads.step(now.lamps.filter((v) => v > 0.05).length - 0.5, 0);
     this.#lines.LIT.value = now.lamps;
     this.#strings.set(now.strings, high);
     scene.power.value = now.power;
@@ -591,7 +589,7 @@ export class Electric implements Live {
     this.#night.dispose();
     this.#take();
     this.#words.dispose();
-    for (const t of [this.#pairs, this.#free, this.#leads]) t.dispose();
+    for (const t of [this.#pairs, this.#free]) t.dispose();
     for (const o of this.#made)
       if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh)) {
         o.geometry.dispose();

@@ -1,6 +1,6 @@
 import type { Thing } from "./things";
 import type { Round, Tube } from "./tubes";
-import { ARM, FITS, HELD, HOOKS, LAMPS, ORDER, ROOM, WALL } from "./way";
+import { ARM, HELD, HOOKS, LAMPS, ROOM, WALL } from "./way";
 
 /**
  * Any circuit, as tubes on the wall. Whoever makes the circuit says where its parts and its wires are, in units of its
@@ -70,7 +70,7 @@ const long = (points: readonly Point[]) =>
 
 /**
  * From the wall to the socket of one of the street lamps, and back: two lines side by side, straight from bracket to bracket
- * on the same side of the street, with a corner where they go up into the lamp.
+ * on the same side of the street, and at the last one into its socket.
  */
 function way(lamp: number, k: 0 | 1): Point[] {
   const stops = Array.from(
@@ -78,23 +78,10 @@ function way(lamp: number, k: 0 | 1): Point[] {
     (_, i) => (HELD[(lamp % 2) + 2 * i] as (typeof HELD)[number])[k],
   );
   const all = [HOOKS[k], ...stops].map(({ x, z }): Point => [x, ARM, z]);
-  return [...all, ...goesIn(lamp, k).slice(1)];
-}
-/** From the bracket of a lamp up to its socket, under the glass, and into it. */
-function goesIn(lamp: number, k: 0 | 1): Point[] {
-  const { x, z } = (HELD[lamp] as (typeof HELD)[number])[k];
+  const [x, , z] = all.at(-1) as Point;
   const post = LAMPS[lamp] as (typeof LAMPS)[number];
-  return [
-    [x, ARM, z],
-    [x, FITS, z],
-    [post.x + (x - post.x) * 0.7, FITS, post.z + (z - post.z) * 0.7],
-  ];
+  return [...all, [(x + post.x) / 2, ARM, (z + post.z) / 2]];
 }
-/** These two are on every lamp, whatever is on the wall, and light up with it: one lamp after the other, a second each. */
-export const leads = (): Tube[] =>
-  ORDER.flatMap((lamp, at) =>
-    ([0, 1] as const).map((k) => ({ points: goesIn(lamp, k), colour: CYAN, at, r: 0.034, halo: 0.4 })),
-  );
 
 export interface Drawn {
   tubes: Tube[];
@@ -143,7 +130,7 @@ export function draws(plan: Plan, lamp: number, hand = false): Drawn {
     const air = way(lamp, near ? 0 : 1);
     const [x, , z] = air[0] as Point;
     const a = on(from);
-    const up = Math.min(a[1] + (near ? 0.78 : 1) * u, ARM - (near ? 0.3 : 0.12));
+    const up = Math.min(a[1] + (near ? 0.78 : 1) * u, WALL.high - (near ? 0.42 : 0.24));
     const wall: Point[] = [a, [X, up, a[2]], [X, up, z], [X, ARM, z], [x, ARM, z]];
     return { wall, air };
   });
@@ -162,8 +149,8 @@ export function draws(plan: Plan, lamp: number, hand = false): Drawn {
     const go = begins;
     const turn = go + leg(there);
     tubes.push({ ...wire, points: there.wall, flow: go, halo: 0.6 });
-    free.push({ ...wire, points: there.air, flow: go + long(there.wall), r: 0.034, halo: 0.5 });
-    free.push({ ...wire, points: [...back.air].reverse(), flow: turn, r: 0.034, halo: 0.5 });
+    free.push({ ...wire, points: there.air, flow: go + long(there.wall), r: 0.032, halo: 0.36 });
+    free.push({ ...wire, points: [...back.air].reverse(), flow: turn, r: 0.032, halo: 0.36 });
     tubes.push({ ...wire, points: [...back.wall].reverse(), flow: turn + long(back.air), halo: 0.6 });
   }
 

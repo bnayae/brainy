@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { PAINTS } from "@brainy/world/electric";
+import type { CSSProperties, ReactNode } from "react";
 
 /**
  * What a point at the side shows: a round glass over the wall, and in it the same wire, the same signs and the same things as on the
@@ -80,7 +81,7 @@ export const ideas: Readonly<Record<string, string>> = {
 
 export const Lens = ({ id }: { id: string }) =>
   views[id] ? (
-    <svg className="es-lens" viewBox="-100 -100 200 200" aria-hidden="true">
+    <svg className="es-lens" style={PAINTS as CSSProperties} viewBox="-100 -100 200 200" aria-hidden="true">
       <clipPath id="es-lens">
         <circle r={96} />
       </clipPath>

@@ -21,7 +21,22 @@ const SIDE: readonly (readonly [high: number, r: number])[] = [
   [6.81, 0.07],
   [6.825, 0],
 ];
-const ROUND = 10;
+/** From every side two of these are exactly at its edges, because it turns with whoever looks. */
+const ROUND = 12;
+/** What was measured is too few for the glass: its edge is a curve through it. */
+const EDGE: readonly (readonly [high: number, r: number])[] = (() => {
+  const foot = SIDE.findIndex(([h]) => h === 5.3);
+  const glass = SIDE.slice(foot);
+  const curve = new T.CatmullRomCurve3(glass.map(([h, r]) => new T.Vector3(r, h, 0)));
+  const n = (glass.length - 1) * 4;
+  return [
+    ...SIDE.slice(0, foot),
+    ...Array.from({ length: n + 1 }, (_, i) => {
+      const p = curve.getPoint(i / n);
+      return [p.y, Math.max(0, p.x)] as const;
+    }),
+  ];
+})();
 /** On the picture of the street (design/2027-01-02-electric-street/rects.json): the foot of the unlit lamp, how much a metre is there,
  * and how far beside it the lit one is. */
 const PICTURE = [2048, 1984] as const;
@@ -40,14 +55,14 @@ export class Lamps {
 
   constructor(scene: PlaceScene, picture: T.Texture | undefined) {
     const g = new T.BufferGeometry();
-    const at = SIDE.flatMap(([h, r]) =>
+    const at = EDGE.flatMap(([h, r]) =>
       Array.from({ length: ROUND }, (_, i) => {
         const t = (i / ROUND) * 2 * Math.PI;
         return [r * Math.cos(t), h, r * Math.sin(t)];
       }).flat(),
     );
     const index: number[] = [];
-    for (let k = 1; k < SIDE.length; k++)
+    for (let k = 1; k < EDGE.length; k++)
       for (let i = 0; i < ROUND; i++) {
         const [a, b] = [(k - 1) * ROUND + i, (k - 1) * ROUND + ((i + 1) % ROUND)];
         index.push(a, a + ROUND, b, b, a + ROUND, b + ROUND);
@@ -58,7 +73,7 @@ export class Lamps {
     g.setAttribute("on", this.#on);
     const m = scene.painted(picture, { single: true });
     m.defines = { STEADY: 1 };
-    m.vertexShader = `attribute float on;varying vec3 vP;varying vec2 vU;varying float vS,vL,vH;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vec2 o=modelMatrix[3].xz+instanceMatrix[3].xz,d=normalize(cameraPosition.xz-o);vP=w.xyz;vS=1.;vL=on;vH=position.y;
+    m.vertexShader = `attribute float on;varying vec3 vP;varying vec2 vU;varying float vS,vL,vH;void main(){vec2 o=modelMatrix[3].xz+instanceMatrix[3].xz,d=normalize(cameraPosition.xz-o);vec4 w=modelMatrix*instanceMatrix*vec4(position.x*vec2(d.y,-d.x)+position.z*d,position.y,1.).xzyw;vP=w.xyz;vS=1.;vL=on;vH=position.y;
 vU=vec2(${f(FOOT[0])}+dot(w.xz-o,vec2(d.y,-d.x))*${f((METRE / PICTURE[0]) * 0.985)},${f(FOOT[1])}+position.y*${f(METRE / PICTURE[1])});gl_Position=projectionMatrix*viewMatrix*w;}`;
     // The glass of a lit one gives light, and so the night doesn't make it darker.
     m.fragmentShader = m.fragmentShader
