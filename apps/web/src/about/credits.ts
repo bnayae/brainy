@@ -53,7 +53,7 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
 
 /** What comes alive between the two mirrors. */
 const MIRRORS = "packages/world/assets/mirrors/things/";
-const mirrored = ["pan", "goat"];
+const mirrored = ["pan", "goat", "boat"];
 
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
@@ -131,19 +131,10 @@ export const credits: Credit[] = [
       licence: "CC BY 4.0",
       at: `https://sketchfab.com/3d-models/${id}`,
       changed: "models",
-      // The pan and the goat also come alive between the two mirrors.
+      // The pan, the goat and the boat also come alive between the two mirrors.
       files: ["packages/world/assets/words/", ...(mirrored.includes(word) ? [MIRRORS] : [])],
     }),
   ),
-  {
-    kind: "things",
-    name: "boat",
-    by: "gashtan",
-    licence: "CC BY 4.0",
-    at: "https://sketchfab.com/3d-models/866d215989bc4d1dae1d50589dc3a7a0",
-    changed: "models",
-    files: [MIRRORS],
-  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",

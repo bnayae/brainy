@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// A shelf of the stall in the street of words, with its voice. It comes while somebody plays the shelf before it.
+assetPack {
+    packName = "shelf_school"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}
