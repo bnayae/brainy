@@ -182,7 +182,9 @@ export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he").split(","
     renderChunk(code, chunk) {
       if (!others.length || !chunk.moduleIds.some((id) => inRepo(id) === OPENS[0])) return;
       if (chunk.moduleIds.some((id) => inRepo(id).startsWith("packages/language/")))
-        this.error("The language has to be a file of its own, or the first file waits for what it brings by itself");
+        this.error(
+          "The language has to be a file of its own, or the first file waits for what it brings by itself",
+        );
       return { code: `await globalThis.brainyTexts;\n${code}`, map: null };
     },
     configureServer({ middlewares }) {
