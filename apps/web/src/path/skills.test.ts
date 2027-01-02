@@ -4,6 +4,11 @@ import { games, gateTo } from "../games";
 import { ladders, taughtBy } from "./rules";
 import all from "./skills.json" with { type: "json" };
 
+interface Task {
+  id?: string;
+  use?: string;
+  stage?: string;
+}
 /** The five heaps that a child knows, by what a game says it is about. */
 const subjectOf = (about: readonly string[]) => {
   if (about.includes("גאומטריה")) return "geometry";
@@ -38,7 +43,8 @@ test("every task that has a name teaches something that is known here", async ()
   const lost: string[] = [];
   for (const { place, packs } of await defined())
     for (const pack of packs)
-      for (const item of pack.items as { id?: string; use?: string; stage?: string }[]) {
+      // A script of the forge holds the orders, and each of them is a task.
+      for (const item of (pack.items as (Task & { orders?: Task[] })[]).flatMap((i) => i.orders ?? [i])) {
         const at = item.id ?? item.use ?? item.stage ?? "";
         // A test is told by one name for all of it.
         const to = taughtBy(place, at.startsWith("test") ? "test" : at);

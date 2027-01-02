@@ -25,7 +25,8 @@ test("a material is named only in its script, so that a new one never says a wor
   for (const side of ["view", "logic"]) {
     const at = join(import.meta.dirname, "..", side);
     for (const file of readdirSync(at)) {
-      if (/\.test\.|\.css$/.test(file)) continue;
+      // The cards tell of Talos, who is always of bronze, whatever is made at the bench.
+      if (/\.test\.|\.css$|^(cards|talos)\.ts$/.test(file)) continue;
       const code = readFileSync(join(at, file), "utf8");
       for (const name of names) expect([file, name, code.includes(name)]).toEqual([file, name, false]);
     }

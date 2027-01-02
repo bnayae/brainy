@@ -689,6 +689,12 @@
     --sign-h: 50px;
     --sign-gap: 4px;
   }
+  /* Nine of them, as with a bag and another language, begin a little higher too. */
+  .b-menu:has(.b-sign:nth-child(9)) {
+    --from: calc(var(--high) + 72px);
+    --sign-h: 48px;
+    --sign-gap: 2px;
+  }
 }
 /* Wide enough for both: the signs stay whole. */
 @media (min-width: 701px) and (min-height: 481px) {
