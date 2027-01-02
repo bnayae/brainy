@@ -1,6 +1,7 @@
 import {
   type Hangs,
   type Idea as InWater,
+  mirrored,
   type Physics,
   type Push,
   type Rails,
@@ -16,10 +17,11 @@ import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import {
   type Act,
-  type Cart,
   type Id,
   type Layer,
+  type Load,
   MARKS,
+  type Ride,
   rolls,
   type Session,
   type Show,
@@ -37,7 +39,7 @@ const REST = 6;
 const stages: Partial<Record<Id, StageName>> = {
   ...{ float: "water", same: "water", around: "earth" },
   ...{ layer: "slope", grain: "slope", tilt: "slope", start: "slope", load: "slope", dare: "slope" },
-  ...{ puff: "cart", wall: "cart", stones: "cart" },
+  ...{ puff: "cart", wall: "cart", stones: "cart", size: "cart" },
 };
 const stageOf = (id: Id): StageName => stages[id] ?? "tree";
 const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
@@ -98,24 +100,33 @@ function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: Stat
     idea: point as Thought | null,
   };
 }
-/** How far the cart went each time, for whoever compares. */
-const flag = (name: string, cart: Cart = "empty") => ({ name, far: rolls(cart).far });
+/** What one ride of the cart is called on its mark, next to the one that it is compared with. */
+const named = (id: Id, { stones, wall, big }: Load) =>
+  id === "wall"
+    ? wall
+      ? "עם קיר"
+      : "בלי קיר"
+    : id === "size"
+      ? big
+        ? "בלון גדול"
+        : "בלון קטן"
+      : stones
+        ? `${stones} אבנים`
+        : "ריקה";
 /** What the cart shows when it stands still. */
-function railsOf({ round: { id }, done, point }: State): Rails {
-  const wall = id === "wall";
-  const full = id === "stones";
-  const more = { wall, stones: full, knows: id !== "puff", idea: point as Push | null };
-  if (!done)
-    return { ...more, far: 0, full: 1, flags: id === "puff" ? [] : [flag(full ? "ריקה" : "בלי קיר")] };
+function railsOf({ round: { id }, ride, done, point }: State): Rails {
+  const { mouth, before, now } = ride as Ride;
+  const { lasts, far, at } = rolls(now);
+  const mark = (load: Load) => ({ name: named(id, load), far: rolls(load).far });
+  const more = { mouth, wall: now.wall, stones: now.stones, small: !now.big, knows: id !== "puff", idea: point as Push | null }; // biome-ignore format: in a line
+  if (!done) return { ...more, far: 0, full: 1, flags: before ? [mark(before)] : [] };
   // After the first time one looks once more at the moment in which the two push one another.
-  if (id === "puff") return { ...more, ...moment(), knows: true, flags: [flag("עד כאן")] };
-  const flags = full ? [flag("ריקה"), flag("עמוסה", "full")] : [flag("בלי קיר"), flag("עם קיר")];
-  return { ...more, far: rolls(full ? "full" : "empty").far, full: 0, flags };
+  if (!before)
+    return { ...more, far: at(lasts * 0.9), full: 0.72, blows: true, knows: true, flags: [{ name: "עד כאן", far }] }; // biome-ignore format: in a line
+  return { ...more, far, full: 0, flags: [mark(before), mark(now)] };
 }
-const moment = () => {
-  const { lasts, at } = rolls("empty");
-  return { far: at(lasts * 0.9), full: 0.72, blows: true };
-};
+/** From the side to which the air has room. */
+const viewsOf = (ride?: Ride) => (ride?.mouth === "left" ? { ...views, ...mirrored } : views);
 /** What is seen when nothing moves. */
 const seen = (state: State): Seen => {
   const stage = stageOf(state.round.id);
@@ -175,8 +186,8 @@ export class Scene {
     this.#signs();
   }
   /** What is asked before the first step: of the whole street one sees all of it, and of the cart only the cart. */
-  #opens({ round }: State) {
-    this.#town?.look(stageOf(round.id) === "cart" ? views.cart : views.way);
+  #opens({ ride }: State) {
+    this.#town?.look(ride ? viewsOf(ride).cart : views.way);
   }
   dispose() {
     this.#gone = true;
@@ -201,9 +212,9 @@ export class Scene {
   }
   /** The camera goes to where one chooses, or back to the player. */
   #back() {
-    const { round, opens, done } = this.#session.state;
+    const { round, ride, opens, done } = this.#session.state;
     this.#chooses = this.#close();
-    if (this.#chooses) this.#town?.look(from[stageOf(round.id)]);
+    if (this.#chooses) this.#town?.look(ride ? viewsOf(ride).cart : from[stageOf(round.id)]);
     // What was solved is looked at as long as one wants to.
     else if (!done && !opens) this.#town?.look(null);
   }
@@ -285,9 +296,7 @@ export class Scene {
               : show.what === "raise" || show.what === "lower"
                 ? views.slides
                 : show.what === "puff"
-                  ? show.wall
-                    ? views.apart
-                    : views.rolls
+                  ? viewsOf(this.#session.state.ride)[show.load.wall ? "apart" : "rolls"]
                   : views.fall;
       town.look(view);
       // First one stands there and the camera too, so that nothing of it is missed.
@@ -344,7 +353,7 @@ export class Scene {
       case "puff": {
         const state = { ...this.#session.state, show: null };
         this.#sound.play("throw");
-        await orchard.cart.puff(rolls(show.cart));
+        await orchard.cart.puff(rolls(show.load));
         if (state.round.id !== "puff") return orchard.cart.pin(railsOf(state));
         // So far it came. And then the same moment once more.
         orchard.cart.pin(railsOf(state));

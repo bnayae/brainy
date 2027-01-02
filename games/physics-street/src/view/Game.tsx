@@ -57,6 +57,7 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   puff: { name: "לאן תיסע העגלה?", note: "בלון שדוחף אוויר" },
   wall: { name: "צריך קיר?", note: "איך טיל טס בחלל" },
   stones: { name: "ריקה מול עמוסה", note: "אותו כוח, מסה אחרת" },
+  size: { name: "בלון קטן מול גדול", note: "אותו כוח, יותר זמן" },
   around: { name: "להקיף את הארץ", note: "תפוח מהר גבוה מאוד" },
 };
 
@@ -64,7 +65,7 @@ const rubs = ["חיכוך", "משטח", "קרש", "החלקה", "זווית", "f
 const pushes = ["ניוטון", "החוק השלישי", "פעולה ותגובה", "בלון", "טיל", "עגלה", "כוח", "newton", "rocket"];
 const words: Partial<Record<Round["id"], string[]>> = {
   ...{ layer: rubs, grain: rubs, tilt: rubs, start: rubs, load: rubs, dare: rubs },
-  ...{ puff: pushes, wall: pushes, stones: pushes },
+  ...{ puff: pushes, wall: pushes, stones: pushes, size: pushes },
 };
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
@@ -389,17 +390,17 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
     ask: "מה עושים עכשיו?",
     words: ["ללמוד", "learn", "פיזיקה", "ניוטון"],
     // The one with the twins belongs to the one before it.
-    items: session.rounds.flatMap((r, i) =>
+    items: session.rounds.flatMap((r) =>
       r.id === "twins"
         ? []
         : {
             id: r.id,
             ...names[r.id],
             words: words[r.id] ?? ["תפוח", "ירח", "נפילה", "כוח המשיכה"],
-            on: session.state.at === i,
+            on: session.state.round.id === r.id,
             pick: () => {
               close();
-              session.begin(i);
+              session.begin(r.id);
             },
           },
     ),

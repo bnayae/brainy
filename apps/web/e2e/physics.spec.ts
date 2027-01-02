@@ -6,7 +6,8 @@ import { slow, walk } from "./walk";
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `shots/${test.info().project.name}-physics-${name}.png` });
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
-const says = (page: Page, words: string) => expect(page.locator(".ps-ask h2")).toHaveText(words, slow);
+const says = (page: Page, words: string | RegExp) =>
+  expect(page.locator(".ps-ask h2")).toHaveText(words, slow);
 /** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
 async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
@@ -152,37 +153,64 @@ test.describe("in the orchard of the street of physics", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the cart goes to the other side of the air, needs no wall, and is slower when it is full", async ({
-    page,
-  }) => {
+  test("the cart goes to the other side of the air, and each visit is made up anew", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    const told = () => page.locator(".ps-ask").innerText();
+    /** The question before the first step, and then which way the mouth points this time. */
+    const begin = async () => {
+      await button(page, "הגדרות").click();
+      await choose(page, "לימוד", "לאן תיסע העגלה");
+      await says(page, "מה דוחף טיל למעלה?");
+      await button(page, "הלאה").click();
+      await says(page, "לאן תיסע העגלה?");
+      return (await told()).includes("פונה שמאלה") ? "שמאלה" : "ימינה";
+    };
     await open(page);
-    await button(page, "הגדרות").click();
-    await choose(page, "לימוד", "לאן תיסע העגלה");
-    await says(page, "מה דוחף טיל למעלה?");
+    const mouth = await begin();
     await fits(page);
-    await shot(page, "5h-rocket");
-    await button(page, "הלאה").click();
+    await shot(page, "5h-mouth");
     await button(page, "זוג").click();
     await says(page, "כוחות באים בזוגות");
     await fits(page);
     await shot(page, "5i-pair");
     await button(page, "זוג").click();
-    await pick(page, "cart", 0, "ימינה");
+    await pick(page, "cart", mouth === "ימינה" ? 0 : 2, mouth);
     await says(page, "הפתעה: היא נסעה לצד השני");
     await fits(page);
     await shot(page, "5j-other-side");
-    await button(page, "הלאה").click();
-    await pick(page, "cart", 1, "אותו דבר");
-    await says(page, "נכון, בדיוק לאותו סימן");
+    // Then the wall, and the stones or the balloons. Which of them and in which order is another each time.
+    const met: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      await button(page, "הלאה").click();
+      await says(page, /^(מתי|מי|איזה)/);
+      const text = await told();
+      const stones = [...text.matchAll(/\d+/g)].map(Number);
+      const [id, at, name] = text.startsWith("מתי")
+        ? (["wall", 1, "אותו דבר"] as const)
+        : text.startsWith("איזה")
+          ? (["size", 0, "הגדול"] as const)
+          : (["stones", 0, stones.length > 1 ? `${Math.min(...stones)} אבנים` : "הריקה"] as const);
+      met.push(id);
+      await fits(page);
+      await shot(page, `5k-${id}`);
+      await pick(page, "cart", at, name);
+      await says(page, /^נכון/);
+      await fits(page);
+      await shot(page, `5l-${id}-done`);
+    }
+    expect(met).toContain("wall");
+    expect(new Set(met).size).toBe(2);
+    // Whoever comes again soon meets the other direction too, and it is all seen there as well.
+    let again = mouth;
+    for (let i = 0; i < 12 && again === mouth; i++) again = await begin();
+    expect(again).not.toBe(mouth);
     await fits(page);
-    await shot(page, "5k-wall");
-    await button(page, "הלאה").click();
-    await pick(page, "cart", 0, "הריקה");
-    await says(page, "נכון, הריקה הגיעה רחוק יותר");
+    await shot(page, "5m-other-mouth");
+    await pick(page, "cart", 1, "תעמוד");
+    await says(page, "הפתעה: היא נסעה לצד השני");
     await fits(page);
-    await shot(page, "5l-stones");
+    await shot(page, "5n-other-mouth-done");
     expect(errors).toEqual([]);
   });
 

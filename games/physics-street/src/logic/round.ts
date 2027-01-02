@@ -4,9 +4,9 @@ import { layers } from "./slope";
 const line = z.string().min(2).max(110);
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
 const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
-const CART = ["puff", "wall", "stones"] as const;
+const CART = ["puff", "wall", "stones", "size"] as const;
 /** The rounds of the cart, which one may also come to from another subject. */
-export const onRails: readonly string[] = CART;
+export const onRails: readonly Id[] = CART;
 export const acts = [
   ...([
     "under",
@@ -24,7 +24,7 @@ export const acts = [
     "floats",
   ] as const),
   ...([...layers, "low", "mid", "high", "goes", "stays", "light", "heavy", "8", "12"] as const),
-  ...(["right", "still", "left", "walled", "equal", "open"] as const),
+  ...(["right", "still", "left", "walled", "equal", "open", "big", "small"] as const),
 ] as const;
 export type Act = (typeof acts)[number];
 const from = {
@@ -45,10 +45,11 @@ const from = {
   start: ["goes", "stays"],
   load: ["light", "together", "heavy"],
   dare: ["rubber", "rough", "ice"],
-  /** On the rails: which way the cart goes, whether it needs something to push against, and an empty one and a full one. */
+  /** On the rails: which way the cart goes, whether it needs something to push against, and a light one and a heavy one, and a big balloon and a small one. */
   puff: ["right", "still", "left"],
   wall: ["walled", "equal", "open"],
   stones: ["light", "together", "heavy"],
+  size: ["big", "together", "small"],
   around: ["12", "8", "5"],
 } as const;
 export type Id = keyof typeof from;
@@ -89,6 +90,22 @@ export const round = z
     hint: line.optional(),
     /** What to do once the mark is set. */
     turns: line.optional(),
+    /**
+     * What is said instead, when the round came out another way (made.ts). In all of it {mouth}, {few}, {many}, {was} and
+     * {now} are written as they came out.
+     */
+    kinds: z
+      .record(
+        z.string(),
+        z.object({
+          more: line.optional(),
+          done: line.optional(),
+          why: line.optional(),
+          tells: z.partialRecord(z.enum(acts), line).optional(),
+          words: z.partialRecord(z.enum(acts), z.string().min(1).max(14)).optional(),
+        }),
+      )
+      .optional(),
     /** In the order in which they help. */
     points: z.array(point).max(6).optional(),
   })
