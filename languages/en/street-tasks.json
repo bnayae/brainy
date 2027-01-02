@@ -1149,10 +1149,10 @@
     "אין צורך לדעת. מנחשים, ואז סופרים": "You don't need to know. Guess, then count",
     "סופרים רק את המקומות שבהם החרוז אחר": "Count only the places where the bead is different",
     "משווים את שני המספרים: איפה יש פחות?": "Compare the two numbers: which one is smaller?",
-    "אפשר לעמוד שוב על כל אחד ולראות": "Remember the first number, then look at the second",
+    "זוכרים את המספר הראשון, ומסתכלים על השני": "Remember the first number, then look at the second",
     "קוראים מלמטה: כל פיצול הוא פרידה": "Read from the bottom up: at every fork, two parted ways",
     "פיצול נמוך היה מזמן, וגבוה היה אחריו": "A low fork was long ago, and a high one came after it",
-    "הצבע הזהוב הוא הדרך שהייתה משותפת": "The gold branch leads to the two closer relatives",
+    "הצבע הזהוב מוביל אל שני הקרובים": "The gold branch leads to the two closer relatives",
     "למה יש הבדלים?": "Why are there differences?",
     "עם הזמן נכנסות עוד ועוד אותיות חדשות": "Over time, more and more letters in the DNA change",
     "חלבון אחד הוא רק רמז": "One protein is only a hint",
@@ -1174,7 +1174,7 @@
     "חרוז מול חרוז. סופרים כמה מהם אחרים": "Compare bead by bead. How many are different?",
     "שוחים": "swim",
     "עפים": "fly",
-    "שניהם {0}, ועדיין רחוקים": "Both {0}, but many beads are different",
+    "שניהם {0}, ועדיין רחוקים": "Both {0}, but they are still distant relatives",
     "{0} ו{1}: {2} מתוך {3}": "{0} and {1}: {2} of {3} differ",
     "{0}. ומה עם ה{1}?": "{0}. What about the {1}?"
   },
@@ -1185,7 +1185,7 @@
     "בטוח?": "Sure?",
     "זמן": "Time",
     "חרוזים אחרים": "different beads",
-    "חרוזים בשרשרת": "beads compared"
+    "חרוזים שמשווים": "beads compared"
   },
   "games/street-tasks/src/view/lab-street.ts": {
     "מעבדת ה-DNA": "The DNA lab",

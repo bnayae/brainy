@@ -44,11 +44,15 @@
     "stays": []
   },
   "languages": {
-    "files": ["town/languages/*", "words/*"],
+    "files": ["town/languages/*", "town/views/race.avif", "words/*"],
     "stays": []
   },
   "mouths": {
     "files": ["mouth/*", "mirrors/*/*"],
+    "stays": []
+  },
+  "race": {
+    "files": ["race/*"],
     "stays": []
   },
   "music": {
@@ -63,11 +67,18 @@
     "files": ["town/sea/*", "ways/to/sea.avif"],
     "stays": []
   },
+  "talks": {
+    "files": ["explain/*.mp3"],
+    "stays": []
+  },
+  "states": {
+    "files": ["town/states/*"],
+    "stays": []
+  },
   "places": {
     "files": [
       "town/*/*",
       "ways/to/*",
-      "explain/*.mp3",
       "mosaic/city-*",
       "mosaic/coat*",
       "mosaic/eye.avif",

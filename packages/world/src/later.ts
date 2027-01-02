@@ -11,8 +11,11 @@ export type Part =
   | "news"
   | "physics"
   | "places"
+  | "race"
   | "sea"
   | "sketch"
+  | "states"
+  | "talks"
   | `shelf_${Apart}`;
 /** The shelves of the street of words that come one by one, each once somebody is about to get to it. */
 export const apart = ["home", "clothes", "school", "city", "nature", "tools", "adventure"] as const;

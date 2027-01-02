@@ -2,8 +2,8 @@
  * What there is to know about a country after it was found. Another country is another entry here, and no code: its flag is
  * drawn in flags.ts, and where things are in its paintings is said here. Every fact says where it was read.
  */
-/** `over`: its name stands above it, where something else is under it. */
-type Spot = [x: number, y: number, over?: true];
+/** Its name stands beside it and never on it: so far `under` it, or above it when that is less than nothing, and so far `aside`. */
+type Spot = [x: number, y: number, under?: number, aside?: number];
 interface Told {
   title: string;
   text: string;
@@ -234,8 +234,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "כמעט כולם גרים לידו",
         text: "בלילה רואים מהחלל את אורות הערים, כמו פרח ארוך ומאיר.",
         source: "https://science.nasa.gov/earth/earth-observatory/city-lights-illuminate-the-nile-79807/",
-        up: [16, 424, true],
-        wide: [-20, 214, true],
+        up: [16, 424, -18],
+        wide: [-20, 214, -18],
       },
       {
         id: "dates",
@@ -314,7 +314,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "לג'ירפות של טנזניה יש כתמים משוננים, כמו עלים של גפן.",
         source: "https://giraffeconservation.org/giraffe-species/masai-giraffe/",
         up: [-112, 424],
-        wide: [-236, 204, true],
+        wide: [-236, 204, -18],
       },
       {
         id: "baobab",
@@ -383,7 +383,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "באי טקילה כולם אורגים: נשים וגברים, צעירים ומבוגרים.",
         source: "https://ich.unesco.org/en/RL/taquile-and-its-textile-art-00166",
         up: [82, 447],
-        wide: [252, 236, true],
+        wide: [252, 236, -18],
       },
       {
         id: "potatoes",
@@ -391,8 +391,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "אלפי סוגים של תפוחי אדמה",
         text: "בהרי האנדים מגדלים יותר מ־4,000 סוגים, בהרבה צבעים וצורות.",
         source: "https://cipotato.org/potato/native-potato-varieties/",
-        up: [-106, 462, true],
-        wide: [-296, 240, true],
+        up: [-106, 462, -18],
+        wide: [-296, 240, -18],
       },
       {
         id: "alpaca",
@@ -464,7 +464,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "מיליוני תוכי ים באים לקנן באיסלנד מדי שנה.",
         source: "https://fuglavernd.is/english/puffins/",
         up: [-118, 436],
-        wide: [-292, 172, true],
+        wide: [-292, 172, -18],
       },
       {
         id: "house",
@@ -482,7 +482,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "כמעט כל החשמל בא ממים זורמים ומהחום שבתוך האדמה.",
         source: "https://government.is/topics/business-and-industry/energy",
         up: [124, 318],
-        wide: [112, 160, true],
+        wide: [112, 160, -18],
       },
     ],
     line: {
@@ -666,6 +666,390 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "גרמניה הנאצית כבשה את נורווגיה. מורים סירבו ללמד לפי הכיבוש, וענדו אטב: אנחנו ביחד.",
         source:
           "https://medium.com/memory-action/why-did-norwegian-teachers-wear-paper-clips-during-world-war-ii-5a9aa379e293",
+      },
+    ],
+  },
+  CA: {
+    capital: {
+      name: "אוטווה",
+      at: [-75.7, 45.42],
+      side: "left",
+      title: "אוטווה היא עיר הבירה",
+      text: "השם בא כנראה ממילה של עם האלגונקין, שפירושה לסחור.",
+      source: "https://thecanadianencyclopedia.ca/en/article/Ottawa",
+    },
+    people: {
+      millions: 41.9,
+      year: 2026,
+      source:
+        "https://www.cp24.com/news/canada/2026/12/16/statcan-reports-population-up-01-per-cent-at-41859936-in-third-quarter/",
+    },
+    door: { up: [112, 392], wide: [300, 190] },
+    proud: [
+      {
+        id: "beaver",
+        name: "בונה",
+        title: "בונה וסמל של ארץ",
+        text: "הבונה מקים סכרים בנחלים. מאז 1975 הוא סמל רשמי של קנדה.",
+        source: "https://www.canada.ca/en/canadian-heritage/services/official-symbols-canada.html",
+        up: [-98, 462, -24],
+        wide: [-305, 238, -34],
+      },
+      {
+        id: "canoe",
+        name: "קאנו",
+        title: "סירה מקליפה של עץ",
+        text: "עמים ראשונים בנו קאנו מקליפת עץ לבנה. הוא קל, ואפשר לשאת אותו מנהר לנהר.",
+        source: "https://thecanadianencyclopedia.ca/en/article/birchbark-canoe",
+        up: [71, 390, 56, -12],
+        wide: [292, 172, 14, -54],
+      },
+      {
+        id: "hockey",
+        name: "מקל הוקי",
+        title: "מקל מחתיכת עץ אחת",
+        text: "בני המיקמאק עשו מקלות הוקי מהגזע ומהשורש של עץ אחד, ולכן הם היו חזקים מאוד.",
+        source: "https://canadashistory.ca/explore/first-nations-inuit-metis/the-mi-kmaw-hockey-stick",
+        up: [166, 420, 22, -16],
+        wide: [372, 200, 20],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "אמנים אינואיטים חורטים ציור באבן, ומדפיסים אותו על נייר. נוגעים בהדפס.",
+      source: "https://historymuseum.ca/capedorsetprints/history/1950s.php",
+    },
+    history: [
+      {
+        id: "peace",
+        when: "1701",
+        name: "השלום הגדול",
+        title: "השלום הגדול במונטריאול, 1701",
+        text: "ההאודנושוני, הצרפתים ועוד עמים נלחמו כמעט מאה שנה. כ־40 עמים באו ועשו שלום.",
+        source: "https://www.historymuseum.ca/blog/great-peace-of-montreal/",
+      },
+      {
+        id: "union",
+        when: "1867",
+        name: "איחוד",
+        title: "מושבות מתאחדות, 1867",
+        text: "שלוש מושבות של בריטניה התאחדו לקנדה. את העמים הראשונים לא שיתפו בהחלטה.",
+        source:
+          "https://thecanadianencyclopedia.ca/index.php/en/article/confederation-plain-language-summary",
+      },
+      {
+        id: "nunavut",
+        when: "1999",
+        name: "נונאווט",
+        title: "הארץ שלנו, 1999",
+        text: "המפה של קנדה צוירה מחדש, ונוסף בה נונאווט. בשפה של האינואיטים זה הארץ שלנו.",
+        source: "https://canadashistory.ca/explore/politics-law/the-creation-of-nunavut",
+      },
+    ],
+  },
+  MX: {
+    capital: {
+      name: "מקסיקו סיטי",
+      at: [-99.13, 19.43],
+      side: "left",
+      title: "מקסיקו סיטי היא עיר הבירה",
+      text: "היא נבנתה על קרקעית של אגם עתיק, והיא שוקעת קצת בכל שנה.",
+      source:
+        "https://www.opb.org/article/2026/05/01/mexico-city-is-sinking-so-quickly-it-can-be-seen-from-space/",
+    },
+    people: {
+      millions: 130.9,
+      year: 2025,
+      source: "https://www.inegi.org.mx/contenidos/saladeprensa/boletines/2026/ei/EIC2025-def_CP.pdf",
+    },
+    door: { up: [118, 352], wide: [300, 176] },
+    proud: [
+      {
+        id: "skull",
+        name: "גולגולת סוכר",
+        title: "מתוק לזכר מי שאהבו",
+        text: "ביום המתים שמים על השולחן גולגולות צבעוניות מסוכר. על חלק מהן כתוב שם.",
+        source: "https://www.mexicodesconocido.com.mx/calaveras-de-azucar.html",
+        up: [116, 384, -20],
+        wide: [332, 169, -20],
+      },
+      {
+        id: "cactus",
+        name: "קקטוס",
+        title: "עטלפים באים לשתות",
+        text: "בלילה הם שותים צוף מהפרחים של הקקטוסים. בלי העטלפים לא היו להרבה מהם פירות.",
+        source: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2803642",
+        up: [-131, 320, -20, 92],
+        wide: [-346, 110, 0, 96],
+      },
+      {
+        id: "marigold",
+        name: "ציפורני חתול",
+        title: "פרח שמראה את הדרך",
+        text: "השם סמפסוצ'יל אומר עשרים פרחים. מספרים שהפרחים מראים למתים את הדרך הביתה.",
+        source: "https://nuevaescuelamexicana.sep.gob.mx/contenido/recurso/florecitas-del-sol-cempasuchil/",
+        up: [52, 430, 30],
+        wide: [273, 212, 8, -44],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "אמנים מעם הנאווה מציירים על אמטה, נייר מקליפה של עץ. נוגעים בציור.",
+      source: "https://mexiconewsdaily.com/?p=143596",
+    },
+    history: [
+      {
+        id: "eagle",
+        when: "1325",
+        name: "נשר על קקטוס",
+        title: "עיר על אי באגם, 1325",
+        text: "בני המשיקה בנו עיר על אי. באגדה נשר על קקטוס הראה להם איפה, והוא על דגל מקסיקו.",
+        source:
+          "https://www.ksat.com/news/world/2025/11/15/why-a-centuries-old-mexica-myth-became-mexicos-enduring-symbol/",
+      },
+      {
+        id: "spain",
+        when: "1521",
+        name: "הספרדים",
+        title: "הספרדים באים, 1521",
+        text: "ספרדים ועמים שכנים, כמו אנשי טלשקלה, ניצחו את המשיקה. על העיר נבנתה מקסיקו סיטי.",
+        source: "https://www.worldhistory.org/article/2028/the-fall-of-tenochtitlan/",
+      },
+      {
+        id: "bell",
+        when: "1810",
+        name: "הפעמון",
+        title: "הפעמון של העצמאות, 1810",
+        text: "הכומר הידלגו צלצל בפעמון וקרא לאנשים לקום. ב־1821 מקסיקו הייתה עצמאית מספרד.",
+        source: "https://www.eluniversal.com.mx/english/story-behind-mexicos-independence-day/",
+      },
+    ],
+  },
+  NL: {
+    capital: {
+      name: "אמסטרדם",
+      at: [4.9, 52.37],
+      side: "left",
+      title: "אמסטרדם היא עיר הבירה",
+      text: "הממשלה דווקא יושבת בעיר אחרת, האג.",
+      source: "https://www.ebsco.com/research-starters/geography-and-cartography/amsterdam-netherlands",
+    },
+    people: {
+      millions: 18.2,
+      year: 2026,
+      source: "https://www.cbs.nl/en-gb/news/2026/44/population-growth-slows-for-fourth-consecutive-year",
+    },
+    door: { up: [144, 407], wide: [353, 190] },
+    proud: [
+      {
+        id: "windmill",
+        name: "טחנת רוח",
+        title: "טחנה ששואבת מים",
+        text: "האדמה כאן נמוכה. הרוח סובבה את הטחנה, והטחנה העלתה את המים מהשדות אל הנהר.",
+        source: "https://kinderdijk.com/about-kinderdijk/story/windmills-pumps",
+        up: [-103, 360, 40, 84],
+        wide: [-321, 130, 10, 90],
+      },
+      {
+        id: "bicycle",
+        name: "אופניים",
+        title: "יותר אופניים מאנשים",
+        text: "גרים בה כ־18 מיליון אנשים, ויש להם יותר מ־22 מיליון זוגות אופניים.",
+        source: "https://government.nl/topics/bicycles",
+        up: [91, 444, 28],
+        wide: [306, 222, 12, -46],
+      },
+      {
+        id: "tulips",
+        name: "צבעונים",
+        title: "פרח שבא מרחוק",
+        text: "הצבעונים הגיעו מהאימפריה העות'מאנית. ב־1593 שתל אותם חוקר צמחים בגן בעיר ליידן.",
+        source: "https://amsterdamtulipmuseum.com/pages/part-3-arriving-in-holland",
+        up: [-138, 464, 28],
+        wide: [-352, 240, -12, 128],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "בהולנד ציירו תמונות בכחול על אריחים, וקישטו בהם את קירות הבית. נוגעים באריח.",
+      source: "https://www.vam.ac.uk/articles/delftware-tiles",
+    },
+    history: [
+      {
+        id: "peace",
+        when: "1648",
+        name: "שלום",
+        title: "שלום אחרי 80 שנה, 1648",
+        text: "ההולנדים וספרד נלחמו כ־80 שנה. בעיר מינסטר הם נשבעו לשלום, והולנד הייתה עצמאית.",
+        source: "https://www.rijksmuseum.nl/en/collection/SK-C-1683",
+      },
+      {
+        id: "chains",
+        when: "1863",
+        name: "סוף העבדות",
+        title: "סוף העבדות, 1863",
+        text: "החוק אסר להחזיק עבדים בסורינאם, מושבה של הולנד. רבים נאלצו לעבוד שם עוד עשר שנים.",
+        source: "https://www.iamsterdam.com/en/whats-on/festivals-and-events/about-keti-koti",
+      },
+      {
+        id: "dike",
+        when: "1932",
+        name: "הסכר הגדול",
+        title: "ים נהיה אגם, 1932",
+        text: "סכר באורך 32 קילומטרים סגר מפרץ גדול של הים. המים שמאחוריו נהיו אגם.",
+        source:
+          "https://www.rijkswaterstaat.nl/water/waterbeheer/bescherming-tegen-het-water/waterkeringen/dijken/afsluitdijk",
+      },
+    ],
+  },
+  US: {
+    capital: {
+      name: "וושינגטון",
+      at: [-77.04, 38.91],
+      side: "left",
+      title: "וושינגטון היא עיר הבירה",
+      text: "היא לא שייכת לאף מדינה ממדינות הארץ. הנשיא הראשון, ג'ורג' וושינגטון, בחר את המקום.",
+      source: "https://www.smithsonianmag.com/travel/washington-dc-history-and-heritage-179311951/",
+    },
+    people: {
+      millions: 342.3,
+      year: 2026,
+      source: "https://content.govdelivery.com/accounts/USCENSUS/bulletins/436c294",
+    },
+    door: { up: [123, 372], wide: [334, 159] },
+    proud: [
+      {
+        id: "condor",
+        name: "קונדור",
+        title: "הקונדור חזר לשמיים",
+        text: "ב־1982 נשארו בטבע רק 22. גידלו גוזלים ושחררו אותם, ושוב רואים קונדורים בגרנד קניון.",
+        source: "https://www.azgfd.com/?p=3891",
+        up: [63, 236, 40],
+        wide: [186, 133, 40],
+      },
+      {
+        id: "glove",
+        name: "כפפת בייסבול",
+        title: "הכפפה שהתביישו בה",
+        text: "ב־1875 שחקן בייסבול אחד לבש כפפה, וקצת התבייש בה. אחר כך כולם התחילו ללבוש.",
+        source: "https://www.smithsonianmag.com/arts-culture/the-invention-of-the-baseball-mitt-12799848/",
+        up: [140, 438, 34, -14],
+        wide: [339, 217, 2, -90],
+      },
+      {
+        id: "layers",
+        name: "שכבות סלע",
+        title: "ספר עם דפים מאבן",
+        text: "כל שכבה היא כמו דף. בתחתית הקניון יש אבנים בנות יותר ממיליארד וחצי שנה.",
+        source: "https://www.nps.gov/grca/learn/education/geology.htm",
+        up: [-36, 300, 34],
+        wide: [-141, 176, 34],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "הרייט פאוארס תפרה סיפורים בשמיכות, תמונה בכל ריבוע. נוגעים בשמיכה.",
+      source: "https://www.georgiaencyclopedia.org/articles/arts-culture/harriet-powers-1837-1910/",
+    },
+    history: [
+      {
+        id: "havasupai",
+        when: "לפני מאות שנים",
+        name: "הוואסופאי",
+        title: "העם של המים הכחולים ירוקים",
+        text: "בני ההוואסופאי חיים באזור הקניון כבר מאות שנים. הכפר שלהם נמצא בתוכו גם היום.",
+        source: "https://theofficialhavasupaitribe.com/About-Supai/about-supai.html",
+      },
+      {
+        id: "free",
+        when: "1776",
+        name: "עצמאות",
+        title: "הכרזת העצמאות, 1776",
+        text: "13 מושבות הודיעו ב־4 ביולי שהן לא שייכות עוד לבריטניה. כך התחילה ארץ חדשה.",
+        source: "https://history.state.gov/milestones/1776-1783/declaration",
+      },
+      {
+        id: "chains",
+        when: "1865",
+        name: "סוף העבדות",
+        title: "סוף העבדות, 1865",
+        text: "בסוף מלחמת האזרחים הוסיפו לחוקה שורה חדשה, והיא ביטלה את העבדות.",
+        source: "https://www.archives.gov/milestone-documents/13th-amendment",
+      },
+    ],
+  },
+  MG: {
+    capital: {
+      name: "אנטננריבו",
+      at: [47.52, -18.91],
+      side: "right",
+      title: "אנטננריבו היא עיר הבירה",
+      text: "השם שלה אומר עיר של אלף. המלך אנדריאנג'קה הקים אותה לפני כ־400 שנה, במקום גבוה.",
+      source: "https://www.ebsco.com/research-starters/geography-and-cartography/antananarivo-madagascar",
+    },
+    people: { millions: 32.9, year: 2025, source: "https://fr.allafrica.com/stories/202601200253.html" },
+    door: { up: [137, 414], wide: [347, 196] },
+    proud: [
+      {
+        id: "sifaka",
+        name: "סיפקה לבנה",
+        title: "סיפקה רוקדת",
+        text: "על הקרקע היא קופצת הצידה על שתי רגליים, והזרועות שלה מורמות.",
+        source:
+          "https://www.worldwildlife.org/news/magazine/winter-2024/in-madagascar-community-members-help-protect-a-rare-lemur/",
+        up: [-111, 360, 12, 74],
+        wide: [-270, 140, 10, 84],
+      },
+      {
+        id: "baobab",
+        name: "באובב",
+        title: "אם היער",
+        text: "כך קוראים במלגשית לבאובב הענק. שישה מיני באובב גדלים בטבע רק במדגסקר.",
+        source:
+          "https://www.livescience.com/planet-earth/plants/avenue-of-the-baobabs-madagascars-natural-monument-with-dozens-of-mother-of-the-forest-trees",
+        up: [-31, 265, 68],
+        wide: [-61, 146, 56],
+      },
+      {
+        id: "rice",
+        name: "שדות אורז",
+        title: "אורז בבוקר, בצהריים ובערב",
+        text: "אורז הוא המאכל העיקרי כאן. הרבה משפחות אוכלות אותו שלוש פעמים ביום.",
+        source: "https://ricetoday.irri.org/?p=2901",
+        up: [70, 445, 26],
+        wide: [266, 222, -2, -66],
+      },
+    ],
+    line: {
+      on: "sheets",
+      text: "במדגסקר אורגים בדי משי צבעוניים. לבד קוראים לאמבה. נוגעים בבד.",
+      source: "https://smarthistory.org/?p=57999",
+    },
+    history: [
+      {
+        id: "sail",
+        when: "לפני 1300 שנה",
+        name: "מעבר לים",
+        title: "באים מעבר לים",
+        text: "לפני 1,300 שנה לפחות הפליגו לכאן אנשים מאסיה, ואחרים באו מאפריקה. יחד הם העם המלגשי.",
+        source: "https://archaeology.org/issues/january-february-2027/features/madagascars-many-lives/",
+      },
+      {
+        id: "treaty",
+        when: "1817",
+        name: "הסכם",
+        title: "הסכם נגד סחר בעבדים, 1817",
+        text: "המלך רדאמה חתם עם בריטניה על הסכם: לא מוכרים עוד אנשים מהאי כעבדים לארצות אחרות.",
+        source:
+          "https://kingscollections.org/exhibitions/specialcollections/voyage-to-madagascar-thomas-locke-lewis-and-the-anglo-merina-treaty-of-1817/an-imperial-presence-on-the-island/historical-context",
+      },
+      {
+        id: "free",
+        when: "1960",
+        name: "עצמאות",
+        title: "יום העצמאות, 1960",
+        text: "מדגסקר הייתה מושבה של צרפת. ב־26 ביוני היא נהייתה ארץ עצמאית.",
+        source: "https://independance.africamuseum.be/en/node/171",
       },
     ],
   },

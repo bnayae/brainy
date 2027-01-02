@@ -1,8 +1,9 @@
 import type { Act } from "@brainy/world/town";
-import { type PlayOptions, Mosaic as Tiles } from "@brainy/world/town/plays";
+import type { PlayOptions } from "@brainy/world/town/plays";
 import { type FractionsTask, mosaic } from "../../logic";
 import { TILES } from "../drawings";
 import { circles } from "./circles";
+import { floorOf } from "./floor";
 import { shown as example, words } from "./mosaic-words";
 import { holds, LINES } from "./reach";
 import { plain } from "./say";
@@ -26,7 +27,8 @@ export const mosaicStation =
       kept: mosaic.keptOf(kept(id)),
       keep,
     });
-    const tiles = new Tiles(o.stage);
+    const floor = floorOf(o.stage, id);
+    const { tiles } = floor;
     const { craft } = tiles;
     const at = PADS.map((x) => craft.spot(x, LINE));
     const drawOf = circles();
@@ -77,6 +79,8 @@ export const mosaicStation =
       example,
       words: () => words(game.state),
       step(dt, me, cam) {
+        if (me) floor.by = id;
+        if (floor.by !== id) return;
         on = me ? tiles.tileAt(me[0], me[1]) : null;
         show();
         tiles.step(dt, cam, !!me);
@@ -85,6 +89,6 @@ export const mosaicStation =
         const tile = tiles.tileAt(to[0], to[1]);
         return tile && game.open ? tiles.tile(tile.row, tile.column) : null;
       },
-      dispose: () => tiles.dispose(),
+      dispose: () => floor.dispose(),
     };
   };

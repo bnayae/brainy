@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The recorded explanations. They come once somebody stands by what one of them is about.
+assetPack {
+    packName = "talks"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

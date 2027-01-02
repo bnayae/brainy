@@ -1,9 +1,11 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, plateAt, Pies as Table } from "@brainy/world/town/plays";
-import { type FractionsTask, pies } from "../../logic";
+import { type FractionsTask, type flow, mixed, pies } from "../../logic";
 import { PIE } from "../drawings";
 import { CHECK, tick } from "./acts";
 import { circles } from "./circles";
+import { mixedStation } from "./mixed";
+import { onward } from "./onward";
 import { shown as example, words } from "./pies-words";
 import { holds, LINES } from "./reach";
 import type { Pads, Point, Station } from "./station";
@@ -14,15 +16,23 @@ const PUT: Act = { name: "להניח פרוסה", drawing: SLICE };
 const BACK: Act = { name: "להחזיר פרוסה", drawing: `${SLICE}M4 20L20 4` };
 const LINE = LINES.pies;
 
-/** Before the stall: slices on plates, and each plate is one whole. */
+/** Before the stall: slices on plates, and each plate is one whole. Whoever knows it goes on to sums with more than one. */
 export const piesStation =
   (tasks: readonly FractionsTask[]) =>
-  (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<pies.Pies> => {
+  (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station => {
     const id = "pies";
+    const was = kept(id);
+    let one = pies.keptOf(was);
+    const further = (was as { further?: unknown } | null)?.further;
+    let two: flow.Kept | null = further ? mixed.keptOf(further) : null;
+    const save = () => keep({ ...one, ...(two && { further: two }) });
     const game = new pies.Pies({
       tasks: tasks.filter((t) => t.at === "pies"),
-      kept: pies.keptOf(kept(id)),
-      keep,
+      kept: one,
+      keep(now) {
+        one = now;
+        save();
+      },
     });
     const table = new Table(o.stage);
     const { craft } = table;
@@ -59,8 +69,8 @@ export const piesStation =
         all: order && did.some((n) => n) ? [...plates, { draw: tick }] : plates,
       };
     };
-    show();
-    return {
+    if (!two) show();
+    const first: Station<pies.Pies> = {
       id,
       title: "פשטידות על צלחות",
       drawing: PIE,
@@ -112,4 +122,16 @@ export const piesStation =
       },
       dispose: () => table.dispose(),
     };
+    const second = mixedStation(tasks, table, two ?? mixed.keptOf(null), (now) => {
+      two = now;
+      save();
+    });
+    return onward(first, second, {
+      top: pies.LEVELS - 1,
+      passed: !!two,
+      pass() {
+        two ??= mixed.keptOf(null);
+        save();
+      },
+    });
   };

@@ -130,9 +130,9 @@ export class Goods extends Good {
 }
 
 /** The sun of the things is to the left over whoever looks, as in the street. */
-const LIGHT = new T.Vector3(-0.45, 0.75, 0.55).normalize();
+export const LIGHT = new T.Vector3(-0.45, 0.75, 0.55).normalize();
 /** How wide the line of ink is around them, in shares of half the picture's height. */
-const INK = 0.0042;
+export const INK = 0.0042;
 const UP = new T.Vector3(0, 1, 0);
 const place = new T.Matrix4();
 const back = new T.Matrix4();
@@ -140,6 +140,23 @@ const spin = new T.Quaternion();
 /** Where a point of it is for the camera, also when it is one of some. */
 const HERE =
   "mat4 m=modelViewMatrix;\n#ifdef USE_INSTANCING\nm=m*instanceMatrix;\n#endif\nvec3 N=normalize(mat3(m)*normal);";
+/** How a model is painted, in the two tones of the characters, and the line of ink around it. */
+export const solid = {
+  vertex: `varying vec2 q;varying vec3 n,e;void main(){${HERE}q=uv;n=N;vec4 p=m*vec4(position,1.);e=-p.xyz;gl_Position=projectionMatrix*p;}`,
+  fragment: `uniform sampler2D map;uniform vec3 light;uniform float pale,dark;varying vec2 q;varying vec3 n,e;
+void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),E=normalize(e),c=texture2D(map,q).rgb;
+ float l=dot(N,light),a=smoothstep(-.06,.1,l),b=smoothstep(.62,.74,l);
+ vec3 k=mix(c*vec3(.6,.5,.62)+vec3(.015,0.,.03),c*vec3(1.05,.99,.9),a);
+ k=mix(k,min(vec3(1.),c*vec3(1.16,1.1,.98)+.03),b);
+ k+=vec3(1.,.78,.5)*smoothstep(.7,.86,1.-max(0.,dot(N,E)))*smoothstep(-.3,.3,N.x+N.y*.4)*.16;
+ k+=vec3(1.,.95,.85)*smoothstep(.965,.985,dot(N,normalize(light+E)))*.16;
+ k*=mix(vec3(1.),vec3(.5,.54,.64),dark);
+ gl_FragColor=vec4(mix(k,vec3(dot(k,vec3(.3,.59,.11)))*.5+vec3(.34,.31,.28),pale),1.);}`,
+};
+export const ink = {
+  vertex: `uniform float wide;void main(){${HERE}vec4 p=projectionMatrix*m*vec4(position,1.);p.xy+=normalize(N.xy+1e-5)*wide*p.w*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);p.z+=.0006*p.w;gl_Position=p;}`,
+  fragment: "void main(){gl_FragColor=vec4(.17,.1,.08,1.);}",
+};
 /** A thing of a shelf as a model, in the two tones and the ink of the characters. It hangs by its middle, one metre big. */
 export class Model {
   readonly mesh = new T.Group();
@@ -165,16 +182,8 @@ export class Model {
       new T.ShaderMaterial({
         side: T.DoubleSide,
         uniforms: { map: this.#map, pale: this.pale, dark: this.dark, light: { value: LIGHT } },
-        vertexShader: `varying vec2 q;varying vec3 n,e;void main(){${HERE}q=uv;n=N;vec4 p=m*vec4(position,1.);e=-p.xyz;gl_Position=projectionMatrix*p;}`,
-        fragmentShader: `uniform sampler2D map;uniform vec3 light;uniform float pale,dark;varying vec2 q;varying vec3 n,e;
-void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),E=normalize(e),c=texture2D(map,q).rgb;
- float l=dot(N,light),a=smoothstep(-.06,.1,l),b=smoothstep(.62,.74,l);
- vec3 k=mix(c*vec3(.6,.5,.62)+vec3(.015,0.,.03),c*vec3(1.05,.99,.9),a);
- k=mix(k,min(vec3(1.),c*vec3(1.16,1.1,.98)+.03),b);
- k+=vec3(1.,.78,.5)*smoothstep(.7,.86,1.-max(0.,dot(N,E)))*smoothstep(-.3,.3,N.x+N.y*.4)*.16;
- k+=vec3(1.,.95,.85)*smoothstep(.965,.985,dot(N,normalize(light+E)))*.16;
- k*=mix(vec3(1.),vec3(.5,.54,.64),dark);
- gl_FragColor=vec4(mix(k,vec3(dot(k,vec3(.3,.59,.11)))*.5+vec3(.34,.31,.28),pale),1.);}`,
+        vertexShader: solid.vertex,
+        fragmentShader: solid.fragment,
       }),
     );
     this.#ink = new T.Mesh(
@@ -182,8 +191,8 @@ void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),E=normalize(e),c=texture
       new T.ShaderMaterial({
         side: T.BackSide,
         uniforms: { wide: { value: INK } },
-        vertexShader: `uniform float wide;void main(){${HERE}vec4 p=projectionMatrix*m*vec4(position,1.);p.xy+=normalize(N.xy+1e-5)*wide*p.w*vec2(projectionMatrix[0][0]/projectionMatrix[1][1],1.);p.z+=.0006*p.w;gl_Position=p;}`,
-        fragmentShader: "void main(){gl_FragColor=vec4(.17,.1,.08,1.);}",
+        vertexShader: ink.vertex,
+        fragmentShader: ink.fragment,
       }),
     );
     this.mesh.add(this.#body, this.#ink);
