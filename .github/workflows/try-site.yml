@@ -1,0 +1,32 @@
+name: Try
+on: { push: { branches: [claude/project-thread-boj5js] } }
+permissions: { contents: read }
+concurrency: { group: try-joint, cancel-in-progress: true }
+jobs:
+  try-site:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, desktop]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: The site on ${{ matrix.size }}
+        run: |
+          npm run build
+          (cd apps/web && npx vite preview --host 127.0.0.1 > /tmp/preview.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:4173/ && break; sleep 1; done
+          E2E_BASE_URL=http://127.0.0.1:4173 npm run e2e -- site.spec --project=${{ matrix.size }}
+      - name: Small pictures
+        if: always()
+        run: |
+          command -v convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick) > /dev/null
+          for f in $(find apps/web/shots -name '*.png' | sort); do
+            convert "$f" -resize '360x360>' -quality 50 /tmp/p.jpg
+            base64 -w 3000 /tmp/p.jpg | sed "s#^#PIC $(basename "$f" .png) #"
+          done
