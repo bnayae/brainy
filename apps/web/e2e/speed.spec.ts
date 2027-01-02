@@ -242,6 +242,8 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
     const arrived = await m.step(`${time}: the stage`);
     within("kilobytes that arriving at the next place waits for", arrived.kb, budget.arrive.kb);
     await page.waitForTimeout(6000);
+    // On a slow computer the last picture is still on its way then, and the second visit would seem to keep more.
+    await filled(page);
     const stage = await m.step(`${time}: on the stage`);
     await byMap(page, "רחוב הגגות");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
