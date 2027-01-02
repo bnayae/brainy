@@ -23,6 +23,7 @@
     "@brainy/ui": "0.1.0",
     "@brainy/vessel-journey": "*",
     "@brainy/wind-sailing": "*",
+    "@brainy/world-journey": "*",
     "@brainy/world": "0.1.0",
     "@supabase/supabase-js": "2.121.0",
     "react": "19.3.1",

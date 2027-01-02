@@ -35,6 +35,8 @@ export const ours = [
   // The landscapes of the countries. The globe itself has a row, for its coasts and borders.
   "packages/world/assets/town/globe-",
   "packages/world/assets/town/harbour/",
+  // The deck and the observation car of the journey round the world: painted for it.
+  "packages/world/assets/town/journey/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
   "packages/world/assets/town/physics/",

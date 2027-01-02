@@ -30,7 +30,7 @@ const games = [
   "live-mistakes",
   "monster-sea",
   // Those that wait for an owner are only in a build that asks for them.
-  ...(process.env.VITE_WAITING_GAMES ? ["wind-sailing"] : []),
+  ...(process.env.VITE_WAITING_GAMES ? ["wind-sailing", "world-journey"] : []),
 ].map((id) => `game/${id}`);
 
 /** What lies over the world and has to stay apart from the others. */
@@ -52,6 +52,7 @@ const OVER = [
   ".ga-next",
   ".ms-ask",
   ".ws-ask",
+  ".wj-ask",
   ".ws-rope",
   ".ws-helm",
   ".b-next",

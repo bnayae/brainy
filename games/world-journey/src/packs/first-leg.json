@@ -1,0 +1,19 @@
+{
+  "id": "first-leg",
+  "gameId": "world-journey",
+  "title": "לחצות את אמריקה",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "america",
+      "title": "מסביב לעולם ב-80 יום",
+      "home": "haifa",
+      "lands": ["EG", "JP", "IS"],
+      "order": "given",
+      "goal": 80,
+      "begun": [{ "aim": "EG", "by": "ship" }, { "aim": "JP", "by": "ship" }, { "aim": "IS", "by": "ship" }],
+      "until": "IS"
+    }
+  ]
+}

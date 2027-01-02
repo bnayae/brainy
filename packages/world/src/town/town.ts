@@ -526,6 +526,7 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
+      feet: () => this.feet,
       picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });
@@ -912,6 +913,11 @@ export class Town {
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
+  }
+  /** The player is somewhere else at once. Only while something covers the picture, or one would see them jump. */
+  put(x: number, z: number) {
+    this.stay();
+    this.#at.set(x, height(this.#data.walk, x, z), z);
   }
   /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
   get where(): { x: number; z: number; ahead: number } {
@@ -1714,10 +1720,11 @@ export class Town {
       const host = this.#host;
       const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
       const play = this.#play;
-      if (!globe?.whole && !play?.whole)
+      if (!globe?.whole && !play?.whole && !this.#live?.whole)
         this.#place.draw(this.#gl, this.#camera, [...guests, ...ways.far(this.#camera)]);
       globe?.draw(this.#gl, this.#camera, guests);
       play?.draw?.(this.#gl, this.#camera, guests);
+      this.#live?.draw?.(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
     if (ways.draw(this.#gl, this.#camera)) {
       this.#gl.autoClear = false;

@@ -3,7 +3,7 @@ import type { Place } from "./places";
 /** How many kilometres each one goes in a day. Ours, and round, so that a child can count the days without a pen. */
 export const speeds = { ship: 500, train: 1000, car: 500 } as const;
 export type Vehicle = keyof typeof speeds;
-export const vehicles = Object.keys(speeds) as Vehicle[];
+export const vehicles = ["ship", "train", "car"] as const satisfies readonly Vehicle[];
 
 export interface Road {
   by: Vehicle;

@@ -1,0 +1,123 @@
+.wj-all {
+  display: contents;
+}
+.wj {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wj p {
+  text-wrap: pretty;
+}
+.wj-world,
+.wj-canvas,
+.wj-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wj-flat {
+  background: var(--paper);
+}
+.wj-canvas {
+  display: block;
+  touch-action: none;
+}
+.wj-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wj .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.wj-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Without the 3D: the same three, in a row. */
+.wj-choices {
+  position: absolute;
+  inset-inline: 14px;
+  top: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.b-frame .wj-choices .b-button {
+  flex-direction: column;
+  min-width: 96px;
+}
+.b-frame[data-full]:has(.wj) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.wj) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* The task stands where the name of the place is otherwise. */
+.b-frame:has(.wj) > header > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- What to do, and what came of it */
+.wj-ask {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(430px, 100cqw - 28px);
+  display: grid;
+  gap: 2px;
+  padding: 4px 18px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.wj-ask h2 {
+  font-size: clamp(1.35rem, 3cqw, 1.7rem);
+}
+.wj-ask p {
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+/* Wide: between the map and the settings. */
+@container (min-width: 641px) {
+  .wj-ask {
+    top: calc(env(safe-area-inset-top) + 8px);
+    max-width: min(560px, 100cqw - 280px);
+  }
+}
+
+/* How many days, in the middle of the ring. */
+.wj-days {
+  font-size: 1.5rem;
+}

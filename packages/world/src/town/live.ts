@@ -1,4 +1,4 @@
-import type { Object3D, PerspectiveCamera, Texture, Vector3 } from "three";
+import type { Object3D, PerspectiveCamera, Texture, Vector3, WebGLRenderer } from "three";
 import type { Host } from "../characters/host";
 import type { Skeletons } from "./body/bones";
 import type { Part, PlaceData } from "./data";
@@ -28,6 +28,10 @@ export interface Live {
   glows?: Object3D[];
   /** The circles of this place, when they aren't like those of the streets. */
   rings?: Rings;
+  /** What it draws is all of the picture now, so the street needn't be drawn. */
+  readonly whole?: boolean;
+  /** Draws over the picture of the street, or in its place. `guests` are the player and the shadow. */
+  draw?(gl: WebGLRenderer, camera: PerspectiveCamera, guests: readonly Object3D[]): void;
   dispose(): void;
 }
 /** Circles on the ground. Standing in one turns its light on. */

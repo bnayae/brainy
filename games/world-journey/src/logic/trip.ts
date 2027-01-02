@@ -12,6 +12,10 @@ export interface Plan {
   order: "given" | "free";
   /** In how many days it is hoped to be back. Who takes longer has still made the journey. */
   goal: number;
+  /** One begins in the middle of it: this much was travelled already. */
+  begun?: { aim: Aim; by: Vehicle }[];
+  /** And this country is the end of it. The way home from there is only counted. */
+  until?: Land;
 }
 /** Where the player is going now: one of the countries, or home. */
 export type Aim = Land | "home";
@@ -66,6 +70,33 @@ export function choices(t: Trip): Choice[] {
     const [best] = on.filter((r) => r.by === by).sort((a, b) => whole(a) - whole(b));
     return best ? [{ by, to: best.to, km: shownKm(best), days: daysOf(best) }] : [];
   });
+}
+/** The trip as it is at the beginning: at home, or in the middle where the plan begins there. */
+export function begin(plan: Plan): Trip {
+  let t = newTrip(plan);
+  for (const { aim, by } of plan.begun ?? []) t = go(aimAt(t, aim), by);
+  const [next] = aims(t);
+  return t.aim || !next ? t : aimAt(t, next);
+}
+/** Whether all of it was travelled, or as much of it as is asked. */
+export const arrived = (t: Trip) => (t.plan.until ? t.seen.includes(t.plan.until) : isOver(t));
+/** The day on which one is back, when from now on the right vehicle is taken every time. */
+export function homeBy(t: Trip): number {
+  let on = t;
+  for (let [next] = on.aim ? [on.aim] : aims(on); next; [next] = on.aim ? [on.aim] : aims(on)) {
+    on = aimAt(on, next);
+    const [best] = soonest(on);
+    if (!best) return Number.POSITIVE_INFINITY;
+    on = go(on, best.by);
+  }
+  return daysSoFar(on);
+}
+/** What can take the player on, the one that gets to the end of the way soonest first. */
+export function soonest(t: Trip): Choice[] {
+  if (!t.aim) return [];
+  const end = placeOf(t.plan, t.aim);
+  const whole = (c: Choice) => c.days + fewestBetween(c.to, end);
+  return choices(t).sort((a, b) => whole(a) - whole(b));
 }
 /** Goes there. A country of the list that is on the way was visited too. */
 export function go(t: Trip, by: Vehicle): Trip {
@@ -139,10 +170,18 @@ export const plan: z.ZodType<Plan> = z
       .max(6),
     order: z.enum(["given", "free"]),
     goal: z.number().int().min(1).max(365),
+    begun: z
+      .array(z.object({ aim: z.union([z.literal("home"), z.string().refine(isLand)]), by: z.enum(vehicles) }))
+      .max(40)
+      .optional(),
+    until: z.string().refine(isLand).optional(),
   })
   .refine((p) => new Set(p.lands).size === p.lands.length, "a country is in the list twice")
   .refine((p) => !p.lands.some((l) => lands[l] === p.home), "home can't be one of the countries to visit")
-  .refine((p) => spanOf(p).fewest <= p.goal, "nobody can be back in so few days");
+  .refine((p) => spanOf(p).fewest <= p.goal, "nobody can be back in so few days")
+  .refine((p) => !p.until || p.lands.includes(p.until), "it can't end in a country that isn't in the list")
+  .refine((p) => begin(p).legs.length === (p.begun?.length ?? 0), "nobody can begin there")
+  .refine((p) => !arrived(begin(p)), "it is over before it begins");
 
 /** What is kept of a trip that waits in the middle: only what was chosen. The rest is counted again. */
 export const toSave = (t: Trip) => ({
@@ -154,7 +193,7 @@ const aim = z.union([z.literal("home"), z.string().refine(isLand)]);
 const kept = z.object({
   plan: z.string(),
   aim: aim.nullable(),
-  legs: z.array(z.object({ aim, by: z.enum(["ship", "train", "car"]) })).max(100),
+  legs: z.array(z.object({ aim, by: z.enum(vehicles) })).max(100),
 });
 /** The trip that was kept, or null when it is of another journey or doesn't fit the ways of today. */
 export function fromSaved(of: Plan, saved: unknown): Trip | null {

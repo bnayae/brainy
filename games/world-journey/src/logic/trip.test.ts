@@ -28,7 +28,8 @@ import {
   type Vehicle,
 } from ".";
 
-const plans = game.packs.flatMap((p) => p.items);
+// The whole journeys. The other pack is one leg of them (session.test.ts).
+const plans = game.packs.find((p) => p.id === "journeys")?.items ?? [];
 const named = (id: string) => plans.find((p) => p.id === id) as Plan;
 /** Plays a journey to its end: `take` picks one of the vehicles that pass. */
 function play(of: Plan, take: (t: Trip) => Vehicle, order?: Land[]): Trip {
