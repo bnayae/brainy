@@ -3,12 +3,17 @@ on: { push: { branches: [claude/project-thread-eiv2t9] } }
 permissions: { contents: read }
 concurrency: { group: "try-states-${{ github.sha }}", cancel-in-progress: true }
 jobs:
-  check:
+  play:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { size: [galaxy-a16, galaxy-a16-sideways] } }
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
-      - run: npm run check
+      - run: sh ci/browser.sh
+      - run: |
+          export VITE_WAITING_GAMES=1
+          npm run build
+          npm run e2e -- states.spec --project=${{ matrix.size }}

@@ -58,10 +58,10 @@ test("first what it is for, and then from a guess to the flood", async () => {
 
 test("a point stops all the rest until it is closed, and never says the number", async () => {
   start({ saved: { round: "wall-heat", heat: 12, first: {} } });
-  fireEvent.click(await screen.findByRole("button", { name: "למה לשמור" }));
-  await title("למה לשמור");
+  fireEvent.click(await screen.findByRole("button", { name: "לשמור?" }));
+  await title("לשמור?");
   expect(screen.getByText(/סדק קפוא/)).toBeTruthy();
-  fireEvent.click(button("למה לשמור"));
+  fireEvent.click(button("לשמור?"));
   await title(/כמה חום יפרוץ/);
 });
 

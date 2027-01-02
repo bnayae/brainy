@@ -109,11 +109,11 @@ test.describe("on the mountain, before the snow and the wall", () => {
     const errors = watch(page);
     await open(page, "לפרוץ את החומה");
     await says(page, /כמה חום יפרוץ/);
-    await button(page, "למה לשמור").click();
-    await says(page, "למה לשמור");
+    await button(page, "לשמור?").click();
+    await says(page, "לשמור?");
     await fits(page);
     await shot(page, "7-point");
-    await button(page, "למה לשמור").click();
+    await button(page, "לשמור?").click();
     await help(page, "איך שלג נעשה נחל?");
     await expect(page.getByText(/כמו בספוג/)).toBeVisible(slow);
     await shot(page, "8-guide");
