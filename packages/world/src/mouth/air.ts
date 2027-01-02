@@ -95,6 +95,8 @@ export class Air {
   /** Where it goes in this pose. */
   set({ tongue, bite, touch: [, gy, gz] }: Pose, flow: Flow) {
     const { open } = flow;
+    /** How much the gap is at the edge of the upper front teeth (th, v and f). There it leaves between them, straight out. */
+    const edge = Math.max(clamp(bite), sm(-0.5, -0.05, gz) * (1 - sm(0.2, 0.5, gz)));
     const way: [number, number][] = [
       [-7.9, -4.6],
       [-7.2, -2.4],
@@ -102,21 +104,22 @@ export class Air {
     ];
     for (const i of [5, 4, 3, 2, 1]) {
       const [z, y] = tongue[i] as readonly [number, number];
-      if (z > -6 && z < gz - 0.2) way.push([z, Math.min(1.9, y + lerp(0.32, 0.55, i / 5) + open * 0.5)]);
+      const high = Math.min(1.9, y + lerp(0.32, 0.55, i / 5) + open * 0.5);
+      // It comes to the edge from below, and never through the teeth.
+      const below = Math.min(high, gy + 0.06 + 0.25 * (gz - z));
+      if (z > -6 && z < gz - 0.2) way.push([z, lerp(high, below, edge)]);
     }
     this.#gap = way.length;
     way.push([gz, gy + 0.06 + open * 0.2]);
     if (gz < -0.3) way.push([-0.12, -0.05 - open * 0.3]);
     const out = Math.max(tongue[0]?.[0] ?? 0, gz, 0.2);
-    // Between the teeth and a lip that is drawn in it goes straight out, and not over the lip.
-    const straight = clamp(bite);
     for (const [z, free, held] of [
       [0.7, -0.42, -0.02],
       [1.9, -0.75, -0.1],
       [4.2, -1.1, -0.22],
       [7.5, -1.5, -0.32],
     ] as const)
-      way.push([out + z, lerp(free, held, straight)]);
+      way.push([out + z, lerp(free, held, edge)]);
     this.#way = way;
     this.#flow = flow;
   }

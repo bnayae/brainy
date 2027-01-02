@@ -1,4 +1,6 @@
+import { Vector3 } from "three";
 import { expect, test } from "vitest";
+import { Air } from "./air";
 import { LIP, swing } from "./lips";
 import { type PoseName, poses } from "./poses";
 import { Shape } from "./shape";
@@ -49,4 +51,22 @@ test("in th the tip lies between the teeth and touches the edge of the upper one
 test("in i, e, a and y the tip rests behind the lower front teeth, and in the u of bug it doesn't", () => {
   for (const name of ["i", "e", "a", "y"] as const) expect(behind(name), name).toBeLessThan(0.12);
   expect(behind("uh")).toBeGreaterThan(0.3);
+});
+
+test("the air of th, v and f leaves under the edge of the upper teeth, and never through them", () => {
+  for (const name of ["th", "v"] as const) {
+    const air = new Air();
+    air.set(poses[name], { sharp: 0, open: 0, round: 0 });
+    const through: number[] = [];
+    for (let i = 0; i < 90; i++) {
+      air.step(0.03, 1, true, new Vector3(9, 0, 0));
+      const at = air.behind.geometry.attributes.position?.array ?? [];
+      // Only what one sees: the teeth stand from here to the front, and reach up from 0.
+      for (let n = 0; n < at.length; n += 3)
+        if (Math.abs(at[n + 2] as number) < 0.3) through.push(at[n + 1] as number);
+    }
+    air.dispose();
+    expect(through.length, name).toBeGreaterThan(100);
+    expect(Math.max(...through), name).toBeLessThan(0.35);
+  }
 });
