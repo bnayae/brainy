@@ -2,6 +2,7 @@ import * as T from "three";
 import { Wave } from "../town/globe/wave";
 import type { Live, Stage } from "../town/live";
 import type { Walk } from "../town/walk";
+import { Case, stands } from "./case";
 import { JourneyGlobe, type Sight, type Way } from "./globe";
 import { floor, towardsUs, view } from "./place";
 import { Ride, type Rides } from "./ride";
@@ -17,6 +18,7 @@ export class Journey implements Live {
   /** Every picture, before it is drawn. */
   every: ((dt: number) => void) | null = null;
   readonly #ride: Ride;
+  readonly #case: Case;
   readonly #wave = new Wave();
   readonly #walk: Walk;
   readonly #own: Walk;
@@ -33,6 +35,8 @@ export class Journey implements Live {
   constructor({ scene, data, tex, calm }: Stage, light: boolean) {
     this.#calm = calm;
     this.#walk = data.walk;
+    // Nobody walks through the suitcase.
+    data.walk.posts = [...data.walk.posts, [...stands, 0.55]];
     this.#own = { ...data.walk };
     const old = scene.apart.get("globe-ball");
     if (old) old.visible = false;
@@ -40,7 +44,8 @@ export class Journey implements Live {
     map.wrapS = T.RepeatWrapping;
     this.globe = new JourneyGlobe(map, light, calm);
     this.#ride = new Ride(this.#off.signal);
-    this.glows = [this.globe.group, ...this.globe.over];
+    this.#case = new Case(tex.case as T.Texture);
+    this.glows = [this.globe.group, this.#case.group, ...this.globe.over];
     scene.scene.add(...this.glows);
     // One begins at the globe, and not where the street does.
     const { from, to } = view.wide;
@@ -50,8 +55,10 @@ export class Journey implements Live {
   ready(ways: readonly Way[], words: readonly string[]) {
     this.globe.ready(ways, words);
   }
-  show(sight: Sight) {
+  /** `got`: the countries that were visited, in their order. Each of them leaves a sticker on the suitcase. */
+  show(sight: Sight, got: readonly string[] = []) {
     this.globe.show(sight);
+    this.#case.show(got);
   }
   /** The painting of a ride comes quietly before it is needed. */
   async bring(by: string, tall = this.#aspect < 1): Promise<boolean> {
@@ -94,7 +101,7 @@ export class Journey implements Live {
   get whole(): boolean {
     return this.#open >= 1;
   }
-  step(dt: number, _eye: T.Vector3, camera: T.PerspectiveCamera, page: readonly [number, number, number]) {
+  step(dt: number, eye: T.Vector3, camera: T.PerspectiveCamera, page: readonly [number, number, number]) {
     this.every?.(dt);
     if (!this.#calm) this.#time += dt;
     const turned = this.#aspect < 1 !== camera.aspect < 1;
@@ -105,6 +112,7 @@ export class Journey implements Live {
       this.#fence();
     }
     this.#open = clamp(this.#open + ((this.#on ? 1 : -1) * dt) / (this.#calm ? 0.01 : OPENS), 0, 1);
+    if (!this.whole) this.#case.step(dt, eye, this.#calm);
     this.globe.step(dt, camera, towardsUs(camera.aspect < 1), page);
   }
   draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, guests: readonly T.Object3D[]) {
@@ -119,6 +127,7 @@ export class Journey implements Live {
   dispose() {
     this.#off.abort();
     this.globe.dispose();
+    this.#case.dispose();
     this.#ride.dispose();
     this.#wave.dispose();
   }

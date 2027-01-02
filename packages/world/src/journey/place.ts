@@ -17,8 +17,9 @@ export const journey: TownPlace = {
   pictures: {
     ...street.pictures,
     earth: new URL("../../assets/town/globe/map.avif", import.meta.url).href,
+    case: new URL("../../assets/town/journey/case.avif", import.meta.url).href,
   },
-  size: street.size + 300_000,
+  size: street.size + 340_000,
   globe: undefined,
   hint: undefined,
 };

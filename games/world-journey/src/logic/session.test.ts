@@ -27,6 +27,7 @@ test("one begins in San Francisco on day 49, and has until day 69 to be home in 
   expect(s.state.trip.at).toBe("san-francisco");
   expect(s.state.trip.legs.reduce((sum, l) => sum + l.days, 0)).toBe(49);
   expect(s.latest).toBe(69);
+  expect(s.stickers).toEqual(["EG", "JP"]);
   s.next();
   expect(s.state.choices.map((c) => c.by)).toEqual(["ship", "train", "car"]);
   expect(new Set(s.state.choices.map((c) => c.to))).toEqual(new Set(["halifax"]));
@@ -37,8 +38,11 @@ test("each way comes out as it is drawn, and another one is tried from the same 
   goes(s, "ship");
   expect([s.state.phase, s.home, s.why]).toEqual(["over", 88, null]);
   expect(onFinish).toHaveBeenLastCalledWith(expect.objectContaining({ correct: 1, total: 2 }));
+  expect(s.stickers).toEqual(["EG", "JP", "IS"]);
   s.other();
   expect([s.state.phase, s.state.trip.at]).toEqual(["choose", "san-francisco"]);
+  // Whoever got there has been there, also while another way is tried.
+  expect(s.stickers).toEqual(["EG", "JP", "IS"]);
   // What was tried is still known there.
   expect(s.state.tried).toEqual([{ by: "ship", days: 21, home: 88 }]);
   goes(s, "car");

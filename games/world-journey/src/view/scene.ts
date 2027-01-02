@@ -200,7 +200,7 @@ export class Scene {
       const [tall, wide] = [places.tall[i], places.wide[i]];
       return tall && wide ? { text: names[p], lit: p === this.#spot, tall, wide } : [];
     });
-    this.#world?.show({ ...sightOf(this.#session, this.#was, this.#spot), under });
+    this.#world?.show({ ...sightOf(this.#session, this.#was, this.#spot), under }, this.#session.stickers);
   }
 }
 

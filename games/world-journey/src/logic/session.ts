@@ -1,5 +1,6 @@
 import { Example, type Showing, type SoFar, show } from "@brainy/game-sdk";
 import { type Other, otherChoice, otherCount, others } from "./others";
+import type { Land } from "./places";
 import { speeds, type Vehicle, vehicles } from "./roads";
 import {
   arrived,
@@ -270,6 +271,12 @@ export class Session {
   /** The day on which one is back home, when nothing is lost any more. */
   get home(): number {
     return homeBy(this.#state.trip);
+  }
+  /** The countries that were visited. Whoever has been somewhere has been there, also while another way is tried. */
+  get stickers(): readonly Land[] {
+    const { trip, tried } = this.state;
+    const { until } = trip.plan;
+    return until && tried.length && !trip.seen.includes(until) ? [...trip.seen, until] : trip.seen;
   }
   /** The last day on which one may come to where this ends, and still be home in time. */
   get latest(): number {
