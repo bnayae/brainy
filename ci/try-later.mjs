@@ -58,7 +58,10 @@ for (const [part, files] of Object.entries(parts)) {
       return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
     }, file);
     // A word is short, and a song or an explanation never is.
-    assert(seconds > (/^(mouths|languages|shelf_.*)$/.test(part) ? 0.2 : 15), `${file}: ${seconds} seconds`);
+    assert(
+      seconds > (/^(mouths|languages|news|race|shelf_.*)$/.test(part) ? 0.2 : 15),
+      `${file}: ${seconds} seconds`,
+    );
   }
   if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
   const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));

@@ -38,6 +38,7 @@ function visit(w: Ready, share = 1, calm = false) {
   });
   // A secret one is tried as if somebody had worked out what is asked there.
   ways.door(w.to)?.unlock();
+  ways.unlock(w.to);
   const [s, c] = [Math.sin(w.turn), Math.cos(w.turn)];
   const from = (x: number, z: number) => [w.x + z * s + x * c, w.z + z * c - x * s] as const;
   const at = { x: 0, z: 0 };

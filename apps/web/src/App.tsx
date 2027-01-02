@@ -3,7 +3,7 @@ import { language, offer } from "@brainy/language";
 import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
-import { placeById as anyPlace, inside, outside, titles } from "@brainy/world/town/places";
+import { placeById as anyPlace, inside, outside, titles, under } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
@@ -147,6 +147,9 @@ export function App() {
   );
 }
 
+/** Where a place is, or the game behind a gate. */
+const addressOf = (to: string) => (inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+
 function Screens() {
   const [[screen, id], go] = useRoute();
   const [skin, setSkin, coming] = useSkin();
@@ -221,13 +224,16 @@ function Screens() {
   // The app opens in the square with no address at all, and so does an address of nothing. That counts as being there.
   const elsewhere =
     screen === "account" || screen === "street-check" || (screen === "game" && !!gameById(id ?? ""));
-  const stands = elsewhere ? undefined : screen === "place" && placeById(id) ? id : home;
+  const stands = elsewhere ? gateTo(id) : screen === "place" && placeById(id) ? id : home;
   const near = (part: Part) => !!far.here && !!stands && stands === comesIn[part];
   const body = usePart("body", near("body"));
   const words = usePart("languages", near("languages") && !shut.includes("languages"));
   const mouths = usePart("mouths", near("mouths"));
+  const race = usePart("race", near("race"));
   const orchard = usePart("physics", near("physics"));
+  const potions = usePart("potions", near("potions"));
   const sea = usePart("sea", near("sea"));
+  const deep = usePart("mine", near("mine"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
@@ -235,7 +241,10 @@ function Screens() {
     // It begins to come only in a place that isn't here itself yet, so until then that one is what is waited for.
     const by = part && comesIn[part];
     if (by && closed(by)) return farIs(by);
-    return { body, languages: words, mouths, physics: orchard, sea }[part as string] ?? far;
+    return (
+      { body, languages: words, mine: deep, mouths, physics: orchard, potions, race, sea }[part as string] ??
+      far
+    );
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
@@ -249,7 +258,7 @@ function Screens() {
   const early = (screen === "place" || screen === "game") && !!id && farIs(id).here === false && closed(id);
   const instead = id && through(id);
   useEffect(() => {
-    if (early) location.replace(instead ? `#/place/${instead}` : "#/");
+    if (early) location.replace(instead ? `#/${addressOf(instead)}` : "#/");
   }, [early, instead]);
   useEffect(() => {
     if (!skin) return;
@@ -273,7 +282,10 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || [far, body, words, mouths, orchard, sea].some((part) => part.here === undefined))
+  if (
+    !skin ||
+    [far, body, words, mouths, orchard, potions, sea, deep].some((part) => part.here === undefined)
+  )
     return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
@@ -290,7 +302,7 @@ function Screens() {
     const late = <T extends { id: string }>(it: T) => {
       const by = through(it.id);
       return by && by !== here
-        ? { ...it, summary: `דרך ${titles[by]}`, go: () => go(`place/${by}`) }
+        ? { ...it, summary: `דרך ${titles[by]}`, go: () => go(addressOf(by)) }
         : { ...it, summary: onItsWay(farIs(it.id)) };
     };
     return [
@@ -314,8 +326,8 @@ function Screens() {
   };
   const enter = (to: string) => {
     const by = through(to);
-    if (by) return go(`place/${by}`);
-    if (!closed(to)) go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+    if (by) return go(addressOf(by));
+    if (!closed(to)) go(addressOf(to));
   };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
   /** Some streets are games, and the web between the subjects leads there too. */
@@ -380,7 +392,8 @@ function Screens() {
   void opening(game);
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
-  const around = inside[gateTo(game.id) ?? ""] ?? home;
+  const gate = gateTo(game.id) ?? "";
+  const around = inside[gate] ?? under[gate] ?? home;
   const out = origin[game.id] ?? inGames[around] ?? around;
   const came = placeById(place);
   const ways: Way[] = games
@@ -398,11 +411,18 @@ function Screens() {
     const place = placeById(to);
     if (place && place !== came && there(to))
       ways.push({ id: to, title: place.title, summary: place.summary, go: on(to) });
+    // A game that one gets to from inside this one. While it is on its way one sees that it is there.
+    const game = gameById(inGames[to] ?? "");
+    if (game && !shut.includes(to)) {
+      const was = ways.findIndex((w) => w.id === game.id);
+      if (was >= 0) ways.splice(was, 1);
+      ways.push({ id: to, title: game.title, summary: game.summary, late: closed(to), go: on(to) });
+    }
   }
   return (
     <MenuPageContext value={about}>
       {told}
-      {map(gateTo(game.id) ?? "geometry")}
+      {map((under[gate] ?? gate) || "geometry")}
       <Counted at={gateTo(game.id) ?? game.id} game covered={!!mapOpen} />
       <Suspense fallback={<Loading />}>
         <GameScreen

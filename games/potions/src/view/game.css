@@ -1,0 +1,705 @@
+.po-all {
+  display: contents;
+}
+.po {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.po p {
+  text-wrap: balance;
+}
+.po-world,
+.po-canvas,
+.po-flat,
+.po-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.po-world,
+.po-flat {
+  overflow: clip;
+  background: var(--night-deep);
+}
+.po-canvas {
+  display: block;
+  touch-action: none;
+}
+.po-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.po .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.po-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.b-frame[data-full]:has(.po) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.po) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* What one makes stands where the name of the place is otherwise. */
+.b-frame:has(.po) > header > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- What one makes, and what is asked */
+.po-ask,
+.po-look {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 66px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(430px, 100cqw - 24px);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 14px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+/* Between the points at the sides. */
+.po-look {
+  max-width: min(430px, 100cqw - 128px);
+}
+.po-ask h2,
+.po-look h2 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.po-ask p,
+.po-look p {
+  font-size: var(--text-s);
+  line-height: 1.3;
+}
+.po-ask small {
+  color: var(--link);
+  font-size: var(--text-s);
+}
+
+/* ---- What one counts */
+.po-gauge {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  margin-top: 6px;
+}
+.po-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 1.1875rem / 1.2 var(--font-text);
+}
+.po-row > span {
+  min-width: 2.6em;
+  text-align: start;
+}
+.po-row .po-icon {
+  width: 24px;
+  height: 24px;
+}
+.po-cells {
+  display: flex;
+  gap: 6px;
+  direction: ltr;
+}
+/* A ring for each that is needed, and it fills up with what there is. */
+.po-cells > i {
+  position: relative;
+  width: 19px;
+  height: 19px;
+  border: 1px solid var(--thin);
+  border-radius: 50%;
+  overflow: hidden;
+  filter: drop-shadow(0 0 2px var(--halo));
+}
+.po-cells > i[data-need] {
+  border: 2px solid var(--line);
+}
+.po-cells > i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--link);
+  transform-origin: 0 50%;
+  transform: scaleX(var(--full));
+}
+.po-number {
+  font: 700 2rem / 1.1 var(--font-title);
+  color: var(--link);
+}
+.po-pours {
+  display: flex;
+  gap: 16px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.po-pours > li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.po-pours b {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+.po-pours span {
+  display: flex;
+  gap: 3px;
+}
+.po-pours i {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--of) 45%, transparent);
+  filter: drop-shadow(0 0 2px var(--halo));
+  transition: transform 0.2s;
+}
+.po-pours i[data-in] {
+  background: var(--of);
+  transform: scale(1.18);
+}
+.po-pours small {
+  font-size: var(--text-s);
+}
+
+/* ---- What belongs to a place in the room, and goes along with it */
+.po-over {
+  direction: ltr;
+  pointer-events: none;
+}
+.po-at {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  display: grid;
+  place-items: center;
+}
+.po-at > * {
+  position: absolute;
+}
+.po-letters {
+  font: 700 1.125rem / 1 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 12px var(--halo);
+}
+.po-letters[data-late] {
+  animation: po-dawn 0.8s;
+}
+.po-sign {
+  display: grid;
+  color: var(--ink);
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 1px 4px var(--halo));
+  transition:
+    color 0.3s,
+    scale 0.3s;
+}
+.po-sign .po-icon {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2;
+  fill: var(--shade);
+}
+.po-sign[data-on] {
+  scale: 1.16;
+}
+.po-touch {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px dashed var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  filter: drop-shadow(0 0 4px var(--halo));
+  animation: po-calls 1.4s ease-in-out infinite alternate;
+}
+.po-touch .po-icon {
+  width: 26px;
+  height: 26px;
+  fill: var(--water);
+  stroke: var(--on-primary);
+}
+.po-sign[data-on] .po-icon {
+  fill: var(--link);
+  stroke: var(--on-primary);
+}
+.po-touch[data-gone] {
+  animation: none;
+  border-color: transparent;
+}
+.po-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink);
+  filter: drop-shadow(0 0 2px var(--halo));
+}
+/* All of the ring on the floor can be pressed, and its name stands under it. */
+.po-spot {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  width: 92px;
+  height: 78px;
+  padding: 0;
+  translate: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 600 1.0625rem / 1.1 var(--font-text);
+  direction: rtl;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 12px var(--halo);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.po-spot[data-long] {
+  height: 92px;
+  translate: 0 4px;
+  font-size: var(--text-s);
+}
+.po-spot[data-on] {
+  color: var(--link);
+}
+.po-spot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- What a point at the side opens */
+.po-look > svg {
+  width: min(260px, 100cqw - 156px);
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 1px 4px var(--halo));
+}
+/* The letters of each, what it is called, and what it does here. */
+.po-names {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+  font-size: 1.0625rem;
+}
+.po-names > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 14px;
+  align-items: baseline;
+  text-align: start;
+}
+.po-names b {
+  grid-row: span 2;
+  align-self: center;
+}
+.po-names small {
+  font-size: var(--text-s);
+}
+.po-look text {
+  fill: var(--ink);
+  font: 700 15px var(--font-text);
+  text-anchor: middle;
+}
+.po-box {
+  fill: var(--shade);
+  stroke: var(--line);
+}
+.po-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.po-goes {
+  fill: var(--water);
+  animation: po-goes var(--s) ease-in-out calc(var(--i) * -0.37s) infinite alternate;
+}
+.po-goes[data-of="b"] {
+  fill: var(--word-other);
+}
+.po-spark {
+  fill: var(--link);
+  animation: po-spark 1.3s calc(var(--i) * -0.31s) infinite;
+}
+[data-side="cold"] .po-spark {
+  animation-duration: 3.4s;
+}
+.po-area {
+  fill: var(--link);
+}
+.po-flame {
+  fill: var(--word-other);
+}
+.po-heat {
+  fill: none;
+  stroke: var(--word-third);
+  stroke-width: 3;
+  stroke-linecap: round;
+  animation: po-calls 0.9s ease-in-out infinite alternate;
+}
+.po-stick {
+  fill: var(--water);
+  filter: drop-shadow(0 0 7px var(--water));
+}
+.po-joins {
+  fill: var(--water);
+  stroke: var(--on-primary);
+  animation: po-joins 4.5s calc(var(--i) * 0.55s) infinite backwards;
+}
+.po-sits {
+  fill: var(--water);
+  stroke: var(--ink);
+}
+.po-h {
+  fill: var(--word-third);
+}
+.po-oh {
+  fill: var(--picked-soft);
+  stroke: var(--line);
+}
+.po-water {
+  fill: var(--sign-learn);
+  stroke: var(--line);
+}
+.po-few {
+  fill: var(--shade);
+  stroke: var(--water);
+  stroke-width: 2;
+}
+.po-from {
+  animation: po-from 3.6s infinite;
+}
+.po-becomes {
+  transform-origin: 110px 45px;
+  animation: po-becomes 3.6s infinite;
+}
+
+/* ---- Another one, solved together */
+.po-sheet {
+  z-index: 3;
+  outline: none;
+  align-content: safe center;
+}
+.po-page {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 15em;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.po-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.po-pot {
+  width: min(300px, 76cqw);
+  height: auto;
+}
+.po-liquid {
+  fill: var(--sign-learn);
+}
+.po-ice {
+  fill: var(--water);
+  stroke: var(--ink);
+  stroke-width: 2;
+  transition: r 0.9s;
+}
+.po-rim {
+  fill: none;
+  stroke: var(--metal-copper);
+  stroke-width: 4;
+}
+.po-gap {
+  fill: var(--ink);
+}
+.po-seed {
+  fill: var(--ink);
+  stroke: var(--on-primary);
+}
+.po-mark path {
+  fill: var(--shade);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.po-mark[data-on] path {
+  fill: var(--link);
+  stroke: var(--on-primary);
+}
+.po-chain {
+  font: 700 1.6rem / 1.2 var(--font-title);
+  color: var(--link);
+}
+.po-steps {
+  display: flex;
+  gap: 2px;
+}
+.po-steps > i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 30px;
+  opacity: 0.4;
+  color: var(--ink);
+  font: 700 var(--text-s) / 1 var(--font-text);
+  text-shadow: 0 0 3px var(--halo);
+}
+.po-steps > i[data-on] {
+  height: 42px;
+  opacity: 1;
+}
+.po-blob {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+/* Without the 3D: the same three, in a row. */
+.po-choices {
+  position: absolute;
+  inset-inline: 14px;
+  top: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.po-shelf {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 34px);
+  translate: -50% 0;
+}
+
+/* A badge that came just now. A press shows what it is for. */
+.po-badge {
+  position: absolute;
+  z-index: 1;
+  top: 38%;
+  left: 50%;
+  width: min(190px, 44cqh);
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -50%;
+  filter: drop-shadow(0 6px 18px var(--halo));
+  cursor: pointer;
+  animation: po-badge-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.po-badge img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+@keyframes po-badge-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
+/* A hint to another subject, over the stick. */
+.po-link {
+  position: absolute;
+  z-index: 2;
+  /* Over the stick, beside nothing that goes on. */
+  left: calc(env(safe-area-inset-left) + 56px);
+  bottom: calc(env(safe-area-inset-bottom) + 178px);
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--link);
+  background: var(--under);
+  border: 1px solid color-mix(in srgb, var(--link) 55%, transparent);
+  border-radius: 50%;
+  cursor: pointer;
+  animation: po-dawn 1.6s;
+}
+
+@keyframes po-dawn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes po-calls {
+  to {
+    opacity: 0.55;
+  }
+}
+@keyframes po-goes {
+  to {
+    translate: calc(8px - mod(var(--i), 3) * 8px) calc(mod(var(--i), 2) * 14px - 7px);
+  }
+}
+@keyframes po-spark {
+  0%,
+  55% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes po-joins {
+  0%,
+  8% {
+    opacity: 0;
+  }
+  16%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes po-from {
+  0% {
+    opacity: 1;
+  }
+  45% {
+    translate: var(--x) 0;
+    opacity: 1;
+  }
+  52%,
+  100% {
+    translate: var(--x) 0;
+    opacity: 0;
+  }
+}
+@keyframes po-becomes {
+  0%,
+  45% {
+    opacity: 0;
+    scale: 0.6;
+  }
+  55%,
+  92% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Wide: the words stand between the map and the settings, and the room is seen under them. */
+@container (min-width: 641px) {
+  .po-ask,
+  .po-look {
+    top: calc(env(safe-area-inset-top) + 8px);
+    max-width: min(520px, 100cqw - 290px);
+  }
+}
+/* In a wide picture the words lie where the necks of the bottles are, so the letters stand under them. */
+@container (min-aspect-ratio: 1 / 1) {
+  .po-letters:not([data-late]) {
+    translate: 0 30cqh;
+  }
+}
+/* On its side a phone is low. */
+@container (max-height: 520px) {
+  .po-ask h2,
+  .po-look h2 {
+    font-size: 1.2rem;
+  }
+  .po-gauge,
+  .po-pours {
+    margin-top: 0;
+  }
+  .po-gauge {
+    display: flex;
+    gap: 20px;
+  }
+  .po-row {
+    font-size: 1rem;
+    gap: 5px;
+  }
+  .po-cells {
+    gap: 4px;
+  }
+  .po-cells > i {
+    width: 15px;
+    height: 15px;
+  }
+  .po-pours > li {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .po-number {
+    font-size: 1.35rem;
+  }
+  .po-page {
+    min-height: 8em;
+    gap: 6px;
+  }
+  .po-pot {
+    width: 200px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .po-look *,
+  .po-badge,
+  .po-touch,
+  .po-letters {
+    animation: none;
+  }
+}

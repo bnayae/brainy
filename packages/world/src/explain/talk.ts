@@ -1,3 +1,4 @@
+import { allHere, bring, isHere } from "../later";
 import type { Sound } from "../street/sound";
 import { type Explanation, type Line, lineAt } from "./explanation";
 
@@ -100,6 +101,8 @@ export class Talk {
   async #get() {
     try {
       if (!this.#file) return null;
+      // In the app they are a part of their own. Without a net it can't come now, and the words go on alone.
+      if (!allHere() && !(await isHere("talks"))) await bring("talks");
       const got = await fetch(this.#file, { signal: this.#bin.signal });
       if (!got.ok) throw new Error(`${got.status}`);
       // One channel, and no more in memory than was recorded.

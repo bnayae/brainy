@@ -1658,9 +1658,65 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the press asks when something happens, and a story at the library goes where one chooses", async ({
+  test("the press prints a newspaper: four pictures, each with its own sentence, and a wrong one is compared", async ({
     page,
   }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.language", "en");
+      // Whoever was at every station gets every way to say when.
+      for (const at of ["thrice", "bell", "done"]) localStorage.setItem(`brainy.${at}.en`, '{"a":1}');
+    });
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const on = button(page, "הלאה");
+    // From the middle of the press: so far to its side, and so far before it.
+    const before = (u: number, v: number) =>
+      [-4.8 + u * Math.cos(0.42) + v * Math.sin(0.42), -6 - u * Math.sin(0.42) + v * Math.cos(0.42)] as const;
+    await walk(page, [1, 8]);
+    await walk(page, before(0.92, 10.4), 0.3);
+    const sentences = new Set<string>();
+    let missed = false;
+    for (let picture = 1; picture <= 4; picture++) {
+      await expect(words).toContainText(`תמונה ${picture} מתוך 4`, slow);
+      await pictures(page, 8);
+      await fits(page);
+      if (picture === 1) await shot(page, "37-press");
+      for (const u of [-1.72, 0, 1.72]) {
+        await walk(page, before(u, 8.7), 0.3);
+        await expect(button(page, "לבחור")).toBeVisible(slow);
+        await button(page, "לבחור").click();
+        await expect(words).toContainText(/^.?(She|He|They|It) /, slow);
+        const wrong = (await words.innerText()).includes("ומה רואים בתמונה של העיתון?");
+        if (!wrong) break;
+        // What was chosen hangs beside the picture, and one tries once more.
+        if (!missed) await shot(page, "38-compared");
+        missed = true;
+        await expect(on).toBeVisible(slow);
+        await on.click();
+        await expect(words).toContainText("איזה משפט מתאים לתמונה?", slow);
+      }
+      sentences.add(await words.locator("b").first().innerText());
+      if (picture === 1) await shot(page, "38-printed");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+    }
+    expect(sentences.size).toBe(4);
+    await expect(words).toContainText("העיתון מוכן!", slow);
+    const paper = page.locator(".tw-paper img");
+    await expect(paper).toBeVisible(slow);
+    await pictures(page, 12);
+    await fits(page);
+    await shot(page, "38-newspaper");
+    // One may walk away from it at once, and it isn't in the way any more.
+    await walk(page, [0.6, -3]);
+    await expect(paper).toBeHidden(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("a story at the library goes where one chooses, and always comes to its end", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
@@ -1671,20 +1727,6 @@ test.describe("walking between the places", () => {
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
     await walk(page, [1, 8]);
-    await walk(page, [0, 2.85]);
-    await expect(words).toContainText("מה קורה בציור?", slow);
-    await fits(page);
-    await shot(page, "37-press");
-    // It happens every day, and that isn't what one sees.
-    await walk(page, [-2.8, 2.65]);
-    await choose.click();
-    await expect(words).toContainText("היא עושה את זה כל יום", slow);
-    await walk(page, [-1.25, 1.94]);
-    await expect(choose).toBeVisible(slow);
-    await choose.click();
-    await expect(words).toContainText(/She is \w+ing\./, slow);
-    await shot(page, "38-printed");
-
     await walk(page, [0.6, -3]);
     await expect(words).toBeHidden(slow);
     await walk(page, [0, -21.5]);

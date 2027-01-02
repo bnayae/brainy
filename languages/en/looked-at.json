@@ -14,5 +14,9 @@
   "פי 2": "double is 2 times",
   "פי 2 לרוחב ולגובה הם פי 4 בשטח": "the 2 is said twice so that it goes with both",
   "ב-0° חם כל השנה": "the latitude is said in words, so that it isn't read as a temperature",
-  "ב-90° קפוא כל השנה": "the latitude is said in words, so that it isn't read as a temperature"
+  "ב-90° קפוא כל השנה": "the latitude is said in words, so that it isn't read as a temperature",
+  "כאן יש פי 2 בדיל מאשר בלוח של הענק. דוחפים את השורות, ואחר כך דוחפים חזק מאוד. מה קורה?": "double is 2 times",
+  "{guess}. באותו גודל, זהב שוקל יותר מפי 2. כך אפשר להבדיל גם בלי להסתכל על הצבע.": "double is 2 times",
+  "{guess}. והוא גם כבד: אלקטרום שוקל כמעט פי 2 מברונזה באותו גודל.": "double is 2 times",
+  "קל לעצב פליז, יותר מברונזה. מכים, והעלים נפתחים.": "brass is what it tells of, next to bronze"
 }

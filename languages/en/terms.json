@@ -206,5 +206,24 @@
   "משטח": {
     "is": "surface",
     "not": ["area"]
+  },
+  "מעגל חשמלי": {
+    "is": "electric circuit"
+  },
+  "סוללה": {
+    "is": "battery",
+    "not": ["cell"]
+  },
+  "מפסק": {
+    "is": "switch"
+  },
+  "דיודה": {
+    "is": "diode"
+  },
+  "טרנזיסטור": {
+    "is": "transistor"
+  },
+  "חיישן": {
+    "is": "sensor"
   }
 }

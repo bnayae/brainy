@@ -21,6 +21,8 @@ const set = z
   .object({
     id: z.string(),
     words: z.array(word.shape.id).min(2).max(3),
+    /** Still in review: it is checked like the others, and no player sees it. */
+    waits: z.boolean().default(false),
     /** The colour of each word. Two that have the same sound have the same one. */
     tones: z.array(z.number().int().min(0).max(2)),
     lays: z.array(lay).min(1),

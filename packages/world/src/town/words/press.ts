@@ -1,121 +1,159 @@
 import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
+import { bring, bringOne, isHere } from "../../later";
 import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
-import { held, own } from "./goods";
-import { otherOf, pressed } from "./helps";
-import { Kit, paper } from "./kit";
-import { MOMENT } from "./moment";
-import { type Deed, type Language, type Pack, type Scene, type Time, times } from "./pack";
-import { HARD, HINTS, Known, STEPS, Turns } from "./rounds";
-import { print, SHEET } from "./sheet";
-import { Choice, drawn, Words } from "./spots";
+import { Eye } from "./cast";
+import { own } from "./goods";
+import { pressed } from "./helps";
+import { Kit } from "./kit";
+import { STORIES } from "./library";
+import {
+  type Asked,
+  another,
+  ask,
+  clipsOf,
+  counted,
+  type Form,
+  first,
+  issue,
+  known,
+  line,
+  means,
+  PAGES,
+  photos,
+  type Story,
+  simpler,
+  verb,
+} from "./news";
+import { FRONT, Plates, printBeside, printFront, printSheet, SHARP, SHEET } from "./newsprint";
+import type { Language, Pack } from "./pack";
+import { AT, COS, from, looks, NAMED, NEXT, PRESS, ROW, SHEET_AT, SIN, TURN } from "./printer";
+import { HARD, HINTS, Known, STEPS } from "./rounds";
+import { Choice, plain, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
+import { recordingOf } from "./voice";
 
-/** The printing press, and how it is turned. The sheet hangs before it, and the circles are before the sheet. */
-const AT = [-4.8, -6] as const;
-const TURN = 0.42;
-const [SIN, COS] = [Math.sin(TURN), Math.cos(TURN)];
-const SHEET_AT = 4.78;
-const ROW = 8.7;
-const NEXT = 1.72;
-/** So far to the side of the press, and so far before it. */
-const from = (u: number, v: number) => [AT[0] + u * COS + v * SIN, AT[1] - u * SIN + v * COS] as const;
-/** Where somebody stops before the circles. */
-export const PRESS = from(0.75, 10);
+/** The sheet: how wide and how high it is, and where its middle is. */
+const [WIDE, TALL, MIDDLE] = [4.18, 3.8, 2.72];
+const TOP = MIDDLE + TALL / 2 + 0.06;
+/** Seconds until the button goes on, until something is said, how long a new picture is looked at from close by, how long the press prints, and how long a new sheet rolls down. */
 const GOES = 1.2;
 const COMES = 0.5;
-const AGAIN = 2.6;
-const icons: Record<Time, (c: CanvasRenderingContext2D) => void> = {
-  every: (c) => {
-    c.stroke(new Path2D("M19 12a7 7 0 1 1-2.100-5"));
-    c.stroke(new Path2D("M17.500 3.500v4h-4"));
-  },
-  now: (c) => c.fill(new Path2D("M8 5.500v13l11-6.500z")),
-  before: (c) => {
-    c.fill(new Path2D("M19 5.500v13l-9-6.500z"));
-    c.stroke(new Path2D("M6.500 6v12"));
-  },
-};
+const LOOKS = 2.4;
+const PRINTS = 0.8;
+const ROLLS = 0.35;
+/** The ways in which a sentence is printed. Never the same one twice in a row. */
+const WAYS = 3;
+/** So often the sentence is drawn while it is printed. */
+const DRAWN = 12;
 
-/** The press: it prints a picture of something that happens, and one finds the sentence that says when. */
+/** Whether what the newspaper is made of is on this device, or comes now. */
+const comes = async () =>
+  (await isHere("news")) ||
+  bring("news").then(
+    () => true,
+    () => false,
+  );
+/**
+ * The press prints the newspaper of the street. Each picture tells when something happens, its sentence has no verb yet,
+ * and one finds the one that is true of the picture. Four of them make a newspaper, and each one is another.
+ */
 export class Press implements Stage {
   readonly ground = new T.Group();
   readonly #hands: Hands;
   readonly #kit: Kit;
-  readonly #people: T.Texture;
-  #figures: HTMLCanvasElement | null = null;
+  readonly #plates: Plates;
   readonly #c: CanvasRenderingContext2D;
-  readonly #sheet: T.Texture;
-  readonly #paper = paper(...SHEET).canvas;
-  readonly #icons = drawn(times.map((t) => icons[t]));
-  readonly #spots: { time: Time; spot: Choice; name: Words; under: T.Vector3 }[];
+  readonly #map: T.Texture;
+  readonly #sheet: T.Mesh;
+  readonly #spots: { spot: Choice; name: Words; under: T.Vector3 }[];
+  readonly #eye = new Eye();
   #pack: Pack | null = null;
+  #language = "";
   #known: Known | null = null;
-  #round: Turns<Scene> | null = null;
-  #phase: "ask" | "miss" | "right" | "done" = "ask";
+  #may: readonly Form[] = [];
+  /** The newspaper, which of its pictures is asked about, and the number of the issue. */
+  #all: Story[] = [];
+  #on = 0;
+  #number = 0;
+  #asked: Asked | null = null;
+  #missed = new Set<Form>();
+  #misses = 0;
+  /** `waits`: the pictures aren't here yet. */
+  #phase: "waits" | "ask" | "miss" | "right" | "done" = "waits";
   #t = 0;
   #said = true;
-  #at: Time | null = null;
-  #wrong: Time | null = null;
+  #at = -1;
   #hints = 0;
+  /** One looks at the sheet from close by, until somebody goes somewhere. */
+  #near = false;
+  #way = 0;
+  /** How much of the sentence is on the paper, in steps, and for how long the sheet has hung there. */
+  #drawn = DRAWN;
+  #hangs = 9;
+  /** The whole newspaper as a picture. */
+  #front = "";
   /** Another picture that one looks at step by step, while one's own waits. */
-  readonly #example = new Example<{ scene: Scene; step: number }>();
+  readonly #example = new Example<{ story: Story; step: number }>();
   #looked = 0;
   #here = false;
+  readonly #was = new T.Vector3();
+  #gone = false;
 
-  constructor(scene: PlaceScene, hands: Hands, people: T.Texture, walk: Walk) {
+  constructor(scene: PlaceScene, hands: Hands, walk: Walk, signal: AbortSignal) {
     this.#hands = hands;
-    this.#people = people;
     this.#kit = new Kit(scene);
-    const canvas = Object.assign(document.createElement("canvas"), { width: SHEET[0], height: SHEET[1] });
+    this.#plates = new Plates(signal);
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: SHEET[0] * SHARP,
+      height: SHEET[1] * SHARP,
+    });
     this.#c = canvas.getContext("2d") as CanvasRenderingContext2D;
-    this.#c.drawImage(this.#paper, 0, 0);
+    printSheet(this.#c, new Map(), null, "");
     const printed = this.#kit.painted(canvas);
-    this.#sheet = printed.uniforms.map?.value as T.Texture;
+    this.#map = printed.uniforms.map?.value as T.Texture;
     const hang = (shape: T.BufferGeometry, m: T.ShaderMaterial) => {
       const o = this.#kit.mesh(shape, m);
       o.position.set(AT[0], 0, AT[1]);
       o.rotation.y = TURN;
       this.ground.add(o);
+      return o;
     };
-    hang(new T.PlaneGeometry(3.3, 3).translate(0, 2.42, SHEET_AT + 0.02), printed);
+    this.#sheet = hang(new T.PlaneGeometry(WIDE, TALL).translate(0, MIDDLE, SHEET_AT + 0.02), printed);
     const wood = this.#kit.flat("#6b4a30");
     for (const [w, h, x, y] of [
-      [3.7, 0.14, 0, 3.98],
-      [0.13, 4, -1.76, 2],
-      [0.13, 4, 1.76, 2],
+      [WIDE + 0.4, 0.14, 0, TOP],
+      [0.13, TOP, -WIDE / 2 - 0.11, TOP / 2],
+      [0.13, TOP, WIDE / 2 + 0.11, TOP / 2],
     ] as const)
       hang(new T.BoxGeometry(w, h, 0.13).translate(x, y, SHEET_AT - 0.06), wood);
     hang(
-      new T.PlaneGeometry(3.3, 3).rotateY(Math.PI).translate(0, 2.42, SHEET_AT),
+      new T.PlaneGeometry(WIDE, TALL).rotateY(Math.PI).translate(0, MIDDLE, SHEET_AT),
       this.#kit.flat("#d9cba8"),
     );
     const [bx, bz] = from(0, SHEET_AT);
-    walk.boxes.push([bx, bz, TURN, 1.85, 0.12]);
-    walk.solids.push([bx, bz, TURN, 1.85, 0.12, 0, 4.05]);
-    this.#spots = times.map((time, i) => {
-      const spot = new Choice(...from((i - 1) * NEXT, ROW), TURN);
-      spot.paint(this.#icons.map, this.#icons.at(i));
-      const [x, z] = from((i - 1) * NEXT, ROW + 1.2);
-      const name = new Words(18);
+    walk.boxes.push([bx, bz, TURN, WIDE / 2 + 0.2, 0.12]);
+    walk.solids.push([bx, bz, TURN, WIDE / 2 + 0.2, 0.12, 0, TOP + 0.07]);
+    this.#spots = [-1, 0, 1].map((i) => {
+      const spot = new Choice(...from(i * NEXT, ROW), TURN);
+      // Its words are under it, and there is nothing to be painted in it.
+      spot.bare = true;
+      const [x, z] = from(i * NEXT, NAMED);
+      const name = new Words(18, 2);
       this.ground.add(spot.mesh, name.mesh);
-      return { time, spot, name, under: new T.Vector3(x, 0.02, z) };
+      return { spot, name, under: new T.Vector3(x, 0.02, z) };
     });
-  }
-  /** The figures, before the graphics chip has them and the picture itself is let go of. */
-  hold() {
-    this.#figures = held(this.#people);
   }
   speaks({ id, pack }: Language) {
     if (!pack || pack === this.#pack) return;
     this.#pack = pack;
+    this.#language = id;
     this.#known = new Known(id, "press");
-    this.#round = null;
-  }
-  #deed(id: string) {
-    return this.#pack?.deeds.find((d) => d.id === id) as Deed;
+    // In the Android app its pictures come by themselves, while one is busy elsewhere in the street.
+    void bringOne("news");
+    this.#all = [];
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
@@ -125,9 +163,7 @@ export class Press implements Stage {
     return !!this.#pack && Math.abs(u) < 2.6 + more && v > 6.4 - more && v < 11.2 + more && (was || still);
   }
   view(up: boolean): Shot {
-    return up
-      ? { at: [3.1, 3.8, 11.7], to: [-2.7, 2.05, -1.3], fov: 56 }
-      : { at: [1.73, 3.7, 8.9], to: [-2.7, 1.95, -1.3], fov: 51 };
+    return this.#eye.sees(looks(this.#near, up));
   }
   share() {
     return 1;
@@ -136,239 +172,319 @@ export class Press implements Stage {
     const [bx, bz] = from(0, SHEET_AT);
     return Math.atan2(bx - x, bz - z);
   }
-  /** What is printed now: one's own, or the example. */
-  get #scene(): Scene | undefined {
-    return this.#example.now?.scene ?? this.#round?.now;
+  /** The picture that hangs there now: one's own, or the example. */
+  get #story(): Story | undefined {
+    return this.#example.now?.story ?? this.#all[this.#on];
   }
-  #print(time: Time | null) {
-    const now = this.#scene;
-    const figures = this.#figures;
-    if (!now || !this.#pack || !figures) return;
-    const deed = this.#deed(now.deed);
-    const side = figures.width / 2;
-    const [column, row] = deed.at;
-    print(
-      this.#c,
-      this.#paper,
-      now.time,
-      (c, x, y, s) => c.drawImage(figures, column * side, row * side, side, side, x - s / 2, y - s / 2, s, s),
-      this.#pack.sentence,
-      time && deed.forms[time],
-    );
-    this.#sheet.needsUpdate = true;
+  #changed() {
+    this.#map.needsUpdate = true;
   }
-  #lay() {
-    const now = this.#scene;
+  /** Prints the picture: with its gap, or with all of its sentence or a part of it. */
+  #print(whole: boolean, much = 1) {
+    const now = this.#story;
     if (!now) return;
-    const { forms } = this.#deed(now.deed);
-    for (const { time, spot, name } of this.#spots) {
-      spot.off = false;
-      name.write(forms[time]);
-    }
+    const text = whole ? line(now).text : this.#example.on ? ask(now, this.#may).text : this.#asked?.text;
+    printSheet(this.#c, this.#plates.pictures, now, text ?? "", much, this.#way);
+    this.#changed();
+  }
+  /** Asks about the picture whose turn it is. */
+  #lay() {
+    const now = this.#all[this.#on];
+    if (!now || !this.#known) return;
+    const asked = ask(now, this.#may, { knows: (f) => this.#many(f) > 1 });
+    this.#asked = asked;
+    this.#missed.clear();
+    this.#misses = 0;
+    this.#hints = 0;
+    this.#writes();
+    this.#hangs = 0;
+    this.#asks(true);
+  }
+  #writes() {
+    const { choices, story } = this.#asked as Asked;
+    this.#spots.forEach(({ spot, name }, i) => {
+      const form = choices[i] as Form;
+      spot.off = this.#missed.has(form);
+      // In two lines, so that three of them stand beside each other.
+      name.write(verb({ ...story, form }).replace(/ (\w+)$/, "\n$1"));
+    });
+  }
+  /** One tries, or tries once more. `close`: first one looks at the picture. */
+  #asks(close: boolean) {
     this.#phase = "ask";
     this.#t = 0;
     this.#said = true;
-    this.#wrong = null;
-    this.#hints = 0;
-    this.#print(null);
+    this.#near = close;
+    this.#print(false);
+  }
+  /** How many pictures with this form one has found. */
+  #many(form: Form) {
+    return this.#known ? this.#known.count((id) => id.startsWith(`${form}-`)) : 0;
   }
   begin() {
     if (!this.#pack || !this.#known) return;
-    if (!this.#round || this.#phase === "done") {
-      this.#round = new Turns(this.#pack.scenes, this.#known);
-      this.#lay();
-    } else if (this.#phase === "right") this.#next();
-    else this.#lay();
+    this.#was.set(0, -99, 0);
+    if (!this.#all.length || this.#phase === "done") void this.#starts();
+    else if (this.#phase === "right") this.#next();
+    else if (this.#phase === "ask" || this.#phase === "miss") this.#asks(true);
+  }
+  /** A new newspaper, as soon as its pictures are here. */
+  async #starts() {
+    const language = this.#language;
+    this.#may = known((of) => new Known(language, of as "bell").many);
+    this.#all = [...issue(this.#may, { count: (f) => this.#many(f), last: first(language) })];
+    this.#on = 0;
+    this.#phase = "waits";
+    this.#asked = null;
+    this.#drops();
+    this.#number = counted(language, this.#all[0]?.id ?? "");
+    const mine = this.#all;
+    const part = await comes();
+    for (const clip of clipsOf(mine, this.#may)) this.#hands.more(recordingOf(language, clip));
+    const here = part && (await this.#plates.bring([...new Set(mine.map((s) => s.turn))]));
+    if (this.#gone || mine !== this.#all) return;
+    if (here) this.#lay();
+    // Without a net they may come another time.
+    else if (this.#here) setTimeout(() => mine === this.#all && !this.#gone && void this.#starts(), 4000);
+    else this.#all = [];
   }
   leave() {
     this.#example.close();
     this.#hands.say("");
+    this.#near = false;
   }
-  /** How one finds the sentence of another picture, step by step. */
+  /** How one finds the verb of another picture, step by step. */
   example(way: Showing) {
-    const round = this.#round;
+    const mine = this.#all[this.#on];
     const was = this.#example.on;
-    if (!round || !this.#pack) return;
-    if (!was && (way !== "open" || this.#phase === "right" || this.#phase === "done")) return;
-    const { scenes } = this.#pack;
+    if (!mine || !this.#pack) return;
+    if (!was && (way !== "open" || (this.#phase !== "ask" && this.#phase !== "miss"))) return;
     show(this.#example, way, () => {
-      const scene = otherOf.press(scenes, round.now, this.#looked++);
-      return scene ? STEPS.map((step) => ({ scene, step })) : [];
+      const story = another(this.#all, this.#on, this.#may, this.#looked++);
+      return STEPS.map((step) => ({ story, step }));
     });
     const { now } = this.#example;
     if (!now && !was) return;
-    const hints = this.#hints;
-    if (!now || !was) this.#lay();
-    this.#hints = hints;
     this.#t = 0;
-    if (!now) {
-      for (const s of this.#spots) s.spot.off = round.missed.includes(s.time);
-      return;
-    }
-    this.#print(now.step === 2 ? now.scene.time : null);
+    this.#hands.say("");
+    if (!now) return this.#asks(true);
+    this.#phase = "ask";
+    this.#near = true;
+    this.#print(now.step === 2);
     this.#hands.sound(now.step === 2 ? "right" : "tap");
-    if (now.step === 2) this.#hear(now.scene.time);
+    if (now.step === 2) this.#hear(now.story);
   }
-  /** Another picture instead, one that is easier. */
+  /** Another picture instead, one that is easier. Nothing is counted. */
   easier() {
-    if (this.#example.on || !this.#round?.instead()) return;
+    const mine = this.#all[this.#on];
+    const easy = mine && simpler(mine, this.#all);
+    if (this.#example.on || !easy) return;
+    this.#all[this.#on] = easy;
     this.#lay();
     this.#hands.sound("tap");
   }
   #next() {
-    const round = this.#round;
-    if (!round) return;
-    if (round.over) {
-      this.#phase = "done";
-      this.#t = 0;
-      this.#hands.sound("right");
-      this.#hands.glad();
-      return;
+    if (this.#on + 1 < this.#all.length) {
+      this.#on++;
+      return this.#lay();
     }
-    round.next();
-    this.#lay();
+    this.#phase = "done";
+    this.#t = 0;
+    this.#said = false;
+    this.#near = false;
+    this.#hands.sound("right");
+    this.#hands.glad();
+    const [width, height] = FRONT;
+    const canvas = Object.assign(document.createElement("canvas"), { width, height });
+    printFront(
+      canvas.getContext("2d") as CanvasRenderingContext2D,
+      this.#plates.pictures,
+      this.#all,
+      this.#number,
+    );
+    const mine = this.#all;
+    canvas.toBlob((blob) => {
+      if (!blob || this.#gone || mine !== this.#all || this.#phase !== "done") return;
+      this.#drops();
+      this.#front = URL.createObjectURL(blob);
+    });
   }
-  #whole(time: Time) {
-    const now = this.#scene as Scene;
-    const [a, b] = (this.#pack as Pack).sentence;
-    return own(`${a}${this.#deed(now.deed).forms[time]}${b}`);
+  #drops() {
+    if (this.#front) URL.revokeObjectURL(this.#front);
+    this.#front = "";
   }
-  #why(time: Time) {
-    const now = this.#scene as Scene;
-    const { id, forms } = this.#deed(now.deed);
-    return (this.#pack as Pack).seen(forms[time], time, id);
+  #hear(...all: Omit<Story, "id">[]) {
+    this.#hands.say(all.map((s) => line(s).clip).join(" "));
   }
   says(): Task {
-    const round = this.#round as Turns<Scene>;
-    const { now } = round;
+    const story = this.#story;
     const { page } = this.#example;
-    const scene = this.#scene as Scene;
+    // It breaks only after the colon.
+    const part = `מדפיסים\u00a0את\u00a0עיתון\u00a0הרחוב: תמונה\u00a0${this.#on + 1}\u00a0מתוך\u00a0${PAGES}`;
+    if (!story || this.#phase === "waits")
+      return { name: "עיתון הרחוב", text: "המכונה מכינה את התמונות.", act: "hear", ready: false };
     if (page) {
       const all = [
-        { name: "מה קורה בציור?", text: pressed.hints[0] },
-        { name: `בציור זה ${pressed.when[scene.time]}`, text: "מחפשים משפט שאומר את זה." },
-        { name: this.#whole(scene.time), text: this.#why(scene.time) },
+        { name: "איזה משפט מתאים לתמונה?", text: pressed.hints[0] },
+        { name: pressed.when[photos[story.form].when], text: pressed.state[photos[story.form].state] },
+        { name: own(plain(line(story).text)), text: `${means(story)}.` },
       ] as const;
       return { ...all[page.step as 0 | 1 | 2], act: "next", ready: true, example: page };
     }
     if (this.#phase === "done")
       return {
-        name: "סיבוב שלם!",
-        text: "עכשיו אל החברים שברחבה: מי עושה מה.",
+        name: "העיתון מוכן!",
+        text: "ארבע תמונות, וכל אחת בזמן שלה",
         act: "go",
-        of: "החברים",
+        of: "הספרייה",
         ready: this.#t > GOES,
+        aside: true,
+        ...(this.#front && {
+          paper: { src: this.#front, says: this.#all.map((s) => plain(line(s).text)).join(" ") },
+        }),
       };
     if (this.#phase === "right")
-      return { name: this.#whole(now.time), text: this.#why(now.time), act: "next", ready: this.#t > GOES };
-    const { forms } = this.#deed(now.deed);
+      return {
+        name: own(plain(line(story).text)),
+        text: `${means(story)}.`,
+        act: "next",
+        ready: this.#t > GOES,
+      };
+    const { choices } = this.#asked as Asked;
     const task = {
-      act: this.#at ? ("pick" as const) : ("hear" as const),
+      act: this.#at >= 0 ? ("pick" as const) : ("hear" as const),
       ready: true,
-      heard: times.map((t) => forms[t]).join(", "),
+      heard: choices.map((f) => verb({ ...story, form: f })).join(", "),
       asks: {
-        id: `${now.id}-${round.found.length}`,
-        missed: round.missed.length > 0,
+        id: `${this.#number}-${this.#on}-${story.id}`,
+        missed: this.#missed.size > 0,
         hints: this.#hints,
         more: this.#hints < HINTS,
         example: true,
-        easier: round.misses >= HARD && !!round.easier,
+        easier: this.#misses >= HARD && !!simpler(story, this.#all),
       },
     };
-    if (this.#phase === "miss" && this.#wrong)
+    const wrong = [...this.#missed].at(-1);
+    if (this.#phase === "miss" && wrong)
       return {
         ...task,
-        name: own(forms[this.#wrong]),
-        text: `${this.#why(this.#wrong)} מסתכלים שוב על הציור.`,
-        act: "hear",
+        name: own(plain(line({ ...story, form: wrong }).text)),
+        text: `${means({ ...story, form: wrong })}. ומה רואים בתמונה של העיתון?`,
+        act: "next",
       };
     return {
       ...task,
-      name: "מה קורה בציור?",
-      text: pressed.hints[this.#hints - 1] ?? "הולכים אל המשפט שמתאים לציור, ולוחצים.",
+      name: "איזה משפט מתאים לתמונה?",
+      text: pressed.hints[this.#hints - 1] ?? part,
     };
   }
-  #hear(...all: Time[]) {
-    const now = this.#scene;
-    if (now) this.#hands.say(all.map((t) => `${now.deed}-${t}`).join(" "));
-  }
   act() {
-    const round = this.#round;
-    if (!round) return;
+    if (this.#phase === "waits") return;
     if (this.#example.on) return this.example("on");
-    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...MOMENT) : undefined;
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...STORIES) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
-    const time = this.#at;
-    if (this.#phase === "miss" || !time) {
-      this.#phase = "ask";
-      this.#said = true;
-      return this.#hear(...times);
-    }
+    if (this.#phase === "miss") return this.#asks(false);
+    const { story, choices, right } = this.#asked as Asked;
+    const form = choices[this.#at];
+    if (!form) return this.#hear(...choices.map((f) => ({ ...story, form: f })));
     this.#t = 0;
     this.#said = false;
-    this.#print(time);
+    this.#near = true;
     this.#hands.sound("place");
-    if (time === round.now.time) {
-      round.hit();
+    if (this.#at === right) {
       this.#phase = "right";
+      this.#known?.tell(story.id, !this.#missed.size);
+      // Each time another way, and with little motion it is there at once.
+      this.#way = (this.#way + 1 + Math.floor(Math.random() * (WAYS - 1))) % WAYS;
+      this.#drawn = 0;
+      this.#print(true, 0);
       this.#hands.sound("right");
       this.#hands.glad();
       return;
     }
-    round.miss(time);
     this.#phase = "miss";
-    this.#wrong = time;
-    for (const s of this.#spots) if (s.time === time) s.spot.off = true;
+    this.#missed.add(form);
+    this.#misses++;
+    this.#writes();
+    printBeside(this.#c, this.#plates.pictures, story, form);
+    this.#changed();
   }
   hint() {
-    if (!this.#round || this.#phase === "right" || this.#phase === "done") return;
     if (this.#example.on || this.#hints >= HINTS) return;
-    this.#phase = "ask";
+    if (this.#phase !== "ask" && this.#phase !== "miss") return;
+    this.#asks(true);
     this.#hints++;
     this.#hands.sound("tap");
   }
   circles() {
-    return this.#here && this.#phase !== "done" && !this.#example.on
+    return this.#here && this.#phase === "ask" && !this.#example.on
       ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
       : [];
   }
-  step({ dt, her, calm, here, cam, page, free }: Now) {
+  step({ dt, her, calm, here, cam, page, free, up, look }: Now) {
     this.#here = here;
     this.#t += dt;
-    const round = this.#round;
     const was = this.#at;
-    const shown = this.#example.now;
-    this.#at = null;
-    const near = !!this.#pack && Math.hypot(her.x - PRESS[0], her.z - PRESS[1]) < 22;
-    for (const { time, spot, name, under } of this.#spots) {
-      const inside = here && !shown && this.#phase !== "done" && !spot.off && spot.has(her);
-      if (inside) this.#at = time;
-      spot.shown = near && (here ? this.#phase !== "done" : free);
-      // Only an example shows which one it is.
-      spot.calls = here && shown?.step === 2 && time === shown.scene.time;
+    const shown = this.#example.on;
+    const asks = this.#phase === "ask";
+    this.#at = -1;
+    const far = Math.hypot(her.x - PRESS[0], her.z - PRESS[1]);
+    this.#spots.forEach(({ spot, name, under }, i) => {
+      const inside = here && !shown && asks && !spot.off && spot.has(her);
+      if (inside) this.#at = i;
+      // First one looks at the picture, and then the circles come.
+      spot.shown = far < 22 && (here ? asks && !shown && !this.#near : free);
       spot.step(dt, inside, calm);
-      name.shown = here && this.#phase !== "done";
+      name.shown = here && spot.shown;
+      name.much = spot.off ? 0.45 : 1;
       name.step(dt, under, cam, page, calm);
+    });
+    // A new sheet rolls down.
+    this.#hangs += dt;
+    const k = calm ? 1 : Math.min(1, this.#hangs / ROLLS);
+    this.#sheet.scale.y = Math.max(0.02, k * (2 - k));
+    this.#sheet.position.y = (MIDDLE + TALL / 2) * (1 - this.#sheet.scale.y);
+    if (this.#drawn < DRAWN && this.#phase === "right") {
+      const to = calm ? DRAWN : Math.min(DRAWN, Math.ceil((this.#t / PRINTS) * DRAWN));
+      if (to !== this.#drawn) {
+        this.#drawn = to;
+        this.#print(true, to / DRAWN);
+      }
     }
+    const moves = this.#was.y > -9 && Math.hypot(her.x - this.#was.x, her.z - this.#was.z) > 0.35;
+    if (!here || this.#was.y < -9) this.#was.copy(here ? her : this.#was.setY(-99));
+    if (here && !shown && look > 0.9) {
+      // Whoever goes somewhere sees the circles again, and a wrong one waits until then.
+      if (moves && this.#near && this.#phase !== "right") {
+        if (this.#phase === "miss") this.#asks(false);
+        this.#near = false;
+      }
+      if (asks && this.#near && this.#t > LOOKS) this.#near = false;
+      if (this.#near) {
+        if (moves) this.#was.copy(her);
+      } else this.#was.copy(her);
+    }
+    this.#eye.step(dt, looks(this.#near, up), calm || look === 0);
     if (!here || shown) return;
-    if (this.#phase === "right" && this.#t > GOES && !this.#at) this.#next();
-    if (this.#phase === "miss" && (this.#at || this.#t > 5)) this.#phase = "ask";
-    // The sentence goes from the sheet again, for another try.
-    if (this.#wrong && this.#phase !== "right" && this.#t > AGAIN) {
-      this.#wrong = this.#phase === "miss" ? this.#wrong : null;
-      if (!this.#wrong) this.#print(null);
-    }
-    if (!this.#said && this.#t > COMES) {
+    if (!this.#said && this.#t > (this.#phase === "right" ? PRINTS : COMES)) {
       this.#said = true;
-      const time = this.#phase === "right" ? round?.now.time : this.#wrong;
-      if (time) this.#hear(time);
+      const story = this.#all[this.#on] as Story;
+      const wrong = [...this.#missed].at(-1);
+      if (this.#phase === "done") this.#hear(...this.#all);
+      else if (this.#phase === "right") this.#hear(story);
+      else if (wrong) this.#hear({ ...story, form: wrong });
     }
-    // Whoever steps into a circle hears its sentence.
-    else if (this.#phase === "ask" && this.#at && this.#at !== was) this.#hear(this.#at);
+    // Whoever steps into a circle hears what it says.
+    else if (asks && this.#at >= 0 && this.#at !== was) {
+      const { story, choices } = this.#asked as Asked;
+      this.#hear({ ...story, form: choices[this.#at] as Form });
+    }
   }
   dispose() {
+    this.#gone = true;
+    this.#drops();
+    this.#plates.dispose();
     this.#kit.dispose();
-    this.#icons.map.dispose();
     for (const { name } of this.#spots) name.dispose();
   }
 }

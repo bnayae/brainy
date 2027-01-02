@@ -37,6 +37,8 @@ export const ours = [
   "packages/world/assets/town/bay/",
   "packages/world/assets/town/biology/",
   "packages/world/assets/town/chemistry/",
+  // The wall, the lamps, the bridge and the clock, painted after our own drawings. The houses are those of the town.
+  "packages/world/assets/town/electric/",
   "packages/world/assets/town/forge/",
   "packages/world/assets/town/fractions/",
   "packages/world/assets/town/geometry/",
@@ -45,7 +47,10 @@ export const ours = [
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
+  "packages/world/assets/town/mine/",
   "packages/world/assets/town/physics/",
+  // The room of potions: our own model, with our own stones and wood (packages/world/model/potions).
+  "packages/world/assets/town/potions/",
   "packages/world/assets/town/rain/",
   // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
   "packages/world/assets/town/plain/",

@@ -31,11 +31,12 @@ export const solved: Readonly<Record<string, Of>> = {
     [/^tens-/, "divide-long"],
     // How one knows that it is right is asked after each of them, and it is the times table.
     [/^(14-4|11-3|13-2|17-3|18-4|23-4|14-3|21-4)$/, "divide-rest", "divide-check"],
-    [/^\d+-\d+$/, "divide-equal", "divide-check"],
+    [/^(ones-)?\d+-\d+(=\d+)?$/, "divide-equal", "divide-check"],
+    [/^rest-/, "divide-rest", "divide-check"],
   ],
   fractions: [
-    [/^(wet|dry)-\d-8/, "fraction-part"],
-    [/^(wet|dry)-/, "fraction-part", "fraction-eighths"],
+    [/^(fountain-)?(wet|dry)-\d-8/, "fraction-part"],
+    [/^(fountain-)?(wet|dry)-/, "fraction-part", "fraction-eighths"],
     [/^wall-/, "fraction-equal"],
     [/^boats-/, "fraction-compare"],
     [/^barrels-fill-/, "fraction-rest"],
@@ -43,9 +44,14 @@ export const solved: Readonly<Record<string, Of>> = {
     [/^towers-/, "fraction-common"],
     [/^butterfly-/, "fraction-butterfly"],
     [/^bridge-/, "fraction-number"],
+    [/^lights-/, "fraction-hundred"],
+    [/^lanterns-/, "fraction-order"],
+    // Whoever knows the pies goes on at the same table to sums, and so at the ditch.
+    [/^pies-(together|away)-/, "fraction-mixed-sums"],
     [/^pies-/, "fraction-mixed"],
-    [/^mosaic-.*-times-/, "fraction-times"],
+    [/^mosaic-(part|.*-times)-/, "fraction-times"],
     [/^mosaic-/, "fraction-of-amount"],
+    [/^boards-left-/, "fraction-divide-rest"],
     [/^boards-/, "fraction-divide"],
   ],
   biology: [
@@ -70,6 +76,7 @@ export const solved: Readonly<Record<string, Of>> = {
     "plates-comes",
     [/^plates-(sinks|fire)-/, "plates-sinks"],
     "plates-years",
+    [/^plates-(far|long)-/, "plates-years"],
     "plates-quakes",
     "sizes-where",
     "sizes-times",
@@ -99,7 +106,7 @@ export const solved: Readonly<Record<string, Of>> = {
     [/^drops-/, "acid-base"],
     [/^count-/, "acid-parts"],
     [/^before-/, "metals-acid"],
-    [/^(metals|unknown)-/, "metals-order"],
+    [/^(metals|unknown)[-_]/, "metals-order"],
     [/^foam-/, "what-speeds"],
     [/^silver-/, "metal-swap"],
   ],
@@ -142,6 +149,7 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^jelly$/, "dna-threes"],
     [/^(eyes|skin|hair)$/, "dna-says", "dna-many"],
     [/^melanin$/, "dna-amount", "dna-balance"],
+    [/^kin$/, "dna-compares", "dna-branches"],
   ],
   rain: [
     [/^bring$/, "water-vapour", "clouds"],
@@ -161,6 +169,10 @@ export const whole: Readonly<Record<string, Of>> = {
     // The mouths that lie over each other.
     [/^(beg-bag-bug|pen-pan-cat)$/, "english-open-mouth"],
     [/^sheep-ship$/, "english-long-and-short"],
+  ],
+  race: [
+    [/^(ship-sheep|cap-cup|ball-bowl|bag-bug|pen-pan)$/, "english-hear-vowels"],
+    [/^(three-tree|vet-wet|win-wing|light-right|fan-van|sip-zip|jet-yet)$/, "english-hear-consonants"],
   ],
   physics: [
     [/^(first|twins)$/, "fall-together"],

@@ -261,7 +261,6 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
       goods: new URL("../../assets/town/languages/goods.avif", import.meta.url).href,
-      printed: new URL("../../assets/town/languages/printed.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.avif", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.avif", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.avif", import.meta.url).href,
@@ -408,6 +407,8 @@ export const intoGames = {
   winds: "השיט ברוח",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
+  potions: "חדר השיקויים",
+  race: "מרוץ לפי האוזן",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -422,7 +423,14 @@ export const inside: Record<string, string> = {
   winds: "sea",
   vessel: "body",
   mirrors: "languages",
+  potions: "chemistry",
+  race: "languages",
 };
+/**
+ * What one gets to only from inside a game, once one has found out that it is there. So it isn't on the map, which would
+ * tell it, and whoever is in it is marked at that game.
+ */
+export const under: Record<string, string> = { mine: "forge" };
 /** The street on whose map a place or a game stands. A game can be entered from another one, such as the sailing from the sea. */
 export const streetOf = (id: string): string =>
   !inside[id] || pictures[id] ? id : streetOf(inside[id] as string);
@@ -430,10 +438,11 @@ export const streetOf = (id: string): string =>
 export const beyond: Record<string, string> = { body: "biology" };
 /** Where one is when one has gone out of a place or a game. Nothing is outside of the square. */
 export const homeOf = (id: string): string | undefined =>
-  id === "square" ? undefined : (outside(id) ?? inside[id] ?? beyond[id] ?? "square");
+  id === "square" ? undefined : (outside(id) ?? inside[id] ?? under[id] ?? beyond[id] ?? "square");
 export const titles: Record<string, string> = {
   ...Object.fromEntries([...places, ...secrets].map((p) => [p.id, p.title])),
   ...intoGames,
+  mine: "המכרה",
 };
 /** Where one can go from a place, for a device that can't show it. The same gates as in its file, but for the secret ones. */
 export const waysFrom = (id: string): string[] => {
@@ -560,6 +569,8 @@ export const views: Record<string, string> = {
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
   mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
+  potions: new URL("../../assets/town/views/potions.avif", import.meta.url).href,
+  race: new URL("../../assets/town/views/race.avif", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */

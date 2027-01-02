@@ -3,6 +3,7 @@ import {
   CircleGeometry,
   Mesh,
   NoColorSpace,
+  type Object3D,
   PerspectiveCamera,
   Quaternion,
   RepeatWrapping,
@@ -52,6 +53,7 @@ import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touc
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
 import type { Came, WordStreet } from "./words";
+import type { Press } from "./words/press";
 import type { Times } from "./words/times";
 
 /** The circles on the ground of a place. */
@@ -333,10 +335,11 @@ export class Town {
     this.#fine = fineOf(canvas, this.#gl.getContext(), {
       level: this.#level,
       adapt: options.adapt,
-      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before, and there are fewer strokes.
       spare: () => {
         const more = !this.#place.sparing;
         this.#place.sparing = true;
+        this.#place.plain.value = 1;
         return more;
       },
     });
@@ -377,25 +380,39 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, times, body, lies, tex, paints, play, moves] =
-      await Promise.all([
-        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-        this.#summon(id, count),
-        place.lab && import("./lab"),
-        place.breaks && import("./breaking"),
-        place.words && import("./words"),
-        place.words && import("./words/times"),
-        place.body ? this.#bodily(place.body, count) : undefined,
-        place.lying && !this.#o.shut?.includes(place.lying.to)
-          ? this.#picture(lyingMap(place.lying), count)
-          : undefined,
-        Promise.all(
-          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-        painted(ways, this.#pictures, count),
-        place.first ? undefined : this.#learned(),
-        place.chalk && import("./math"),
-      ]);
+    const [
+      { place: data, parts },
+      who,
+      lab,
+      breaks,
+      words,
+      times,
+      press,
+      body,
+      lies,
+      tex,
+      paints,
+      play,
+      moves,
+    ] = await Promise.all([
+      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+      this.#summon(id, count),
+      place.lab && import("./lab"),
+      place.breaks && import("./breaking"),
+      place.words && import("./words"),
+      place.words && import("./words/times"),
+      place.words && import("./words/press"),
+      place.body ? this.#bodily(place.body, count) : undefined,
+      place.lying && !this.#o.shut?.includes(place.lying.to)
+        ? this.#picture(lyingMap(place.lying), count)
+        : undefined,
+      Promise.all(
+        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+      painted(ways, this.#pictures, count),
+      place.first ? undefined : this.#learned(),
+      place.chalk && import("./math"),
+    ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -452,7 +469,8 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words && times) await this.#writes(words.WordStreet, times.Times, data.walk, tex);
+    if (words && times && press)
+      await this.#writes(words.WordStreet, { Times: times.Times, Press: press.Press }, data.walk, tex);
     if (body) {
       this.#body = new body.Body({ scene: this.#place, data, parts, tex, calm }, body.blob);
       this.#place.scene.add(this.#body.group);
@@ -465,7 +483,14 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      this.#live = live({ scene: this.#place, data, parts, tex, calm });
+      this.#live = live({
+        scene: this.#place,
+        data,
+        parts,
+        tex,
+        calm,
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.scene),
+      });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
@@ -580,6 +605,7 @@ export class Town {
   #cross(ways: readonly Ready[]) {
     const all = crossingsOf(this.#data.gates, this.#o.place.lying, ways);
     this.#crossings = new Crossings(all);
+    this.#crossings.waits = (to) => this.#ways.waits(to);
     this.#glow = new Glow(
       all,
       (to) => lights[to] ?? "#ffffff",
@@ -658,6 +684,20 @@ export class Town {
       },
     });
   }
+  /** Somebody found out what opens a way that was closed here. From now on it stays open. */
+  unlock(to: string) {
+    this.#ways?.unlock(to);
+  }
+  /** And it is closed, until it is opened again. */
+  lock(to: string) {
+    this.#ways?.lock(to);
+  }
+  /** Something that came later, such as what one is asked about. Its programs are ready before it is seen. */
+  async adds(it: Object3D) {
+    if (this.#dead) return;
+    await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
+    if (!this.#dead) this.#place.scene.add(it);
+  }
   /** One can go there now, whether or not a gate of this street leads there. */
   #leads(to: string) {
     const { shut, closed } = this.#o;
@@ -686,18 +726,17 @@ export class Town {
   /** The street of words, in the language that was chosen there. */
   async #writes(
     Street: typeof WordStreet,
-    Tenses: typeof Times,
+    more: { Times: typeof Times; Press: typeof Press },
     walk: PlaceData["walk"],
-    { goods, printed }: { [name: string]: Texture | undefined },
+    { goods }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
-      Times: Tenses,
+      ...more,
       scene: this.#place,
       walk,
       goods: goods as Texture,
-      people: printed as Texture,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,
       onTask: (task) => {
@@ -822,7 +861,9 @@ export class Town {
         const it = await bring();
         if (this.#dead) return;
         await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
-        if (!this.#dead) it.visible = true;
+        if (this.#dead) return;
+        it.visible = true;
+        this.#place.filled.value = 1;
       } catch (e) {
         if (!this.#dead) console.warn("What waits at a way through can't come:", e);
       }
@@ -989,9 +1030,24 @@ export class Town {
     // A hand on the stick always decides.
     this.stay();
   }
+  /** The picture is upright. */
+  get tall() {
+    return this.#camera.aspect < 1;
+  }
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {
     return { x: this.#at.x, z: this.#at.z };
+  }
+  /** Puts the player and the camera somewhere else at once, where nobody sees it: such as from one floor to the one under it. */
+  put(x: number, z: number, turn: number, view: View) {
+    this.stay();
+    this.#at.set(x, height(this.#data.walk, x, z), z);
+    this.#turn = turn;
+    this.#yaw = turn + Math.PI;
+    this.#speed = 0;
+    this.#view = view;
+    this.#seen = view[this.#camera.aspect < 1 ? "tall" : "wide"];
+    this.#there = 1;
   }
   /** Where the player stands, and to which side of the world the stick leads when it is pushed forward. */
   get where(): { x: number; z: number; ahead: number } {

@@ -6,6 +6,8 @@ import { boatsStation } from "./fractions/boats";
 import { bridgeStation } from "./fractions/bridge";
 import { butterflyStation } from "./fractions/butterfly";
 import { fountainStation } from "./fractions/fountain";
+import { lanternsStation } from "./fractions/lanterns";
+import { lightsStation } from "./fractions/lights";
 import { mosaicStation } from "./fractions/mosaic";
 import { piesStation } from "./fractions/pies";
 import { street as streetOf } from "./fractions/street";
@@ -26,6 +28,8 @@ export default streetOf([
   bridgeStation(tasks),
   piesStation(tasks),
   mosaicStation(tasks),
+  lightsStation(tasks),
+  lanternsStation(tasks),
   boardsStation(tasks),
 ]);
 export { fractions as street };

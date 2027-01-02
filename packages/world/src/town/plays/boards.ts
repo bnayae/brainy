@@ -8,6 +8,11 @@ const LONG = 5.6;
 const DEEP = 1.3;
 const BACK = -0.7;
 
+/** A part of one more board: `n` of `of` parts. When it is right one sees the cuts, and what is missing of the board. */
+export interface Rest {
+  n: number;
+  of: number;
+}
 /** A way that has to be covered, and boards of one length that are laid on it, one after the other. */
 export class Boards {
   readonly craft: Craft;
@@ -41,17 +46,28 @@ export class Boards {
    * `way`: how long it is, in wholes. `board`: how long each board is. `many`: how many were laid, or null. A metre is as
    * long as it must be for all of it to be seen.
    */
-  show(way: number, board: { n: number; of: number }, many: number | null, name: string, right: boolean) {
-    const key = JSON.stringify([way, board, many, name, right]);
+  show(
+    way: number,
+    board: { n: number; of: number },
+    many: number | null,
+    name: string,
+    right: boolean,
+    rest: Rest | null = null,
+  ) {
+    const key = JSON.stringify([way, board, many, name, right, rest]);
     if (key === this.#was) return;
     this.#was = key;
     const { craft } = this;
     const one = board.n / board.of;
-    const unit = LONG / Math.max(way, 1);
+    // The last board may go on after the end of the way, and that is seen too.
+    const all = Math.ceil(way / one - 0.001) * one;
+    const unit = LONG / Math.max(all, 1);
     const long = way * unit;
     this.#ditch.scale.x = long;
     this.#rim.scale.x = (long + 0.7) / (LONG + 0.7);
-    const left = -long / 2;
+    const left = (-all * unit) / 2;
+    this.#ditch.position.x = left + long / 2;
+    this.#rim.position.x = left + long / 2;
     for (const o of [...this.#boards, ...this.#words]) craft.group.remove(o);
     this.#words = [];
     const shape = {
@@ -82,7 +98,29 @@ export class Boards {
       });
       this.#boards.push(o);
     }
-    const covers = (many ?? 0) * one;
+    // The part of a board that comes after the whole ones: in one piece, or cut into its parts when it is right.
+    const from = left + (many ?? 0) * one * unit;
+    const cuts = rest && (right ? rest : { n: 1, of: rest.of / rest.n });
+    const piece = cuts ? (one * unit) / cuts.of : 0;
+    for (let i = 0; cuts && i < cuts.n; i++) {
+      const o = craft.brick({
+        ...shape,
+        wide: piece - 0.03,
+        color: right ? hueOf(rest.of) : shape.color,
+        top: right ? `1/${rest.of}` : `${rest.n}/${rest.of}`,
+        seed: board.of + 3 + i,
+      });
+      craft.group.add(o);
+      craft.send(o, [from + (i + 0.5) * piece, 0.07, BACK], {
+        from: [left + (one * unit) / 2, 0.14, 1.25],
+        born: 0,
+        after: ((many ?? 0) + i) * 0.16,
+        long: 0.45,
+        high: 0.7,
+      });
+      this.#boards.push(o);
+    }
+    const covers = ((many ?? 0) + (rest ? rest.n / rest.of : 0)) * one;
     const gap: Frame[] = [];
     if (many !== null && Math.abs(covers - way) > 0.001) {
       const [a, b] = [Math.min(covers, way), Math.max(covers, way)];
@@ -90,14 +128,16 @@ export class Boards {
     }
     this.#over.show(gap);
     // Where each whole ends.
-    this.#marks.show(
-      Array.from({ length: Math.ceil(way - 0.001) }, (_, i): Frame => {
+    const missing = right && cuts ? Array.from({ length: cuts.of - cuts.n }, (_, i) => i + cuts.n) : [];
+    this.#marks.show([
+      ...missing.map((i): Frame => [from + (i + 0.5) * piece, BACK, piece - 0.06, DEEP + 0.25, 0.1]),
+      ...Array.from({ length: Math.ceil(way - 0.001) }, (_, i): Frame => {
         const to = Math.min(way, i + 1);
         return [left + ((i + to) / 2) * unit, BACK, (to - i) * unit - 0.05, DEEP - 0.1, 0.09];
       }),
-    );
+    ]);
     const w = craft.words(name, 1.15);
-    this.#words.push(craft.add(w, 0, 0.5, BACK - DEEP / 2 - 0.75));
+    this.#words.push(craft.add(w, left + long / 2, 0.5, BACK - DEEP / 2 - 0.75));
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     this.craft.step(dt, cam, on);
