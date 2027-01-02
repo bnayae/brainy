@@ -6,6 +6,8 @@ export const sign: GameSign<Pair> = {
   id: "ear-race",
   title: "מרוץ לפי האוזן",
   summary: "אנגלית: שומעים מילה, ורק הצליל אומר לאן לפנות",
+  // It lives in the street where a Hebrew speaker learns English.
+  languages: ["he"],
   game: () => import("./index"),
   view: () => import("./view/Game"),
 };

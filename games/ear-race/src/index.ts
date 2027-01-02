@@ -9,9 +9,16 @@ export default defineGame<Pair>({
   ...sign,
   subjects: ["אנגלית"],
   skills: [
-    { id: "hear-long-short", name: "לשמוע את ההבדל בין ship ל-sheep", needs: [] },
-    { id: "hear-open-mid", name: "לשמוע את ההבדל בין cap ל-cup", needs: ["hear-long-short"] },
-    { id: "hear-open-round", name: "לשמוע את ההבדל בין ball ל-bowl", needs: ["hear-long-short"] },
+    {
+      id: "english-hear-vowels",
+      name: "מבדילים בשמיעה בין ship ל-sheep, ובין cap ל-cup",
+      needs: ["english-words-apart"],
+    },
+    {
+      id: "english-hear-consonants",
+      name: "מבדילים בשמיעה בין three ל-tree, ובין vet ל-wet",
+      needs: ["english-words-apart"],
+    },
   ],
   ages: { from: 8 },
   players: { min: 1, max: 1 },

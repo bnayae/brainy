@@ -162,6 +162,10 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^(beg-bag-bug|pen-pan-cat)$/, "english-open-mouth"],
     [/^sheep-ship$/, "english-long-and-short"],
   ],
+  race: [
+    [/^(ship-sheep|cap-cup|ball-bowl|bag-bug|pen-pan)$/, "english-hear-vowels"],
+    [/^(three-tree|vet-wet|win-wing|light-right|fan-van|sip-zip|jet-yet)$/, "english-hear-consonants"],
+  ],
   physics: [
     [/^(first|twins)$/, "fall-together"],
     [/^next$/, "fall-faster"],

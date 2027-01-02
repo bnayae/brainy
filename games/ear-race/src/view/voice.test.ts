@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import said from "../assets/voices.json";
+import said from "../../../../packages/world/assets/race/voices.json";
 import pack from "../packs/pairs.json";
 
 vi.mock("@brainy/world/street", () => ({}));
@@ -23,7 +23,9 @@ it("finds every recording inside the file, one behind the other", () => {
       at = to as number;
       expect(seconds, what).toBeGreaterThan(0.4);
     }
-  expect(at).toBe(statSync(join(import.meta.dirname, "../assets/voices.mp3")).size);
+  expect(at).toBe(
+    statSync(join(import.meta.dirname, "../../../../packages/world/assets/race/voices.mp3")).size,
+  );
 });
 it("says both words of a pair slowly, or none of them: otherwise it would tell which one it is", () => {
   for (const { clips, character } of said.who)

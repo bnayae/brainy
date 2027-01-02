@@ -125,7 +125,7 @@ export const credits: Credit[] = [
     files: [
       "packages/world/assets/words/",
       "packages/world/assets/mirrors/words/",
-      "games/ear-race/src/assets/",
+      "packages/world/assets/race/voices",
     ],
   },
   // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is

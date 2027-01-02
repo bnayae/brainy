@@ -1,5 +1,5 @@
+import { callsNow, calls as said } from "@brainy/world/race/calls";
 import type { Sound } from "@brainy/world/street";
-import said from "../assets/voices.json" with { type: "json" };
 
 /** Who calls the words, each in a voice of its own. Made with Kokoro-82M: the spec says how they were chosen. */
 const callers = said.who.map((w) => w.character);
@@ -10,7 +10,6 @@ const clipsOf = (caller: string) =>
 /** Whether both words of the pair are clear in that voice. What isn't was left out of the recording. */
 export const clear = (caller: string, pair: string) =>
   pair.split("-").every((word) => !!clipsOf(caller)?.[word]);
-const url = new URL("../assets/voices.mp3", import.meta.url).href;
 /** Where it is in the file, in bytes, and how long it is, in seconds. */
 type Clip = [from: number, to: number, seconds: number];
 
@@ -29,9 +28,8 @@ export class Voices {
   constructor(sound: Sound, signal: AbortSignal, callers: readonly string[]) {
     this.#sound = sound;
     this.#callers = callers;
-    this.#file = fetch(url, { signal })
-      .then((r) => (r.ok ? r.arrayBuffer() : null))
-      .catch(() => null);
+    // What came ahead is taken from there. Without it the race goes on, and the words are read on the screen after a turn.
+    this.#file = callsNow(signal).catch(() => null);
   }
   #clip(who: number, what: string): Clip | undefined {
     const clips = clipsOf(this.#callers[who] ?? "");

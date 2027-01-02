@@ -19,6 +19,7 @@ import {
   useMenu,
 } from "@brainy/ui";
 import { Race, raceFiles, type Says } from "@brainy/world/race";
+import { callsFile } from "@brainy/world/race/calls";
 import { has3D, Sound } from "@brainy/world/street";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Course, type ExampleStep, type Fork, type Pair, type Word } from "../logic";
@@ -28,7 +29,7 @@ import { callersFor, clear, Voices } from "./voice";
 import "./game.css";
 
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [...raceFiles()];
+export const files = () => [...raceFiles(), callsFile];
 
 /** A word of the other language in big letters, and the sound that decides stands out in it. */
 function Written({ word }: { word: Word }) {
