@@ -36,6 +36,7 @@ import { SunTopic } from "./sun";
 import type { Topic } from "./topic";
 
 const OPEN: Act = { name: "לבחור בזה", drawing: "M4.500 12.500l5 5L19.500 7" };
+const GUESS: Act = { name: "לנחש ולראות", drawing: "M4.500 12.500l5 5L19.500 7" };
 const BACK: Act = { name: "לבחור משהו אחר", drawing: "M9 7L4 12l5 5M4.500 12H15a5 5 0 0 1 0 10" };
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 0.6;
@@ -79,6 +80,14 @@ const PERSON: Choice = {
   ),
   under: "דמות",
 };
+/** Drops of what gives colour: many, or few. */
+const drop = (x: number, y: number) =>
+  `M${x} ${y}c2 2.800 3.200 4.400 3.200 6a3.200 3.200 0 0 1-6.400 0c0-1.600 1.200-3.200 3.200-6z`;
+const GUESSING = "guess";
+const GUESSES: readonly Choice[] = [
+  { draw: lined(drop(12, 1.5), drop(6.5, 12), drop(17.5, 12)), under: "יותר" },
+  { draw: lined(drop(12, 7.5)), under: "פחות" },
+];
 const BROWN = "#7a4520";
 const BLUE = "#5f9ad2";
 const HAIR = ["#a98556", "#7a5a3e"] as const;
@@ -175,6 +184,7 @@ const make: MakePlay = (o) => {
     if (way.here >= 0) return { act: BACK, ready: true };
     if (now) return { act: now.act, ready: now.ready(here) };
     if (!s.task) return { act: OPEN, ready: here >= 0 };
+    if (s.asks) return { act: GUESS, ready: here >= 0 };
     if (s.task.places.length > 1) return { act: SWAP, ready: here >= 0 };
     return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
   };
@@ -208,8 +218,8 @@ const make: MakePlay = (o) => {
     said = key;
     o.onTask(task);
   };
-  /** Where words lie under three circles, the way back lies beside them. Between four of them there is room for it. */
-  const aside = (now: string) => now === sun.sign.under;
+  /** Where words lie under two or three circles, the way back lies beside them. Between four of them there is room for it. */
+  const aside = (now: string) => now === sun.sign.under || now === GUESSING;
   const show = () => {
     const s = game.state;
     if (s !== shown) {
@@ -224,10 +234,10 @@ const make: MakePlay = (o) => {
       lab.show(now);
     }
     const own = topic();
-    const all = own?.circles ?? tilesOf(s);
+    const all = own?.circles ?? (s.asks ? GUESSES : tilesOf(s));
     if (all === lies) return;
     lies = all;
-    const now = own?.sign.under ?? s.task?.id ?? (chose ? "person" : "");
+    const now = own?.sign.under ?? (s.asks ? GUESSING : s.task?.id) ?? (chose ? "person" : "");
     // The way back lies beside the circles that have words under them.
     choices.show(all, labRow(at, all.length, aside(now) ? 0.4 : 0), all.length > 3 ? 0.64 : 0.7, at.turn);
     if (now === open) return;
@@ -268,10 +278,12 @@ const make: MakePlay = (o) => {
       for (const c of [choices, way]) c.step(dt, [x, z], 0.45, calm);
       const s = game.state;
       const { here } = choices;
-      const far = (s.task?.places.length ?? 0) > 1;
-      const place = s.task?.places[far ? here : 0];
+      const many = (s.task?.places.length ?? 0) > 1;
+      // While one guesses, the letter that one guesses about is the one that is meant.
+      const meant = s.asks ? s.asks.at : many ? here : 0;
+      const place = s.task?.places[meant];
       const where = place && on ? `כרומוזום ${place.chromosome}` : "";
-      const letter = far ? here : on && s.task ? 0 : -1;
+      const letter = on && s.task ? meant : -1;
       const away = deep.some((t) => t.covers);
       lab.step(dt, { near, on, here: letter, right: fromLab(at, x, z)[0], away }, [where, watch.look], cam);
       for (const t of deep) t.step(dt, { on, strip: watch.look, low: cam.aspect > 1, here });
@@ -300,7 +312,8 @@ const make: MakePlay = (o) => {
         o.onSound("place");
       } else if (act === BACK) {
         // One step back: from what one changes to what else there is, and from there to the beginning.
-        if (game.state.task) game.back();
+        if (game.state.asks) game.unask();
+        else if (game.state.task) game.back();
         else if (now) {
           now.back();
           if (now === opening) chose = false;
@@ -312,9 +325,16 @@ const make: MakePlay = (o) => {
         now.back();
         enter(leads);
       } else {
-        const i = (game.state.task?.places.length ?? 0) > 1 ? here : 0;
+        const { task, asks } = game.state;
+        const i = asks?.at ?? ((task?.places.length ?? 0) > 1 ? here : 0);
+        if (game.wonders(i)) {
+          game.ask(i);
+          o.onSound("tap");
+          return;
+        }
         sent.go(lab.aim(i), () => {
-          game.swap(i);
+          if (asks) game.guess(here === 0);
+          else game.swap(i);
           lab.changed(i);
           o.onSound("right");
         });

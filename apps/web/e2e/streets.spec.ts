@@ -958,6 +958,13 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(0, 2), 0.25);
     await press(page, "הלאה");
   };
+  /** Before the letter comes one guesses: more of what gives colour, or less. */
+  const guess = async (page: Page, more: boolean) => {
+    await expect(told(page)).toContainText("מה יקרה?", slow);
+    await walk(page, row(more ? 0 : 1, 2, 0.4), 0.25);
+    await press(page, "לנחש ולראות");
+    await expect(told(page)).toContainText(/כמו שניחשת|הפוך/, slow);
+  };
 
   test("one changes letters, sees what becomes of it, and chooses something else", async ({ page }) => {
     const errors = watch(page);
@@ -977,10 +984,13 @@ test.describe("the laboratory of the living garden", () => {
     await shot(page, "lab-2-eyes");
     await walk(page, row(had === "A" ? 1 : 0, 2), 0.3);
     await press(page, "להחליף את האות");
-    await expect(told(page)).toContainText(`במקום ${had}`, slow);
+    await expect(told(page)).toContainText(`במקום ${had}: מה יקרה?`, slow);
+    await shot(page, "lab-3-guess");
+    await guess(page, true);
+    await expect(told(page)).toContainText(`במקום ${had}: עיניים`, slow);
     await pace(page, 8);
     await page.waitForTimeout(2500);
-    await shot(page, "lab-3-changed");
+    await shot(page, "lab-4-changed");
     // Nothing holds anybody there: one walks back, and chooses something else.
     await walk(page, before(0, 5.4), 0.3);
     await press(page, "לבחור משהו אחר");
@@ -991,10 +1001,11 @@ test.describe("the laboratory of the living garden", () => {
     for (const i of [1, 2]) {
       await walk(page, row(i, 4), 0.25);
       await press(page, "להחליף את האות");
-      await expect(told(page)).toContainText(/מלנין/, slow);
+      await guess(page, i === 1);
+      await expect(told(page)).toContainText(/(יותר|פחות) מלנין/, slow);
     }
     await page.waitForTimeout(2500);
-    await shot(page, "lab-4-skin");
+    await shot(page, "lab-5-skin");
     await walk(page, before(-6, 8));
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
