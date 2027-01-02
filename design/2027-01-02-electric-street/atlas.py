@@ -81,4 +81,4 @@ if __name__ == "__main__":
     im = Image.fromarray(page)
     im.save(OUT + "/street.avif", quality=62, subsampling="4:2:0", speed=4); im.save("/tmp/atlas.png")
     print(im.size, os.path.getsize(OUT + "/street.avif") // 1000, "KB")
-    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent=1)
+    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent="\t")

@@ -117,8 +117,14 @@ export default function Game({
   const press = useCallback(() => {
     session.press();
     const on = session.state.closed;
-    street.current?.press(on);
     look(town, "circuit");
+    // The hand is on the switch only once the feet have come there.
+    const since = performance.now();
+    const moves = () => {
+      if (!town || town.stands || performance.now() - since > 1600) return street.current?.press(on);
+      looks.current = window.setTimeout(moves, 40);
+    };
+    moves();
   }, [session, town, look]);
   const act = useCallback(() => {
     if (at || flat) return press();
@@ -166,7 +172,7 @@ export default function Game({
           <>
             <Help
               help={help}
-              about={`${closed}`}
+              about={`${closed} ${state.lit}`}
               missed={false}
               so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}

@@ -377,10 +377,10 @@ export class Electric implements Live {
   }
   #grip(dt: number) {
     const { Right, Left } = this.#load.hands;
-    Left.much = 0;
+    Right.much = 0;
     if (this.#hand < 0) {
-      Right.much = Math.max(0, Right.much - dt * 4);
-      if (!Right.much) this.#load.eyes = null;
+      Left.much = Math.max(0, Left.much - dt * 4);
+      if (!Left.much) this.#load.eyes = null;
       return;
     }
     this.#hand += dt;
@@ -389,13 +389,13 @@ export class Electric implements Live {
     // Near the free end of the lever, and it goes along with it.
     const a = this.#swing.rotation.z;
     const far = (s.high - s.low) * 0.8;
-    Right.at.set(this.#swing.position.x - Math.sin(a) * far + 0.02, s.low + Math.cos(a) * far, s.z - 0.01);
-    Right.along = [0.25, 0.62, 0.74];
-    Right.palm = [0.25, -0.45, 0.85];
-    Right.round = 0.045;
-    Right.much = ease(t / 0.45);
-    this.#load.eyes = Right.at;
-    this.#load.twist = -8 * Right.much;
+    Left.at.set(this.#swing.position.x - Math.sin(a) * far + 0.02, s.low + Math.cos(a) * far, s.z - 0.02);
+    Left.along = [0.1, 0.72, 0.68];
+    Left.palm = [-0.2, -0.3, 0.9];
+    Left.round = 0.045;
+    Left.much = ease(t / 0.45);
+    this.#load.eyes = Left.at;
+    this.#load.twist = 10 * Left.much;
     const k = ease((t - 0.5) / 0.28);
     const before = this.#closed;
     this.#closed = this.#to ? Math.max(this.#closed, k) : Math.min(this.#closed, 1 - k);

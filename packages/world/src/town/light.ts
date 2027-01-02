@@ -43,7 +43,7 @@ const noPower = (from: readonly number[]) => `uniform float power;
 float reached(vec3 p){return smoothstep(0.,5.,power-length(p.xz-${V(from)})-.35*p.y);}
 vec3 dimmed(vec3 lit,vec3 c,float s){float on=reached(vP);if(on>=1.)return lit;float l=dot(c,vec3(.3,.59,.11)),w=0.;
 #ifndef STEADY
- w=smoothstep(.12,.30,c.r-c.b)*smoothstep(.05,.12,c.g-c.b)*smoothstep(.16,.34,l);
+ w=smoothstep(.09,.22,c.r-c.b)*smoothstep(.02,.07,c.g-c.b)*smoothstep(.10,.24,l);
 #endif
  c=mix(c,mix(vec3(.15,.20,.31)*(.45+.75*l),vec3(.52,.58,.70),smoothstep(.80,.96,l)*.8),w);l=dot(c,vec3(.3,.59,.11));
  return mix(mix(vec3(l),c,.72)*vec3(.60,.69,.98)*mix(.62,.92,s),lit,on);}`;

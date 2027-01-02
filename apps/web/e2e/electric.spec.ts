@@ -22,7 +22,7 @@ test("one walks to the switch, closes the circuit, and the light comes back to t
   await says(page, "מחזירים את האור לרחוב");
   await shot("dark");
   const costs = [await look(page)];
-  await walk(page, [-4.72, -2.28]);
+  await walk(page, [-4.95, -2.5]);
   await expect(button(page, "לסגור את המפסק")).toBeVisible(slow);
   await page.waitForTimeout(2500);
   await shot("switch");

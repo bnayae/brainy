@@ -33,11 +33,11 @@ export const views = {
   circuit: {
     wide: { from: [0.5, 2.0, 4.6], to: [-4.1, 2.45, -4.6], fov: 56 },
     tall: { from: [4.2, 1.8, 12.2], to: [-9.0, 4.1, -12], fov: 66 },
-    stand: { wide: [STAND.x, STAND.z, -1.35], tall: [STAND.x, STAND.z, -1.35] },
+    stand: { wide: [STAND.x, STAND.z, -1.15], tall: [STAND.x, STAND.z, -1.15] },
   },
   street: {
     wide: { from: [1.3, 1.75, 8.6], to: [-2.1, 3.2, -14], fov: 58 },
     tall: { from: [4.4, 1.8, 14.4], to: [-7.2, 5.4, -14], fov: 66 },
-    stand: { wide: [STAND.x, STAND.z, -1.35], tall: [STAND.x, STAND.z, -1.35] },
+    stand: { wide: [STAND.x, STAND.z, -1.15], tall: [STAND.x, STAND.z, -1.15] },
   },
 } satisfies Record<string, View>;
