@@ -82,6 +82,19 @@ class Plan(unittest.TestCase):
             self.assertRegex(release.split("if:", 1)[0], rf"[\[ ]{job}[,\]]", job)
 
 
+class Try(unittest.TestCase):
+    def test_what_was_asked_or_what_the_branch_changed(self):
+        changed = ["apps/web/e2e/town.spec.ts", "apps/web/e2e/gate.ts", "log/2027-01-01-0000-a.md"]
+        self.assertEqual(p.tried([], changed), ["town"])
+        self.assertEqual(p.tried(["sea", "forge"], changed), ["forge", "sea"])
+        self.assertEqual(p.tried([], changed[1:]), [])
+
+    def test_a_try_never_takes_the_computers_of_a_version(self):
+        folder = os.path.join(os.path.dirname(__file__), "..", ".github/workflows")
+        self.assertIn("max-parallel: ${{ fromJSON(needs.plan.outputs.most) }}", open(f"{folder}/try.yml", encoding="utf-8").read())
+        self.assertEqual([f for f in os.listdir(folder) if f.startswith("try-")], [], "tries go through try.yml")
+
+
 class Proof(unittest.TestCase):
     good = {
         "head_sha": HEAD,

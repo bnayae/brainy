@@ -5,7 +5,8 @@
 
 The tests are read from Playwright itself, so a new one is in a part without being named anywhere. How long each one took
 is in ci/times.json, and one that isn't there counts as an ordinary one. ONLY holds the spec files that are needed, or
-nothing for all of them (ci/plan.py). docs/check-once.md tells why.
+nothing for all of them (ci/plan.py). MATCH is only for a try (.github/workflows/try.yml): a pattern for the size and the
+titles. docs/check-once.md tells why.
 """
 import json, math, os, re, subprocess, sys
 
@@ -53,19 +54,19 @@ def found(report):
     return out
 
 
-def ours(tests, only=()):
+def ours(tests, only=(), match=""):
     """Without those that have a job of their own."""
     own = lambda t: spec(t["file"]) in OWN and re.search(OWN[spec(t["file"])], t["titles"][0])
-    return [t for t in tests if not own(t) and (not only or spec(t["file"]) in only)]
+    return [t for t in tests if not own(t) and (not only or spec(t["file"]) in only) and re.search(match, name(t))]
 
 
 def seconds(test, times):
     return times.get(name(test), UNKNOWN)
 
 
-def many(times, only=()):
+def many(times, only=(), match=""):
     """How many parts there are."""
-    all_ = sum(s for n, s in times.items() if not only or spec(n.split(" › ")[1]) in only)
+    all_ = sum(s for n, s in times.items() if (not only or spec(n.split(" › ")[1]) in only) and re.search(match, n))
     return max(1, math.ceil(all_ / PART))
 
 
@@ -107,9 +108,12 @@ def listed():
     return found(json.loads(subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True, **where).stdout))
 
 
-def run(part, parts, only):
-    mine = share(ours(listed(), only), known(), parts)[part - 1]
-    gone = [s for s in only if os.path.exists(f"{WEB}/e2e/{s}.spec.ts") and not any(spec(t["file"]) == s for t in listed())]
+def run(part, parts, only, match=""):
+    all_ = listed()
+    mine = share(ours(all_, only, match), known(), parts)[part - 1]
+    gone = [s for s in only if os.path.exists(f"{WEB}/e2e/{s}.spec.ts") and not any(spec(t["file"]) == s for t in all_)]
+    if match and not ours(all_, only, match):
+        sys.exit(f"No test matches {match}.")
     if gone:
         sys.exit(f"No tests were found in {', '.join(gone)}.")
     print(f"Part {part} of {parts}: {len(mine)} tests.", flush=True)
@@ -159,4 +163,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "learn":
         learn(sys.argv[2])
     else:
-        run(int(sys.argv[2]), int(sys.argv[3]), os.environ.get("ONLY", "").split())
+        run(int(sys.argv[2]), int(sys.argv[3]), os.environ.get("ONLY", "").split(), os.environ.get("MATCH", ""))

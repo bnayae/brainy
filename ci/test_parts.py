@@ -36,6 +36,11 @@ class Share(unittest.TestCase):
         self.assertEqual(sorted(map(len, parts)), [2, 2, 2, 3])
         self.assertEqual(parts, p.share(tests[::-1], {}, 4))
 
+    def test_a_try_may_ask_for_a_few(self):
+        tests = [test("a", "one"), test("a", "two", "galaxy-a16"), test("b", "two")]
+        self.assertEqual(p.ours(tests, ["a"], "two"), [tests[1]])
+        self.assertEqual(p.ours(tests, (), r"^\[desktop\].*two"), [tests[2]])
+
     def test_a_test_that_says_nothing_fails_its_part(self):
         asked = [test("a", "1"), test("a", "2")]
         self.assertEqual(p.silent(asked, asked), [])
