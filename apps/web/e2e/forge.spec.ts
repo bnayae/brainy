@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { choose, help } from "./menu";
 import { tells } from "./pace";
 
 const slow = { timeout: 90_000 };
+const { picture } = JSON.parse(readFileSync(new URL("../../../budgets.json", import.meta.url), "utf8")) as {
+  picture: { calls: number; triangles: number };
+};
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `shots/${test.info().project.name}-forge-${name}.png` });
 };
@@ -93,7 +97,20 @@ async function fits(page: Page) {
     [width, height],
   );
   expect(wrong).toEqual([]);
+  await light(page);
   await leads(page);
+}
+/** What is made here and what stands here already is no more than a picture of a game may take (docs/speed.md). */
+async function light(page: Page) {
+  const drawn = () =>
+    page.evaluate(() => {
+      type Place = HTMLCanvasElement & { drawn?(): { calls: number; triangles: number } };
+      const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.drawn);
+      return canvas?.drawn?.() ?? { calls: 0, triangles: 0 };
+    });
+  // While the camera turns both what was seen and what will be may be in it.
+  await expect.poll(async () => (await drawn()).triangles, slow).toBeLessThanOrEqual(picture.triangles);
+  expect((await drawn()).calls).toBeLessThanOrEqual(picture.calls);
 }
 /** Nobody stands there and wonders: one thing is said, and at the bench exactly one thing calls. */
 async function leads(page: Page) {
@@ -136,8 +153,21 @@ async function strike(page: Page) {
   await button(page, "להכות בפטיש").click();
 }
 
-/** Pushes the stick, or a key, until one is up from the bench. */
-/** To the right, or from a question on the floor towards us: to its right a shelf stands in the way. */
+/**
+ * The giant is whole, and of the four things this one was never made. What comes next is drawn by chance from those, so
+ * only so it's known. The others stand in the forge, and then the most is drawn.
+ */
+async function only(page: Page, thing: string) {
+  const things = ["shield", "bell", "mirror", "flower"].filter((t) => t !== thing);
+  await page.addInitScript(
+    (kept) => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", kept);
+    },
+    JSON.stringify({ made: 8, things }),
+  );
+}
+/** Pushes the stick, or a key, until one is up from the bench. To the right, or from a question on the floor towards us: to its right a shelf stands in the way. */
 async function walkAway(page: Page, [x, y, key]: [number, number, string] = [1, 0, "KeyD"]) {
   const up = () => expect(page.locator(".bf-bench")).toBeHidden(slow);
   if (test.info().project.name === "desktop") {
@@ -188,7 +218,18 @@ async function reason(page: Page, i: number, text: string) {
   await expect(async () => {
     const p = await at();
     if (p && !(await choice.isVisible())) await page.mouse.click(p.x, p.y);
-    await expect(choice).toBeVisible({ timeout: 15_000 });
+    await expect(choice)
+      .toBeVisible({ timeout: 15_000 })
+      .catch(async (error) => {
+        const over =
+          p &&
+          (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.className, [p.x, p.y] as const));
+        const seen = await page.locator(".bf-task, .bf-ask, button:visible").allTextContents();
+        console.log(
+          `Nobody came to "${text}" at ${JSON.stringify(p)}, under ${over}. Seen: ${seen.join(" | ").slice(0, 300)}`,
+        );
+        throw error;
+      });
     await fits(page);
     await shot(page, `reason-${i}`);
     // One may only have passed through the circle on the way to where it was before, and then one goes there again.
@@ -507,10 +548,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      if (!localStorage.getItem("brainy.keep.bronze-forge"))
-        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8}');
-    });
+    await only(page, "shield");
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
@@ -572,9 +610,7 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "המגן עף למקום שלו").click();
     await says(page, "המגן במקום");
     await shot(page, "shield-8-kept");
-    expect(await page.evaluate(() => localStorage.getItem("brainy.keep.bronze-forge"))).toContain(
-      '"things":["shield"]',
-    );
+    expect(await page.evaluate(() => localStorage.getItem("brainy.keep.bronze-forge"))).toContain('"shield"');
     // What comes next is of another material.
     await button(page, "להזמנה הבאה").click();
     await expect(page.locator('.bf-part[data-metal="copper"]')).toBeVisible(slow);
@@ -586,10 +622,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      if (!localStorage.getItem("brainy.keep.bronze-forge"))
-        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield"]}');
-    });
+    await only(page, "bell");
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
@@ -634,7 +667,7 @@ test.describe("in the forge of Hephaestus", () => {
     await shot(page, "bell-5-two");
     await button(page, "הלאה").click();
     await says(page, "למה הפעמון מצלצל כל כך הרבה זמן?");
-    const right = "הבדיל עוצר את השורות";
+    const right = "הבדיל עוצר את השורות, והמתכת קשיחה";
     const all = await page.locator(".bf-heard button").allInnerTexts();
     await reason(
       page,
@@ -652,10 +685,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      if (!localStorage.getItem("brainy.keep.bronze-forge"))
-        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell"]}');
-    });
+    await only(page, "mirror");
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
@@ -715,10 +745,7 @@ test.describe("in the forge of Hephaestus", () => {
   test("the flower: blows open it, and the balance and the years tell it from gold", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      if (!localStorage.getItem("brainy.keep.bronze-forge"))
-        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell","mirror"]}');
-    });
+    await only(page, "flower");
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
@@ -776,31 +803,23 @@ test.describe("in the forge of Hephaestus", () => {
 
   // Each size plays another of them, so that together they see three. The one that is left is played above.
   const hurried = {
-    "galaxy-a16": { made: [], metals: ["gold", "silver"], parts: 3, kept: "המגן במקום" },
-    "galaxy-a16-sideways": {
-      made: ["shield", "bell"],
-      metals: ["copper", "tin"],
-      parts: 3,
-      kept: "המראה במקום",
-    },
-    desktop: { made: ["shield", "bell", "mirror"], metals: ["copper", "zinc"], parts: 4, kept: "הפרח במקום" },
+    "galaxy-a16": { thing: "shield", metals: ["gold", "silver"], parts: 3 },
+    "galaxy-a16-sideways": { thing: "mirror", metals: ["copper", "tin"], parts: 3 },
+    desktop: { thing: "flower", metals: ["copper", "zinc"], parts: 4 },
   };
   test("whoever presses fast, also while something is shown, and walks away in the middle of it, is never stuck", async ({
     page,
   }) => {
-    const { made, metals, parts, kept } = hurried[test.info().project.name as keyof typeof hurried];
+    const { thing, metals, parts } = hurried[test.info().project.name as keyof typeof hurried];
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript((things) => {
-      if (!localStorage.getItem("brainy.keep.bronze-forge"))
-        localStorage.setItem("brainy.keep.bronze-forge", JSON.stringify({ made: 8, things }));
-    }, made);
+    await only(page, thing);
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
     const text = await page.locator(".bf-ask p").first().innerText();
     const n = Number(text.match(/\d+/)?.[0]);
-    const few = text.includes("ביחד") ? n / (parts + 1) : /חלקי \S+, ועל/.test(text) ? n / parts : n;
+    const few = text.includes("ביחד") ? n / (parts + 1) : /חלקי (נחושת|זהב), ועל/.test(text) ? n / parts : n;
     await cast(page, few * parts, few, metals);
     const title = page.locator(".bf-ask h2");
     /** Where the last button was. A finger goes on there, also when nothing is under it any more. */
@@ -816,10 +835,20 @@ test.describe("in the forge of Hephaestus", () => {
     };
     let left = false;
     let circle = 0;
+    // Whoever presses so fast is at the next thing before its title was read, so what was kept tells that it's ready.
+    const ready = () =>
+      page.evaluate(
+        (thing) => (localStorage.getItem("brainy.keep.bronze-forge") ?? "").includes(`"${thing}"`),
+        thing,
+      );
+    const began = Date.now();
+    const went: string[] = [];
     await expect(async () => {
       for (let i = 0; i < 4; i++) {
         const now = await title.textContent({ timeout: 2000 }).catch(() => null);
-        if (now === kept) return;
+        if (now && !went.at(-1)?.endsWith(now))
+          went.push(`${Math.round((Date.now() - began) / 1000)}s ${now}`);
+        if (await ready()) return;
         // In the middle of what is shown one walks away, and comes back to what it came to.
         if (!left && /^(אותן מכות על שניהם|מסובבים ובודקים|תולים ומשחררים)$/.test(now ?? "")) {
           if (!(await page.locator(".b-frame .b-action").isVisible())) {
@@ -849,12 +878,16 @@ test.describe("in the forge of Hephaestus", () => {
         }
         await press();
       }
-      expect(await title.textContent({ timeout: 2000 })).toBe(kept);
-    }).toPass({ timeout: 8 * slow.timeout, intervals: [50] });
+      expect(await ready()).toBe(true);
+    })
+      .toPass({ timeout: 6 * slow.timeout, intervals: [50] })
+      .finally(() => console.log(`Pressed fast: ${went.join(" | ")}`));
     expect(left).toBe(true);
-    await leads(page);
     await shot(page, "fast");
-    await button(page, "להזמנה הבאה").click();
+    // On to the next order, if the last press didn't lead there already.
+    const next = button(page, "להזמנה הבאה");
+    await expect(next.or(page.locator(".bf-mix")).first()).toBeVisible(slow);
+    if (await next.isVisible()) await next.click();
     await expect(page.locator(".bf-mix")).toBeVisible(slow);
     expect(errors).toEqual([]);
   });

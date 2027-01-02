@@ -30,7 +30,7 @@ export class BellWork implements Work {
   readonly #bell = new Bell();
   /** The same bell, of the bronze of the giant. */
   readonly #plain = new Bell();
-  readonly #old = new Bell();
+  readonly #old = new Bell(true);
   readonly #shade = new Shade();
   #pose = HUNG;
   #cast: Cast = "good";
