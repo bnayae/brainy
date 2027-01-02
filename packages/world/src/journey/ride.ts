@@ -2,6 +2,7 @@ import * as T from "three";
 import { Pictures } from "../street/place/place";
 import { BACK, RIGHT } from "../town/globe/eye";
 import type { Walk } from "../town/walk";
+import { Alive, aliveFiles } from "./alive";
 import type { Mark } from "./globe";
 import { pictures } from "./place";
 
@@ -22,6 +23,8 @@ interface Painted {
   deck: readonly Point[];
   /** What moves past: one goes towards it, or away from it, and only inside of this. */
   flows: readonly Point[];
+  /** What stands on the deck in front of it, and doesn't go by: a bell, or a lantern. */
+  stays: readonly [left: number, top: number, right: number, bottom: number];
 }
 /** Which way what is outside goes, and how much. */
 const WAY: Record<Rides, number> = { ship: 1, train: -1 };
@@ -52,6 +55,7 @@ const paintings: Record<Rides, { tall: Painted; wide: Painted }> = {
         [0.2, 0.615],
         [0, 0.668],
       ],
+      stays: [0.045, 0.585, 0.18, 0.78],
     },
     wide: {
       shape: 2353 / 1008,
@@ -76,6 +80,7 @@ const paintings: Record<Rides, { tall: Painted; wide: Painted }> = {
         [0.26, 0.58],
         [0, 0.7],
       ],
+      stays: [0.105, 0.53, 0.19, 1],
     },
   },
   train: {
@@ -102,6 +107,7 @@ const paintings: Record<Rides, { tall: Painted; wide: Painted }> = {
         [0.14, 0.612],
         [0, 0.64],
       ],
+      stays: [0.85, 0.53, 0.95, 0.68],
     },
     wide: {
       shape: 2353 / 1008,
@@ -124,6 +130,7 @@ const paintings: Record<Rides, { tall: Painted; wide: Painted }> = {
         [0.26, 0.6],
         [0, 0.74],
       ],
+      stays: [0.775, 0.44, 0.845, 0.72],
     },
   },
 };
@@ -134,7 +141,7 @@ const WALL = 0.5;
 const SIDE = 128;
 
 /** Soft, so that what moves joins what stands still. */
-function soft(points: readonly Point[]): T.CanvasTexture {
+function soft(points: readonly Point[], [left, top, right, bottom]: Painted["stays"]): T.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = c.height = SIDE;
   const x = c.getContext("2d") as CanvasRenderingContext2D;
@@ -153,6 +160,16 @@ function soft(points: readonly Point[]): T.CanvasTexture {
     for (const [p, q] of points)
       x.lineTo((mid[0] + (p - mid[0]) * k) * SIDE, (mid[1] + (q - mid[1]) * k) * SIDE);
     x.fill();
+  }
+  for (let i = 4; i >= 0; i--) {
+    const k = i * 0.005;
+    x.fillStyle = `rgba(0,0,0,${i ? 0.35 : 1})`;
+    x.fillRect(
+      (left - k) * SIDE,
+      (top - k) * SIDE,
+      (right - left + 2 * k) * SIDE,
+      (bottom - top + 2 * k) * SIDE,
+    );
   }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.NoColorSpace;
@@ -202,6 +219,10 @@ export class Ride {
     wind: { value: 0 },
   };
   readonly #plate: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  /** What lives outside, and what it is made of. */
+  readonly #living = new Map<string, T.Texture>();
+  #alive: Alive | null = null;
+  #time = 0;
   #by: Rides | null = null;
   #start: [x: number, z: number] = [0, 0];
 
@@ -222,12 +243,18 @@ export class Ride {
     this.scene.add(this.#plate);
     this.eye.matrixAutoUpdate = true;
   }
-  static files = () => Object.values(pictures).flatMap((p) => [p.tall, p.wide]);
+  static files = () => [
+    ...Object.values(pictures).flatMap((p) => [p.tall, p.wide]),
+    ...new Set(Object.values(aliveFiles).flat()),
+  ];
   /** Brings a painting. Whoever turns the phone round gets the other one when it is here. */
   async bring(by: Rides, tall: boolean): Promise<void> {
     const which = tall ? "tall" : "wide";
     const key = `${by} ${which}`;
     if (this.#kept.has(key)) return;
+    await Promise.all(
+      aliveFiles[by].map(async (f) => this.#living.set(f, await this.#pictures.get(f, 2048))),
+    );
     const map = await this.#pictures.get(pictures[by][which], 2048, undefined, T.NoColorSpace);
     map.generateMipmaps = false;
     map.minFilter = T.LinearFilter;
@@ -241,7 +268,14 @@ export class Ride {
   }
   /** One is on it from here on, and where one stood before is where one stands on its deck. */
   begin(by: Rides, x: number, z: number, weather?: Mark) {
+    if (this.#by !== by || !this.#alive) {
+      this.#alive?.dispose();
+      this.#alive = new Alive(by, this.#living, Math.atan2(BACK.x, BACK.z));
+      this.scene.add(this.#alive.group);
+    }
     this.#by = by;
+    // Nobody flies in the snow.
+    this.#alive.group.visible = weather !== "snow";
     this.#u.snow.value = weather === "snow" ? 1 : 0;
     this.#u.wind.value = weather === "wind" ? 1 : 0;
     this.#start = [x, z];
@@ -302,7 +336,7 @@ export class Ride {
     const cut = this.#cut(p, aspect);
     let flows = this.#masks.get(key);
     if (!flows) {
-      flows = soft(p.flows);
+      flows = soft(p.flows, p.stays);
       this.#masks.set(key, flows);
     }
     const u = this.#u;
@@ -344,6 +378,10 @@ export class Ride {
       0, 0, -1, 0,
     );
     eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    this.#alive?.group.position.copy(eye.position);
+    const gone = Math.min(0.1, Math.max(0, time - this.#time));
+    this.#time = time;
+    this.#alive?.step(gone, time, calm, { tall: aspect < 1, shape: p.shape, ends: p.ends, lens: LENS });
     const homes = guests.map((o) => o.parent);
     this.scene.add(...guests);
     gl.render(this.scene, eye);
@@ -352,6 +390,7 @@ export class Ride {
     });
   }
   dispose() {
+    this.#alive?.dispose();
     this.#pictures.dispose();
     for (const m of this.#masks.values()) m.dispose();
     this.#plate.geometry.dispose();

@@ -4,6 +4,7 @@ import { SIDE } from "../../town/globe/eye";
 import type { Room, Ways } from "../inside";
 import { Animal, type Beat, letGo, type Pose } from "./animal";
 import { Hull } from "./hull";
+import { type Large, type Round, School } from "./school";
 import type { Kind } from "./shapes";
 
 export type { Kind } from "./shapes";
@@ -72,15 +73,24 @@ const JELLY: Ways<readonly [x: number, y: number, size: number]> = {
   tall: [-1.3, 1.12, 1.18],
   wide: [-2.45, 1.15, 1.05],
 };
+/** The round of the small fish: behind the animals, and near when it is about them. */
+const SCHOOL: Ways<readonly [far: Round, near: Round]> = {
+  tall: [
+    { x: 0.1, y: 2.55, z: -6, wide: 1.75, deep: 1.1, apart: 1, long: 0.24 },
+    { x: 0, y: 2.9, z: -3.1, wide: 0.55, deep: 0.4, apart: 0.95, long: 0.42 },
+  ],
+  wide: [
+    { x: 0.1, y: 2.35, z: -6, wide: 3.2, deep: 1.1, apart: 1, long: 0.24 },
+    { x: 0, y: 2.45, z: -3.1, wide: 1, deep: 0.4, apart: 0.85, long: 0.4 },
+  ],
+};
 /** Seconds: going up to breathe, staying there, and coming back. */
 const [UP, STAYS, DOWN] = [1.7, 1.2, 1.5];
 export const BREATHES = UP + STAYS + DOWN;
-const FISH = 26;
 const BUBBLES = 22;
 const q = new T.Quaternion();
 const one = new T.Vector3();
 const place = new T.Matrix4();
-const point = new T.Vector3();
 
 // The light of the surface moves, and long rays come down and sway.
 const waterFragment = `uniform sampler2D map;uniform float time,wide;varying vec2 v;
@@ -109,25 +119,6 @@ function small(wide: number, high: number, draw: (c: CanvasRenderingContext2D) =
   map.colorSpace = T.SRGBColorSpace;
   return map;
 }
-const fish = (c: CanvasRenderingContext2D) => {
-  c.fillStyle = "#bfe6f2";
-  c.strokeStyle = "#1c5b86";
-  c.lineWidth = 4;
-  c.beginPath();
-  c.moveTo(8, 32);
-  c.quadraticCurveTo(60, 2, 118, 30);
-  c.lineTo(150, 12);
-  c.lineTo(142, 32);
-  c.lineTo(150, 52);
-  c.lineTo(118, 34);
-  c.quadraticCurveTo(60, 62, 8, 32);
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#1c5b86";
-  c.beginPath();
-  c.arc(32, 28, 5, 0, 7);
-  c.fill();
-};
 const bubble = (c: CanvasRenderingContext2D) => {
   c.strokeStyle = "rgba(235,252,255,.95)";
   c.lineWidth = 4;
@@ -192,7 +183,7 @@ export class SeaWindow implements Room {
   #net: T.ShaderMaterial | null = null;
   #jelly: { body: T.Sprite; light: T.Sprite } | null = null;
   #touched = 0;
-  #school: T.InstancedMesh | null = null;
+  #school: School | null = null;
   #bubbles: T.InstancedMesh | null = null;
   #air: { at: T.Vector3; age: number; size: number; top: number }[] = [];
   #next = 0;
@@ -325,7 +316,7 @@ export class SeaWindow implements Room {
       own(m);
       return m;
     };
-    this.#school = many(small(160, 64, fish), FISH, [0.2, 0.08], -5, 0.75);
+    this.#school = own(new School(this.#sun, -5));
     this.#bubbles = many(small(64, 64, bubble), BUBBLES, [1, 1], 4, 1);
     const both = own(small(256, 128, arrow));
     this.#arrows = [0, 1].map(() => {
@@ -341,7 +332,7 @@ export class SeaWindow implements Room {
       net,
       this.#jelly.body,
       this.#jelly.light,
-      this.#school,
+      this.#school.mesh,
       this.#bubbles,
       ...this.#arrows,
     );
@@ -525,31 +516,30 @@ export class SeaWindow implements Room {
     m.instanceMatrix.needsUpdate = true;
   }
   #swarm(time: number, dt: number) {
-    const m = this.#school;
-    if (!m) return;
-    const [x, y] = this.#tall ? [1.5, 2.72] : [0.3, 2.45];
-    const t = this.#calm ? 0 : time;
+    if (!this.#school) return;
     const k = this.#sight?.school ? 1 : -1;
     this.#near = Math.min(1, Math.max(0, this.#near + (this.#calm ? k : (k * dt) / 1.6)));
     const near = this.#near * this.#near * (3 - 2 * this.#near);
-    const size = 1 + near * 1.7;
-    const [nx, ny] = this.#tall ? [0, 2.9] : [0, 2.45];
-    for (let i = 0; i < FISH; i++) {
-      const a = i * 2.4;
-      const r = Math.sqrt(i) * 0.16;
-      point.set(
-        x +
-          (nx - x) * near +
-          Math.cos(a) * r * 1.5 * (1 + near * 0.35) +
-          Math.sin(t * 0.13) * 0.5 +
-          Math.sin(t * 0.9 + i) * 0.02,
-        y + (ny - y) * near + Math.sin(a) * r * 0.8 * (1 + near * 0.9) + Math.sin(t * 0.7 + i * 1.3) * 0.03,
-        -6 + near * 3.1 - (i % 5) * 0.2,
-      );
-      q.setFromAxisAngle(one.set(0, 0, 1), -0.1 + Math.sin(i + t * 2.2) * 0.08);
-      m.setMatrixAt(i, place.compose(point, q, one.set(size, size, 1)));
+    const [far, close] = SCHOOL[this.#tall ? "tall" : "wide"];
+    const now = (of: keyof Round) => far[of] + (close[of] - far[of]) * near;
+    const large: Large[] = [];
+    for (const [kind, a] of this.#animals) {
+      const long = a.group.scale.x;
+      // Nobody has to go round who is far behind them.
+      if (!a.group.visible || kind === PASSES.kind || a.group.position.z < -7) continue;
+      large.push({ nose: a.point(0.05), tail: a.point(0.95), away: 0.17 * long + 0.06 });
     }
-    m.instanceMatrix.needsUpdate = true;
+    const round: Round = {
+      x: now("x"),
+      y: now("y"),
+      z: now("z"),
+      wide: now("wide"),
+      deep: now("deep"),
+      apart: now("apart"),
+      long: now("long"),
+    };
+    const { from } = this.shot[this.#tall ? "tall" : "wide"];
+    this.#school.step(dt, time, round, one.set(...from), near > 0.5 ? [] : large, this.#calm);
   }
   #glows(dt: number, time: number) {
     const j = this.#jelly;

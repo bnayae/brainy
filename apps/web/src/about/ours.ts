@@ -11,6 +11,7 @@ export const ours = [
   "apps/web/src/mine/",
   "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
+  "packages/world/assets/birds/",
   "packages/world/assets/city-",
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",

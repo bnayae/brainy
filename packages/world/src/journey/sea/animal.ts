@@ -15,10 +15,18 @@ export interface Beat {
   often: number;
 }
 
-// Its tail goes up and down when it lies flat (`lies`), and otherwise from side to side. The further back, the more.
-const bend = `uniform float beat,lies;uniform vec2 from;
-void bends(inout vec3 p,inout vec3 n){float t=max(0.,p.x-from.x),d=beat*from.y*(t*t-.12*t),k=beat*from.y*(2.*t-.12)*step(1e-5,t);
- if(lies>.5){p.y+=d;n.x-=k*n.y;}else{p.z+=d;n.x-=k*n.z;}n=normalize(n);p.x-=${MIDDLE};}`;
+// A mammal's tail lies (`lies`), and goes up and down. A fish goes through the water like a wave: it begins small at its
+// head, runs back along all of its body and is large at its tail, from side to side. Where it turns, all of it is bent
+// (`curve`), and the long fins at its sides follow a little later (`lift`).
+const bend = `uniform float beat,phase,lies,curve,lift,wave;uniform vec2 from;
+void bends(inout vec3 p,inout vec3 n){float x=p.x,d,k;
+ if(lies>.5){float t=max(0.,x-from.x),a=beat*from.y,q=phase-1.2*t;d=a*(t*t-.12*t)*sin(q);k=step(1e-5,t)*a*((2.*t-.12)*sin(q)-1.2*(t*t-.12*t)*cos(q));
+  float l=inversesqrt(1.+k*k);vec2 on=vec2(1.,k)*l;p.xy=vec2(x,d)+p.y*vec2(-on.y,on.x);n.xy=n.x*on+n.y*vec2(-on.y,on.x);
+ }else{float a=beat*from.y,g=a*(.035+.42*pow(max(x,0.),2.3)),q=phase-wave*x,o=max(0.,abs(p.z)-.075);
+  d=g*sin(q)+curve*(x-${MIDDLE})*(x-${MIDDLE});k=a*.966*pow(max(x,0.),1.3)*sin(q)-g*wave*cos(q)+2.*curve*(x-${MIDDLE});
+  p.y+=lift*o*o*5.;
+  float l=inversesqrt(1.+k*k);vec2 on=vec2(1.,k)*l;p.xz=vec2(x,d)+p.z*vec2(-on.y,on.x);n.xz=n.x*on+n.z*vec2(-on.y,on.x);}
+ n=normalize(n);p.x-=${MIDDLE};}`;
 const vertexShader = `attribute float painted;varying vec3 n,eye;varying vec2 u;varying float skin,along;varying vec3 w;${bend}
 void main(){vec3 p=position,m=normal;bends(p,m);u=uv;skin=painted;along=position.x;n=normalize(mat3(modelMatrix)*m);
  vec4 q=modelMatrix*vec4(p,1.);w=q.xyz;eye=cameraPosition-q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`;
@@ -81,6 +89,11 @@ export class Animal {
       veil: { value: 0 },
       time: { value: 0 },
       beat: { value: 0 },
+      phase: { value: 0 },
+      curve: { value: 0 },
+      lift: { value: 0 },
+      // The large one is stiffer: less than a whole wave is on it at once.
+      wave: { value: kind === "whale-shark" ? 3.7 : 4.7 },
       lies: { value: flat ? 1 : 0 },
       from: { value: new T.Vector2(...bends) },
       thick: { value: INK },
@@ -146,22 +159,34 @@ export class Animal {
     this.#phase += dt * this.#beat.often * Math.PI * 2;
     const s = calm ? 0.55 : Math.sin(this.#phase);
     const { at, turn, long } = this.#now;
-    // It hangs in the water, and its own beat lifts it a little.
+    // It hangs in the water, and its own beat lifts it a little. A fish goes on swimming: it veers to one side and to the
+    // other, leans into each turn and goes ahead a little.
     const drift = calm ? 0 : 1;
     const own = this.kind.length;
+    const veers = time * 0.43 + own * 1.9;
+    const [side, turns] = [drift * Math.sin(veers), drift * Math.cos(veers)];
+    const { flat } = this.shape;
+    const ahead = flat ? 0 : 0.07 * long * Math.sin(veers * 0.71);
     this.#put({
       at: [
-        at[0] + drift * 0.05 * long * 0.4 * Math.sin(time * 0.31 + own),
-        at[1] + drift * 0.025 * long * 0.5 * Math.sin(time * 0.47 + own * 2),
-        at[2],
+        at[0] + drift * (0.05 * long * 0.4 * Math.sin(time * 0.31 + own) - ahead * Math.cos(turn[1])),
+        at[1] + drift * 0.025 * long * (flat ? 0.5 : 1.3) * Math.sin(time * 0.47 + own * 2),
+        at[2] + drift * ahead * Math.sin(turn[1]),
       ],
-      turn: this.shape.flat
+      turn: flat
         ? [turn[0] - drift * s * this.#beat.much * 0.06, turn[1], turn[2]]
-        : [turn[0], turn[1] + drift * s * this.#beat.much * 0.07, turn[2]],
+        : [
+            turn[0] + drift * 0.035 * Math.cos(time * 0.47 + own * 2),
+            turn[1] + 0.15 * side,
+            turn[2] + 0.13 * turns,
+          ],
       long,
     });
     const u = this.#u;
-    u.beat.value = s * this.#beat.much;
+    u.beat.value = this.#beat.much;
+    u.phase.value = calm ? 0.58 : this.#phase;
+    u.curve.value = 0.3 * turns;
+    u.lift.value = calm ? 0 : Math.sin(this.#phase * 0.5 - 0.9) * 0.45 - 0.5 * turns * side;
     u.time.value = time;
     this.#veil = mix(this.#veil, this.veil);
     u.veil.value = this.#veil;

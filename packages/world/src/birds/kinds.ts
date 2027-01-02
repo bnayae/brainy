@@ -3,6 +3,8 @@ import type { Ride } from "./soar";
 
 /** Colours of a bird. */
 export interface Coat {
+  /** Its line of ink, where the one of all drawings would be too hard on it. */
+  ink?: string;
   /** Its back and belly, and its wing above: the small feathers, and the long ones behind them. */
   back: string;
   belly: string;
@@ -273,6 +275,7 @@ export const birds = {
       curl: 0.12,
     },
     coat: {
+      ink: "#515c72",
       back: "#a9b4c4",
       belly: "#f7f5f2",
       above: "#a9b4c4",

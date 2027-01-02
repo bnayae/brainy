@@ -1,6 +1,6 @@
 import * as T from "three";
 import { type Build, Form, KINDS, LINES, lines } from "./form";
-import { type BirdKind, birds } from "./kinds";
+import { type BirdKind, birds, type Coat } from "./kinds";
 import { PAGE, PARTS } from "./plumage";
 import { type Flight, flightAt, type Ride } from "./soar";
 import { places } from "./wing.glsl";
@@ -57,7 +57,7 @@ void main(){
  float k=(tone-.5)*2.*strong*mix(1.,.42,smoothstep(.1,.7,dot(c,vec3(.3,.5,.2))));
  c=k<0.?mix(c,c*.16,min(1.,-k*1.15)):mix(c,c*2.3+.05,min(1.,k));
  float d=dot(N,sun),l=smoothstep(-.25,.4,d+(tone-.5)*.5);
- vec3 light=mix(vec3(.62,.58,.72),vec3(1.1,1.04,.96),l)+rocks*.24*max(0.,-N.y);
+ vec3 shade=mix(vec3(.62,.58,.72),.4+.42*sky,smoothstep(.35,.7,dot(c,vec3(.3,.5,.2)))),light=mix(shade,vec3(1.1,1.04,.96),l)+rocks*.24*max(0.,-N.y);
  vec3 o=c*light;
  // What is dark still shows its form: the sky lies on its back, more on a light stroke than between the feathers.
  o+=sky*.07*smoothstep(-.1,1.,N.y)*(.35+1.3*tone);
@@ -65,7 +65,7 @@ void main(){
  o+=vec3(1.,.9,.76)*.1*pow(1.-max(0.,dot(N,E)),3.)*smoothstep(-.3,.6,d)*(.3+1.4*tone);
  o+=shine*smoothstep(.3,.75,pow(max(0.,dot(N,normalize(sun+E))),18.));
  // Between two rows of feathers one sees into the wing, and there it is dark.
- if(!gl_FrontFacing)o=vec3(.006,.004,.007);
+ if(!gl_FrontFacing)o=mix(o*.7,vec3(.006,.004,.007),smoothstep(.45,1.,detail));
  gl_FragColor=vec4(mix(o,air,haze),seen*whole);
  #include <colorspace_fragment>
 }`;
@@ -160,7 +160,7 @@ export class Bird {
       sky: { value: new T.Color(air.sky) },
       rocks: { value: new T.Color(air.ground) },
       air: { value: new T.Color(air.far) },
-      ink: { value: new T.Color("#120d15") },
+      ink: { value: new T.Color((coat as Coat).ink ?? "#120d15") },
       detail: { value: 1 },
       haze: { value: 0 },
       seen: { value: 1 },

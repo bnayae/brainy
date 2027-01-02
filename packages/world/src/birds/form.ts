@@ -255,6 +255,8 @@ export class Form {
         order: luck(i + 160),
       });
     }
+    // What has no ruff has close and smooth feathers on its body too.
+    if (!ruff.many) return;
     for (let i = 0; i < 46; i++) {
       // Most of them are below and behind, and none is where the wings are.
       const q = Math.PI + (luck(i) - 0.5) * 4.1;
