@@ -1,7 +1,17 @@
 import type { MenuItem, MenuTopic } from "@brainy/game-sdk";
 
 /** What is played comes first, and then how it looks and sounds. */
-const ORDER: MenuTopic["id"][] = ["learn", "bag", "place", "character", "sound", "look", "language", "tips"];
+const ORDER: MenuTopic["id"][] = [
+  "learn",
+  "mine",
+  "bag",
+  "place",
+  "character",
+  "sound",
+  "look",
+  "language",
+  "tips",
+];
 
 /** The sound is chosen in the same words in every game. */
 export const soundTopic = (on: boolean, set: (on: boolean) => void): MenuTopic => ({

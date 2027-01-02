@@ -5,6 +5,7 @@ import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
 import { clear, looksAtAnother, showStick, where } from "./walk";
+import { before, knows, shelves } from "./words";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -1525,6 +1526,39 @@ test.describe("walking between the places", () => {
     await expect(words).toBeHidden(slow);
     await walk(page, [-4.7, 15.2]);
     await expect(words).toContainText("איזו שפה לומדים?", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("whoever knows the shelves before gets to a further one, and finds its things", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(knows, before("city"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    await walk(page, [4.35, 6.3]);
+    await expect(words).toContainText("מה ביקשו ממך?", slow);
+    await expect(said).toContainText(/please!|Where is|Look!|Can (you|I)/, slow);
+    const sentence = (await said.innerText()).replace(/\s+/g, " ");
+    const named: Record<string, string> = { firetruck: "fire truck", trafficlight: "traffic light" };
+    expect(
+      shelves.city?.some((id) => sentence.includes(named[id] ?? id)),
+      sentence,
+    ).toBe(true);
+    await pictures(page, 20);
+    await fits(page);
+    await shot(page, "34-city");
+    for (const x of [2.5, 4.35, 6.2]) {
+      await walk(page, [x, 3.7]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
+      if (await words.filter({ hasText: "נכון. בעברית" }).isVisible()) break;
+    }
+    await expect(words).toContainText("נכון. בעברית", slow);
+    await shot(page, "34-city-right");
     expect(errors).toEqual([]);
   });
 

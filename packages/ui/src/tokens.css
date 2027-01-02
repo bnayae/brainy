@@ -31,6 +31,12 @@
   --card-near: #f3cf8a;
   --card-glow: rgb(255 160 60 / 0.45);
   --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
+  /* A card for whoever asked for something that is in the game now. */
+  --thanks-frame: #ffb9c9;
+  --thanks-near: #ffd0dc;
+  --thanks-glow: rgb(255 120 150 / 0.45);
+  --thanks-heart: #ff9db4;
+  --thanks-line: #3a1224;
   /* A way to another subject. */
   --link: #ffd68a;
   /* What water pushes, beside what the wind does. */
@@ -45,6 +51,7 @@
 :root,
 [data-look="city"] {
   --ink: #ffffff;
+  --sky-tie: #f3cf8a;
   --ink-soft: #c9cfdd;
   --paper: #14161f;
   --surface: #2a2f40;
@@ -79,6 +86,10 @@
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
 
+  /* A line that is cut into a paving stone, and the light on its edge. */
+  --stone-cut: #4a3116;
+  --stone-light: #fff6de;
+
   /* What lies over a picture of the world is almost nothing: a line and the shade behind words. */
   --over: rgb(18 24 40 / 0.16);
   --over-line: rgb(255 255 255 / 0.85);
@@ -103,6 +114,7 @@
 
   /* The signs of the menu: their paint, what hangs from them, and the post. */
   --sign-learn: #2b67a8;
+  --sign-mine: #2f3a8c;
   --sign-bag: #3d6b2e;
   --sign-place: #a63d2c;
   --sign-character: #8a3a72;
@@ -124,6 +136,7 @@
 }
 [data-look="sketch"] {
   --ink: #111111;
+  --sky-tie: #3a3a3a;
   --ink-soft: #3a3a3a;
   --paper: #ffffff;
   --surface: #ffffff;
@@ -153,6 +166,8 @@
 
   --brand: #111111;
   --brand-back: #ffffff;
+  --stone-cut: #111111;
+  --stone-light: #ffffff;
 
   --over: rgb(255 255 255 / 0.3);
   --over-line: #111111;
@@ -171,6 +186,7 @@
     radial-gradient(1px 1px at 70% 60%, #3a3a3a, transparent) 0 0 / 130px 170px;
 
   --sign-learn: #ffffff;
+  --sign-mine: #ffffff;
   --sign-bag: #ffffff;
   --sign-place: #ffffff;
   --sign-character: #ffffff;

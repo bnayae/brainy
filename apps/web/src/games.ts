@@ -17,10 +17,19 @@ import { places as all } from "@brainy/world/town/places";
  * Every game that a player can get to, by its sign alone: the app opens with this list, and the rest comes with the game
  * (docs/speed.md). A game comes in only after an owner approved how it looks and plays (AGENTS.md).
  */
-const made = [triangles, stage, fields, mosaic, forge, rain, vessel, mistakes, physics, sea] as unknown as [
-  GameSign,
-  ...GameSign[],
-];
+const made = [
+  triangles,
+  stage,
+  fields,
+  mosaic,
+  forge,
+  rain,
+  vessel,
+  mistakes,
+  physics,
+  sea,
+  winds,
+] as unknown as [GameSign, ...GameSign[]];
 /**
  * A place or a game that is made for some languages only isn't there at all in the others: no gate, no sign, no pin on
  * the map, nothing in the search and no hint that leads to it. What is behind a place goes with it.
@@ -31,7 +40,7 @@ export const places = all.filter((p) => fits(p));
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, winds] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -75,6 +84,7 @@ export const inGames: Record<string, string> = {
   physics: physics.id,
   mirrors: mistakes.id,
   sea: sea.id,
+  winds: winds.id,
 };
 
 /** The gate that leads into a game. */
@@ -88,8 +98,7 @@ export const partOf: Record<string, Part> = {
   [physics.id]: "physics",
   [mistakes.id]: "mouths",
   [sea.id]: "sea",
-  // Only where it can be opened, so that nothing of it is in the app before.
-  ...(import.meta.env.VITE_WAITING_GAMES ? { [winds.id]: "sea" as const } : {}),
+  [winds.id]: "sea",
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */

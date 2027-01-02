@@ -8,6 +8,7 @@ import {
 } from "@brainy/world/town/plays";
 import { FIRES, LANDS, MOVES, type PlatesTask, plates, SPOTS } from "../../logic";
 import { CHOOSE } from "../acts";
+import { APART } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./plates-drawings";
 import { shown as example, LETTERS, REASONS, unders, words } from "./plates-words";
@@ -127,6 +128,7 @@ export const platesStation =
     return {
       id,
       title: "הלוחות שזזים",
+      drawing: APART,
       game,
       around: ground.around,
       door: craft.spot(0, PLATES.line),

@@ -2,8 +2,29 @@ import { said, z } from "@brainy/game-sdk";
 
 const line = said(2, 140);
 const name = said(2, 16);
-/** Something at the side that explains one thing. While it is open the boat waits. */
-const point = z.object({ id: z.enum(["wind", "sail", "keel", "hands", "never"]), name, say: line });
+/** One guesses, then sees it in the boat. Each answer says what it makes one think of, and one may choose again. */
+const ask = z
+  .object({
+    asks: line,
+    choices: z
+      .array(z.object({ id: z.string(), name, says: line }))
+      .min(2)
+      .max(3),
+    right: z.string(),
+    /** What it is seen in: the boat, or a balloon that lets out its air to the right. */
+    in: z.enum(["boat", "balloon"]).default("boat"),
+  })
+  .refine((a) => a.choices.some((c) => c.id === a.right), "one of the answers is right");
+export type Ask = z.infer<typeof ask>;
+/** Something at the side that explains one thing, or asks about it. While it is open the boat waits. */
+const point = z
+  .object({
+    id: z.enum(["wind", "sail", "pushes", "keel", "hands", "never"]),
+    name,
+    say: line.optional(),
+    asks: z.array(ask).max(3).default([]),
+  })
+  .refine((p) => !!p.say !== !!p.asks.length, "a point tells, or asks");
 const spot = z.object({ x: z.number(), z: z.number() });
 /** What one may guess before one sails: how far both sails are let out, or which way the boat looks. */
 const choice = z.union([
@@ -36,7 +57,7 @@ export const round = z
     /** All the time the water shows where no sail fills, and not only to whoever stands there. */
     red: z.boolean().default(false),
     tells: z.object({ stuck: line, carried: line, plan: line.optional() }),
-    points: z.array(point).min(1).max(3),
+    points: z.array(point).min(1).max(4),
     /** What a hint says, by what went wrong. None of them says what to press. */
     hints: z.record(z.string(), line),
     /** Whoever has sailed it, and all before it, with their own hands can do something that matters. */

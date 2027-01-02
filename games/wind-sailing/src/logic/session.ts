@@ -1,5 +1,5 @@
 import { courseTo, farOf, goes, ropesFor, type Spot, straight } from "./pilot";
-import { type Choice, type Rank, type Round, ranks, windAt } from "./round";
+import { type Ask, type Choice, type Rank, type Round, ranks, windAt } from "./round";
 import {
   type Boat,
   best,
@@ -57,6 +57,8 @@ export interface State {
   misses: number;
   hint: string | null;
   point: string | null;
+  /** Of an open point that asks: which of its questions, and what was answered by now. */
+  ask: { at: number; picked: string | null } | null;
   seen: string[];
   /** What one has shown that one can do, in all of it. */
   ranks: Rank[];
@@ -217,6 +219,7 @@ export class Session {
       misses: 0,
       hint: null,
       point: null,
+      ask: null,
       seen: [],
       ranks: this.#ranks(),
       done: false,
@@ -364,8 +367,36 @@ export class Session {
   }
   point(id: string | null) {
     const { round, point, seen } = this.#state;
-    const to = id === point || !round.points.some((p) => p.id === id) ? null : id;
-    this.#set({ point: to, seen: to && !seen.includes(to) ? [...seen, to] : seen });
+    const to = id === point ? undefined : round.points.find((p) => p.id === id);
+    this.#set({
+      point: to?.id ?? null,
+      ask: to?.asks.length ? { at: 0, picked: null } : null,
+      seen: to && !seen.includes(to.id) ? [...seen, to.id] : seen,
+    });
+  }
+  /** What the open point asks now. */
+  get asks(): Ask | null {
+    const { round, point, ask } = this.#state;
+    return (ask && round.points.find((p) => p.id === point)?.asks[ask.at]) || null;
+  }
+  /** It was understood, so one can go on. */
+  get answered() {
+    return !!this.asks && this.#state.ask?.picked === this.asks.right;
+  }
+  answer(id: string) {
+    const { asks, answered } = this;
+    const { ask, point, round } = this.#state;
+    if (!asks || !ask || answered || !asks.choices.some((c) => c.id === id)) return;
+    this.#set({ ask: { ...ask, picked: id } });
+    const last = ask.at === (round.points.find((p) => p.id === point)?.asks.length ?? 0) - 1;
+    if (last && this.answered && point) this.#o.onMoment(point);
+  }
+  /** From one question to the next, and after the last one back to the boat. */
+  onward() {
+    const { ask, point, round } = this.#state;
+    const all = round.points.find((p) => p.id === point)?.asks ?? [];
+    if (ask && this.answered && ask.at < all.length - 1) this.#set({ ask: { at: ask.at + 1, picked: null } });
+    else this.point(null);
   }
   get #about(): string | null {
     const { round, missed, done, hint } = this.#state;

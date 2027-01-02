@@ -32,4 +32,6 @@ export interface Skeletons {
   under(x: number, z: number): InPlate | null;
   /** One bone stands out: in the person alone, or in everybody. And in the plate, when it is said which one. */
   show(bone: Same | null, who?: "one" | "all", plate?: string): void;
+  /** All of the plate shines up and goes again, for whoever doesn't get to it. */
+  call(on: boolean): void;
 }

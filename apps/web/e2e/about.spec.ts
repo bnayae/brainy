@@ -60,6 +60,8 @@ for (const [look, address, ask] of [
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     }, look);
+    // The board of wishes isn't asked for here (wishes.spec.ts).
+    await page.route("**/functions/v1/wishes", (route) => route.abort());
     await page.goto(address);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const task = await page.locator(ask).innerText();
@@ -146,6 +148,8 @@ for (const look of ["city", "sketch"])
         },
       });
     }, look);
+    // The board of wishes isn't asked for here (wishes.spec.ts).
+    await page.route("**/functions/v1/wishes", (route) => route.abort());
     await page.goto("/#/game/geometry-triangles");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await page.getByRole("button", { name: "הגדרות" }).click();

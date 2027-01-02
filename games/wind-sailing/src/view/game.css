@@ -180,6 +180,10 @@
   background: var(--ink);
   filter: drop-shadow(0 0 3px var(--halo));
 }
+/* The balloon goes to where they are otherwise. */
+.ws[data-asks="balloon"] .ws-points {
+  top: 50cqh;
+}
 /* Wide: in a row on the left, over the rocks.  */
 @container (min-width: 641px) {
   .ws-points,
@@ -190,6 +194,40 @@
     display: flex;
     gap: 14px;
   }
+}
+/* What one may answer, under what is seen. */
+.ws-answers {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 10px;
+  bottom: calc(env(safe-area-inset-bottom) + 136px);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+.ws-answers button {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font: 600 1.05rem / 1.2 var(--font-text);
+  pointer-events: auto;
+}
+.ws-answers [aria-pressed="true"] {
+  border-width: 2px;
+  border-color: var(--ink);
+}
+.ws-answers svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 /* ---- What is read */
 .ws-sheet {
@@ -413,7 +451,22 @@
   border-width: 2px;
   background: linear-gradient(var(--go) 0 0), var(--under);
 }
+/* Wide: on the right, and the boat tries them on the left (packages/world/src/sea/sailing.ts). */
+@container (min-width: 641px) {
+  .ws-choices {
+    inset-inline-start: calc(env(safe-area-inset-right) + 92px);
+    inset-inline-end: 44cqw;
+  }
+}
 @media (max-height: 480px) {
+  .ws-answers {
+    inset-inline: 130px;
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
+  }
+  /* Beside the hand, and not over the boat. */
+  .ws-helm {
+    left: calc(env(safe-area-inset-left) + 178px);
+  }
   .ws-choices {
     bottom: calc(env(safe-area-inset-bottom) + 8px);
   }
@@ -442,11 +495,14 @@
   stroke: currentColor;
   filter: drop-shadow(0 1px 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
 }
-.ws-forces [data-look="sail"] {
+.ws-forces [data-look="air"] {
   color: var(--link);
 }
-.ws-forces [data-look="water"] {
+.ws-forces [data-look="sail"] {
   color: var(--water);
+}
+.ws-forces [data-look="water"] {
+  color: var(--word-third);
 }
 .ws-forces [data-look="stays"] {
   color: var(--right);
@@ -519,5 +575,44 @@
 @media (max-width: 900px) {
   .b-frame:has(.b-help[data-open]) .ws-ask {
     opacity: 0;
+  }
+}
+/* Without the 3D there is no balloon to stand under. */
+.ws:has(.ws-flat) .b-way-sign {
+  visibility: visible;
+  top: 46cqh;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* A badge that came just now. A press shows what it is for. */
+.ws-badge {
+  position: absolute;
+  z-index: 1;
+  top: 42%;
+  left: 50%;
+  width: min(190px, 44cqh);
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -50%;
+  filter: drop-shadow(0 6px 18px var(--halo));
+  cursor: pointer;
+  animation: ws-badge-in 0.7s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.ws-badge img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+@keyframes ws-badge-in {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-badge {
+    animation: none;
   }
 }

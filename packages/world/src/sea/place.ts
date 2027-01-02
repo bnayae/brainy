@@ -25,6 +25,13 @@ export const sea = {
     from: [0.577, 0.65, 0.577] as [number, number, number],
   },
 } as const;
+/** What one gets for what one can do with the wind, one after the other. They come only when they are looked at. */
+export const badges = [
+  new URL("../../assets/town/sea/badge-1.avif", import.meta.url).href,
+  new URL("../../assets/town/sea/badge-2.avif", import.meta.url).href,
+  new URL("../../assets/town/sea/badge-3.avif", import.meta.url).href,
+  new URL("../../assets/town/sea/badge-4.avif", import.meta.url).href,
+] as const;
 export const files = () => [...Object.values(sea.files), ...Object.values(sea.pictures)];
 
 /** Where the boat can be tied, one after the other, and which way it looks there: 0 is ahead. */

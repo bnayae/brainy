@@ -19,6 +19,8 @@ import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
+import { type Ask, Moves } from "../moves";
+import { RUNS } from "../moves/leap";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes, unpack } from "../street/load";
@@ -43,7 +45,7 @@ import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
 import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
-import type { Held, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
+import type { Held, Learned, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
@@ -62,6 +64,10 @@ const PICK = "pick-";
 const GLANCE = { yaw: 1.15, place: 0.52, up: -0.3, down: 0.3, stays: 1.2 } as const;
 const WALK = 1.7;
 const RUN = 5.4;
+/** With the button for running held. The stick alone runs as it always did. */
+const SPRINT = 7;
+/** So long it is held without the stick until one runs ahead, in seconds: a swipe is over by then. */
+const AHEAD = 0.3;
 /** How long one walks on at the end of a place until the map opens, in seconds. */
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
@@ -112,6 +118,10 @@ export interface TownOptions {
   onSaid?(told: Told | null): void;
   /** Someone is at the globe: what it says, and what the button does. Null when one has left it. */
   onGlobe?(says: GlobeSays | null): void;
+  /** What a touch on the button for running does here that isn't a jump: up a wall, or off it. */
+  onCan?(what: Moves["can"]): void;
+  /** What is before somebody who climbs, and can be chosen there. Null when they don't. */
+  onClimb?(at: { symbol: string; name: string } | null): void;
   /** Someone is where one joins atoms or molecules: what is asked there. Null when one has left it. */
   onTask?(task: Task | null): void;
   /** Where the ring around the globe is, in every picture. It is always the same object. */
@@ -141,6 +151,8 @@ export interface TownOptions {
 const AT_DOOR = 2.6;
 /** From further than this it is only a dot in the picture, in metres. */
 const SIGHT = 34;
+/** So often it is looked at again what one sees of where one learns, in seconds. */
+const SEEKS = 0.1;
 /** The sign that leads to where one learns. `calls`: it asks for a look now, because nobody has gone there yet. */
 export interface Guide extends Pick<PlayGoal, "id" | "name" | "drawing"> {
   side: "left" | "right";
@@ -417,6 +429,8 @@ export class Town {
       over: (make) => this.over(make),
     });
     this.#gates = new Gates(data, (to) => this.#ways.has(to));
+    this.#moves.walls = this.#place.lab?.climbs ?? [];
+    this.#moves.aims = ({ x, z, speed }, way) => this.#plays?.leaps?.([x, z], way, speed > RUNS) ?? null;
     this.#cross(ways);
     this.#signs = signsOf(parts, data.gates);
     this.#falls = falls.flatMap(
@@ -526,6 +540,11 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
+      moves: () => {
+        const { leap, climb } = this.#moves;
+        const { high, phase, flip } = leap;
+        return { high, phase: climb ? "climbs" : phase, flips: !!flip, speed: this.#speed };
+      },
       picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });
@@ -901,6 +920,54 @@ export class Town {
     }
   }
 
+  /** A jump, a somersault and a climb (moves/). Always one more way, and never the only one. */
+  readonly #moves = new Moves();
+  /** How much of the height of a jump the camera goes along with. A climb it follows all the way. */
+  #lift = 0;
+  /** The element that whoever climbs has before them now. */
+  get climbs() {
+    return this.#climbs;
+  }
+  #climbs: { z: number; symbol: string; name: string; colour: string } | null = null;
+  /** The button for running is held, for how long, and whether the stick had a say meanwhile. */
+  #runs: { t: number; steered: boolean } | null = null;
+  /**
+   * Held, one runs faster, wherever the stick leads. Without the stick one runs ahead, so that one thumb is enough. The
+   * stick alone gets one everywhere too.
+   */
+  run(on: boolean) {
+    if (on === !!this.#runs) return;
+    this.#runs = on ? { t: 0, steered: false } : null;
+    if (on) this.#o.sound.wake();
+  }
+  /** What was asked for with the same button: a touch jumps, and climbs before a wall, and so on (moves/). */
+  does(ask: Ask = "tap") {
+    if (this.#gone || this.#ways.going || (this.#view && !this.#view.free) || this.#globe?.on) return;
+    if (this.#who.sending) return;
+    const moves = this.#moves;
+    const before = this.#ways.at();
+    // Into a pool that is open one jumps, as one walks into it.
+    if (ask !== "down" && before && !moves.busy && this.#ways.leaps(before)) return this.#ways.enter(before);
+    const did = moves.does(ask);
+    if (did === "climbs" || moves.leads) this.stay();
+    if (did) this.#o.sound.play(did === "off" ? "tap" : "throw");
+  }
+  /** Beside the head of whoever climbs, in the world: to the right (1) or to the left (-1). */
+  beside(side: 1 | -1): Point3 {
+    const { climb } = this.#moves;
+    return climb ? climb.at(climb.u + side * 1.05, climb.v + 0.95, 0.45) : [0, -99, 0];
+  }
+  /** What the action button does on the wall: this element, and no other. Whoever builds a molecule takes it along. */
+  take() {
+    const { lab } = this.#place;
+    const at = this.#climbs;
+    const told = at && lab?.picks(at.z);
+    if (!told) return;
+    const along = lab?.joins.takes(at.symbol);
+    this.#told = along ? { ...told, text: "הוא נלקח, ומחכה על הרצפה עם האטומים האחרים." } : told;
+    this.#o.sound.play("right");
+    this.#o.onSaid?.(this.#told);
+  }
   /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */
   steer(x: number, y: number) {
     this.#stick = { x, y };
@@ -1286,7 +1353,17 @@ export class Town {
   #frame(dt: number, long = dt, drawn = true) {
     const { walk } = this.#data;
     const lead = this.#lead;
-    const { x, y } = this.#ways.going || (this.#view && !this.#view.free) ? { x: 0, y: 0 } : this.#stick;
+    const waits = this.#ways.going || (this.#view && !this.#view.free);
+    let { x, y } = waits ? { x: 0, y: 0 } : this.#stick;
+    const runs = waits || this.#moves.climb ? null : this.#runs;
+    if (runs) {
+      runs.t += dt;
+      runs.steered ||= !!x || !!y;
+      if (!runs.steered && runs.t > AHEAD) {
+        y = 1;
+        this.stay();
+      }
+    }
     let much = Math.min(1, Math.hypot(x, y));
     // The power is on its way, or has just arrived: then it is time to go.
     if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
@@ -1308,9 +1385,11 @@ export class Town {
     const want = trip
       ? WALK + ((RUN - WALK) * (much - 0.25)) / 0.75
       : much > 0.12 && !this.#gone
-        ? much < 0.6
-          ? WALK
-          : RUN
+        ? runs
+          ? SPRINT
+          : much < 0.6
+            ? WALK
+            : RUN
         : 0;
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
     this.#looked = this.#finger ? 0 : this.#looked + dt;
@@ -1349,11 +1428,14 @@ export class Town {
     }
     const at = this.#at;
     const old = { x: at.x, z: at.z };
-    if (this.#speed > 0.05)
+    const moves = this.#moves;
+    // A roll gets one on, also from standing.
+    const goes = Math.max(this.#speed, this.#ways.going ? 0 : moves.leap.pushes);
+    if (goes > 0.05 && !moves.leads)
       [at.x, at.z] = stand(
         walk,
-        at.x + Math.sin(this.#turn) * this.#speed * dt,
-        at.z + Math.cos(this.#turn) * this.#speed * dt,
+        at.x + Math.sin(this.#turn) * goes * dt,
+        at.z + Math.cos(this.#turn) * goes * dt,
       );
     if (lead && !want) this.#led(lead, dt);
     this.#hold();
@@ -1364,15 +1446,17 @@ export class Town {
       const up = height(walk, at.x, at.z) - at.y;
       at.y += up * (1 - Math.exp(-dt * (Math.abs(up) > 0.2 ? 30 : 14)));
     }
+    this.#leaps(dt, x, y);
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
-    const went = dt > 0 ? (lead && !want ? (lead.rides ? 0 : quick) : Math.min(this.#speed, quick)) : 0;
+    const went =
+      moves.leads || !dt ? 0 : lead && !want ? (lead.rides ? 0 : quick) : Math.min(this.#speed, quick);
     const upright = this.#camera.aspect < 1;
     this.#who.move(
       dt,
       {
         x: at.x,
-        y: at.y,
+        y: at.y + (this.#ways.going ? 0 : moves.leap.high),
         z: at.z,
         facing: this.#turn,
         speed: went,
@@ -1409,13 +1493,16 @@ export class Town {
       ? holds.much * clamp(holds.near + 1 - at.z, 0, 1) * clamp(2 * Math.cos(this.#yaw) - 0.6, 0, 1)
       : 0;
     const middle = at.x * (1 - held);
-    follow(walk, this.#eye, middle, at.y, at.z, this.#yaw, this.#pitch, far, dt);
+    const high = at.y + this.#lift;
+    // On a wall one is where nobody walks, and the camera stays before it.
+    const [cx, cz] = moves.leads ? stand(walk, middle, at.z) : [middle, at.z];
+    follow(walk, this.#eye, cx, high, cz, this.#yaw, this.#pitch, far, dt);
     const yaw = this.#yaw + this.#eye.aside;
-    this.#camera.position.set(...eyeAt(walk, middle, at.y, at.z, yaw, this.#pitch, this.#eye.back));
+    this.#camera.position.set(...eyeAt(walk, cx, high, cz, yaw, this.#pitch, this.#eye.back));
     this.#camera.lookAt(
-      middle - Math.sin(yaw) * 2,
-      at.y + 2.1 - Math.sin(this.#pitch) * 1.6,
-      at.z - Math.cos(yaw) * 2,
+      cx - Math.sin(yaw) * 2,
+      high + 2.1 - Math.sin(this.#pitch) * 1.6,
+      cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
@@ -1452,8 +1539,12 @@ export class Town {
     if (this.#joins) this.#comes(this.#joins.side(upright), dt);
     if (this.#plays && !this.#plays.loose) this.#comes(this.#plays.side, dt);
     // At the globe the picture belongs to it, and no name of something else stands on a country.
-    const other = globe?.on ? 1 : this.#hinted?.near;
-    if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
+    // While a sign leads there the names over the places wait, or the same is said twice, and also where the words of a
+    // hint stand. A name is there or it isn't, and never stays half there.
+    const other = globe?.on || this.#guide || this.#hinted?.awake || this.#moves.climb;
+    this.#waits += ((other ? 1 : 0) - this.#waits) * (this.#o.calm ? 1 : 1 - Math.exp(-dt * 7));
+    const [first, second] = this.#named(dt, globe?.on ? 1 : this.#waits);
+    if (!this.#left) this.#play?.step(dt, at, this.#camera, first, [clientHeight, this.#pixels]);
     this.#guides(dt);
     this.#glances(dt);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
@@ -1469,13 +1560,62 @@ export class Town {
     for (const who of this.#guests) who.spare(this.#camera, clientHeight);
     const side = this.#o.spots?.[this.#spot]?.side;
     if (side !== undefined && !this.#view && this.#looked > 0.6 && this.#speed < 0.5) this.#comes(side, dt);
-    if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
+    if (!this.#left)
+      lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm, second);
     if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     const hinted = this.#left ? null : this.#hinted;
     const quiet = this.#ways.at() === this.#o.place.hint?.to || this.#o.grows?.() === false;
     hinted?.step(dt, at, clientHeight * this.#pixels, quiet);
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
+  }
+  /** What was last said about it. */
+  #can = "null undefined";
+  /** What is beyond walking: a jump, a roll or a climb. */
+  #leaps(dt: number, x: number, y: number) {
+    const [moves, at] = [this.#moves, this.#at];
+    if (this.#ways.going) this.#jumpsIn(dt);
+    else {
+      const stick = { x, y };
+      const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;
+      const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick, heads };
+      const to = moves.step(dt, now);
+      if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
+      if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
+    }
+    const { climb, leap } = moves;
+    // Whoever wants less motion keeps a quiet picture, and on a wall they are still seen.
+    const lift = leap.high * (moves.onWall ? 1 : this.#o.calm ? 0 : 0.34);
+    this.#lift += (lift - this.#lift) * (1 - Math.exp(-dt * (climb ? 7 : moves.onWall ? 13 : 5)));
+    // The camera stands before the wall, unless a finger turns it.
+    if (climb && this.#looked > 0.8) this.#comes(climb.wall.turn, dt);
+    this.#climbs = this.#place.lab?.climbed(climb) ?? null;
+    const { can } = moves;
+    const says = `${can} ${this.#climbs?.symbol}`;
+    if (says !== this.#can) {
+      this.#can = says;
+      this.#o.onCan?.(can);
+      this.#o.onClimb?.(this.#climbs);
+    }
+    this.#who.acts = moves.busy || this.#who.acts ? { moves, speed: this.#speed } : null;
+  }
+  #inside = false;
+  /** On the way into a pool the way itself says how high one is (ways/puddle.ts). */
+  #jumpsIn(dt: number) {
+    const { leap } = this.#moves;
+    if (!this.#ways.leaps(this.#ways.going ?? "")) return;
+    const y = Math.max(0, this.#lead?.y ?? 0);
+    if (!this.#inside) {
+      leap.drop(0, 4);
+      leap.ran = true;
+      this.#inside = true;
+    } else if (leap.phase === "air") {
+      if (dt > 0) leap.up = (y - leap.high) / dt;
+      leap.t += dt;
+      leap.high = y;
+      // On the other side one comes down on one's feet.
+      if (!y && !this.#lead?.hidden && leap.t > 0.9) leap.lands();
+    } else leap.step(dt, this.#at.y, 0);
   }
   /** Whoever comes to a crossing looks at it once, unless something else has the picture. */
   #regards(dt: number, walks: boolean) {
@@ -1523,16 +1663,25 @@ export class Town {
         !hides(this.#data.walk, [x, y, z], [...at]),
     };
   }
+  /** All that one learns from in this street, whatever it is made of. */
+  get #teaches(): readonly Learned[] {
+    return [this.#play, this.#place.lab?.joins, this.#words].filter((l) => !!l);
+  }
   /** Whoever isn't where one learns sees it, or a sign that leads there, and is called when they don't get to it. */
-  #guides(dt: number) {
-    const play = this.#play;
-    const all = play?.goals;
-    if (!play || !all) return;
+  #guides(passed: number) {
+    // A few times in a second is enough, and looking for what hides each of them in every picture isn't free.
+    this.#sought += passed;
+    if (this.#sought < SEEKS) return;
+    const dt = this.#sought;
+    this.#sought = 0;
+    const learned = this.#teaches;
+    const all = learned.flatMap((l) => l.goals);
+    if (!all.length) return;
     const { x, z } = this.#at;
     // A door shows its button from afar, and one is only at it right before it.
     const { chosen } = this.#crossings;
     const now = this.#arrive.step(dt, {
-      at: play.on ? (all[0]?.id ?? null) : null,
+      at: learned.some((l) => l.on),
       busy: !!(
         this.#left ||
         this.#gone ||
@@ -1540,18 +1689,17 @@ export class Town {
         this.#calls ||
         this.#view ||
         this.#picks ||
+        this.#moves.climb ||
         this.#globe?.on ||
-        this.#joins ||
-        this.#words?.on ||
         (chosen && Math.hypot(chosen.x - x, chosen.z - z) < AT_DOOR)
       ),
       goals: all.map(({ id, at, sight }) => ({
         id,
         far: Math.hypot(at[0] - x, at[1] - z),
-        ...this.#sees(sight, !!this.#guide),
+        ...this.#spots(at, sight),
       })),
     });
-    play.calls?.(now?.calls && !now.sign ? now.id : null);
+    for (const l of learned) l.calls(now?.calls && !now.sign ? now.id : null);
     const goal = now?.sign && all.find((g) => g.id === now.id);
     const key = goal ? `${goal.id} ${now.sign} ${now.calls}` : "";
     if (key === this.#guide) return;
@@ -1562,11 +1710,38 @@ export class Town {
         : null,
     );
   }
+  /**
+   * Where there is both a play and a laboratory only the one that is nearer shows its names. Gives how much each of them
+   * is quiet, from 0 to 1.
+   */
+  #named(dt: number, other: number): [play: number, lab: number] {
+    const joins = this.#place.lab?.joins;
+    if (!this.#play || !joins) return [other, other];
+    const { x, z } = this.#at;
+    const far = (l: Learned) => Math.min(...l.goals.map(({ at }) => Math.hypot(at[0] - x, at[1] - z)));
+    // Between two that are as near it doesn't jump from one to the other.
+    if (Math.abs(far(joins) - far(this.#play)) > 1) this.#lab = far(joins) < far(this.#play);
+    this.#much += ((this.#lab ? 1 : 0) - this.#much) * (this.#o.calm ? 1 : 1 - Math.exp(-dt * 7));
+    // The one before goes first.
+    return [Math.max(other, Math.min(1, this.#much * 2)), Math.max(other, Math.min(1, 2 - this.#much * 2))];
+  }
+  /** Whose names are shown: of the laboratory or of the play, and how much so, from 0 to 1. */
+  #lab = false;
+  #much = 0;
+  /** One sees the thing itself, or the place before it where one stands for it. */
+  #spots(at: PlayGoal["at"], sight: PlayGoal["sight"]) {
+    const was = !!this.#guide;
+    const thing = this.#sees(sight, was);
+    return thing.seen ? thing : { ...thing, seen: this.#sees([at[0], 0.3, at[1]], was).seen };
+  }
+  #sought = 0;
   readonly #arrive = new Arrive();
   #guide = "";
+  /** How much the names over the places wait, from 0 to 1. */
+  #waits = 0;
   /** Runs by itself to where one learns. */
   toGoal(id: string): boolean {
-    const at = this.#play?.goals?.find((g) => g.id === id)?.at;
+    const at = this.#teaches.flatMap((l) => l.goals).find((g) => g.id === id)?.at;
     return !!at && this.#run("", [at[0], at[1]]);
   }
   /**

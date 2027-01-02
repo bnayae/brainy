@@ -227,6 +227,9 @@
 .b-menu [data-topic="learn"] {
   --paint: var(--sign-learn);
 }
+.b-menu [data-topic="mine"] {
+  --paint: var(--sign-mine);
+}
 .b-menu [data-topic="bag"] {
   --paint: var(--sign-bag);
 }

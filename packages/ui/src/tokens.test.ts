@@ -34,7 +34,7 @@ const pairs = [
   ["wrong", "wrong-soft"],
   ["picked", "picked-soft"],
   ...["over", "hard", "peek", "some"].map((n) => ["on-visit", `visit-${n}`] as const),
-  ...["learn", "place", "character", "sound", "look", "language", "find"].map(
+  ...["learn", "mine", "place", "character", "sound", "look", "language", "find"].map(
     (n) => ["on-sign", `sign-${n}`] as const,
   ),
   ["on-sign-tips", "sign-tips"],

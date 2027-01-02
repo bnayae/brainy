@@ -34,6 +34,7 @@ import {
   zeroAt,
 } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { EARTH } from "./drawings";
 import { drawingOf } from "./lands-drawings";
 import { lands as street } from "./lands-street";
 import { hasLike, landsWords, underOf } from "./lands-words";
@@ -287,6 +288,14 @@ const make: MakePlay = (o) => {
     },
     get side() {
       return sideNow();
+    },
+    /** All along the way, so it is where the way is nearest. */
+    get goals() {
+      const z = Math.max(-24, Math.min(20, at.z));
+      return [{ id: street.id, name: street.title, drawing: EARTH, at: [0, z], sight: [0, 0.1, z] } as const];
+    },
+    calls(id) {
+      choices.calls = id === street.id ? "all" : -1;
     },
     facing: () => sideNow() + Math.PI,
     step(dt, { x, z }, cam, hint = 0) {

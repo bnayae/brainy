@@ -220,6 +220,40 @@ body > .tw-canvas {
   display: grid;
   gap: 12px;
 }
+/* What is before whoever climbs, beside them. */
+.tw-climb {
+  visibility: hidden;
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  isolation: isolate;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--over-ink);
+  font: 600 var(--text-m) / 1.15 var(--font-text);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 7px var(--halo),
+    0 0 16px var(--halo);
+  pointer-events: none;
+}
+.tw-climb b {
+  display: block;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+/* The letters of the wall are right behind it, so the shade is fuller than elsewhere. */
+.tw-climb::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6px -10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--shade) 35%, transparent);
+}
 /* Why a gate is closed: one wide line under the name of the place, clear of the sign, the player and both thumbs. */
 .tw-wait.b-panel {
   position: absolute;
