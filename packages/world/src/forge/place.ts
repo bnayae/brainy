@@ -158,15 +158,15 @@ const pour: View = {
 };
 /** The bench from before it, with the circles of a question about where metal comes from. */
 const asks: View = {
-  wide: { from: [-0.75, 4.9, 18.2], to: [-0.75, 0.55, 10.4], fov: 42 },
+  wide: { from: [-0.75, 4.9, 18.2], to: [-0.75, 0.42, 10.4], fov: 37 },
   tall: { from: [-0.75, 5.6, 19.2], to: [-0.75, 0.75, 11.4], fov: 54 },
   free: true,
 };
-/** One of the things on the bench, from close by: how far to the right it lies there. */
-const near = (x: number): View => {
+/** One of the things on the bench, from close by: how far to the right it lies there. On a wide screen the words are beside it. */
+const near = (x: number, fov: number): View => {
   const [a, b, c] = onBench(x, 0.1, 0.07);
   return {
-    wide: { from: [a + 0.05, b + 0.72, c + 0.98], to: [a, b + 0.1, c], fov: 34 },
+    wide: { from: [a + 0.1, b + 0.55, c + 1.1], to: [a + 0.16, b + 0.04, c], fov },
     tall: { from: [a + 0.03, b + 0.86, c + 1.0], to: [a, b + 0.06, c], fov: 46 },
   };
 };
@@ -227,9 +227,9 @@ export const shots: Record<
   },
   origin: asks,
   tin: asks,
-  stone: near(STONES.stone),
-  jug: near(STONES.jug),
-  tinstone: near(STONES.tin),
+  stone: near(STONES.stone, 20),
+  jug: near(STONES.jug, 25),
+  tinstone: near(STONES.tin, 20),
   /** The opening behind the furnace, and the lift in it. Whoever plays stands before it. */
   mouth: {
     wide: { from: before(0.9, 1.9, 7.6), to: before(0, 1.5, -0.4), fov: 42 },

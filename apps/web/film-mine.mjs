@@ -20,12 +20,13 @@ page.on("pageerror", (e) => console.log("error:", e.message));
 page.on("console", (m) => m.type() === "error" && console.log("console:", m.text()));
 const seed = part.endsWith("-other") ? 19 : 775;
 const round = part.replace("-other", "");
+const FORGE = { asks: { found: 0 }, stone: { found: 0 }, fire: { found: 1 }, tin: { found: 2 } };
 await page.addInitScript(
   (saved) => {
     localStorage.setItem("brainy.street.detail", "2");
     // As sharp as on a phone, for this computer has no graphics chip.
     localStorage.setItem("brainy.street.hold", "3");
-    localStorage.setItem("brainy.kept.mine", saved);
+    for (const [name, value] of Object.entries(saved)) localStorage.setItem(name, JSON.stringify(value));
     const native = window.requestAnimationFrame.bind(window);
     const now = performance.now.bind(performance);
     const later = window.setTimeout.bind(window);
@@ -85,6 +86,8 @@ await page.addInitScript(
     let heard = null;
     window.AudioContext = class {
       constructor() {
+        // One for all of it: who goes from the forge to the mine makes another one there.
+        if (heard) return heard;
         heard = new Off(2, 48000 * 60, 48000);
         Object.defineProperty(heard, "currentTime", { get: () => (film.hold ? (time - began) / 1000 : 0) });
         Object.defineProperty(heard, "state", { get: () => "running" });
@@ -108,7 +111,18 @@ await page.addInitScript(
       return btoa(s);
     };
   },
-  JSON.stringify({ round, seed, level: 0, tried: [], first: { moved: true } }),
+  {
+    "brainy.kept.mine": {
+      round: part === "below" ? "crews" : round,
+      seed,
+      level: 0,
+      tried: [],
+      first: { moved: true },
+    },
+    // The way in, through the forge: what was found out there, and what is carried.
+    ...(FORGE[part] && { "brainy.keep.bronze-forge": { made: 1, found: FORGE[part].found } }),
+    "brainy.keep.carried": { malachite: part === "fire" ? "here" : part === "below" ? "asked" : undefined },
+  },
 );
 let n = 0;
 async function frame() {
@@ -118,7 +132,7 @@ async function frame() {
 const wait = async (s) => {
   for (let i = 0; i < s * FPS; i++) await frame();
 };
-const named = (name) => page.getByRole("button", { name, exact: true });
+const named = (name) => page.getByRole("button", typeof name === "string" ? { name, exact: true } : { name });
 const finger = (x, y, on) =>
   page.evaluate(
     ([x, y, on]) => {
@@ -168,7 +182,7 @@ async function walk(x, z) {
   await page.mouse.up();
   await finger(0, 0, false);
 }
-const title = () => page.locator(".mi-ask h2").textContent();
+const title = () => page.locator(".mi-ask h2, .bf-ask h2").first().textContent();
 /** Until the words over the picture are others, and then as long as one reads them. */
 async function until(seconds = 20, reads = 2.4) {
   const was = await title();
@@ -178,7 +192,35 @@ async function until(seconds = 20, reads = 2.4) {
 /** The circles, from right to left. */
 const air = (i) => walk(0.28 + (1 - i) * 1.08, 1.35);
 const song = (i) => walk((1 - i) * 1.08, 1.15);
+/** The circles of a question in the forge, one after another, until it is right. */
+async function guesses(many, filmed = true) {
+  const step = filmed ? frame : () => page.waitForTimeout(200);
+  const right = page.locator(".bf-ask[data-told=right]");
+  for (let i = 0; i < many && !(await right.count()); i++) {
+    const p = await page.evaluate((i) => {
+      const canvas = [...document.querySelectorAll("canvas")].find((c) => c.picks);
+      const box = canvas.getBoundingClientRect();
+      const p = canvas.picks()[i];
+      return p && { x: box.x + p.x, y: box.y + p.y };
+    }, i);
+    if (!p) continue;
+    if (filmed) await finger(p.x, p.y, true);
+    for (let j = 0; j < 8 && filmed; j++) await frame();
+    await page.mouse.click(p.x, p.y);
+    await finger(0, 0, false);
+    const it = page.getByRole("button", { name: /^לבחור: / });
+    for (let j = 0; j < 6 * FPS && !(await it.count()); j++) await step();
+    if (filmed) await press(/^לבחור: /);
+    else await it.click();
+    for (let j = 0; j < (filmed ? 3.4 * FPS : 8); j++) await step();
+  }
+}
 const PARTS = {
+  asks: async () => { await wait(4.2); await press("הכד"); await wait(5); await press("חזרה לשאלה"); await wait(1.6); await guesses(3); await wait(0.8); },
+  stone: async () => { await press("להסתכל מקרוב"); await wait(5.5); await press("למה ירוק?"); await wait(5); await press("להמשיך אל הפתח"); await wait(7); await press("לרדת אל המכרה"); await wait(2.6); },
+  below: async () => { await wait(1.6); await air(1); await press("4"); await until(16, 5); await press("לנפחייה עם האבנים"); await wait(1.4); },
+  fire: async () => { await wait(4); await press("להכניס את האבנים לאש"); await wait(1); await until(14, 3); },
+  tin: async () => { await wait(3.4); await press("האבן"); await wait(4); await press("חזרה לשאלה"); await wait(1.2); await guesses(2); await wait(3.5); },
   feather: async () => { await wait(3.4); await press("הלאה"); await wait(1.6); await air(1); await press("נוצה"); await until(14); },
   enters: async () => { await wait(1.8); await press("להבה"); await wait(2.6); await press("להבה"); await air(0); await press("הקרוב"); await until(14, 3); },
   turns: async () => { await wait(1.8); await air(2); await press("לקצרה"); await until(14, 2.6); },
@@ -195,10 +237,20 @@ const PARTS = {
   wash: async () => { await wait(2); await song(1); await press("● ו-●●"); await until(24, 4.2); },
 }; // biome-ignore format: a list
 const plays = PARTS[part];
-await page.goto("http://127.0.0.1:4173/#/game/mine");
+await page.goto(`http://127.0.0.1:4173/#/game/${FORGE[part] ? "bronze-forge" : "mine"}`);
 await page.locator(".b-loading").waitFor({ state: "hidden" });
 // Those who dig come a moment later, and the camera comes to rest.
-await page.waitForTimeout(25_000);
+await page.waitForTimeout(FORGE[part] ? 8_000 : 25_000);
+if (FORGE[part]) {
+  await named("הגדרות").click();
+  const menu = page.getByRole("region", { name: "הגדרות" });
+  await menu.getByRole("button", { name: /^לימוד:/ }).click();
+  await menu.getByRole("group").getByRole("button", { name: /^בונים את הענק/ }).click();
+  await page.waitForTimeout(12_000);
+  // What comes before it was filmed already.
+  if (part === "stone") await guesses(3, false);
+  await page.waitForTimeout(8_000);
+}
 await page.evaluate(() => window.film.stop());
 const t0 = Date.now();
 try {

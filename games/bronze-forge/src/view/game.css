@@ -374,6 +374,25 @@ button.bf-part[aria-pressed="true"] {
   }
 }
 
+/* On a wide screen what one finds out about lies on the left, and the words stand beside it. */
+@container (min-aspect-ratio: 1 / 1) {
+  .bf-bench[data-phase="origin"] .bf-ask {
+    left: auto;
+    right: calc(env(safe-area-inset-right) + 12px);
+    translate: none;
+    max-width: 34cqw;
+    padding-inline: 0;
+    text-align: center;
+  }
+  /* And what one looks at from close by is called from above it, away from the words. */
+  .bf-bench[data-phase="origin"] .tw-points {
+    inset: calc(env(safe-area-inset-top) + 86px) auto auto calc(env(safe-area-inset-left) + 14px);
+  }
+  .bf-bench[data-phase="origin"] .tw-points[data-side="right"] {
+    left: calc(env(safe-area-inset-left) + 78px);
+  }
+}
+
 /* On its side, at the anvil: the words stand beside whoever strikes, and never over a face. */
 @container (max-height: 420px) {
   .bf-bench:is([data-phase="trial"], [data-phase="strike"], [data-phase="told"], [data-phase="why"]) .bf-ask {

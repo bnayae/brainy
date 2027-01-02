@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { byMap, choose, help } from "./menu";
+import { byMap, help, choose as inMenu } from "./menu";
 import { shooter, slow, walk, watch, where } from "./walk";
 
 // It waits for an owner's word, so no gate leads to it yet: one comes by its address.
@@ -14,7 +14,7 @@ async function fits(page: Page) {
     const out: string[] = [];
     const all = [
       ...document.querySelectorAll(
-        "header .b-button, .mi-ask, .mi-badge, .b-next, .b-stick, .b-frame .b-action, .tw-points button",
+        "header .b-button, .mi-ask, .bf-ask, .bf-up, .mi-badge, .b-next, .b-stick, .b-frame .b-action, .tw-points button",
       ),
     ]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -210,7 +210,7 @@ test.describe("under the ground, in the mine", () => {
     test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");
     await open(page, "listen");
     await button(page, "הגדרות").click();
-    await choose(page, "לימוד", "כמה צוותים");
+    await inMenu(page, "לימוד", "כמה צוותים");
     await says(page, "כמה צוותים יוכלו לעבוד?");
     const seed = await page.evaluate(() => JSON.parse(localStorage.getItem("brainy.kept.mine") ?? "{}").seed);
     expect(Number.isInteger(seed)).toBe(true);
@@ -241,5 +241,113 @@ test.describe("under the ground, in the mine", () => {
     await pick(page, "air", 0, "הדלת");
     await says(page, "כל הרוח מגיעה אליהם");
     await shot(page, "17-calm");
+  });
+
+  test("from the forge down to where copper comes from, up again with the stones, and into the fire", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    const asks = (words: string) => expect(page.locator(".bf-ask h2")).toHaveText(words, slow);
+    /** What is asked stands in another order each time, so one goes from circle to circle until it is this one. */
+    const choose = async (many: number, word: string) => {
+      const it = button(page, `לבחור: ${word}`);
+      type Place = HTMLCanvasElement & { picks?(): ({ x: number; y: number } | null)[] };
+      await expect(async () => {
+        for (let i = 0; i < many && !(await it.isVisible()); i++) {
+          const p = await page.evaluate((i) => {
+            const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.picks);
+            const box = canvas?.getBoundingClientRect();
+            const p = canvas?.picks?.()[i];
+            return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
+          }, i);
+          if (!p) continue;
+          await page.mouse.click(p.x, p.y);
+          await it.waitFor({ timeout: 12_000 }).catch(() => {});
+        }
+        await it.click({ timeout: 10_000 });
+      }).toPass({ timeout: 2 * slow.timeout });
+    };
+    await page.addInitScript(() => {
+      if (localStorage.getItem("brainy.keep.bronze-forge")) return;
+      localStorage.setItem("brainy.keep.bronze-forge", '{"made":1}');
+      // Down there one comes to the crews at once. Everything before them has its own tests.
+      localStorage.setItem(
+        "brainy.kept.mine",
+        JSON.stringify({ round: "crews", seed: 775, level: 0, tried: [], first: {} }),
+      );
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await button(page, "הגדרות").click();
+    await inMenu(page, "לימוד", "בונים את הענק");
+    await asks("מאיפה הגיעו אליי הנחושת והבדיל?");
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "20-where");
+    // What is seen tells it: the old jug is made of copper, and as green as the stone.
+    await button(page, "הכד").click();
+    await asks("כד ישן מנחושת");
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "21-jug");
+    await button(page, "חזרה לשאלה").click();
+    await choose(3, "מהיער");
+    await asks("משם באים העצים לפחם של האש");
+    await fits(page);
+    await choose(3, "מתחת לאדמה");
+    await asks("נכון, מתחת לאדמה");
+    await fits(page);
+    await button(page, "להסתכל מקרוב").click();
+    await asks("האבן היא מלכיט");
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "22-stone");
+    await button(page, "למה ירוק?").click();
+    await asks("הנחושת צובעת אותה");
+    await fits(page);
+    await shot(page, "23-green");
+    await button(page, "להמשיך אל הפתח").click();
+    await asks("מאחורי הכבשן נפתח פתח");
+    await page.waitForTimeout(3500);
+    await fits(page);
+    await shot(page, "24-lift");
+    await button(page, "לרדת אל המכרה").click();
+    await expect(page.getByRole("heading", { name: "המכרה", exact: true })).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await fits(page);
+    await shot(page, "25-below");
+    await pick(page, "air", 1, "4");
+    await expect(page.locator(".mi-ore")).toBeVisible(slow);
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "26-stones");
+    await button(page, "לנפחייה עם האבנים").click();
+    await expect(page.locator(".bf-all")).toBeVisible(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await shot(page, "27-back");
+    await button(page, "הגדרות").click();
+    await inMenu(page, "לימוד", "בונים את הענק");
+    await asks("האבן שהבאתם נכנסת לאש");
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "28-fire");
+    await button(page, "להכניס את האבנים לאש").click();
+    await asks("הירוק נעשה אדמדם");
+    await shot(page, "29-melts");
+    await asks("וגם הבדיל נחצב כאן?");
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "30-tin");
+    await choose(2, "לא, מרחוק");
+    await asks("נכון, הבדיל בא מרחוק");
+    await fits(page);
+    await shot(page, "31-afar");
+    await button(page, "להמשיך לבנות").click();
+    await asks("לוח ברונזה לשוק");
+    // It is known from now on, and nobody is asked it again.
+    expect(await page.evaluate(() => localStorage.getItem("brainy.keep.bronze-forge"))).toContain(
+      '"found":3',
+    );
+    expect(errors).toEqual([]);
   });
 });
