@@ -172,8 +172,8 @@ export class Session {
     if (how) this.#made[id] = how;
     const round = how ? told(plain, how) : plain;
     const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
-    const { ride, board, wet, offers } = how ?? {};
-    return { ride, board, wet, offers, at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
+    const { ride, board, wet, tree, throws, offers } = how ?? {};
+    return { ride, board, wet, tree, throws, offers, at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {

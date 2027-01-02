@@ -183,7 +183,7 @@ export class Bodies {
   /** `fine`: seen from close by. The others make way when the eye goes past them, as the leaves do. */
   constructor(kind: "apple" | "iron", most: number, now: Hour, fine = true) {
     const g =
-      kind === "apple" ? appleShape(fine ? 16 : 6, fine ? 12 : 4, fine) : new T.SphereGeometry(1, 22, 14);
+      kind === "apple" ? appleShape(fine ? 12 : 6, fine ? 9 : 4, fine) : new T.SphereGeometry(1, 16, 10);
     const m = paint(now, kind === "apple" ? APPLE : IRON, {
       head: "varying float one_,show_;",
       vertex: MANY.replace("varying float one_;", "varying float one_,show_;attribute float shown;").replace("vU=uv;", fine ? "vU=uv;show_=shown;" : "vU=uv;show_=smoothstep(1.9,3.3,distance(cameraPosition,instanceMatrix[3].xyz));"), // biome-ignore format: in a line
@@ -250,5 +250,31 @@ export class Line {
   }
   hide() {
     this.mesh.visible = false;
+  }
+}
+/** As many of these lines as there are now, in one go. They all stand upright. */
+export class Dashes {
+  readonly mesh: T.InstancedMesh<T.CylinderGeometry, T.ShaderMaterial>;
+  #n = 0;
+  constructor(colour: string, wide: number, most: number) {
+    const { geometry, material } = new Line(colour, wide, true).mesh;
+    material.vertexShader =
+      "void main(){gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}";
+    this.mesh = new T.InstancedMesh(geometry, material, most);
+    this.mesh.frustumCulled = false;
+  }
+  hide() {
+    this.#n = 0;
+    this.mesh.count = 0;
+    this.mesh.visible = false;
+  }
+  /** One more of them, `long` metres high around this point. */
+  put(at: T.Vector3, long: number, show: number) {
+    const { mesh } = this;
+    mesh.setMatrixAt(this.#n++, m4.makeScale(1, long, 1).setPosition(at));
+    mesh.count = this.#n;
+    mesh.visible = show > 0.01;
+    mesh.instanceMatrix.needsUpdate = true;
+    (mesh.material.uniforms.show as T.IUniform<number>).value = show;
   }
 }

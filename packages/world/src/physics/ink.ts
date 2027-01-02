@@ -115,7 +115,7 @@ export class Inks {
     });
   }
   seen(eye: T.Vector3, { x, z }: { x: number; z: number }) {
-    const near = Math.hypot(eye.x - x, eye.z - z) < 14;
+    const near = Math.hypot(eye.x - x, eye.z - z) < 12;
     for (const line of this.#lines) line.visible = near;
   }
 }
