@@ -26,7 +26,7 @@ export class MirrorWork implements Work {
   readonly group = new Group();
   readonly rubs = true;
   readonly #mirror = new Mirror();
-  readonly #old = new Mirror();
+  readonly #old = new Mirror(true);
   readonly #shade = new Shade();
   readonly #oldShade = new Shade();
   #pose = STANDS;

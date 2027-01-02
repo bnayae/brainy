@@ -25,15 +25,19 @@ export const DEEP = 1.35;
 const UP = -0.16;
 
 /** One ring. Each point knows where on its leaf it is: across, from -0.5 to 0.5, along, from 0 to 1, and which ring it is. */
-function ring(n: number) {
+function ring(n: number, few: boolean) {
   const [far, lift, hollow, off] = RINGS[n] ?? RINGS[0];
-  const [round, along] = [LEAVES * 14, 16];
+  const [round, along] = few ? [LEAVES * 6, 3] : [LEAVES * 12, 5];
+  const wide = round / LEAVES;
   const [at, leaf, index]: [number[], number[], number[]] = [[], [], []];
   for (let j = 0; j <= along; j++)
     for (let i = 0; i <= round; i++) {
       const s = 0.02 + 0.98 * (j / along);
       // It begins between two leaves, so that no leaf has a seam.
-      const a = (i / round) * 2 * Math.PI + Math.PI / LEAVES;
+      // And its points stand close where two leaves meet, because there they bend the most.
+      const u = (i % wide) / wide;
+      const on = 0.5 * u + 0.25 * (1 - Math.cos(Math.PI * u));
+      const a = ((Math.floor(i / wide) + on) / LEAVES) * 2 * Math.PI + Math.PI / LEAVES;
       const f = Math.abs(Math.cos((LEAVES * (a + off)) / 2));
       const r = far * s * (1 - (0.4 - 0.4 * f ** 0.55) * s ** 3);
       at.push(
@@ -85,10 +89,11 @@ export class Flower {
   };
   readonly #parts: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[];
 
-  constructor() {
-    const middle = plain(new T.SphereGeometry(0.15, 28, 18).translate(0, 0, 0.36), 3);
-    const stem = plain(turned(STEM, 40, 48).translate(0, -0.2, -0.1), 4);
-    const g = mergeGeometries([ring(0), ring(1), ring(2), middle, stem]);
+  /** `far`: one that is seen only from further away, with fewer corners. */
+  constructor(far = false) {
+    const middle = plain(new T.SphereGeometry(0.15, far ? 8 : 12, far ? 5 : 8).translate(0, 0, 0.36), 3);
+    const stem = plain((far ? turned(STEM, 8, 11) : turned(STEM, 14, 16)).translate(0, -0.2, -0.1), 4);
+    const g = mergeGeometries([ring(0, far), ring(1, far), ring(2, far), middle, stem]);
     const breaks = `float a_=floor(atan(p.x,p.y)*${(LEAVES / 2 / Math.PI).toFixed(5)}+.5);a_=mod(a_*3.,8.);if(leaf_.z<.5&&a_<gone&&leaf_.y>.45+.05*sin(leaf_.x*30.))discard;`;
     const body = new T.Mesh(
       g,

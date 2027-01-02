@@ -671,8 +671,11 @@ export class PlaceScene {
   follow(eye: T.Camera) {
     this.#sky.position.setFromMatrixPosition(eye.matrixWorld);
   }
-  /** One picture: the mirror first, then the place. `hidden` isn't seen in the mirror and throws no shadow. */
-  draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, hidden: T.Object3D[] = []) {
+  /**
+   * One picture: the mirror first, then the place. `hidden` isn't seen in the mirror and throws no shadow. `away` stands
+   * where one doesn't look now, so it isn't drawn in the place either.
+   */
+  draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera, hidden: T.Object3D[] = [], away: T.Object3D[] = []) {
     const { floor, water: wet } = this.#o;
     const { low, mirrored } = this.#shared;
     const { width, height } = gl.getDrawingBufferSize(new T.Vector2());
@@ -717,7 +720,7 @@ export class PlaceScene {
       });
     }
     eye.layers.enable(ON_GROUND);
-    gl.render(this.scene, eye);
+    this.#without(away, () => gl.render(this.scene, eye));
     this.lab?.draw(gl, eye);
   }
 

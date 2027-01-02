@@ -1,4 +1,15 @@
-import { type Bone, Group, Mesh, Quaternion, ShaderMaterial, Vector3 } from "three";
+import {
+  type Bone,
+  type Camera,
+  Frustum,
+  Group,
+  Matrix4,
+  Mesh,
+  Quaternion,
+  ShaderMaterial,
+  Sphere,
+  Vector3,
+} from "three";
 import { bytes } from "../street/load";
 import { type Body, readBody } from "./body";
 import { clamp, ease, Motion, type Over } from "./motion";
@@ -193,6 +204,14 @@ export class Host {
     } else m.reach.much = 0;
     m.update(dt, this.#speed, dt > 0 ? turn / dt : 0);
   }
+  /** Whether any of him may be in the picture, also with an open arm. */
+  seen(eye: Camera): boolean {
+    eye.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(all.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+    whole.center.copy(this.at).setY(this.at.y + this.#tall / 2);
+    whole.radius = this.#tall * 0.85;
+    return frustum.intersectsSphere(whole);
+  }
   dispose() {
     this.group.removeFromParent();
     this.#body.dispose();
@@ -200,6 +219,9 @@ export class Host {
 }
 const still = new Quaternion();
 const q = new Quaternion();
+const all = new Matrix4();
+const frustum = new Frustum();
+const whole = new Sphere();
 /** From one direction to another, the short way round. */
 const turnTo = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 

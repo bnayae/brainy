@@ -27,7 +27,6 @@ export class Heap {
   constructor(parts: readonly Part[], material: T.ShaderMaterial) {
     this.#parts = new Map(parts.map((p) => [p.name, p]));
     this.mesh = new T.Mesh(new T.BufferGeometry(), material);
-    this.mesh.frustumCulled = false;
   }
   /** Lays these things out, instead of what lay there. */
   lay(things: readonly Thing[]) {
@@ -53,13 +52,13 @@ export class Heap {
     const uv = g.getAttribute("uv") as T.BufferAttribute;
     const shade = g.getAttribute("shade") as T.BufferAttribute;
     const index = g.index as T.BufferAttribute;
+    const spot = new T.Vector3();
     let v = 0;
     let i = 0;
     for (const { t, part } of all) {
       const { turn = 0, tilt = 0, size = 1, tall = 1, pivot = [0, 0, 0] } = t;
       const [c, s, d, e] = [Math.cos(turn), Math.sin(turn), Math.cos(tilt), Math.sin(tilt)];
       const count = part.shade.length;
-      const spot = new T.Vector3();
       for (let q = 0; q < count; q++) {
         const a = ((part.xyz[q * 3] ?? 0) - pivot[0]) * size;
         const h = ((part.xyz[q * 3 + 1] ?? 0) - pivot[1]) * size * tall;
@@ -89,6 +88,10 @@ export class Heap {
     }
     g.setDrawRange(0, i);
     for (const a of [at, uv, shade, index]) a.needsUpdate = true;
+    // Around what lies there now, and not what has only room in it: where one doesn't look nothing of it is drawn.
+    const box = new T.Box3();
+    for (let q = 0; q < v; q++) box.expandByPoint(spot.fromBufferAttribute(at, q));
+    g.boundingSphere = box.getBoundingSphere(new T.Sphere());
     this.mesh.visible = i > 0;
   }
   dispose() {

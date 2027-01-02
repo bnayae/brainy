@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { byMap, help, choose as inMenu } from "./menu";
 import { shooter, slow, walk, watch, where } from "./walk";
 
-// It waits for an owner's word, so no gate leads to it yet: one comes by its address.
+// One comes by the forge, and straight by its address.
 const shot = shooter("mine");
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const says = (page: Page, words: string) => expect(page.locator(".mi-ask h2")).toHaveText(words, slow);
