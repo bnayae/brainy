@@ -1,4 +1,17 @@
-import { type Point, places, type Session, type State, type Step, speeds, type Vehicle } from "../logic";
+import {
+  daysSoFar,
+  endOf,
+  type Place,
+  type Point,
+  places,
+  type Session,
+  type State,
+  type Step,
+  speeds,
+  type Trip,
+  type Vehicle,
+  type Weather,
+} from "../logic";
 
 /** What it is called, how one goes with it, and which one it is among others. */
 export const vehicles: Record<Vehicle, { name: string; by: string; the: string; goes: string }> = {
@@ -12,12 +25,54 @@ export const days = (n: number) =>
   n === 1 ? "יום אחד" : n === 2 ? "יומיים" : n <= 10 ? `${n} ימים` : `${n} יום`;
 const name = (place: keyof typeof places) => places[place].name;
 /** A country is said by its own name, and every other place by that of its town. */
-const names = { reykjavik: "איסלנד", yokohama: "יפן", "port-said": "מצרים" } as Record<string, string>;
+const names: Partial<Record<Place, string>> = {
+  reykjavik: "איסלנד",
+  yokohama: "יפן",
+  "port-said": "מצרים",
+  "dar-es-salaam": "טנזניה",
+  callao: "פרו",
+  rio: "ברזיל",
+  brindisi: "איטליה",
+  hirtshals: "דנמרק",
+};
 export const placeName = (place: keyof typeof places) => names[place] ?? name(place);
 
 /** How long it takes, as one works it out. */
-export const sum = (way: { by: Vehicle; km: number; days: number }) =>
-  `${number.format(way.km)} לחלק ל-${number.format(speeds[way.by])}`;
+export const sum = (way: { by: Vehicle; km: number; speed?: number }) =>
+  `${number.format(way.km)} לחלק ל-${number.format(way.speed ?? speeds[way.by])}`;
+/** What the weather does, without any number: one sees it before one guesses. */
+const weathers: Record<Weather["kind"], Partial<Record<Vehicle, string>>> = {
+  wind: { ship: "רוח גבית בים" },
+  snow: { train: "שלג על המסילה", car: "שלג על הכביש" },
+};
+const weatherSaid = (all: readonly Weather[]) =>
+  all
+    .flatMap((w) => weathers[w.kind][w.by] ?? [])
+    .map((t, i) => (i ? `ו${t}` : `יש ${t}`))
+    .join(" ");
+/** What lies between two places: what one crosses, and why a ship goes another way. */
+const forks: Record<string, { crosses: string; sea: string }> = {
+  america: {
+    crosses: "איך חוצים את אמריקה הכי מהר?",
+    sea: "היבשת חוסמת את הים. האונייה יורדת דרומה ועוברת בתעלת פנמה.",
+  },
+  south: {
+    crosses: "איך חוצים את דרום אמריקה הכי מהר?",
+    sea: "היבשת חוסמת את הים. האונייה מקיפה את הקצה הדרומי של אמריקה.",
+  },
+};
+export const forkAt = (at: Place, to: Place | undefined): keyof typeof forks =>
+  [at, to].includes("callao") ? "south" : "america";
+/** Why only a ship goes there. */
+function onlySea(at: Place, to: Place): string {
+  const ends = [at, to];
+  // Between the two Americas there is a forest without any road.
+  if (ends.includes("callao") && !ends.includes("yokohama")) return "אין כביש ואין מסילה שמחברים את כל הדרך.";
+  return `בין ${placeName(at)} ל${placeName(to)} יש רק ים.`;
+}
+/** Nobody knows it, so it is no example. */
+const small: readonly Place[] = ["seydisfjordur"];
+const today = (trip: Trip) => daysSoFar(trip);
 
 export const points: Record<Point, { name: string; drawing: string; side: "left" | "right" }> = {
   speed: {
@@ -42,27 +97,48 @@ interface Said {
   title: string;
   text: string;
 }
-function pointSaid(id: Point, { trip, choices }: State): Said {
+function pointSaid(id: Point, { trip, choices, phase }: State): Said {
   if (id === "speed")
     return {
       title: "כמה עוברים ביום?",
-      text: `אונייה ומכונית עוברות במסע ${speeds.ship} ק״מ ביום, ורכבת ${number.format(speeds.train)}.`,
+      text: speedSaid(phase === "choose" ? (trip.plan.leg?.weather ?? []) : [], choices),
     };
   if (id === "sea")
     return choices.length > 1
       ? {
           title: "למה האונייה מקיפה?",
-          text: "היבשת חוסמת את הים. האונייה יורדת דרומה ועוברת בתעלת פנמה.",
+          text: forks[forkAt(trip.at, choices[0]?.to)]?.sea ?? "",
         }
-      : { title: "למה רק אונייה?", text: `בין ${placeName(trip.at)} לאיסלנד יש רק ים.` };
-  const last = trip.legs.at(-1);
-  const way = trip.legs.find((l) => l.to === "san-francisco") ?? last;
+      : { title: "למה רק אונייה?", text: onlySea(trip.at, choices[0]?.to ?? trip.at) };
+  // One that was travelled, and that doesn't come out as the one that is asked.
+  const way = [...trip.legs]
+    .reverse()
+    .find(
+      (l) =>
+        l.days > 2 &&
+        !small.includes(l.from) &&
+        !small.includes(l.to) &&
+        !choices.some((c) => c.days === l.days),
+    );
   return {
     title: "איך סופרים ימים?",
     text: way
-      ? `מחלקים את הדרך במה שעוברים ביום. מ${placeName(way.from)} לכאן: ${sum(way)} הם ${days(way.days)}.`
+      ? `מחלקים את הדרך במה שעוברים ביום. מ${placeName(way.from)} ל${placeName(way.to)}: ${sum(way)} הם ${days(way.days)}.`
       : "מחלקים את הדרך במה שעוברים ביום.",
   };
+}
+/** How far each of them goes in a day: first those that the weather changed, and why. */
+function speedSaid(weather: readonly Weather[], choices: State["choices"]): string {
+  const changed = weather.map(
+    (w, i) =>
+      `${weathers[w.kind][w.by]}: ${vehicles[w.by].name} ${number.format(w.speed)}${i ? "" : " ק״מ ביום"}.`,
+  );
+  const as = choices.map((c) => c.by).filter((v) => !weather.some((w) => w.by === v));
+  if (!changed.length)
+    return `אונייה ומכונית עוברות במסע ${speeds.ship} ק״מ ביום, ורכבת ${number.format(speeds.train)}.`;
+  return [...changed, `${as.map((v) => `${vehicles[v].name} ${number.format(speeds[v])}`).join(", ")}.`].join(
+    " ",
+  );
 }
 function exampleSaid({ other, step, counts }: Step): Said {
   const title = `דוגמה: מ${placeName(other.from)} ל${placeName(other.to)}`;
@@ -100,6 +176,15 @@ const hints = {
   count: ["כמה עוברים ביום אחד? ואחרי יומיים?", "מוסיפים יום ועוד יום, עד שמגיעים לאורך של כל הדרך."],
 };
 
+const TIMES: Record<number, string> = { 2: "פי שניים", 4: "פי ארבעה" };
+function whySaid(why: Session["why"]): string {
+  if (!why) return "";
+  const { the } = vehicles[why.by];
+  return "short" in why
+    ? `הדרך של ${the} היא הקצרה.`
+    : `${the} עוברת ${TIMES[why.times] ?? "הרבה יותר"} ביום.`;
+}
+
 /** What stands over the picture now. `spot`: the vehicle whose circle one stands in. */
 export function said(session: Session, state: State, spot: Vehicle | null): Said & { mood: "ask" | "right" } {
   const { phase, trip, choices, ride, last, point, tried, hints: asked, days: thought, missed } = state;
@@ -107,24 +192,26 @@ export function said(session: Session, state: State, spot: Vehicle | null): Said
   const step = session.example.now;
   if (step) return { ...exampleSaid(step), mood: step.step === 2 ? "right" : "ask" };
   if (point) return { ...pointSaid(point, state), mood: "ask" };
-  const today = trip.legs.reduce((sum, l) => sum + l.days, 0);
+  const end = endOf(plan);
   switch (phase) {
     case "opens":
       return {
         title: plan.title,
-        text: `יום ${today}, ואנחנו ב${placeName(trip.at)}. מי שמגיע לאיסלנד עד יום ${session.latest} חוזר הביתה בזמן.`,
+        text: `יום ${today(trip)}, ואנחנו ב${placeName(trip.at)}. מי שמגיע ל${placeName(end)} עד יום ${session.latest} חוזר הביתה בזמן.`,
         mood: "ask",
       };
     case "choose": {
       const way = choices.find((c) => c.by === spot);
       const was = tried.find((t) => t.by === spot);
       return {
-        title: `מ${placeName(trip.at)} לאיסלנד`,
+        title: `מ${placeName(trip.at)} ל${placeName(end)}`,
         text: asked
           ? (hints.choose[asked - 1] ?? "")
           : way
             ? `${vehicles[way.by].by} ${km(way.km)} עד ${placeName(way.to)}.${was ? ` זה לקח ${days(was.days)}.` : ""}`
-            : "איך חוצים את אמריקה הכי מהר?",
+            : [weatherSaid(plan.leg?.weather ?? []), forks[forkAt(trip.at, choices[0]?.to)]?.crosses]
+                .filter(Boolean)
+                .join(". "),
         mood: "ask",
       };
     }
@@ -151,7 +238,7 @@ export function said(session: Session, state: State, spot: Vehicle | null): Said
     case "came":
       if (!last) return { title: "", text: "", mood: "ask" };
       return {
-        title: `${placeName(last.to)}, יום ${today}`,
+        title: `${placeName(last.to)}, יום ${today(trip)}`,
         text: session.counted
           ? missed
             ? `${sum(last)} הם ${days(last.days)}. חשבת ${thought}.`
@@ -160,17 +247,18 @@ export function said(session: Session, state: State, spot: Vehicle | null): Said
         mood: session.counted && !missed ? "right" : "ask",
       };
     case "over": {
-      const home = session.home;
-      const late = home - plan.goal;
+      const back = session.home;
+      const late = back - plan.goal;
+      const title = `נחזור הביתה ביום ${back}`;
       if (late > 0)
         return {
-          title: `נחזור הביתה ביום ${home}`,
+          title,
           text: `זה ${days(late)} אחרי ${plan.goal}. איפה אפשר לקצר?`,
           mood: "ask",
         };
       return {
-        title: `נחזור הביתה ביום ${home}`,
-        text: `${days(-late)} לפני הזמן. ${session.why ? `${vehicles[session.why].the} עוברת פי שניים ביום.` : ""}`,
+        title,
+        text: [late ? `${days(-late)} לפני הזמן.` : "בדיוק בזמן.", whySaid(session.why)].join(" ").trim(),
         mood: "right",
       };
     }

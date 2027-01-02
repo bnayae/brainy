@@ -3,7 +3,7 @@ import { Wave } from "../town/globe/wave";
 import type { Live, Stage } from "../town/live";
 import type { Walk } from "../town/walk";
 import { Case, stands } from "./case";
-import { JourneyGlobe, type Sight, type Way } from "./globe";
+import { JourneyGlobe, type Mark, type Sight, type Way } from "./globe";
 import type { Box } from "./labels";
 import { floor, towardsUs, view } from "./place";
 import { Ride, type Rides } from "./ride";
@@ -81,12 +81,12 @@ export class Journey implements Live {
    * On board, from where somebody stands. False: there is no painting of it, or it isn't here yet, and the ride is seen on
    * the globe.
    */
-  ride(by: string, at: { x: number; z: number }): boolean {
+  ride(by: string, at: { x: number; z: number }, weather?: Mark): boolean {
     if ((by !== "ship" && by !== "train") || !this.#ride.has(by, this.#aspect < 1)) return false;
     this.#rides = by;
     this.#on = true;
     this.#foot.set(at.x, 0.2, at.z);
-    this.#ride.begin(by, at.x, at.z);
+    this.#ride.begin(by, at.x, at.z, weather);
     this.#fence();
     return true;
   }

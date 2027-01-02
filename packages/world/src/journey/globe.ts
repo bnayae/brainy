@@ -3,8 +3,8 @@ import { Words } from "../physics/words";
 import { ball, ballUniforms, MIDDLE, place, R } from "../town/globe/ball";
 import type { LonLat } from "../town/globe/earth";
 import type { Box } from "./labels";
-import { type By, lineOf, measured } from "./lines";
-import { HOUSE, Names, PIN } from "./names";
+import { along, type By, lineOf, measured } from "./lines";
+import { HOUSE, Looks, MARK, Names, ON, PIN } from "./names";
 import { type Look, Ribbon } from "./ribbon";
 
 /** One way on the globe, as it is now. */
@@ -17,9 +17,12 @@ export interface Way {
   lit?: boolean;
   /** How much of it was travelled, from 0 to 1. Without it, all. */
   part?: number;
+  /** The weather on it, as a small drawing that lies there. */
+  mark?: Mark;
   /** What is written beside it, such as its length. */
   says?: string;
 }
+export type Mark = "snow" | "wind";
 /** A place on the globe: where a ship lands, or home. */
 export interface Pin {
   at: LonLat;
@@ -49,16 +52,21 @@ const keyOf = ({ by, from, to, look }: Way) => `${look} ${by} ${from} ${to}`;
 const STILL = 0.06;
 /** How far the north leans to the right, as on the globe of the street. */
 const LEANS = 14 * T.MathUtils.DEG2RAD;
+/** In a square of 24. */
+const MARKS: Record<Mark, string> = {
+  snow: "M12 2.500v19M3.800 7.250l16.400 9.500M20.200 7.250l-16.400 9.500M9.500 4.500 12 7l2.500-2.500M9.500 19.500 12 17l2.500 2.500M4 10.700l3.400-.9-.9-3.400M20 13.300l-3.400.9.9 3.400M20 10.700l-3.400-.9.9-3.400M4 13.300l3.400.9-.9 3.400",
+  wind: "M2.500 9h11.500a3 3 0 1 0-3-3M2.500 13.500h15.500a3 3 0 1 1-3 3M2.500 18h7a2.300 2.300 0 1 1-2.200 3",
+};
 const HOME = "M4 11.500 12 4.500l8 7M6.200 10.500v8.800h11.600v-8.800M10 19.300v-5h4v5";
 
 /** A small sign that is always as big on the page, and lies on no side of the globe that nobody sees. */
-function pin(home: boolean): T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
+function pin(drawn: string | null): T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
   const c = document.createElement("canvas");
   c.width = c.height = 96;
   const x = c.getContext("2d") as CanvasRenderingContext2D;
-  if (home) {
+  if (drawn) {
     x.scale(4, 4);
-    const d = new Path2D(HOME);
+    const d = new Path2D(drawn);
     x.lineJoin = x.lineCap = "round";
     for (const [wide, ink] of [
       [5, "rgba(12,20,44,.85)"],
@@ -110,6 +118,7 @@ export class JourneyGlobe {
   readonly #blank: T.DataTexture;
   readonly #made = new Map<string, Made>();
   readonly #pins: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>[] = [];
+  readonly #marks = new Map<Mark, T.Mesh<T.PlaneGeometry, T.ShaderMaterial>>();
   #sight: Sight | null = null;
   #here: LonLat | null = null;
   readonly #u;
@@ -126,15 +135,21 @@ export class JourneyGlobe {
     this.group.add(this.#ball);
     // Most of the time there are two or three of them, and never more.
     for (let i = 0; i < 5; i++) {
-      const it = pin(i === 0);
+      const it = pin(i ? null : HOME);
       it.renderOrder = 7;
       it.visible = false;
       this.#pins.push(it);
     }
+    for (const mark of ["snow", "wind"] as const) {
+      const it = pin(MARKS[mark]);
+      it.renderOrder = 6;
+      it.visible = false;
+      this.#marks.set(mark, it);
+    }
   }
   /** What stands on it: the pins and the words, in the street itself. */
   get over(): T.Object3D[] {
-    return [...this.#pins, this.words.group];
+    return [...this.#pins, ...this.#marks.values(), this.words.group];
   }
   #way(w: Way): Made {
     const key = keyOf(w);
@@ -173,6 +188,8 @@ export class JourneyGlobe {
   step(dt: number, eye: T.PerspectiveCamera, out: T.Vector3, page: readonly [number, number, number]) {
     const s = this.#sight;
     if (!s) return;
+    // The street turned it for this picture, and what is counted from it comes before it is drawn.
+    eye.updateMatrixWorld();
     const k = this.#calm ? 1 : 1 - Math.exp(-dt * 2.6);
     const [lon, lat] = s.to;
     if (!this.#here || this.#calm) this.#here = [lon, lat];
@@ -210,10 +227,21 @@ export class JourneyGlobe {
       it.scale.setScalar((p.home ? HOUSE : PIN) / metre);
       if (p.home) it.position.addScaledVector(up, 12 / metre);
     }
+    for (const [mark, it] of this.#marks) {
+      const w = s.ways.find((x) => x.mark === mark);
+      it.visible = !!w;
+      if (!w) continue;
+      it.position.copy(this.group.localToWorld(along(this.#way(w).line, ON).multiplyScalar(R * 1.01)));
+      const turned = it.position.clone().sub(MIDDLE).normalize();
+      it.visible = turned.dot(eye.position.clone().sub(it.position).normalize()) > 0.08;
+      it.scale.setScalar(MARK / metre);
+    }
     const end = this.#pose([lon, lat], out);
     const left = this.group.quaternion.angleTo(end);
     if (left < STILL) {
-      const key = `${this.#count} ${page} ${eye.position.toArray().map((v) => Math.round(v * 5))}`;
+      // Also when the camera only turns: what is at the edge of the page, or under a button, is something else then.
+      const stands = new Looks(eye, page).page(MIDDLE).map((v) => Math.round(v / 2));
+      const key = `${this.#count} ${page} ${stands}`;
       if (key !== this.#for) {
         this.#for = key;
         this.#names.lay(s, new Map(s.ways.map((w) => [w, this.#way(w).line])), end, eye, page, this.#shut);
@@ -224,7 +252,7 @@ export class JourneyGlobe {
   }
   dispose() {
     for (const { ribbon } of this.#made.values()) ribbon.dispose();
-    for (const p of this.#pins) {
+    for (const p of [...this.#pins, ...this.#marks.values()]) {
       p.removeFromParent();
       (p.material.uniforms.map as T.IUniform<T.Texture>).value.dispose();
       p.material.dispose();

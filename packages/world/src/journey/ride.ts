@@ -2,6 +2,7 @@ import * as T from "three";
 import { Pictures } from "../street/place/place";
 import { BACK, RIGHT } from "../town/globe/eye";
 import type { Walk } from "../town/walk";
+import type { Mark } from "./globe";
 import { pictures } from "./place";
 
 export type Rides = keyof typeof pictures;
@@ -158,7 +159,17 @@ function soft(points: readonly Point[]): T.CanvasTexture {
   return map;
 }
 
-const fragmentShader = `precision highp float;varying vec2 v;uniform sampler2D map,flows;uniform vec4 cut;uniform vec2 ends;uniform float time,way,show;
+const fragmentShader = `precision highp float;varying vec2 v;uniform sampler2D map,flows;uniform vec4 cut;uniform vec2 ends,page;uniform float time,way,snow,wind,show;
+float luck(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// One flake in each cell. Those of the last layers are near, so they are big, quick and soft.
+float falls(vec2 p){float s=0.;for(int i=0;i<5;i++){float k=float(i),n=15.-k*2.6;
+ vec2 q=p*n+vec2(time*(.25+k*.12)+sin(time*.5+k)*.3,-time*(1.1+k*.42)*(1.+k*.05)+k*7.3),c=floor(q),f=fract(q)-.5;
+ vec2 o=vec2(luck(c+k),luck(c+k+9.1))*.7-.35;float r=.07+.05*luck(c+k+3.7)+k*.012;s+=(1.-smoothstep(r*(.35-.05*k),r,length(f-o)))*(.95-k*.09)*step(.28,luck(c+k+5.3));}return min(1.,s);}
+// Long thin gusts that bend as they go, in the sky and low over the water. Each is there for a while, and then another one.
+float blows(vec2 p){float s=0.;for(int i=0;i<12;i++){float k=float(i),go=time*(.34+.05*mod(k,3.))+k*.37,n=floor(go),f=fract(go);
+ float y=.2+.44*luck(vec2(k,n)),x0=(-.3+1.3*f+.3*luck(vec2(n,k)))*page.x,d=p.x-x0,len=(.16+.2*luck(vec2(k+4.,n)))*min(1.,page.x);
+ float bend=.016*sin(d*17.+k)+.05*smoothstep(0.,len,d)*(luck(vec2(n+2.,k))-.5);
+ s+=(1.-smoothstep(.0006,.0032,abs(p.y-y-bend)))*smoothstep(-len,0.,d)*(1.-smoothstep(0.,len,d))*sin(f*3.14159);}return min(1.,s);}
 vec3 at(vec2 p){return texture2D(map,vec2(p.x,1.-p.y)).rgb;}
 void main(){vec2 p=cut.xy+vec2(v.x,1.-v.y)*cut.zw;vec3 c=at(p);
  float m=texture2D(flows,vec2(p.x,1.-p.y)).r;
@@ -167,6 +178,9 @@ void main(){vec2 p=cut.xy+vec2(v.x,1.-v.y)*cut.zw;vec3 c=at(p);
   vec2 d=p-ends;vec3 s=vec3(0.);
   for(int i=0;i<2;i++){float t=fract(time*.42+float(i)*.5),w=1.-abs(t*2.-1.);s+=at(p-d*way*(t-.5)*.11*m)*w;}
   c=mix(c,s,min(1.,m*3.));}
+ vec2 r=vec2(v.x*page.x/page.y,1.-v.y);
+ if(snow>0.){c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*.8+vec3(.17,.19,.23),.42);c=mix(c,vec3(1.),falls(r)*.92);}
+ if(wind>0.)c=mix(c,vec3(1.),blows(r)*.72);
  gl_FragColor=vec4(c,1.);}`;
 
 /** A ride in one of the paintings: one walks on its deck, and what is outside goes by. */
@@ -183,6 +197,9 @@ export class Ride {
     ends: { value: new T.Vector2() },
     time: { value: 0 },
     way: { value: 0 },
+    page: { value: new T.Vector2(1, 1) },
+    snow: { value: 0 },
+    wind: { value: 0 },
   };
   readonly #plate: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   #by: Rides | null = null;
@@ -223,8 +240,10 @@ export class Ride {
     return [...this.#kept.values()];
   }
   /** One is on it from here on, and where one stood before is where one stands on its deck. */
-  begin(by: Rides, x: number, z: number) {
+  begin(by: Rides, x: number, z: number, weather?: Mark) {
     this.#by = by;
+    this.#u.snow.value = weather === "snow" ? 1 : 0;
+    this.#u.wind.value = weather === "wind" ? 1 : 0;
     this.#start = [x, z];
   }
   /** What stops one on the deck, as the street knows it: a wall along each of its sides, and the edges of the picture. */
@@ -299,6 +318,7 @@ export class Ride {
     );
     u.ends.value.set(...p.ends);
     u.time.value = time;
+    u.page.value.set(aspect, 1);
     u.way.value = calm ? 0 : WAY[by];
 
     const { high, deep } = this.#deep(p, p.foot[1]);

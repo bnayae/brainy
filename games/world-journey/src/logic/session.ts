@@ -1,7 +1,8 @@
 import { Example, type Showing, type SoFar, show } from "@brainy/game-sdk";
+import { another, madeAs } from "./legs";
 import { type Other, otherChoice, otherCount, others } from "./others";
 import type { Land } from "./places";
-import { speeds, type Vehicle, vehicles } from "./roads";
+import type { Vehicle } from "./roads";
 import {
   arrived,
   backTo,
@@ -78,6 +79,8 @@ export interface Options {
   onMoment(name: string): void;
   saved?: unknown;
   now?(): number;
+  /** For the legs that are made while one plays. */
+  random?(): number;
 }
 /** How long a ride takes, in seconds: each day is as long as the others, and nobody waits for long. */
 const DAY = 1.15;
@@ -150,9 +153,10 @@ export class Session {
   #again(saved: unknown) {
     if (typeof saved !== "object" || !saved) return;
     const { trip: old, fork, tried, been } = saved as Partial<ReturnType<Session["keeps"]>>;
-    const plan = this.#o.plans.find((p) => p.id === old?.plan);
+    const id = old?.plan;
+    const plan = this.#o.plans.find((p) => p.id === id) ?? (typeof id === "string" ? madeAs(id) : undefined);
     const trip = plan && fromSaved(plan, old);
-    const begun = plan?.begun?.length ?? 0;
+    const begun = plan?.leg?.came.length ?? plan?.begun?.length ?? 0;
     if (!plan || !trip || trip.legs.length < begun) return;
     this.#state = { ...this.#first(plan), trip, choices: choices(trip), last: trip.legs.at(-1) ?? null };
     const at = typeof fork === "number" && fork >= begun && fork <= trip.legs.length ? fork : null;
@@ -253,8 +257,8 @@ export class Session {
     const been = this.stickers;
     this.#set({ ...this.#on(backTo(trip, fork)), last: trip.legs[fork - 1] ?? null, been });
   }
-  /** All of it from the beginning, or another journey. */
-  restart(plan = this.plan) {
+  /** Another leg, that nobody has seen yet, or the one that is given. */
+  restart(plan = another(this.plan, this.#o.random ?? Math.random)) {
     this.example.close();
     this.#since = this.#now();
     this.#right = { chose: false, counted: false };
@@ -265,7 +269,9 @@ export class Session {
 
   get points(): readonly Point[] {
     const { phase } = this.#state;
-    return this.example.on || (phase !== "choose" && phase !== "count") ? [] : ["speed", "sea", "days"];
+    if (this.example.on || (phase !== "choose" && phase !== "count")) return [];
+    // Where no ship goes there is nothing to say about the sea.
+    return this.#state.choices.some((c) => c.by === "ship") ? ["speed", "sea", "days"] : ["speed", "days"];
   }
   point(id: Point | null) {
     const { point, seen } = this.#state;
@@ -294,11 +300,20 @@ export class Session {
     const { trip, fork } = this.#state;
     return fork === null || trip.legs.length - 1 > fork;
   }
-  /** What made the difference where one chose: the vehicle, when it is faster than all the others there. */
-  get why(): Vehicle | null {
+  /**
+   * What made the difference where one chose: the vehicle goes so many times as far in a day as the next one, or it goes no
+   * further than others and its way is the shortest. Null: neither of them, or another one is quicker.
+   */
+  get why(): { by: Vehicle; times: number } | { by: Vehicle; short: true } | null {
     const { trip, fork } = this.#state;
-    const by = fork === null ? undefined : trip.legs[fork]?.by;
-    return by && vehicles.every((v) => v === by || speeds[v] < speeds[by]) ? by : null;
+    const leg = fork === null ? undefined : trip.legs[fork];
+    if (fork === null || !leg) return null;
+    const all = choices(backTo(trip, fork));
+    const rest = all.filter((c) => c.by !== leg.by);
+    if (rest.some((c) => c.days <= leg.days)) return null;
+    const times = leg.speed / Math.max(...rest.map((c) => c.speed));
+    if (times >= 2) return { by: leg.by, times };
+    return rest.every((c) => c.km > leg.km) ? { by: leg.by, short: true } : null;
   }
 
   // ---- Help
@@ -308,7 +323,10 @@ export class Session {
     const [to] = all;
     if (!to || (phase !== "choose" && phase !== "count")) return null;
     const same = (o: Other) => [o.from, o.to].includes(trip.at) && [o.from, o.to].includes(to.to);
-    return others.find(same) ?? null;
+    const found = others.find(same);
+    // As it is now, with the weather: the other one has to come out differently from this.
+    const ways = all.map(({ by, km, days }) => ({ by, km, days })).sort((a, b) => b.days - a.days);
+    return found ? { ...found, ways } : null;
   }
   get asks(): boolean {
     return !!this.#task && !this.example.on;

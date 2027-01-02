@@ -2,9 +2,9 @@ import type { ContentPack } from "@brainy/game-sdk";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
-import { type Plan, Session } from "../logic";
+import { made, type Plan, Session } from "../logic";
 import Game, { forget } from "./Game";
-import { said, vehicles } from "./words";
+import { days, said, vehicles } from "./words";
 
 // There is no 3D in this environment, so it is played from the buttons, as on a phone that can't show the globe.
 const content = game.packs[0] as ContentPack<Plan>;
@@ -101,6 +101,52 @@ test("nothing that helps or explains says which one it is, or how many days", ()
     s.shows("on");
   }
   expect(all.join(" ")).not.toMatch(/(^|[^\d,])7 ימים/);
+});
+
+test("in a leg that was made nothing says the days before, and every word is there", () => {
+  for (const { plan } of made()) {
+    const s = new Session({ plans: [plan], onFinish: vi.fn(), onMoment: vi.fn() });
+    const reads = () => {
+      const { title, text } = said(s, s.state, null);
+      expect(`${title} ${text}`, plan.id).not.toMatch(/undefined|NaN|null|\s\s/);
+      expect(text.length, `${plan.id}: ${text}`).toBeLessThan(118);
+      return `${title} ${text}`;
+    };
+    /** All that one can read before one sets off, without the steps of the example. */
+    const all = () => {
+      const out = [reads()];
+      for (const p of s.points) {
+        s.point(p);
+        out.push(reads());
+      }
+      s.point(null);
+      for (const c of s.state.choices) out.push(said(s, s.state, c.by).text);
+      return out.join(" ");
+    };
+    reads();
+    s.next();
+    const before = all();
+    for (const c of s.state.choices)
+      expect(before, plan.id).not.toMatch(new RegExp(`(^|[^\\d,])${days(c.days)}`));
+    s.shows("open");
+    expect(s.example.now?.other.ways.at(-1)?.by, plan.id).not.toBe(
+      [...s.state.choices].sort((a, b) => a.days - b.days)[0]?.by,
+    );
+    s.shows("close");
+    s.ride([...s.state.choices].sort((a, b) => a.days - b.days)[0]?.by ?? "ship");
+    reads();
+    s.arrive();
+    reads();
+    s.next();
+    const way = s.state.choices[0];
+    expect(all(), plan.id).not.toMatch(new RegExp(`(^|[^\\d,])${days(way?.days ?? 0)}`));
+    s.ride(way?.by ?? "ship");
+    s.arrive();
+    reads();
+    s.next();
+    expect(said(s, s.state, null), plan.id).toMatchObject({ mood: "right" });
+    reads();
+  }
 });
 
 test("whoever goes away in the middle comes back to it, and the way back closes one thing at a time", () => {

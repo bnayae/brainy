@@ -10,9 +10,9 @@ import {
 } from "@brainy/world/journey";
 import type { Sound } from "@brainy/world/street";
 import type { Offer, Town } from "@brainy/world/town";
-import { places, type Session, type State, type Vehicle } from "../logic";
+import { endOf, places, type Session, type State, type Vehicle } from "../logic";
 import { drawings } from "./signs";
-import { days, km, placeName, vehicles } from "./words";
+import { days, forkAt, km, placeName, vehicles } from "./words";
 
 /** What the circles on the ground are, when one chooses. */
 export type Pick = Vehicle | "other" | "again";
@@ -24,21 +24,36 @@ export const names: Record<Pick, string> = {
   train: vehicles.train.name,
   car: vehicles.car.name,
   other: "דרך אחרת",
-  again: "מהתחלה",
+  again: "מסע אחר",
 };
 const at = (p: Place): At => [...places[p].at] as At;
 /** Where one looks, in the middle between two places, a little to the north or south as it needs. */
 const sights: Record<string, At> = {
   "san-francisco halifax": [-93, 33],
+  "san-francisco new-york": [-93, 33],
   "halifax reykjavik": [-46, 52],
   "callao rio": [-60, -22],
   over: [-84, 38],
   opens: [-172, 30],
   panama: [-82, 14],
+  south: [-64, -38],
 };
+const RAD = Math.PI / 180;
+/** The point on the globe that is so much of the way from one to the other, the short way over it. */
+function between(a: At, b: At, part = 0.5): At {
+  const unit = ([lon, lat]: At) => [
+    Math.cos(lat * RAD) * Math.cos(lon * RAD),
+    Math.cos(lat * RAD) * Math.sin(lon * RAD),
+    Math.sin(lat * RAD),
+  ];
+  const [p, q] = [unit(a), unit(b)];
+  const [x = 0, y = 0, z = 0] = p.map((v, i) => v * (1 - part) + (q[i] ?? 0) * part);
+  return [Math.atan2(y, x) / RAD, Math.atan2(z, Math.hypot(x, y)) / RAD];
+}
+/** From the north or the south too much of the globe is a pole. */
+const level = ([lon, lat]: At): At => [lon, Math.min(52, Math.max(-38, lat))];
 const middle = (a: Place, b: Place): At =>
-  sights[`${a} ${b}`] ??
-  sights[`${b} ${a}`] ?? [(places[a].at[0] + places[b].at[0]) / 2, (places[a].at[1] + places[b].at[1]) / 2];
+  sights[`${a} ${b}`] ?? sights[`${b} ${a}`] ?? level(between(at(a), at(b)));
 /** From so far away from the circles one is not at the globe any more, and from so near one is again. In metres. */
 const AWAY = 9;
 const BACK = 6.5;
@@ -149,7 +164,10 @@ export class Scene {
     this.#sound.play("enter");
     this.#far = false;
     const at = town.at;
-    town.look(world.ride(by, at) ? aboard(at) : view);
+    const { trip, fork } = this.#was;
+    const here = fork === trip.legs.length;
+    const weather = here ? trip.plan.leg?.weather.find((w) => w.by === by) : undefined;
+    town.look(world.ride(by, at, weather?.kind) ? aboard(at) : view);
   }
   #arrives() {
     const at = this.#world?.lands();
@@ -228,8 +246,14 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
   }
   const gone = trip.legs.map((l) => wayOf(l, "gold"));
   const home: Pin = { at: at("haifa"), home: true };
-  const iceland = pin("reykjavik");
-  if (phase === "opens") return { ways: gone, pins: [home, pin(trip.at), iceland], to: sights.opens as At };
+  const { leg } = trip.plan;
+  const end = pin(endOf(trip.plan));
+  if (phase === "opens") {
+    const from = trip.legs.at(-1)?.from ?? trip.at;
+    // Most of the way that one came by, and the place where one is now.
+    const to = leg ? level(between(at(trip.at), at(from), 0.45)) : (sights.opens as At);
+    return { ways: gone, pins: [home, pin(trip.at), end], to };
+  }
   if (phase === "choose") {
     const [to] = choices;
     const ways = choices.map((c) => {
@@ -237,18 +261,20 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
       const lit = c.by === spot;
       return wayOf({ by: c.by, from: trip.at, to: c.to }, c.by, {
         lit,
+        mark: leg?.weather.find((w) => w.by === c.by)?.kind,
         says: lit ? km(c.km) : was && days(was.days),
       });
     });
     if (point === "sea")
       return {
-        ways: ways.map((w) => ({ ...w, lit: w.by === "ship", says: undefined })),
-        pins: [pin(trip.at), { at: [-79.6, 9.1], name: "תעלת פנמה" }],
-        to: sights.panama as At,
+        ways: ways.map((w) => ({ ...w, lit: w.by === "ship", says: undefined, mark: undefined })),
+        ...(forkAt(trip.at, to?.to) === "south"
+          ? { pins: [pin(trip.at), { at: [-67.3, -55.9], name: "הקצה הדרומי" }], to: sights.south as At }
+          : { pins: [pin(trip.at), { at: [-79.6, 9.1], name: "תעלת פנמה" }], to: sights.panama as At }),
       };
     return {
       ways: [...gone.slice(-1), ...ways],
-      pins: [pin(trip.at), ...(to ? [pin(to.to)] : []), iceland],
+      pins: [pin(trip.at), ...(to ? [pin(to.to)] : []), end],
       to: to ? middle(trip.at, to.to) : at(trip.at),
     };
   }
@@ -257,10 +283,13 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
     const way = now ?? (choices[0] && { ...choices[0], from: trip.at });
     if (!way) return { ways: gone, pins: [pin(trip.at)], to: at(trip.at) };
     const part = ride ? ride.gone / ride.days : 1;
+    const mark = trip.legs.length === fork ? leg?.weather.find((w) => w.by === way.by)?.kind : undefined;
     return {
       ways: [
         ...(phase === "came" ? gone.slice(0, -1) : gone),
-        ...(phase === "came" ? [] : [wayOf(way, way.by, phase === "count" ? { says: km(way.km) } : {})]),
+        ...(phase === "came"
+          ? []
+          : [wayOf(way, way.by, phase === "count" ? { says: km(way.km) } : { mark })]),
         ...(phase === "count" ? [] : [wayOf(way, "gold", { part })]),
       ],
       pins: [pin(way.from), pin(way.to)],
@@ -270,7 +299,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
   const since = fork ?? 0;
   return {
     ways: trip.legs.map((l, i) => wayOf(l, "gold", i < since ? {} : { says: days(l.days) })),
-    pins: [pin("san-francisco"), iceland],
-    to: sights.over as At,
+    pins: [pin(leg?.stops[0] ?? "san-francisco"), end],
+    to: leg && leg.stops[2] !== "reykjavik" ? middle(leg.stops[0], leg.stops[2]) : (sights.over as At),
   };
 }

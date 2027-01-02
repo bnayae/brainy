@@ -34,7 +34,8 @@
   color: var(--ink);
   cursor: pointer;
   pointer-events: auto;
-  filter: drop-shadow(0 1px 3px var(--halo));
+  /* Not a filter: where a graphics chip draws the page, one of these buttons got a white square behind it. */
+  box-shadow: 0 1px 4px var(--halo);
 }
 .tw-points button[aria-expanded="true"] {
   border-width: 2px;

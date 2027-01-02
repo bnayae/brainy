@@ -108,6 +108,13 @@
 .wj-ask p {
   font-size: var(--text-s);
   line-height: 1.35;
+  font-weight: 500;
+  /* It lies over the roof and the top of the globe, so its edge is darker. No word stays alone on the last line. */
+  text-shadow:
+    0 0 2px var(--halo),
+    0 1px 3px var(--halo),
+    0 0 10px var(--halo);
+  text-wrap: balance;
 }
 /* Wide: between the map and the settings. */
 @container (min-width: 641px) {

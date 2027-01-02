@@ -1,7 +1,22 @@
 import { z } from "@brainy/game-sdk";
 import { isLand, isPlace, type Land, landAt, lands, type Place, places } from "./places";
-import { daysOf, fewestBetween, leaving, shownKm, type Vehicle, vehicles } from "./roads";
+import { daysOf, fewestBetween, leaving, shownKm, speeds, type Vehicle, vehicles } from "./roads";
 
+/** What the weather does to one vehicle for a while: how far it goes in a day now. */
+export interface Weather {
+  by: Vehicle;
+  kind: "snow" | "wind";
+  speed: number;
+}
+/** One leg of a journey, made while one plays (legs.ts): between the first two one chooses, and on to the third one counts. */
+export interface Made {
+  stops: readonly [Place, Place, Place];
+  /** How one came to the first of them, and how many days one stayed somewhere on the way. */
+  came: readonly { by: Vehicle; to: Place }[];
+  rest: number;
+  /** Only where one chooses. */
+  weather: readonly Weather[];
+}
 /** What a journey asks for. */
 export interface Plan {
   id: string;
@@ -16,6 +31,7 @@ export interface Plan {
   begun?: { aim: Aim; by: Vehicle }[];
   /** And this country is the end of it. The way home from there is only counted. */
   until?: Land;
+  leg?: Made;
 }
 /** Where the player is going now: one of the countries, or home. */
 export type Aim = Land | "home";
@@ -26,6 +42,8 @@ export interface Leg {
   to: Place;
   /** The length as the player sees it. */
   km: number;
+  /** How many of them it goes in a day. */
+  speed: number;
   days: number;
 }
 export interface Trip {
@@ -39,7 +57,11 @@ export interface Trip {
 export type Choice = Omit<Leg, "aim" | "from">;
 
 export const newTrip = (plan: Plan): Trip => ({ plan, at: plan.home, aim: null, seen: [], legs: [] });
-export const daysSoFar = (t: Trip) => t.legs.reduce((sum, l) => sum + l.days, 0);
+export const daysSoFar = (t: Trip) => t.legs.reduce((sum, l) => sum + l.days, t.plan.leg?.rest ?? 0);
+/** How many of the three places of a made leg one has passed, without the first. */
+const passed = (t: Trip) => t.legs.length - (t.plan.leg?.came.length ?? 0);
+/** The place where it ends, as far as it is played. */
+export const endOf = ({ leg, until, home }: Plan): Place => leg?.stops[2] ?? (until ? lands[until] : home);
 const unseen = (t: Trip) => t.plan.lands.filter((l) => !t.seen.includes(l));
 export const isOver = (t: Trip) => unseen(t).length === 0 && t.at === t.plan.home;
 /** How many days over the goal, or 0. */
@@ -48,6 +70,7 @@ const placeOf = (plan: Plan, aim: Aim) => (aim === "home" ? plan.home : lands[ai
 
 /** Where one may go next: home only when everything was visited. */
 export function aims(t: Trip): Aim[] {
+  if (t.plan.leg) return arrived(t) ? [] : ["home"];
   if (isOver(t)) return [];
   const rest = unseen(t);
   if (rest.length === 0) return ["home"];
@@ -62,27 +85,58 @@ export const aimAt = (t: Trip, aim: Aim): Trip => (aims(t).includes(aim) ? { ...
  */
 export function choices(t: Trip): Choice[] {
   if (!t.aim) return [];
+  const { leg } = t.plan;
+  if (leg) {
+    const i = passed(t);
+    const to = leg.stops[i + 1];
+    const on = leaving(t.at).filter((r) => r.to === to);
+    return vehicles.flatMap((by) => {
+      const r = on.find((x) => x.by === by);
+      if (!r) return [];
+      const speed = (i === 0 && leg.weather.find((w) => w.by === by)?.speed) || speeds[by];
+      const km = shownKm(r);
+      return [{ by, to: r.to, km, speed, days: Math.ceil(km / speed) }];
+    });
+  }
   const end = placeOf(t.plan, t.aim);
   const now = fewestBetween(t.at, end);
   const on = leaving(t.at).filter((r) => fewestBetween(r.to, end) < now);
   const whole = (r: (typeof on)[number]) => daysOf(r) + fewestBetween(r.to, end);
   return vehicles.flatMap((by) => {
     const [best] = on.filter((r) => r.by === by).sort((a, b) => whole(a) - whole(b));
-    return best ? [{ by, to: best.to, km: shownKm(best), days: daysOf(best) }] : [];
+    return best ? [{ by, to: best.to, km: shownKm(best), speed: speeds[by], days: daysOf(best) }] : [];
   });
+}
+function start(plan: Plan, { came, stops }: Made): Trip {
+  let at: Place = plan.home;
+  const legs = came.map(({ by, to }): Leg => {
+    const way = leaving(at).find((r) => r.by === by && r.to === to);
+    if (!way) throw new Error(`No way from ${at} to ${to}`);
+    const from = at;
+    at = to;
+    return { aim: "home", by, from, to, km: shownKm(way), speed: speeds[by], days: daysOf(way) };
+  });
+  const seen = [...came.map((c) => c.to)].flatMap((p) => landAt(p) ?? []);
+  return { plan, at: stops[0], aim: "home", seen: [...new Set(seen)], legs };
 }
 /** The trip as it is at the beginning: at home, or in the middle where the plan begins there. */
 export function begin(plan: Plan): Trip {
+  if (plan.leg) return start(plan, plan.leg);
   let t = newTrip(plan);
   for (const { aim, by } of plan.begun ?? []) t = go(aimAt(t, aim), by);
   const [next] = aims(t);
   return t.aim || !next ? t : aimAt(t, next);
 }
 /** Whether all of it was travelled, or as much of it as is asked. */
-export const arrived = (t: Trip) => (t.plan.until ? t.seen.includes(t.plan.until) : isOver(t));
+export const arrived = (t: Trip) =>
+  t.plan.leg ? passed(t) >= 2 : t.plan.until ? t.seen.includes(t.plan.until) : isOver(t);
 /** The day on which one is back, when from now on the right vehicle is taken every time. */
 export function homeBy(t: Trip): number {
   let on = t;
+  if (t.plan.leg) {
+    for (let [best] = soonest(on); best; [best] = soonest(on)) on = go(on, best.by);
+    return daysSoFar(on) + fewestBetween(on.at, t.plan.home);
+  }
   for (let [next] = on.aim ? [on.aim] : aims(on); next; [next] = on.aim ? [on.aim] : aims(on)) {
     on = aimAt(on, next);
     const [best] = soonest(on);
@@ -94,8 +148,8 @@ export function homeBy(t: Trip): number {
 /** What can take the player on, the one that gets to the end of the way soonest first. */
 export function soonest(t: Trip): Choice[] {
   if (!t.aim) return [];
-  const end = placeOf(t.plan, t.aim);
-  const whole = (c: Choice) => c.days + fewestBetween(c.to, end);
+  const end = t.plan.leg ? null : placeOf(t.plan, t.aim);
+  const whole = (c: Choice) => c.days + (end ? fewestBetween(c.to, end) : 0);
   return choices(t).sort((a, b) => whole(a) - whole(b));
 }
 /** Goes there. A country of the list that is on the way was visited too. */
@@ -104,7 +158,7 @@ export function go(t: Trip, by: Vehicle): Trip {
   if (!way || !t.aim) return t;
   const land = landAt(way.to);
   const seen = land && unseen(t).includes(land) ? [...t.seen, land] : t.seen;
-  const there = way.to === placeOf(t.plan, t.aim);
+  const there = t.plan.leg ? passed(t) >= 1 : way.to === placeOf(t.plan, t.aim);
   return {
     ...t,
     at: way.to,
@@ -118,8 +172,9 @@ export function go(t: Trip, by: Vehicle): Trip {
 export function backTo(t: Trip, leg: number): Trip {
   const again = t.legs[leg];
   if (!again) return t;
-  let back = newTrip(t.plan);
-  for (const l of t.legs.slice(0, leg)) back = go({ ...back, aim: l.aim }, l.by);
+  const made = t.plan.leg;
+  let back = made ? begin(t.plan) : newTrip(t.plan);
+  for (const l of t.legs.slice(made?.came.length ?? 0, leg)) back = go({ ...back, aim: l.aim }, l.by);
   return { ...back, aim: again.aim };
 }
 /** The legs where another vehicle would have brought the player sooner, and how many days sooner. */
@@ -199,8 +254,8 @@ const kept = z.object({
 export function fromSaved(of: Plan, saved: unknown): Trip | null {
   const old = kept.safeParse(saved);
   if (!old.success || old.data.plan !== of.id) return null;
-  let t = newTrip(of);
-  for (const l of old.data.legs) {
+  let t = of.leg ? begin(of) : newTrip(of);
+  for (const l of old.data.legs.slice(t.legs.length)) {
     const on = go(aimAt(t, l.aim), l.by);
     if (on.legs.length === t.legs.length) return null;
     t = on;

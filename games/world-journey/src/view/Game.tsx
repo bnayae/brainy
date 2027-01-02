@@ -359,16 +359,29 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
     name: "לימוד",
     ask: "מה עושים עכשיו?",
     words: ["ללמוד", "learn", "גיאוגרפיה", "מסע", "גלובוס"],
-    items: session.plans.map((p) => ({
-      id: p.id,
-      name: "לחצות את אמריקה",
-      note: p.title,
-      words: ["מסע", "80 יום", "אונייה", "רכבת", "מכונית"],
-      on: session.plan.id === p.id,
-      pick: () => {
-        close();
-        session.restart(p);
+    items: [
+      {
+        id: "another",
+        name: "מסע אחר",
+        note: "מקומות אחרים, ומזג אוויר אחר",
+        words: ["אקראי", "חדש", "מזג אוויר"],
+        on: !!session.plan.leg,
+        pick: () => {
+          close();
+          session.restart();
+        },
       },
-    })),
+      ...session.plans.map((p) => ({
+        id: p.id,
+        name: "לחצות את אמריקה",
+        note: p.title,
+        words: ["מסע", "80 יום", "אונייה", "רכבת", "מכונית"],
+        on: session.plan.id === p.id,
+        pick: () => {
+          close();
+          session.restart(p);
+        },
+      })),
+    ],
   };
 }

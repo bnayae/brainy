@@ -12,6 +12,9 @@ const LENGTH = 16;
 /** Pixels: how big a pin is, and the house. */
 export const PIN = 13;
 export const HOUSE = 20;
+/** The same for a drawing of the weather, and where on its way it lies, from 0 to 1. */
+export const MARK = 30;
+export const ON = 0.36;
 /** How much nearer than its point a word is drawn, in metres (../physics/words.ts), and how much bigger that makes it. */
 const NEARER = 0.7;
 const BIGGER = 1.06;
@@ -20,7 +23,7 @@ const SEEN = 0.12;
 /** How far apart the points are at which one looks where a way goes, in radians. */
 const STEP = 0.025;
 /** How far under the middle of a circle its name is, in metres of the circle and in pixels. */
-const UNDER = [0.2, 31] as const;
+const UNDER = [0.2, 19] as const;
 
 interface Laid {
   word: Omit<Word, "at">;
@@ -132,7 +135,7 @@ export class Names {
       const { dot } = on(by);
       return [
         {
-          label: { id: word.key, wide, high, spots: around(dot, wide, high) },
+          label: { id: word.key, wide, high, spots: around(dot, wide, high), of: dot },
           laid: { word, by },
           from: dot,
         },
@@ -151,6 +154,10 @@ export class Names {
             const [a, b] = on(by).dot;
             const big = p.home ? HOUSE : PIN;
             return { x: a, y: p.home ? b - 12 : b, wide: big - 4, high: big - 4 };
+          }),
+          ...ways.flatMap(({ w, line }) => {
+            const { dot, seen } = on(along(line, ON));
+            return w.mark && seen > 0 ? [{ x: dot[0], y: dot[1], wide: MARK - 4, high: MARK - 4 }] : [];
           }),
           ...this.#under(sight.under ?? [], looks, page[1] > page[0]).map(({ word, at }) => {
             const [wide, high] = this.#box(word);

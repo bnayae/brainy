@@ -49,7 +49,7 @@ test("each way comes out as it is drawn, and another one is tried from the same 
   expect(s.home).toBe(82);
   s.other();
   goes(s, "train");
-  expect([s.home, s.why]).toEqual([74, "train"]);
+  expect([s.home, s.why]).toEqual([74, { by: "train", times: 2 }]);
   expect(s.state.tried.map((t) => t.by)).toEqual(["ship", "car", "train"]);
 });
 

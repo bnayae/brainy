@@ -159,6 +159,44 @@ test.describe("across America", () => {
     expect(errors).toEqual([]);
   });
 
+  test("another journey: two legs made by chance are played to their end", async ({ page }) => {
+    const errors = await open(page);
+    /** The quick way through a leg: always by ship, which goes everywhere. */
+    const goes = async () => {
+      await into(page, 0, "אונייה");
+      await button(page, "אונייה").click();
+      await says(page, /^באונייה, יום/);
+      await button(page, "לדלג אל הסוף").click();
+      await button(page, "הלאה").click();
+      await button(page, "להפליג באונייה").click();
+      await button(page, "לדלג אל הסוף").click();
+      await button(page, "הלאה").click();
+      await says(page, /^נחזור הביתה ביום \d+$/);
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await into(page, 1, "מסע אחר");
+      await button(page, "מסע אחר").click();
+      await says(page, /80 יום$/);
+    };
+    await button(page, "הלאה").click();
+    await goes();
+    for (const n of [1, 2]) {
+      await fits(page);
+      await button(page, "הלאה").click();
+      await says(page, /^מ.+ ל.+$/);
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await shot(page, `12-made-${n}`);
+      await button(page, "מהירות").click();
+      await says(page, "כמה עוברים ביום?");
+      await page.waitForTimeout(500);
+      await fits(page);
+      await button(page, "ממשיכים").click();
+      await goes();
+    }
+    expect(errors).toEqual([]);
+  });
+
   test("nobody is stuck: on board one walks and opens the map, goes away, and comes back to the same point", async ({
     page,
   }) => {
