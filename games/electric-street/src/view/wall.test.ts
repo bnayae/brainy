@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
-import { type Board, KINDS, LADDER, make, STAGES, TOP } from "../logic";
-import { begins, lay } from "./wall";
+import { type Board, KINDS, LADDER, make, READY, STAGES, TOP } from "../logic";
+import { fits } from "./plan";
+import { begins, bodyOf, lay } from "./wall";
 
 it("lays every circuit of the lesson on the wall, each part in a place of its own", () => {
   for (const stage of STAGES)
@@ -47,16 +48,29 @@ it("says at every stage what is made and why, and has a few clues at the sides",
     }
   }
 });
-it("follows one way around through every piece of wire, also between two batteries", () => {
-  for (const kind of Object.keys(KINDS.loop))
-    for (let seed = 0; seed < 40; seed++) {
-      const e = make("loop", kind, TOP, seed);
-      const board = e.boards[0] as Board;
-      const wall = lay(board, e.laid);
-      // Only the first piece begins at nothing. Any other one that does was lost on the way.
-      expect(
-        begins(wall).from.filter((v) => v === 0),
-        e.id,
-      ).toHaveLength(1);
-    }
+it("follows one way around through every piece of wire, also between batteries and meters", () => {
+  const far = (a: readonly number[], b: readonly number[]) =>
+    Math.hypot((a[0] ?? 0) - (b[0] ?? 0), (a[1] ?? 0) - (b[1] ?? 0));
+  for (const stage of READY)
+    for (const kind of Object.keys(KINDS[stage]))
+      for (let seed = 0; seed < 40; seed++) {
+        const e = make(stage, kind, TOP, seed);
+        const board = e.boards[0] as Board;
+        const { parted, laid } = fits(board, e.laid);
+        const wall = lay(board, laid, parted);
+        const { from, around } = begins(wall);
+        // Only the first piece begins at nothing. Any other one that does was lost on the way.
+        expect(
+          from.filter((v) => v === 0),
+          e.id,
+        ).toHaveLength(1);
+        // And where a piece ends, the next part or piece begins: all of them together are the way around.
+        const wires = wall.lines.reduce(
+          (sum, l) => sum + l.points.slice(1).reduce((s, p, k) => s + far(l.points[k] ?? p, p), 0),
+          0,
+        );
+        const parts = wall.spots.reduce((sum, p) => sum + bodyOf(p.part), 0);
+        // Where the way parts, one of the two is longer than the other.
+        if (!kind.match(/path|switches/)) expect(Math.abs(around - wires - parts), e.id).toBeLessThan(0.02);
+      }
 });

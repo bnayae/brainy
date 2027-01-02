@@ -104,6 +104,8 @@ export class Street {
   readonly #came = new Set<StageId>();
   #back = false;
   #opens = false;
+  /** What the circuit that was solved lights is light. Until then one looks, and nothing is said that isn't there yet. */
+  #bright = false;
   #since: number;
   #clean = 0;
   #made = 0;
@@ -152,6 +154,10 @@ export class Street {
     if (this.#opens) return "opens";
     if (this.lesson.example) return "example";
     return this.lesson.phase;
+  }
+  /** The circuit is solved, and what it lights is light. */
+  get bright() {
+    return this.scene === "solved" && this.#bright;
   }
   get closed() {
     return this.#closed;
@@ -254,6 +260,7 @@ export class Street {
     const { lesson } = this;
     if (this.scene !== "ask" || lesson.chosen === id) return;
     lesson.choose(id);
+    this.#bright = false;
     this.#asked = false;
     if (lesson.phase === "solved") {
       this.#made++;
@@ -261,10 +268,12 @@ export class Street {
     }
     this.#tell();
   }
-  /** The light of this circuit has come. When it was the last one that was needed, all that belongs to the stage comes back. */
+  /** The light of this circuit has come, and only now is it told. When it was the last one that was needed, all that belongs to the stage comes back. */
   shone() {
     const { stage } = this;
-    if (this.scene !== "solved" || this.#came.has(stage) || !this.lesson.able(stage)) return;
+    if (this.scene !== "solved" || this.#bright) return;
+    this.#bright = true;
+    if (this.#came.has(stage) || !this.lesson.able(stage)) return this.#tell();
     this.#came.add(stage);
     this.#back = true;
     this.#o.onMoment(stage);
@@ -313,7 +322,10 @@ export class Street {
     const about = LADDER.find((s) => s.id === this.stage);
     if (scene === "opens") return { title: about?.makes ?? "", more: about?.why ?? "" };
     if (scene === "street") return { title: street, more: about?.truth ?? "" };
-    if (scene === "solved") return { title: next, more: lesson.says ?? "" };
+    if (scene === "solved")
+      return this.#bright
+        ? { title: next, more: lesson.says ?? "" }
+        : { title: lesson.exercise.ask, more: round.tries };
     return { title: lesson.exercise.ask, more: (this.#asked && lesson.hint) || lesson.says || waits };
   }
 }

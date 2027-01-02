@@ -54,13 +54,13 @@ test("one closes the first circuit by hand, and then one that was made just now,
   await page.waitForTimeout(3000);
   await shot("asks");
   cheap(await look(page));
-  const title = page.locator(".es-ask h2");
   for (let i = 0; i < (await circles.count()); i++) {
     const name = (await circles.nth(i).textContent())?.replace("ללכת אל: ", "") ?? "";
     await circles.nth(i).evaluate((b: HTMLElement) => b.click());
     await button(page, `לבחור: ${name}`).click(slow);
+    // The right one takes the circles away, and when its lamp shines it is said.
     await page.waitForTimeout(600);
-    if ((await title.textContent()) === "עוד פנס מאיר") break;
+    if (!(await circles.count())) break;
   }
   await says(page, "עוד פנס מאיר");
   await page.waitForTimeout(6000);

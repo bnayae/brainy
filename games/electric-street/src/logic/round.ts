@@ -17,6 +17,8 @@ export const round = z.object({
   open: line,
   /** While the current is on its way. */
   runs: line,
+  /** While the hand tries on the wall what was chosen, and its light is on its way. */
+  tries: line,
   /** What was made, and why it works. */
   done: line,
   because: line,

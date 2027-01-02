@@ -102,8 +102,10 @@ test("a mistake says what is so in this circuit, and every circuit that works li
     expect(street.told.more).toBe(other?.tells);
     street.choose(e.answer);
     expect(street.scene).toBe("solved");
-    expect(street.told).toEqual({ title: "עוד פנס מאיר", more: e.because });
+    // That it shines is said only once it does.
+    expect([street.bright, street.told.title]).toEqual([false, e.ask]);
     street.shone();
+    expect([street.bright, street.told]).toEqual([true, { title: "עוד פנס מאיר", more: e.because }]);
     street.on();
   }
   expect(street.kept()).toBe(4);

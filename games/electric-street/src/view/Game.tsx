@@ -173,7 +173,7 @@ export default function Game({
       ? street.lit && "למעגל הבא"
       : scene === "meet"
         ? "הבנתי"
-        : scene === "solved" || scene === "street"
+        : street.bright || scene === "street"
           ? "למעגל הבא"
           : scene === "opens"
             ? "מתחילים"
