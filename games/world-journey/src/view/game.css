@@ -117,8 +117,8 @@
   }
   /* The globe stands at the right of it, so what is said of it is beside it. On board it is in the middle. */
   .wj:not([data-aboard]) .wj-ask {
-    left: 35.500%;
-    max-width: min(560px, 40cqw);
+    left: 37.500%;
+    max-width: min(560px, 38cqw);
   }
 }
 

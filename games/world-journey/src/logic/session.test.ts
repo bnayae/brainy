@@ -73,11 +73,14 @@ test("whoever counts wrongly comes there too, and the ring doesn't begin at the 
   s.next();
   expect([s.state.phase, s.state.choices.length]).toEqual(["count", 1]);
   expect(s.state.days).not.toBe(s.state.choices[0]?.days);
+  // Iceland has no sticker before one is there.
+  expect(s.stickers).toEqual(["EG", "JP"]);
   expect(s.count(-5)).toBe(0);
   expect(s.count(3)).toBe(3);
   s.ride("ship");
   s.arrive();
   expect([s.state.trip.at, s.state.missed, s.counted]).toEqual(["reykjavik", true, true]);
+  expect(s.stickers).toEqual(["EG", "JP", "IS"]);
   s.next();
   expect(homeBy(s.state.trip)).toBe(74);
 });
@@ -136,6 +139,7 @@ test("whoever leaves comes back to the same point, and what doesn't fit begins a
   s.other();
   const again = start({ saved: JSON.parse(JSON.stringify(s.begun)) }).s;
   expect(again.state).toMatchObject({ phase: "choose", tried: s.state.tried, fork: s.state.fork });
+  expect(again.stickers).toEqual(["EG", "JP", "IS"]);
   s.ride("train");
   s.arrive();
   const then = start({ saved: JSON.parse(JSON.stringify(s.begun)) }).s;

@@ -61,6 +61,8 @@ export interface State {
   /** The leg at which one chose, from the beginning of the trip. */
   fork: number | null;
   tried: readonly Tried[];
+  /** The countries that were visited before one went back to try another way. */
+  been: readonly Land[];
   point: Point | null;
   seen: readonly Point[];
   hints: number;
@@ -135,6 +137,7 @@ export class Session {
       days: FIRST,
       fork: null,
       tried: [],
+      been: [],
       point: null,
       seen: [],
       hints: 0,
@@ -146,7 +149,7 @@ export class Session {
   /** What one finds again after the app was closed: the same place, and what was tried there. */
   #again(saved: unknown) {
     if (typeof saved !== "object" || !saved) return;
-    const { trip: old, fork, tried } = saved as Partial<ReturnType<Session["keeps"]>>;
+    const { trip: old, fork, tried, been } = saved as Partial<ReturnType<Session["keeps"]>>;
     const plan = this.#o.plans.find((p) => p.id === old?.plan);
     const trip = plan && fromSaved(plan, old);
     const begun = plan?.begun?.length ?? 0;
@@ -157,7 +160,8 @@ export class Session {
       // Where one chose, as it was before any of them was taken.
       const from = backTo(trip, at);
       const all = choices(from).flatMap(({ by }) => (tried?.includes(by) ? [this.#tries(from, by)] : []));
-      this.#state = { ...this.#state, fork: at, tried: all };
+      const visited = Array.isArray(been) ? plan.lands.filter((l) => been.includes(l)) : [];
+      this.#state = { ...this.#state, fork: at, tried: all, been: visited };
     }
     if (trip.legs.length > begun || at !== null) this.#state = { ...this.#state, ...this.#on(trip) };
   }
@@ -167,8 +171,8 @@ export class Session {
     return phase === "opens" ? null : this.keeps();
   }
   keeps() {
-    const { trip, fork, tried } = this.#state;
-    return { trip: toSave(trip), fork, tried: tried.map((t) => t.by) };
+    const { trip, fork, tried, been } = this.#state;
+    return { trip: toSave(trip), fork, tried: tried.map((t) => t.by), been };
   }
 
   // ---- What one does
@@ -246,7 +250,8 @@ export class Session {
   other() {
     const { phase, trip, fork } = this.#state;
     if (phase !== "over" || fork === null) return;
-    this.#set({ ...this.#on(backTo(trip, fork)), last: trip.legs[fork - 1] ?? null });
+    const been = this.stickers;
+    this.#set({ ...this.#on(backTo(trip, fork)), last: trip.legs[fork - 1] ?? null, been });
   }
   /** All of it from the beginning, or another journey. */
   restart(plan = this.plan) {
@@ -274,9 +279,8 @@ export class Session {
   }
   /** The countries that were visited. Whoever has been somewhere has been there, also while another way is tried. */
   get stickers(): readonly Land[] {
-    const { trip, tried } = this.state;
-    const { until } = trip.plan;
-    return until && tried.length && !trip.seen.includes(until) ? [...trip.seen, until] : trip.seen;
+    const { trip, been } = this.#state;
+    return [...trip.seen, ...been.filter((l) => !trip.seen.includes(l))];
   }
   /** The last day on which one may come to where this ends, and still be home in time. */
   get latest(): number {

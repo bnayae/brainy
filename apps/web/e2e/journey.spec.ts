@@ -70,9 +70,11 @@ async function into(page: Page, i: number, name: string) {
     const { pick, feet } = await there();
     if (!pick || !feet) throw new Error("Nobody stands there");
     const [dx, dy] = [pick.x - feet.x, pick.y - feet.y];
-    const key = Math.abs(dx) > 14 ? keys[dx < 0 ? 0 : 1] : keys[dy < 0 ? 2 : 3];
+    const aside = Math.abs(dx) > 14;
+    const key = aside ? keys[dx < 0 ? 0 : 1] : keys[dy < 0 ? 2 : 3];
     await page.keyboard.down(key);
-    await page.waitForTimeout(120);
+    // Shorter when it is close, or one runs past it each time.
+    await page.waitForTimeout(Math.min(140, Math.max(25, Math.abs(aside ? dx : dy) * 1.2)));
     await page.keyboard.up(key);
     await page.waitForTimeout(60);
   }
