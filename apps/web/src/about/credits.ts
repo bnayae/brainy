@@ -29,6 +29,7 @@ export interface Credit {
 export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
+  | "CC BY 3.0"
   | "CC0 1.0"
   | "Public domain"
   | "OFL 1.1"
@@ -41,6 +42,7 @@ export type Licence =
 /** `shown`: the addresses stand next to the name, because the licence asks for them or has no text to carry. */
 export const licences: Record<Licence, { at: string; shown?: true }> = {
   "CC BY 4.0": { at: "https://creativecommons.org/licenses/by/4.0/", shown: true },
+  "CC BY 3.0": { at: "https://creativecommons.org/licenses/by/3.0/", shown: true },
   "CC0 1.0": { at: "https://creativecommons.org/publicdomain/zero/1.0/", shown: true },
   "Public domain": { at: "https://www.naturalearthdata.com/about/terms-of-use/", shown: true },
   "OFL 1.1": { at: "https://openfontlicense.org" },
@@ -135,6 +137,14 @@ export const credits: Credit[] = [
       files: ["packages/world/assets/words/", ...(mirrored.includes(word) ? [MIRRORS] : [])],
     }),
   ),
+  // The living things in the laboratory (packages/world/src/town/plays/shapes.ts). The whale, the tuna and the moth are our own.
+  {
+    kind: "things",
+    name: "Game Icons",
+    by: "Delapouite, Lorc",
+    licence: "CC BY 3.0",
+    at: "https://game-icons.net",
+  },
   // These two ask for nothing. We thank them all the same.
   {
     kind: "world",

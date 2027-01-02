@@ -38,6 +38,7 @@ export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
 export { Jelly, type JellyShown, oneOf, threeOf } from "./jelly";
 export { type Jet, type JetsLook, JetsRow } from "./jets";
+export { beingOnGround, type KinPicture, paintKin } from "./kin";
 export {
   Laboratory,
   type LabShown,
@@ -85,6 +86,7 @@ export { comesNext, type Looks, type SitterName } from "./portrait";
 export { type PotLook, Pots, type PotsLook } from "./pots";
 export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
+export type { Shape } from "./shapes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export {
   APPLE_CART,

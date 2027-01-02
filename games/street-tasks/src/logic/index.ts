@@ -51,6 +51,8 @@ export { CITIES, type HoursTask, hoursTask, PER_HOUR, SKY } from "./hours-item";
 export * as jets from "./jets";
 export { JETS, type JetsTask, jetsTask, type Way } from "./jets-item";
 export { along, nextPart, sideOfTurn } from "./jumps";
+export * from "./kin";
+export * from "./kin-item";
 export * from "./lab";
 export * from "./lab-item";
 export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
