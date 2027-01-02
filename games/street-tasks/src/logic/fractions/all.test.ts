@@ -8,9 +8,13 @@ import {
   butterfly,
   type flow,
   fountain,
+  lanterns,
+  lights,
   made,
+  mixed,
   mosaic,
   pies,
+  rest,
   towers,
   wall,
 } from "..";
@@ -25,8 +29,12 @@ const make: Record<string, (tasks: any[]) => flow.Flow<any, any, any, any>> = {
   boards: (tasks) => new boards.Boards({ tasks, kept, keep() {} }),
   boats: (tasks) => new boats.Boats({ tasks, kept, keep() {} }),
   butterfly: (tasks) => new butterfly.Butterfly({ tasks, kept, keep() {} }),
+  lanterns: (tasks) => new lanterns.Lanterns({ tasks, kept, keep() {} }),
+  lights: (tasks) => new lights.Lights({ tasks, kept, keep() {} }),
+  mixed: (tasks) => new mixed.Mixed({ tasks, kept, keep() {} }),
   mosaic: (tasks) => new mosaic.Mosaic({ tasks, kept, keep() {} }),
   pies: (tasks) => new pies.Pies({ tasks, kept, keep() {} }),
+  rest: (tasks) => new rest.Rest({ tasks, kept, keep() {} }),
   towers: (tasks) => new towers.Towers({ tasks, kept, keep() {} }),
   wall: (tasks) => new wall.Wall({ tasks, kept, keep() {} }),
   fountain: (tasks) => new fountain.Fountain({ tasks, kept, keep() {} }),
@@ -37,13 +45,20 @@ function solve(g: ReturnType<(typeof make)[string]>) {
     g instanceof barrels.Barrels ||
     g instanceof boards.Boards ||
     g instanceof boats.Boats ||
+    g instanceof lanterns.Lanterns ||
+    g instanceof mixed.Mixed ||
+    g instanceof rest.Rest ||
     g instanceof towers.Towers ||
     g instanceof wall.Wall
   )
     for (let i = 0; i < 3 && g.open; i++) g.choose(i);
   else if (g instanceof butterfly.Butterfly)
     for (const t of butterfly.ALL) for (const c of butterfly.TIES[t]) g.touch(c);
-  else if (g instanceof mosaic.Mosaic) {
+  else if (g instanceof lights.Lights) {
+    const n = (lights.wants(g.state.task)[0] ?? 0) - 1;
+    g.light({ row: n % 10, column: Math.floor(n / 10) });
+    for (let i = 0; i < 3 && g.open; i++) g.choose(i);
+  } else if (g instanceof mosaic.Mosaic) {
     const { rows, columns } = mosaic.goal(g.state.task);
     g.light({ row: rows - 1, column: columns - 1 });
   } else if (g instanceof pies.Pies) {

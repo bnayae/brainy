@@ -24,8 +24,8 @@ export interface Pads {
 /** Any of the stations, for whoever doesn't ask what it is about. */
 // biome-ignore lint/suspicious/noExplicitAny: each station has tasks of its own kind
 export type AnyFlow = flow.Flow<any, any, any, any>;
-// biome-ignore lint/suspicious/noExplicitAny: the same
 export type StateOf<G extends AnyFlow> =
+  // biome-ignore lint/suspicious/noExplicitAny: the same
   G extends flow.Flow<infer T, infer D, infer M, infer R> ? flow.State<T, D, M, R> : any;
 
 /**
