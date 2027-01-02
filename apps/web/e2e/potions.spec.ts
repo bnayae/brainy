@@ -5,7 +5,17 @@ import { byMap, choose, help } from "./menu";
 import { shooter, slow, walk, where } from "./walk";
 
 // Its gate stands in the street of chemistry, before the house with the great flask.
-const shot = shooter("potions");
+const save = shooter("potions");
+// TRY: the pictures are read from the log.
+const shot = async (page: Page, name: string) => {
+  const p = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" });
+  console.log(`PICTURE ${test.info().project.name}-${name} ${p.toString("base64")}`);
+  return save(page, name);
+};
+test.afterEach(async ({ page }) => {
+  if (test.info().status !== test.info().expectedStatus)
+    await shot(page, `FAILED-${test.info().title.slice(0, 12).replace(/\W+/g, "-")}`).catch(() => {});
+});
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const title = (page: Page) => page.locator(".po-ask h2");
 /** Where the three circles are (packages/world/src/potions/places.ts). */
