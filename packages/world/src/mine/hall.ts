@@ -141,7 +141,8 @@ void main(){vec3 n=normalize(N),V=cameraPosition-P;float far=length(V);V/=far;
   d=mix(d,c*around*1.35+pow(1.-max(dot(n,V),0.),4.)*l*.16,M);
   // The wheels keep the top of the rails bright, and along it lies the light of what is further on.
   float worn=step(.95,M)*step(P.y,.215)*step(.15,P.y),on=smoothstep(.5,.9,abs(n.y));
-  vec3 steel=vec3(.34,.30,.31)*(l*.85+vec3(.085,.055,.050))+(l*.8+vec3(.10,.055,.030))*pow(1.-max(dot(n,V),0.),2.)*.55;
+  float run=P.x+P.z,wear=.62+.20*sin(run*5.3+sin(run*1.7)*2.)+.18*sin(run*13.+sin(run*4.1)*1.5),near=length(P.xz-vec2(3.9,-12.8));
+  vec3 steel=vec3(.30,.27,.29)*(l*.85+vec3(.060,.045,.050))*(.55+.8*wear)+vec3(1.,.66,.36)*wear*wear*(.030+.42*exp(-near*near*.16))*pow(1.-abs(dot(n,V)),1.5);
   d=mix(d,mix(vec3(.11,.070,.060)*(l+.10),steel,on),worn);
  }else{float e=pow(1.-max(dot(n,V),0.),3.);d+=l*c*e*.25;}
  gl_FragColor=vec4(film(misty(d,far)),1.);}`;

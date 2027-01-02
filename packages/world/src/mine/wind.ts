@@ -32,9 +32,9 @@ void main(){float r=abs(side),edge=1.-smoothstep(.62,1.,r);
  // While it is shared out one sees the whole thread of each part that somebody already has. It comes softly, and once the lantern
  // burns it is only a breath, so that one sees who woke up and not the wind.
  float given=step(0.,counts)*step(k.y+.5,counts),had=given*fed[int(clamp(floor((k.y+.01)/max(each,1.)),0.,3.))];
- a+=edge*core*.42*given;
+ a+=edge*core*.34*given;
  a*=smoothstep(0.,.16,k.x)*smoothstep(1.,.80,k.x)*much*mix(.5,1.,face);
- float lit=counts<0.?1.:mix(.40,mix(1.3,.26,smoothstep(.45,1.,had)),given);
+ float lit=counts<0.?1.:mix(.40,mix(1.12,.26,smoothstep(.45,1.,had)),given);
  vec3 c=mix(cool,hot,smoothstep(0.,1.,k.z));
  c=mix(c,c*.55+.55,smoothstep(.35,1.1,a)*(1.-.55*given));
  float far=length(cameraPosition-P);
