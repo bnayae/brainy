@@ -1,0 +1,31 @@
+# Only for one run on this branch: real pictures of the electric street, out of a real browser.
+name: Try the electric street
+on: { push: { branches: [claude/project-thread-85f9x8] } }
+permissions: { contents: read }
+concurrency: { group: try-electric, cancel-in-progress: true }
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: VITE_WAITING_GAMES=1 npm run build
+      - run: npm run e2e -- try-electric.spec --project=galaxy-a16
+      - if: always()
+        working-directory: apps/web/film
+        run: |
+          python3 -m pip install --break-system-packages -q "pillow>=11.3" "imageio-ffmpeg"
+          ls | wc -l
+          python3 - <<'P'
+          import glob, subprocess, imageio_ffmpeg, base64
+          from PIL import Image
+          for f in glob.glob("*.png"): Image.open(f).convert("RGB").save(f[:-4] + ".webp", quality=96)
+          subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-framerate", "10", "-i", "f%04d.jpg", "-c:v", "libx264", "-crf", "20", "-preset", "slow", "-pix_fmt", "yuv420p", "walk.mp4"])
+          for f in sorted(glob.glob("*.webp") + glob.glob("*.mp4")):
+              b = base64.b64encode(open(f, "rb").read()).decode()
+              for i in range(0, len(b), 8000): print("PIC", f, b[i:i + 8000])
+          P
