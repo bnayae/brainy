@@ -756,7 +756,11 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn);
     });
-    if (this.#fine.frame(now)) this.#fit();
+    // Another size empties the picture, so it is drawn again at once.
+    if (this.#fine.frame(now)) {
+      this.#fit();
+      this.#paint();
+    }
     if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
   #frame(dt: number, drawn: boolean) {
@@ -769,9 +773,12 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
       const at = this.#mooring.touched(1, v).project(this.#camera);
       this.#mooring.group.visible = at.z < 1 && Math.abs(at.x) < 2 && Math.abs(at.y) < 2;
     }
+    this.#paint();
+    this.#o.onDrawn?.();
+  }
+  #paint() {
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
-    this.#o.onDrawn?.();
   }
   #live(dt: number, calm: boolean) {
     const { time, lamp } = this.#air;

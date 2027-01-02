@@ -374,7 +374,11 @@ export class Sailing {
     this.#steps(gone, (dt, drawn) => {
       if (!this.#dead && !this.#rests) this.#frame(dt, drawn);
     });
-    if (this.#fine.frame(now)) this.#fit();
+    // Another size empties the picture, so it is drawn again at once.
+    if (this.#fine.frame(now)) {
+      this.#fit();
+      this.#paint();
+    }
     if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
   #frame(dt: number, drawn: boolean) {
@@ -405,9 +409,12 @@ export class Sailing {
     this.#never.step(wind * RAD, x + FAR, z, t);
     const { y } = this.#camera.position;
     this.#water.back.value = y * 2.5 * Math.max(0, -this.#camera.getWorldDirection(v).y - 0.6);
+    this.#paint();
+    this.#o.onDrawn?.();
+  }
+  #paint() {
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
-    this.#o.onDrawn?.();
   }
   #trim(dt: number, calm: boolean) {
     const s = this.stand;
