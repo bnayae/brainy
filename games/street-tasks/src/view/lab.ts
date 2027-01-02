@@ -174,6 +174,8 @@ const make: MakePlay = (o) => {
   let said = "";
   let words = labWords(game.state);
   let fresh = 0;
+  /** The way back came to where one stands and chose something. It leads nowhere until one stepped off. */
+  let under = false;
   /** The picture is lower than it is wide. */
   let low = false;
   let tiles: { key: string; all: readonly Choice[] } = { key: "", all: [] };
@@ -201,7 +203,7 @@ const make: MakePlay = (o) => {
     const s = game.state;
     const { here } = choices;
     const now = topic();
-    if (way.here >= 0) return { act: BACK, ready: true };
+    if (way.here >= 0) return under ? { act: now?.act ?? OPEN, ready: false } : { act: BACK, ready: true };
     if (now) return { act: now.act, ready: now.ready(here) };
     if (!s.task) return { act: OPEN, ready: here >= 0 && (lies[here] !== KIN_SIGN || !!kin) };
     if (s.asks) return { act: GUESS, ready: here >= 0 };
@@ -312,6 +314,7 @@ const make: MakePlay = (o) => {
       show();
       watch.step(dt, on, lab.shot(x, z, cam.aspect < 1), cam);
       for (const c of [choices, way]) c.step(dt, [x, z], 0.45, calm);
+      if (fresh <= 0 && way.here < 0) under = false;
       const s = game.state;
       const { here } = choices;
       const many = (s.task?.places.length ?? 0) > 1;
@@ -345,6 +348,7 @@ const make: MakePlay = (o) => {
           // Whoever heard what DNA is, here or at the jellyfish, goes straight on.
           if (!opening.over && !jelly.knows) opening.open();
         } else [cell, null, jelly, copy, kin][here]?.open();
+        under = true;
         o.onSound("place");
       } else if (act === BACK) {
         // One step back: from what one changes to what else there is, and from there to the beginning.
