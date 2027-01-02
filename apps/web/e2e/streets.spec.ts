@@ -579,6 +579,15 @@ test.describe("the map, the compass and the treasure", () => {
   /** The middle of a step of the field: so many to the east and to the south. */
   const step = (c: number, r: number) => [5.95 + (c - 2) * 1.14, -17.1 + (r - 3) * 1.02] as const;
   const reasons = [-1.75, 0, 1.75].map((x) => [5.95 + x, -16.9 + 3.5] as const);
+  /** Whoever meets the tent there stops, and doesn't push against it for minutes. */
+  const reaches = async (page: Page, [x, z]: readonly [number, number]) => {
+    for (let i = 0; i < 3; i++) {
+      await walk(page, [x, z], 0.25, true);
+      const at = await where(page);
+      if (at && Math.hypot(x - at.x, z - at.z) < 0.4) return true;
+    }
+    return false;
+  };
 
   test("one digs, hears to which side it is, finds it, and says where one went", async ({ page }) => {
     const errors = watch(page);
@@ -602,7 +611,7 @@ test.describe("the map, the compass and the treasure", () => {
         [0, -1],
       ] as const) {
         if (c + dc < west || c + dc > east || r + dr < north || r + dr > south) continue;
-        await walk(page, step(c + dc, r + dr), 0.25);
+        if (!(await reaches(page, step(c + dc, r + dr)))) continue;
         [c, r] = [c + dc, r + dr];
         // Nobody digs under the tent.
         if (await page.getByRole("button", { name: "לחפור כאן", exact: true }).isEnabled()) break;

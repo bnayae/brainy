@@ -21,6 +21,8 @@ test("a line says to which side it is, also when the map goes on past its end", 
 });
 test("whatever one did at the map, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();
+  // The same is said many times over, and each is looked at once: this took close to the five seconds that a test has.
+  const said = new Map<string, [name: string, text: string]>();
   for (const task of tasks)
     for (let seed = 1; seed < 5; seed++) {
       let n = seed * 7919;
@@ -41,15 +43,18 @@ test("whatever one did at the map, it says what is asked and what one does next,
         if (random() < 0.4) game.hint();
         for (const here of [-1, 0, 1, 2]) {
           const { name, text } = words(game.state, here);
-          expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
-          expect(unread(name) + unread(text)).toBe("");
-          expect(name.length, name).toBeLessThan(36);
-          expect(text.length, text).toBeLessThan(60);
-          expect(text, name).not.toBe("");
+          said.set(`${name}\n${text}`, [name, text]);
         }
         seen.add(`${task.ask} ${game.state.phase}`);
       }
     }
+  for (const [name, text] of said.values()) {
+    expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
+    expect(unread(name) + unread(text)).toBe("");
+    expect(name.length, name).toBeLessThan(36);
+    expect(text.length, text).toBeLessThan(60);
+    expect(text, name).not.toBe("");
+  }
   expect(seen.size).toBeGreaterThan(9);
 });
 

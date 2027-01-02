@@ -88,7 +88,7 @@ export const clear = async (page: Page) =>
 export const told = (page: Page) => page.locator(".tw-told");
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
-export const says = async (page: Page) => (await told(page).textContent()) ?? "";
+export const says = async (page: Page) => (await told(page).textContent(slow)) ?? "";
 
 /**
  * Presses the button that has this name now. An ordinary click waits for a few pictures, and where only one is drawn in a
