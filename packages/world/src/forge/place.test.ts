@@ -44,7 +44,7 @@ test.each(all)(
   },
 );
 
-test.each(["why", "bars", "scale"] as const)(
+test.each(["why", "bars", "scale", "trial"] as const)(
   "nothing stands in the way of the camera that shows them: %s",
   (which) => {
     const { wide, tall } = shots[which];

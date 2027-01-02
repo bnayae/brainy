@@ -12,6 +12,7 @@
     "./town": "./src/town/index.ts",
     "./town/places": "./src/town/places.ts",
     "./town/onward": "./src/town/onward.ts",
+    "./town/under": "./src/town/under.ts",
     "./town/plays": "./src/town/plays/index.ts",
     "./town/atlas": "./src/town/atlas.ts",
     "./ways/spots": "./src/ways/spots.ts",

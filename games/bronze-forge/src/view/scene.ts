@@ -1,8 +1,8 @@
 import { type Forge, HAMMER, LETTERS, PICKS, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { lay, type Session, type State } from "../logic";
-import { barDrawing, reasonDrawing } from "./reasons";
+import { lay, PAIR, type Session, type State } from "../logic";
+import { barDrawing, plateDrawing, reasonDrawing } from "./reasons";
 
 /** Bars lie to the right of the scales. */
 const ASIDE = 0.26;
@@ -42,6 +42,10 @@ export class Scene {
       });
     this.#follow();
   }
+  /** The player looks into the plate, through a glass that stands over it. */
+  inside(on: boolean) {
+    if (this.#forge) this.#forge.inside = on;
+  }
   dispose() {
     this.#gone = true;
     this.#stop();
@@ -54,7 +58,8 @@ export class Scene {
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
       // Which bar it is one answers on the floor, and for that the camera stands elsewhere.
-      if (!now.open || now.phase !== "know") town?.look(now.open ? shots.bench : null, "bench");
+      if (!now.open || (now.phase !== "know" && now.phase !== "trial"))
+        town?.look(now.open ? shots.bench : null, "bench");
       if (!now.open) {
         forge?.halt();
         forge?.build(this.#session.plates);
@@ -76,6 +81,8 @@ export class Scene {
       if (now.open) forge.guides("bench");
     }
     this.#asks(now);
+    if (now.open && now.phase === "trial" && now.trial.at === "load" && was.trial?.at !== "load")
+      void this.#load();
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
     if (now.phase === "strike") void this.#strike(now, was.phase === "pour");
@@ -98,7 +105,7 @@ export class Scene {
       return;
     }
     const ask = order.know?.[know.at];
-    const which = phase === "why" ? "why" : ask?.scale ? "scale" : "bars";
+    const which = phase === "why" || phase === "trial" ? phase : ask?.scale ? "scale" : "bars";
     const id = `${order.id} ${which} ${know.at}`;
     const fresh = this.#asked?.id !== id;
     const was = fresh ? null : this.#asked;
@@ -110,7 +117,9 @@ export class Scene {
       const draw =
         phase === "why"
           ? reasons.map((r) => reasonDrawing(r.draw))
-          : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
+          : phase === "trial"
+            ? PAIR.map(plateDrawing)
+            : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
       town.choose({ ...PICKS[which], draw });
     }
     for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
@@ -127,7 +136,18 @@ export class Scene {
   #asked: { id: string; wrong: readonly number[]; found: number } | null = null;
 
   #bench(forge: Forge, now: State, was: Partial<State>) {
-    const { phase, mix, order, know, test } = now;
+    const { phase, mix, order, know, test, trial } = now;
+    if (phase === "trial") {
+      if (was.phase === phase && was.open) return;
+      // Whoever comes back to what was weighed already sees it as it lies.
+      forge.weigh(null, null);
+      forge.clear();
+      forge.pair(true, trial.at === "seen" || trial.at === "look");
+      forge.guides("pair");
+      this.#town?.look(shots.trial);
+      return;
+    }
+    forge.pair(false);
     if (phase === "know") {
       if (was.phase === "know" && was.know?.at === know.at && was.open) return;
       const ask = order.know?.[know.at];
@@ -159,6 +179,14 @@ export class Scene {
     forge.bars(lay(mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
   }
 
+  /** The same weight comes down on both plates. */
+  async #load() {
+    if (this.#forge) await this.#forge.load(() => this.#sound.play("thud"));
+    else await wait(500);
+    if (!this.#still("trial")) return;
+    if (this.#session.state.trial.guess === "cooled") this.#sound.play("right");
+    this.#session.weighed();
+  }
   /** Whether what is being shown is still wanted: one may walk away in the middle of it. */
   #still(phase: State["phase"]) {
     const { state } = this.#session;

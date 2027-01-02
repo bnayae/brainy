@@ -61,13 +61,15 @@ export function table({
   time,
 }: Table & { mesh: T.Mesh; time: { value: number } }) {
   const ray = new T.Raycaster(),
-    group = new T.Group(),
-    u = { tint: { value: new T.Color() }, show: { value: 0 }, time, size: { value: new T.Vector2() } };
+    group = new T.Group();
   group.position.set(X, Y, Z);
   group.rotation.y = turn;
   group.updateMatrixWorld(true);
-  const back = group.matrixWorld.clone().invert(),
-    lit = new T.Mesh(
+  const back = group.matrixWorld.clone().invert();
+  /** A light round one tile. */
+  const light = () => {
+    const u = { tint: { value: new T.Color() }, show: { value: 0 }, time, size: { value: new T.Vector2() } };
+    const lit = new T.Mesh(
       new T.PlaneGeometry(1, 1),
       new T.ShaderMaterial({
         transparent: true,
@@ -81,9 +83,25 @@ export function table({
  float line=smoothstep(.05,.015,abs(e)),glow=exp(-abs(e)*(e>0.?6.5:9.))*.55,edge=smoothstep(.55,.30,e);gl_FragColor=vec4((mix(tint,vec3(1.),.55)*line+tint*glow*(.9+.1*sin(time*2.4)))*show*edge,1.);}`,
       }),
     );
-  lit.visible = false;
-  lit.renderOrder = 3;
-  group.add(lit);
+    lit.visible = false;
+    lit.renderOrder = 3;
+    group.add(lit);
+    const put = (z: number) => {
+      const m = middle(z);
+      lit.position.set(m.x, m.y, m.out);
+      u.size.value.set(CW * 0.9 + 1.1, m.h * 0.9 + 1.1);
+      u.tint.value.set(words[z - 1]?.[3] ?? "white").convertLinearToSRGB();
+    };
+    const step = (dt: number, want: number) => {
+      u.show.value += (want - u.show.value) * (1 - Math.exp(-dt * 7));
+      lit.visible = u.show.value > 0.01;
+    };
+    return { lit, put, step };
+  };
+  const { lit, put, step: fade } = light();
+  /** Those that stay lit next to the chosen one. They are built with the place, because later that would stop the game. */
+  const also = [light(), light()];
+  let shines = 0;
   let on: number | null = null;
   let want = 0;
   // As long as somebody builds a molecule before it the wall is darker, and only some windows stay lit.
@@ -107,11 +125,8 @@ export function table({
     want = z ? 1 : 0;
     const word = z ? words[z - 1] : undefined;
     if (!z || !word) return null;
-    const m = middle(z);
-    const [symbol, name, where, colour] = word;
-    lit.position.set(m.x, m.y, m.out);
-    u.size.value.set(CW * 0.9 + 1.1, m.h * 0.9 + 1.1);
-    u.tint.value.set(colour).convertLinearToSRGB();
+    const [symbol, name, where] = word;
+    put(z);
     return { key: `element-${z}`, name: `${name}, ${symbol}`, text: where };
   };
   return {
@@ -126,8 +141,15 @@ export function table({
           const m = z ? middle(z) : { x: 0, y: -99, h: 0 };
           w.set(m.x, m.y, z ? CW / 2 : 0, m.h / 2);
         }
-      u.show.value += (want - u.show.value) * (1 - Math.exp(-dt * 7));
-      lit.visible = u.show.value > 0.01;
+      fade(dt, want);
+      // From afar one sees them only when they are brighter than a tile that was touched.
+      for (const [i, a] of also.entries()) a.step(dt, i < shines ? 2.2 : 0);
+    },
+    /** These stay lit, by their signs. */
+    shine(signs: readonly string[]) {
+      const all = signs.map((s) => words.findIndex(([symbol]) => symbol === s) + 1).filter((z) => z > 0);
+      shines = Math.min(also.length, all.length);
+      for (const [i, a] of also.entries()) if (all[i]) a.put(all[i]);
     },
     /** The element at a point of the screen (from 0 to 1, from the left and from the top), when none of `rest` hides it. */
     tap(x: number, y: number, cam: T.Camera, rest: readonly T.Object3D[]): Told | null {
