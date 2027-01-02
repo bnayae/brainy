@@ -1,4 +1,5 @@
 import * as T from "three";
+import { balloon } from "../ways/kit";
 import { type Air, clamp, mix, soft } from "./paint";
 import { along, LONG, Ribbons } from "./ribbons";
 import { Things } from "./things";
@@ -7,18 +8,6 @@ import { Things } from "./things";
 const FLIES = 2.6;
 const FAR = 1;
 const PUFFS = 7;
-/** The balloon itself, from its round end to its open mouth, along x. */
-export function shape() {
-  const at: T.Vector2[] = [];
-  for (let i = 0; i <= 26; i++) {
-    const a = (i / 26) * Math.PI * 0.94;
-    at.push(new T.Vector2(Math.sin(a) * 0.36 * (1 - 0.12 * Math.cos(a)), -Math.cos(a) * 0.46));
-  }
-  at.push(new T.Vector2(0.06, 0.47), new T.Vector2(0.062, 0.53), new T.Vector2(0.095, 0.555));
-  at.push(new T.Vector2(0.085, 0.575), new T.Vector2(0.05, 0.56));
-  return new T.LatheGeometry(at, 36).rotateZ(-Math.PI / 2);
-}
-
 /** A balloon whose air goes to the right, so that it goes to the left: the air in gold, and what it does to the balloon in light blue. */
 export class Balloon {
   readonly group = new T.Group();
@@ -35,7 +24,7 @@ export class Balloon {
   wanted = false;
 
   constructor(air: Air) {
-    this.#it = new Things([{ g: shape(), c: "#e2493f" }], air, 0.0024);
+    this.#it = new Things([{ g: balloon(), c: "#e2493f" }], air, 0.0024);
     this.group.add(this.#it.group);
     this.group.visible = false;
     this.ribbons.mesh.visible = false;

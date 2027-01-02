@@ -1,3 +1,4 @@
+import { language, languages } from "@brainy/language";
 import { z } from "zod";
 import type { ContentPack, GameDefinition } from "./index";
 
@@ -7,6 +8,19 @@ export const slug = z
   .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
   .max(48);
 
+const source = language === languages[0].id;
+/**
+ * A line that a player reads, at least so short and at most so long in Hebrew. The same line is longer in most other
+ * languages, and a game must not stay closed for that: there tools/texts looks after the lengths.
+ */
+export const said = (min: number, max: number) =>
+  source
+    ? z.string().min(min).max(max)
+    : z
+        .string()
+        .min(1)
+        .max(Math.ceil(max * 1.8) + 3);
+
 /**
  * The content a game template is played with. The template (code) and the content (data) are always separate,
  * so the same game can run with content from a file, or later from a teacher.
@@ -14,7 +28,7 @@ export const slug = z
 export const packHeader = z.object({
   id: slug,
   gameId: slug,
-  title: z.string().min(1).max(60),
+  title: said(1, 60),
   locale: z.enum(["he", "en"]),
   /** Who gets the credit. Shown to every player. */
   credit: z.string().min(1).max(60),

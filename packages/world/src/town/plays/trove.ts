@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Craft, INK, paintFace } from "./craft";
@@ -604,7 +605,7 @@ export class TroveField {
     c.fillStyle = INK;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.direction = "rtl";
+    c.direction = dir;
     c.font = `800 40px ${sign.font}`;
     c.fillText("צפון", w * 0.115, h * 0.235);
     if (map.says) {

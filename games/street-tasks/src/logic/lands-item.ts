@@ -1,4 +1,4 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
 /** The places of the street, from the equator to the pole, in degrees. */
 export const LATS = [0, 15, 30, 45, 60, 75, 90] as const;
@@ -45,7 +45,7 @@ export const landsTask = z.discriminatedUnion("ask", [
   z.object({
     ...common,
     ask: z.literal("weather"),
-    says: z.string().min(4).max(34),
+    says: said(4, 34),
     at: z.array(z.literal(LATS)).min(1).max(2),
   }),
   z.object({ ...common, ask: z.literal("sun"), about: z.enum(["cold", "twice"]) }),

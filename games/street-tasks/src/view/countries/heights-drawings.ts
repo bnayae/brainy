@@ -1,3 +1,4 @@
+import { divide } from "@brainy/language";
 import { figures } from "@brainy/world/town/plays";
 import { heights, type Island } from "../../logic";
 
@@ -91,7 +92,8 @@ const LINES: Readonly<Record<string, string>> = {
 /** In the near half of a circle, so whoever stands there doesn't hide it. */
 export function drawingOf(reason: string): Draw | null {
   if (reason.startsWith("="))
-    return (c, w) => figures(c, reason.slice(1), w / 2, w * 0.62, w * 0.5, { most: w * 0.8 });
+    return (c, w) =>
+      figures(c, reason.slice(1).replace(":", divide), w / 2, w * 0.62, w * 0.5, { most: w * 0.8 });
   const lines = LINES[reason];
   if (!lines) return null;
   return (c, size) => {

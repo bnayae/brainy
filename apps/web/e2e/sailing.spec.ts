@@ -106,6 +106,28 @@ test.describe("sailing by the wind", () => {
     await expect(jib).toHaveAttribute("aria-valuenow", /^[0-9]$/);
     await page.waitForTimeout(2500);
     await fits(page);
+    // What points at a target outside of the picture never lies over the points, whichever way it points.
+    const over = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(".ws-edge");
+      if (!el) return ["no mark"];
+      const was = [el.hidden, el.getAttribute("data-to")] as const;
+      el.hidden = false;
+      const hit: string[] = [];
+      for (const to of ["left", "right"]) {
+        el.setAttribute("data-to", to);
+        const a = el.getBoundingClientRect();
+        for (const b of document.querySelectorAll(".ws-points > div > *, .ws-rope, .ws-helm")) {
+          const r = b.getBoundingClientRect();
+          if (a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom)
+            hit.push(`${to} over ${b.textContent || b.className}`);
+        }
+      }
+      el.hidden = was[0];
+      if (was[1]) el.setAttribute("data-to", was[1]);
+      else el.removeAttribute("data-to");
+      return hit;
+    });
+    expect(over).toEqual([]);
     await shot(page, "3-hands");
     expect((await boat(page)).z).toBeLessThan(-0.5);
     await button(page, "מפרש").click();
@@ -193,6 +215,10 @@ test.describe("sailing by the wind", () => {
     await shot(page, "14-way");
     await way.click();
     await expect(page).toHaveURL(/place\/physics|physics-street/, slow);
+    // It opens beside the cart with the balloon, where the same law waits.
+    await expect(page.locator(".ps-ask h2")).toHaveText("מהסירה אל העגלה", slow);
+    await page.waitForTimeout(3000);
+    await shot(page, "15-cart");
     await page.goBack();
     await expect(page.getByText(/בדיוק כמו המפרש והרוח/)).toBeVisible(slow);
     expect(errors).toEqual([]);

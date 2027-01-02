@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { lettering } from "../street/marks";
 import type { Rings } from "../town/live";
@@ -36,7 +37,7 @@ function worded(word: string) {
   x.font = `600 46px ${FONT}`;
   // As wide as its words, so that none is squeezed.
   [c.width, c.height] = [Math.max(WORD, Math.ceil(x.measureText(word).width) + 60), 96];
-  x.direction = "rtl";
+  x.direction = dir;
   const w = c.width;
   lettering(x, word, [w / 2, 48, w - 6, 92], 46, { back: "#0b1220", text: "#ffffff", font: FONT }, 600);
   return picture(c);
@@ -107,6 +108,8 @@ export class Plates implements Rings {
         new T.ShaderMaterial({
           transparent: true,
           depthWrite: false,
+          // Over the shoes of whoever stands there, or they hide half of it just when it is read.
+          depthTest: false,
           uniforms: { map: { value: null as T.Texture | null }, show: { value: 0 } },
           vertexShader:
             "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));gl_Position=projectionMatrix*p;}",

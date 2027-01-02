@@ -1,9 +1,13 @@
-import { answer, judge, type Metal, type Mix, most, type Verdict } from "./alloy";
+import { Lately } from "@brainy/game-sdk";
+import { answer, judge, type Metal, type Mix, type Verdict } from "./alloy";
+import { type Kind, kinds, type Made, made, plateOf, testOf } from "./made";
 import type { Order, Plate } from "./order";
+import type { Script } from "./script";
 
-/** What is remembered between visits: how many plates are ready. */
+/** What is remembered between visits: how many plates are ready, and what was asked lately. */
 export interface Kept {
   made: number;
+  lately?: readonly string[];
 }
 export const nothing: Kept = { made: 0 };
 /** Reads what was kept, whatever is there. */
@@ -11,6 +15,7 @@ export function keptOf(value: unknown, plates: number): Kept {
   const v = (typeof value === "object" && value ? value : {}) as Partial<Kept>;
   return {
     made: Number.isInteger(v.made) ? Math.min(plates, Math.max(0, v.made as number)) : 0,
+    ...(Array.isArray(v.lately) && { lately: v.lately.filter((x) => typeof x === "string") }),
   };
 }
 /** One chooses one of a few things, until it is the right one. */
@@ -44,6 +49,8 @@ export interface Told {
 export interface State {
   /** At the bench, and not walking around. */
   open: boolean;
+  /** The material that one makes now, and the order for it. */
+  script: Script;
   order: Order;
   phase: Phase;
   mix: Mix;
@@ -71,7 +78,8 @@ export interface Result {
   durationMs: number;
 }
 export interface Options {
-  orders: readonly Order[];
+  /** The materials that can be made here. The giant is of the first. */
+  scripts: readonly Script[];
   kept: Kept;
   keep(kept: Kept): void;
   onFinish(result: Result): void;
@@ -92,6 +100,8 @@ export interface Begun {
   hints: number;
 }
 const TEST = 5;
+/** So many exercises aren't asked again. There are a few more of them. */
+const LATELY = 8;
 const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
   const a = [...all];
   for (let i = a.length - 1; i > 0; i--) {
@@ -104,10 +114,12 @@ const shuffled = <V>(all: readonly V[], random: () => number): V[] => {
 /** The game at the bench, without anything that is seen. The view shows `state`, and tells when what it shows is over. */
 export class Session {
   #o: Options;
+  #giant: Script;
   #build: Order[];
   #listeners = new Set<() => void>();
   #state: State;
   #left: Order[] = [];
+  #lately: Lately;
   #since = 0;
   #random: () => number;
   #now: () => number;
@@ -116,10 +128,20 @@ export class Session {
     this.#o = o;
     this.#random = o.random ?? Math.random;
     this.#now = o.now ?? Date.now;
-    this.#build = o.orders.filter((x) => x.use === "build");
+    const [giant] = o.scripts;
+    if (!giant) throw new Error("No materials");
+    this.#giant = giant;
+    this.#build = giant.orders.filter((x) => x.use === "build");
     if (!this.#build.length) throw new Error("No orders");
+    this.#lately = new Lately(
+      {
+        read: () => ({ lately: o.kept.lately }),
+        write: () => this.#kept(),
+      },
+      LATELY,
+    );
     this.#state = {
-      ...this.#start(this.#next(o.kept.made)),
+      ...this.#start(this.#next(o.kept.made, this.#waits(o.saved))),
       open: false,
       test: null,
       made: o.kept.made,
@@ -136,15 +158,15 @@ export class Session {
     this.#state.mix = { ...this.#state.mix };
     // Whoever was at the parts already knows what came before them.
     this.#state.phase = "mix";
-    for (const m of ["copper", "tin"] as const)
-      if (!this.given.includes(m)) this.#state.mix[m] = whole(mix[m], most[m]);
+    for (const m of ["base", "extra"] as const)
+      if (!this.given.includes(m)) this.#state.mix[m] = whole(mix[m], this.#state.script.most[m]);
   }
   /** What is in the middle now and is worth coming back to, or null. */
   get begun(): Begun | null {
     const { order, phase, mix, hints, test } = this.#state;
     if (test || order.know || !["mix", "strike", "told"].includes(phase)) return null;
     const { mix: first } = this.#start(order);
-    if (!hints && mix.copper === first.copper && mix.tin === first.tin) return null;
+    if (!hints && mix.base === first.base && mix.extra === first.extra) return null;
     return { order: order.id, mix, hints };
   }
   get state() {
@@ -173,29 +195,40 @@ export class Session {
   /** What the numbers on the bench can't be changed to, because they were given. */
   get given(): (keyof Mix)[] {
     const { ask, know } = this.#state.order;
-    if (know) return ["copper", "tin"];
-    return (["copper", "tin"] as const).filter((m) => ask[m] !== undefined);
+    if (know) return ["base", "extra"];
+    return (["base", "extra"] as const).filter((m) => ask[m] !== undefined);
   }
   get ready() {
     const { phase, mix } = this.#state;
-    return phase === "mix" && mix.copper + mix.tin > 0;
+    return phase === "mix" && mix.base + mix.extra > 0;
   }
 
-  #next(made: number): Order {
+  #next(count: number, same?: Made): Order {
     const all = this.#build;
-    // Once the giant is whole, any of the orders without the lesson about the bars comes again.
-    if (made >= all.length) {
-      const some = all.filter((o) => !o.know);
-      return { ...(some[Math.floor(this.#random() * some.length)] ?? (all[0] as Order)), trial: undefined };
-    }
-    return all[made] as Order;
+    // Once the giant is whole there is always another plate, with numbers of its own.
+    if (count >= all.length)
+      return plateOf(this.#giant, same ?? this.#other(made(this.#giant, 2)), this.#random);
+    return all[count] as Order;
   }
-  #start(order: Order) {
+  #kept() {
+    const { all } = this.#lately;
+    this.#o.keep({ made: this.#state.made, ...(all.length && { lately: all }) });
+  }
+  #other(from: readonly Made[]): Made {
+    return this.#lately.other(from, (m) => m.id, this.#random);
+  }
+  /** Which of the exercises waited in the middle the last time. */
+  #waits(saved: unknown): Made | undefined {
+    const id = (saved as Partial<Begun> | null | undefined)?.order;
+    return made(this.#giant, 2).find((m) => m.id === id);
+  }
+  #start(order: Order, script = this.#giant) {
     const { ask, know } = order;
     return {
+      script,
       order,
       phase: (know ? "know" : order.trial ? "trial" : "mix") as Phase,
-      mix: know ? answer(ask) : { copper: ask.copper ?? 0, tin: ask.tin ?? 0 },
+      mix: know ? answer(script, ask) : { base: ask.base ?? 0, extra: ask.extra ?? 0 },
       know: { at: 0, wrong: [], right: false },
       trial: { at: "guess", guess: null } as Trial,
       verdict: null,
@@ -286,12 +319,12 @@ export class Session {
 
   // ---- The parts
   /** Answers how much really changed, for there is a least and a most. */
-  add(metal: keyof Mix, by: number): number {
-    const { phase, mix } = this.#state;
-    if (phase !== "mix" || this.given.includes(metal)) return 0;
-    const now = Math.min(most[metal], Math.max(0, mix[metal] + by));
-    if (now !== mix[metal]) this.#set({ mix: { ...mix, [metal]: now } });
-    return now - mix[metal];
+  add(part: keyof Mix, by: number): number {
+    const { phase, mix, script } = this.#state;
+    if (phase !== "mix" || this.given.includes(part)) return 0;
+    const now = Math.min(script.most[part], Math.max(0, mix[part] + by));
+    if (now !== mix[part]) this.#set({ mix: { ...mix, [part]: now } });
+    return now - mix[part];
   }
   hint() {
     const { phase, hints, order, test } = this.#state;
@@ -299,9 +332,9 @@ export class Session {
   }
   /** Into the furnace. The view shows it, and then says `poured`. */
   pour() {
-    const { order, mix } = this.#state;
+    const { script, order, mix } = this.#state;
     if (!this.ready) return;
-    this.#set({ phase: "pour", struck: false, verdict: judge(order.ask, mix) });
+    this.#set({ phase: "pour", struck: false, verdict: judge(script, order.ask, mix) });
   }
   /** The plate lies on the anvil, and waits for whoever plays. */
   poured() {
@@ -329,6 +362,7 @@ export class Session {
       missed: !verdict.right,
       ...(test && { test: { ...test, all: [...test.all, { order, mix, verdict }] } }),
     });
+    if (!this.#build.includes(order)) this.#lately.add(order.id);
   }
   /** On from what came out: to the why, to another try, or to the next question of a test. And from the trial to the parts. */
   goOn() {
@@ -367,9 +401,10 @@ export class Session {
     // A card is a surprise. It comes once, after something was understood, and nothing was promised for it.
     const card = order.card && !this.#o.has(order.card) ? order.card : null;
     this.#set({ phase: "done", made: now, card });
-    this.#o.keep({ made: now });
+    this.#kept();
     if (card) this.#o.give(card);
-    this.#o.onMoment(order.id);
+    // A plate that was made up is the same moment as the one of the giant that it is like.
+    this.#o.onMoment(order.plate ?? order.id);
   }
   seen() {
     if (this.#state.card) this.#set({ card: null });
@@ -379,13 +414,20 @@ export class Session {
   /** A test: orders of all kinds, one try for each, and no hints. */
   examine() {
     if (this.busy) return;
-    this.#left = shuffled(
-      this.#o.orders.filter((o) => o.use === "test"),
-      this.#random,
-    ).slice(0, TEST);
+    this.#left = this.#questions();
     this.#since = this.#now();
     this.#set({ open: true, test: { at: 0, count: this.#left.length, all: [] } });
     this.#ask();
+  }
+  /** Of every kind about as many, in any order, and none twice. */
+  #questions(): Order[] {
+    let all = made(this.#giant, 1);
+    const turns = [...shuffled(kinds, this.#random), ...shuffled(kinds, this.#random)].slice(0, TEST);
+    return shuffled(turns, this.#random).map((kind: Kind) => {
+      const one = this.#other(all.filter((m) => m.kind === kind));
+      all = all.filter((m) => m !== one);
+      return testOf(this.#giant, one);
+    });
   }
   #ask() {
     const { test } = this.#state;
@@ -408,8 +450,8 @@ export class Session {
   /** The giant is taken apart, and one begins with his foot. The cards stay. */
   again() {
     if (this.busy) return;
-    this.#o.keep({ made: 0 });
     this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
+    this.#kept();
   }
 }
 

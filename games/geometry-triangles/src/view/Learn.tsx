@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { useEffect, useState } from "react";
 import { type LessonStep, lesson, onBase, type Triangle, turned } from "../logic";
@@ -27,12 +28,13 @@ export function Learn({
   const last = at === lesson.length - 1;
   const s = lesson[at] as LessonStep;
   const tri = draw(s);
-  // The arrows go from step to step as one reads: to the left is on.
+  // The arrows go from step to step as one reads: in Hebrew to the left is on.
   useEffect(() => {
     if (covered) return;
     const turn = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const by = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
+      const on = dir === "ltr" ? -1 : 1;
+      const by = e.key === "ArrowLeft" ? on : e.key === "ArrowRight" ? -on : 0;
       if (by) setAt((n) => Math.min(lesson.length - 1, Math.max(0, n + by)));
     };
     addEventListener("keydown", turn);

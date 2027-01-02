@@ -11,6 +11,7 @@ export default defineGame<Round>({
   skills: [
     { id: "fall-together", name: "כבד וקל נופלים יחד", needs: [] },
     { id: "fall-faster", name: "מה שנופל מאיץ: 1, 3, 5, 7", needs: ["fall-together"] },
+    { id: "push-back", name: "מי שדוחף נדחף בחזרה, באותו כוח", needs: [] },
     { id: "fall-around", name: "להקיף זה ליפול ולפספס", needs: ["fall-faster"] },
   ],
   ages: { from: 9 },

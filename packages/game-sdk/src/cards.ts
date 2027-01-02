@@ -12,12 +12,31 @@ export type Paint = (
   calm: boolean,
   picture: HTMLImageElement,
 ) => void;
+/** A drawing as it is brought: what it needs before its first picture, and what it lets go of when nobody looks any more. */
+export interface Drawing {
+  default: Paint;
+  ready?(): Promise<unknown>;
+  close?(): void;
+}
 /** A back that lives: a name for the idea, a few lines, and behind them a drawing that moves. */
 export interface Living {
   title: string;
   say: string;
   /** Brought only when the card is opened. */
-  paint(): Promise<{ default: Paint }>;
+  paint(): Promise<Drawing>;
+  /** Round buttons on it. Each tells one thing more in the same place, and leaves it again with a second press. */
+  more?: readonly Bubble[];
+}
+export interface Bubble {
+  /** One word, under the button. */
+  name: string;
+  /** Its drawing: a path in a square of 24. */
+  icon: string;
+  side: "left" | "right";
+  title: string;
+  say: string;
+  /** Without it the drawing of the card goes on behind the words. */
+  paint?(): Promise<Drawing>;
 }
 
 /**
@@ -74,6 +93,9 @@ export interface CardsPage {
 export const tiesOf = (set: CardSet, held: readonly string[], id?: string): Tie[] =>
   set.ties.filter((t) => t.between.every((c) => held.includes(c)) && (!id || t.between.includes(id)));
 
+/** All that is written on a back that lives. */
+const backWords = ({ back }: Card) =>
+  back ? [back, ...(back.more ?? [])].flatMap(({ title, say }) => [title, say]) : [];
 /** What is wrong with a set, in words. For the tests of whoever makes one. */
 export function cardProblems(set: CardSet): string[] {
   const out: string[] = [];
@@ -82,7 +104,7 @@ export function cardProblems(set: CardSet): string[] {
   for (const c of set.cards) {
     if (!c.id.startsWith(`${set.id}/`)) out.push(`${c.id} doesn't begin with ${set.id}/`);
     if (!c.picture) out.push(`${c.id} has no picture`);
-    for (const words of [c.title, c.text, c.did, ...(c.back ? [c.back.title, c.back.say] : [])])
+    for (const words of [c.title, c.text, c.did, ...backWords(c)])
       if (words.length < 2 || words.length > 100) out.push(`${c.id}: "${words}" is too short or too long`);
     for (const [x, y] of [c.tall, c.wide])
       if (x < 12 || x > 88 || y < 8 || y > 88) out.push(`${c.id} stands too close to the edge`);

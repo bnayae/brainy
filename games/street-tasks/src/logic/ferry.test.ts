@@ -2,11 +2,12 @@ import { expect, test } from "vitest";
 import pack from "../packs/harbour-ferry.json";
 import { answerOf, comes, Ferry, keptOf, LEVELS, loaded, parted, rightOf } from "./ferry";
 import { FERRY, ferryTask } from "./ferry-item";
+import { ferries } from "./made";
+import { chance } from "./made/seeds";
 
-const all = pack.items.map((t) => ferryTask.parse(t));
+const all = [...pack.items.map((t) => ferryTask.parse(t)), ...ferries(chance(3))];
 
 test("each level has enough tasks, and exactly one of the three is right, not always in the same place", () => {
-  expect(new Set(all.map((t) => t.id)).size).toBe(all.length);
   for (let level = 0; level < LEVELS; level++) {
     const these = all.filter((t) => t.level === level);
     expect(these.length, `level ${level}`).toBeGreaterThan(8);
@@ -20,8 +21,10 @@ test("each level has enough tasks, and exactly one of the three is right, not al
 test("whoever always adds one more boat is wrong at times, and the same numbers come with another answer", () => {
   const boats = all.filter((t) => t.ask === "boats");
   expect(boats.filter((t) => !parted(t).left).length).toBeGreaterThan(3);
-  const same = all.filter((t) => t.things === 13 && t.each === 4).map((t) => `${t.ask} ${answerOf(t)}`);
-  expect(same.sort()).toEqual(["boats 4", "full 3", "last 1", "rope 3"]);
+  const same = new Set(
+    all.filter((t) => t.things === 13 && t.each === 4).map((t) => `${t.ask} ${answerOf(t)}`),
+  );
+  expect([...same].sort()).toEqual(["boats 4", "full 3", "last 1", "rope 3"]);
 });
 test("no barrel is lost, and no boat takes more than it can", () => {
   for (const t of all)

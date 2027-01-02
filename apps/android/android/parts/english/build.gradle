@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The signs of the streets and their maps in English. Only who plays in English gets it, together with the streets.
+assetPack {
+    packName = "english"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

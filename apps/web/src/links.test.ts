@@ -1,6 +1,6 @@
 import { places } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
-import orders from "../../../games/bronze-forge/src/packs/orders.json" with { type: "json" };
+import bronze from "../../../games/bronze-forge/src/packs/bronze.json" with { type: "json" };
 import strait from "../../../games/monster-sea/src/packs/strait.json" with { type: "json" };
 import falls from "../../../games/physics-street/src/packs/rounds.json" with { type: "json" };
 import rounds from "../../../games/rain-cycle/src/packs/rounds.json" with { type: "json" };
@@ -10,9 +10,9 @@ import { linkAfter, links } from "./links";
 
 /** What may happen in each of the games that a link comes from. */
 const moments: Record<string, string[]> = {
-  "bronze-forge": orders.items.map((o) => o.id),
+  "bronze-forge": bronze.items.flatMap((s) => s.orders.map((o) => o.id)),
   "monster-sea": strait.items.map((r) => r.id),
-  "rain-cycle": rounds.items.map((r) => r.id),
+  "rain-cycle": rounds.items.map((r) => r.kind),
   "wind-sailing": winds.items.flatMap((r) => r.points.map((p) => p.id)),
   "physics-street": falls.items.map((r) => r.id),
 };

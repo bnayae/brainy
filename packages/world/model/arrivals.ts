@@ -49,8 +49,13 @@ PlaceScene.prototype.draw = function (gl: WebGLRenderer, eye: PerspectiveCamera,
   }
   let size = [1536, 1536 / WIDE];
   if (kind === "view") {
-    wide.position.set(-0.9, 2.5, 24.6);
-    wide.lookAt(0.7, 2.9, 0);
+    // `eye`: from elsewhere, where something stands before the sign of the place: from x, y, z to x, y, z.
+    const [x = -0.9, y = 2.5, z = 24.6, tx = 0.7, ty = 2.9, tz = 0] = (asked.get("eye") ?? "")
+      .split(",")
+      .filter(Boolean)
+      .map(Number);
+    wide.position.set(x, y, z);
+    wide.lookAt(tx, ty, tz);
     wide.fov = 50;
     wide.aspect = 16 / 9;
     wide.near = 0.25;

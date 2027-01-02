@@ -72,7 +72,9 @@ export function draw<T extends Task>(
   small = false,
   taken: T[] = [],
 ): T {
-  const mine = pool.filter((t) => t.use === use && !taken.includes(t));
+  // The same one in a mirror is the same one too.
+  const there = new Set(taken.map(nameOf));
+  const mine = pool.filter((t) => t.use === use && !there.has(nameOf(t)));
   let free = mine.filter((t) => !used.has(nameOf(t)));
   if (!free.length) {
     for (const t of mine) used.delete(nameOf(t));
