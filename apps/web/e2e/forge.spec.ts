@@ -209,7 +209,7 @@ test.describe("in the forge of Hephaestus", () => {
   test.beforeEach(({ page }) => {
     tells(page);
     return page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     });
   });

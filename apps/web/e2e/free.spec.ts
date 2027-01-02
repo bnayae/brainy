@@ -12,7 +12,7 @@ async function open(page: Page, game: string) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");

@@ -29,7 +29,7 @@ test("what is sent with the site keeps it out of searches, and keeps strangers o
 
 test("a place whose files don't come says so, and one goes on from there", async ({ page }) => {
   test.setTimeout(300_000);
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+  await page.addInitScript(() => localStorage.setItem("brainy.street.detail", "0"));
   // As when a new version took the files of the one that is open.
   const game = /\/assets\/GameScreen-[\w-]+\.js/;
   await page.route(game, (route) => route.fulfill({ status: 404 }));
@@ -61,7 +61,7 @@ test("every place and every game opens on the site, with nothing missing", async
   page.on("response", (r) => r.status() >= 400 && wrong.push(`${r.status()} ${r.url()}`));
   // Between one address and the next there is an empty page, which keeps nothing.
   await page.addInitScript(
-    () => location.protocol === "about:" || localStorage.setItem("brainy.street.level", "0"),
+    () => location.protocol === "about:" || localStorage.setItem("brainy.street.detail", "0"),
   );
   const square = places[0].title;
   /** `title`: what it is called, or what it isn't: a game may have a heading of its own. */

@@ -11,7 +11,7 @@ async function open(page: Page, look = "city") {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript((skin) => {
     localStorage.setItem("brainy.skin", skin);
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
   }, look);

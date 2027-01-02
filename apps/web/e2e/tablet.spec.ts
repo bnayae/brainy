@@ -121,7 +121,7 @@ for (const [i, id] of [...places, ...games].entries())
     test.setTimeout(480_000);
     const errors = watch(page);
     await page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       localStorage.setItem("brainy.demo.geometry-mosaic", "body tail hip head tip leg");
     });
     await quick(page);
