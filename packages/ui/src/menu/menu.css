@@ -615,6 +615,16 @@
     font-size: 1.5625rem;
   }
 }
+/* Sideways a sign and its question stand in one line, and English needs more of it than Hebrew. */
+@media (max-height: 480px) {
+  [dir="ltr"] .b-menu {
+    --sign-w: min(290px, 38vw);
+  }
+  [dir="ltr"] .b-hang {
+    width: 330px;
+    max-width: calc(100vw - var(--column) - var(--sign-w) - 30px);
+  }
+}
 /* Wide enough for both: the signs stay whole. */
 @media (min-width: 701px) and (min-height: 481px) {
   .b-hang {

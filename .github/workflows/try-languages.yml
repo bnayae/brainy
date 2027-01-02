@@ -1,0 +1,51 @@
+# Only on the branch of the languages, until it goes in: looks at the English build in a real browser.
+name: Try languages
+on:
+  push:
+    branches: [claude/project-thread-08kso2]
+permissions:
+  contents: read
+concurrency:
+  group: try-languages
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - { name: phone, project: galaxy-a16, grep: "the square, the menu" }
+          - { name: sideways, project: galaxy-a16-sideways, grep: "the square, the menu" }
+          - { name: desktop, project: desktop, grep: "the square, the menu" }
+    env: { VITE_LANGUAGES: "he,en" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: The app before, to compare with
+        if: matrix.run.name == 'speed'
+        run: |
+          git worktree add ../before 4f86c602
+          cd ../before && npm ci && VITE_LANGUAGES= npm run build
+          (npm run preview -w @brainy/web -- --host 127.0.0.1 --port 4174 > /dev/null 2>&1 &)
+          echo "SPEED_BASE=http://127.0.0.1:4174/" >> "$GITHUB_ENV"
+      - run: npm run build
+      - run: npm run e2e -- languages.spec.ts --project=${{ matrix.run.project }} --grep "${{ matrix.run.grep }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "shots-${{ matrix.run.name }}", path: apps/web/shots, if-no-files-found: ignore }
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          cd apps/web/shots 2>/dev/null || exit 0
+          which convert || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick) > /dev/null
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            convert "$f" -resize 900x900 -quality 72 /tmp/p.jpg
+            echo "PICTURE $f"; base64 -w 4000 /tmp/p.jpg; echo "END"
+          done
