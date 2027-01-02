@@ -11,6 +11,7 @@ import {
   Vector3,
 } from "three";
 import type { Felt } from "../music";
+import { keenOf } from "../street/keen";
 import { type Blob3D, bytes, unpack } from "../street/load";
 import { Confetti } from "./confetti";
 import { Crowd } from "./crowd";
@@ -148,8 +149,9 @@ uniform sampler2D map, glow;
 uniform float most, shines, house;
 uniform vec3 lamps[3];
 varying vec2 vUv;
+${keenOf("false", 2)}
 void main() {
-  vec3 c = texture2D(map, vUv).rgb;
+  vec3 c = keen(map, vUv).rgb;
   if (shines < 0.5) { gl_FragColor = vec4(c, 1.0); return; }
   vec3 g = texture2D(glow, vUv).rgb;
   g *= g * most;

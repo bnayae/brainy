@@ -5,7 +5,7 @@ import type { Waits } from "./waits";
  * The one thing to do now, at the bench. There is always exactly one, so nobody stands there and wonders (next.test.ts).
  * pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. base, extra: how much of it. change: the last try didn't hold, so the same again
  * won't either. pour, strike. why: on to the reason. again: back to the parts. question, sum: on in a test. reason: which
- * one it is. fly: the plate goes to the giant. order: the next one. watch: something is being shown, and goes on by itself.
+ * one it is. hit: the hammer, to see what a thing holds. on: from what was seen. fly: the plate goes to the giant. order: the next one. watch: something is being shown, and goes on by itself.
  * card, over: a page of its own has it.
  */
 export type Step =
@@ -24,6 +24,8 @@ export type Step =
   | "question"
   | "sum"
   | "reason"
+  | "hit"
+  | "on"
   | "fly"
   | "order"
   | "watch"
@@ -31,7 +33,7 @@ export type Step =
   | "over";
 
 export function stepOf(session: Session): Step {
-  const { phase, know, mix, test, verdict, tried, struck, card, trial } = session.state;
+  const { phase, know, mix, test, verdict, tried, struck, card, trial, trying } = session.state;
   switch (phase) {
     case "know":
       return know.right ? "known" : "pick";
@@ -47,6 +49,8 @@ export function stepOf(session: Session): Step {
     case "told":
       if (test) return test.all.length < test.count ? "question" : "sum";
       return verdict?.right ? "why" : "again";
+    case "try":
+      return ({ guess: "guess", press: "hit", show: "watch", seen: "on" } as const)[trying.step];
     case "why":
       return session.understood ? "fly" : "reason";
     case "done":
@@ -62,7 +66,7 @@ export function stepOf(session: Session): Step {
 export function waitsOf(session: Session, made: number): Waits {
   const { phase, verdict, test, tried, know, order } = session.state;
   if (test) return "test";
-  if (phase === "told" || phase === "why") return verdict?.right ? "held" : "missed";
+  if (phase === "told" || phase === "try" || phase === "why") return verdict?.right ? "held" : "missed";
   if (tried) return "missed";
   if (session.begun || (order.know && (know.at > 0 || know.right || phase === "mix"))) return "begun";
   if (session.whole) return "whole";

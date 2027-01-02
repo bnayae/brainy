@@ -1,4 +1,6 @@
 import { sign as forge } from "@brainy/bronze-forge/sign";
+import { sign as race } from "@brainy/ear-race/sign";
+import { sign as electric } from "@brainy/electric-street/sign";
 import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
@@ -26,6 +28,7 @@ const made = [
   rain,
   vessel,
   mistakes,
+  race,
   physics,
   sea,
   winds,
@@ -40,7 +43,7 @@ export const places = all.filter((p) => fits(p));
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, electric] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -83,6 +86,7 @@ export const inGames: Record<string, string> = {
   vessel: vessel.id,
   physics: physics.id,
   mirrors: mistakes.id,
+  race: race.id,
   sea: sea.id,
   winds: winds.id,
 };
@@ -97,6 +101,7 @@ export const partOf: Record<string, Part> = {
   [vessel.id]: "body",
   [physics.id]: "physics",
   [mistakes.id]: "mouths",
+  [race.id]: "race",
   [sea.id]: "sea",
   [winds.id]: "sea",
 };
@@ -107,6 +112,7 @@ export const comesIn: Partial<Record<Part, string>> = {
   languages: "square",
   mouths: "languages",
   physics: "square",
+  race: "languages",
   sea: "square",
 };
 

@@ -20,6 +20,8 @@ export const ours = [
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",
   "packages/world/assets/street.bin",
+  // The plumage of the birds (packages/world/src/birds), painted by our own tool.
+  "packages/world/assets/birds/",
   // The cow of the fields (packages/world/model/cow).
   "packages/world/assets/cow/",
   "packages/world/assets/faces/",
@@ -36,6 +38,8 @@ export const ours = [
   "packages/world/assets/town/bay/",
   "packages/world/assets/town/biology/",
   "packages/world/assets/town/chemistry/",
+  // The wall, the lamps, the bridge and the clock, painted after our own drawings. The houses are those of the town.
+  "packages/world/assets/town/electric/",
   "packages/world/assets/town/forge/",
   "packages/world/assets/town/fractions/",
   "packages/world/assets/town/geometry/",

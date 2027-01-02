@@ -1,5 +1,6 @@
 import { today } from "../count/count";
 import { keeper } from "../keep";
+import { dropOld, oldOf } from "./old";
 import { ladders, taughtBy } from "./rules";
 import all from "./skills.json" with { type: "json" };
 
@@ -32,6 +33,7 @@ function read(): All {
   // The first time: whoever played before there were lanterns has theirs, without a day.
   const old = Object.fromEntries(before().map((s) => [s, { n: ENOUGH, d: 0 }]));
   store.write(old);
+  dropOld();
   return old;
 }
 
@@ -39,7 +41,7 @@ function read(): All {
 function before(): string[] {
   const memories = new Map<string, unknown>();
   return ladders.flatMap(([keeps, way, levels]) => {
-    if (!memories.has(keeps)) memories.set(keeps, keeper(keeps).read());
+    if (!memories.has(keeps)) memories.set(keeps, oldOf(keeps));
     const own = way.reduce<unknown>(
       (v, name) => (v as Record<string, unknown> | null | undefined)?.[name],
       memories.get(keeps),

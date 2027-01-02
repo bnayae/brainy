@@ -39,12 +39,20 @@
     "files": ["words/adventure.*", "words/voice-*-adventure.mp3"],
     "stays": []
   },
+  "news": {
+    "files": ["words/news-*.avif", "words/voice-*-news*.mp3"],
+    "stays": []
+  },
   "languages": {
-    "files": ["town/languages/*", "words/*"],
+    "files": ["town/languages/*", "town/views/race.avif", "words/*"],
     "stays": []
   },
   "mouths": {
     "files": ["mouth/*", "mirrors/*/*"],
+    "stays": []
+  },
+  "race": {
+    "files": ["race/*"],
     "stays": []
   },
   "music": {
@@ -59,6 +67,10 @@
     "files": ["town/sea/*", "ways/to/sea.avif"],
     "stays": []
   },
+  "talks": {
+    "files": ["explain/*.mp3"],
+    "stays": []
+  },
   "vans": {
     "files": ["town/times/stall*", "town/times/things-painted.avif", "town/times/van.*"],
     "stays": []
@@ -67,7 +79,6 @@
     "files": [
       "town/*/*",
       "ways/to/*",
-      "explain/*.mp3",
       "mosaic/city-*",
       "mosaic/coat*",
       "mosaic/eye.avif",

@@ -12,6 +12,14 @@ const bands =
       else c.fillRect(0, a * h, w, b * h + 1);
     });
   };
+/** A band at the pole, a third of it, and two beside it, one over the other. */
+const poled =
+  (pole: string, high: string, low: string): Paint =>
+  (c, w, h) => {
+    bands("over", high, low)(c, w, h);
+    c.fillStyle = pole;
+    c.fillRect(0, 0, w / 3, h);
+  };
 /** A round spot in the middle, so high for the height of the flag. */
 const spot =
   (ground: string, colour: string, high: number): Paint =>
@@ -88,6 +96,14 @@ export const flags: Readonly<Record<string, { wide: number; paint?: Paint }>> = 
   IS: { wide: 25 / 18, paint: cross("#02529c", "#faf7f0", "#dc1e35", 18, 7) },
   GR: { wide: 1.5, paint: striped("#0d5eaf", "#faf7f0") },
   NO: { wide: 22 / 16, paint: cross("#ba0c2f", "#faf7f0", "#00205b", 16, 6) },
+  NL: { wide: 1.5, paint: bands("over", "#ad1d25", "#faf7f0", "#1e4785") },
+  US: { wide: 1.9 },
+  CA: { wide: 2 },
+  MX: { wide: 7 / 4 },
+  MG: { wide: 1.5, paint: poled("#faf7f0", "#f9423a", "#00843d") },
+  MN: { wide: 2 },
+  AU: { wide: 2 },
+  NZ: { wide: 2 },
 };
 
 const HIGH = 256;

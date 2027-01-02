@@ -1,6 +1,10 @@
 import * as T from "three";
+import { Bird } from "../../birds/bird";
+import { plumage } from "../../birds/plumage";
 import { MIDDLE, SUN } from "./ball";
-import type { Board, Landscape as Entry, Kite } from "./lands";
+import { Felucca } from "./felucca";
+import type { Board, Landscape as Entry, Going, Kite } from "./lands";
+import { Living } from "./living";
 
 /** How high a picture is that the numbers in lands.ts were written for: an upright one, and one on its side. */
 export const HIGH = { up: 780, wide: 360 };
@@ -19,23 +23,28 @@ export interface Eye {
   side: number;
 }
 
-const TURN = 2 * Math.PI;
+/** A bird or a boat: where it is and how it holds itself comes from the time alone. */
+interface Mover {
+  group: T.Group;
+  step(time: number): unknown;
+  dispose(): void;
+}
+/** How thick the line of ink is around what goes between the paintings, as a step in the picture. */
+const INK = 0.45;
 
 const flat =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
 const f = (v: number) => v.toFixed(4);
 const between = ([low, high]: [number, number]) => `step(v.y,${f(high)})*step(${f(low)},v.y)`;
 /** What a painting does by itself. Each part is only there where it is asked for. */
-const board = ({
-  part: [a, b] = [0, 1],
-  water,
-  wind,
-  falls,
-  lights,
-}: Board) => `precision highp float;varying vec2 v;uniform sampler2D t;uniform float time;
+const board = (
+  { part: [a, b] = [0, 1], water, wind, falls, lights, soft }: Board,
+  living: Living | null,
+) => `precision highp float;varying vec2 v;uniform sampler2D t;uniform float time;
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
 float soft(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),g.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),g.x),g.y);}
-void main(){vec2 q=vec2(mix(${f(a)},${f(b)},v.x),v.y);vec4 c=texture2D(t,q);
+${living?.head ?? ""}
+void main(){vec2 q=vec2(mix(${f(a)},${f(b)},v.x),v.y);${living ? "vec2 q0=q,gx=dFdx(q),gy=dFdy(q);q=alive(q);vec2 q1=q;" : ""}vec4 c=texture2D(t,q);
 ${
   water
     ? `float sea=smoothstep(.02,.16,c.b-c.r)*${between(water)};q.x+=sea*(sin(v.y*420.+time*2.1)*.0011+sin(v.y*170.-time*1.3+v.x*30.)*.0013);c=texture2D(t,q);float r=rnd(floor(v*vec2(260.,420.)));c.rgb+=sea*step(.985,r)*pow(max(0.,sin(time*2.4+r*400.)),6.)*.35;`
@@ -54,15 +63,18 @@ ${
     ? ""
     : `float sky=smoothstep(${f(lights - 0.03)},${f(lights + 0.1)},v.y)*smoothstep(.03,.12,c.b-c.r);vec3 glow=vec3(0.);for(int i=0;i<3;i++){float k=float(i);float line=${f(lights + 0.09)}+k*.055+(soft(vec2(v.x*3.2+k*7.,time*.05+k))-.5)*.16;float up=v.y-line;float ray=.35+.65*soft(vec2(v.x*46.+k*31.+sin(up*9.+time*.2)*.8,time*.35));float on=smoothstep(.2,.75,soft(vec2(v.x*2.3-time*.06+k*5.,time*.04)));glow+=mix(vec3(.25,.95,.62),vec3(.50,.36,.85),smoothstep(0.,.16,up))*smoothstep(-.012,.012,up)*exp(-max(up,0.)*13.)*ray*on;}c.rgb+=(1.-c.rgb)*glow*sky*.62;`
 }
-if(c.a<.35)discard;gl_FragColor=vec4(c.rgb,1.);}`;
+${living ? "c=among(c,q0,q1,gx,gy);" : ""}
+${soft ? "if(c.a<.01)discard;gl_FragColor=c;" : "if(c.a<.35)discard;gl_FragColor=vec4(c.rgb,1.);"}}`;
 
 /** The pictures of a landscape in a picture of this shape: the other way round needs others. */
 export const picturesOf = (entry: Entry, up: boolean): string[] => [
   ...new Set([
-    ...entry.boards[up ? "up" : "wide"].map((b) => b.picture),
+    ...entry.boards[up ? "up" : "wide"].flatMap((b) => [b.picture, ...(b.cuts ? [b.cuts] : [])]),
     entry.ground.picture,
     ...(entry.shadow ? [entry.shadow.picture] : []),
+    ...(entry.birds?.[up ? "up" : "wide"].length ? [plumage] : []),
     ...(entry.wall ? [entry.wall.picture] : []),
+    ...(entry.plants ? [entry.plants.picture] : []),
     ...Object.values(entry.told ?? {}),
   ]),
 ];
@@ -75,7 +87,10 @@ export class Landscape {
   readonly #entry: Entry;
   readonly #up: boolean;
   readonly #time = { value: 0 };
-  readonly #boards: { board: Board; mesh: T.Mesh; home: T.Vector3; unit: number }[] = [];
+  readonly #boards: { board: Board; mesh: T.Mesh }[] = [];
+  /** Birds and boats, each with its place, and how long a step in the picture was there when it was built. */
+  readonly #going: { o: Going; it: Mover; unit: number }[] = [];
+  readonly #living: Living[] = [];
   readonly #falling: Falling | null = null;
   readonly #across = new T.Vector3();
   /** How far the globe went aside, in metres: its foot and its shadow go along. */
@@ -98,21 +113,31 @@ export class Landscape {
     this.#eye = eye;
     this.scene.add(this.guests);
     for (const b of entry.boards[up ? "up" : "wide"]) {
+      const living = this.#alive(b);
       const mesh = new T.Mesh(
         new T.PlaneGeometry(1, 1),
         new T.ShaderMaterial({
-          // What goes to and fro turns its back too.
-          side: b.goes ? T.DoubleSide : T.FrontSide,
-          uniforms: { t: { value: tex(b.picture) }, time: this.#time },
+          transparent: !!b.soft,
+          depthWrite: !b.soft,
+          uniforms: {
+            t: { value: tex(b.picture) },
+            time: this.#time,
+            ...living?.uniforms,
+            ...(living?.cut && b.cuts ? { cuts: { value: tex(b.cuts) } } : {}),
+          },
           vertexShader: flat,
-          fragmentShader: board(b),
+          fragmentShader: board(b, living),
         }),
       );
-      this.#boards.push({ board: b, mesh, home: new T.Vector3(), unit: 1 });
+      this.#boards.push({ board: b, mesh });
       this.scene.add(mesh);
     }
     this.scene.add(this.#ground(tex));
     if (entry.wall) this.scene.add(this.#wall(entry.wall, tex(entry.wall.picture)));
+    if (entry.wall && entry.plants)
+      this.scene.add(
+        this.#wall({ ...entry.plants, behind: entry.wall.behind - 0.12 }, tex(entry.plants.picture), true),
+      );
     if (stand && wears) {
       this.#foot = foot(stand, wears);
       this.scene.add(this.#foot);
@@ -122,11 +147,52 @@ export class Landscape {
       this.#kites.push(kite);
       this.scene.add(kite.group);
     }
+    const which = up ? "up" : "wide";
+    for (const o of entry.birds?.[which] ?? []) {
+      const u = this.#unit(o.behind);
+      // It glides most of the time. So far away it has no line of ink, because that would hide its feathers.
+      const ride = { wide: o.wide * u, deep: o.deep * u, round: o.seconds, rests: 17 };
+      const bird = new Bird(o.bird, { sun: SUN, air: o.air, size: o.size * u, ride, thick: 0 });
+      bird.haze = o.haze;
+      bird.plumage = tex(plumage);
+      this.#goes(o, bird, u);
+    }
+    for (const o of entry.boats?.[which] ?? []) {
+      const u = this.#unit(o.behind);
+      // She counts in lengths of her own.
+      const boat = new Felucca({ ...o, wide: o.wide / o.size, deep: o.deep / o.size, ink: INK * u });
+      const stands = new T.Group();
+      boat.group.scale.setScalar(o.size * u);
+      stands.add(boat.group);
+      this.#goes(o, { group: stands, step: (t) => boat.step(t), dispose: () => boat.dispose() }, u);
+    }
     if (entry.falling) {
       this.#falling = new Falling(entry.falling, eye);
       this.scene.add(this.#falling.mesh);
     }
     this.lay();
+  }
+  /** The animals in the part of the painting that this board shows. */
+  #alive({ lives, part: [a, b] = [0, 1], size: [w, h] }: Board) {
+    if (!lives?.some(({ in: [left, , right] }) => right > a && left < b)) return null;
+    const living = new Living(lives, w / h / (b - a), [a, b]);
+    this.#living.push(living);
+    return living;
+  }
+  #goes(o: Going, it: Mover, unit: number) {
+    it.group.rotation.y = this.#eye.side;
+    it.step(0);
+    this.#going.push({ o, it, unit });
+    this.scene.add(it.group);
+  }
+  /** How long a step in the picture is so far behind the globe, in metres. */
+  #unit(behind: number) {
+    const { camera } = this.#eye;
+    const high = HIGH[this.#up ? "up" : "wide"];
+    return (
+      ((camera.position.distanceTo(MIDDLE) + behind) * 2 * Math.tan((camera.fov * T.MathUtils.DEG2RAD) / 2)) /
+      high
+    );
   }
   #behind(m: T.Object3D, by: number) {
     const { side } = this.#eye;
@@ -161,15 +227,17 @@ export class Landscape {
     this.#behind(m, 0);
     return m;
   }
-  #wall({ behind, high, tile }: NonNullable<Entry["wall"]>, t: T.Texture) {
+  #wall({ behind, high, tile }: NonNullable<Entry["wall"]>, t: T.Texture, soft = false) {
     t.wrapS = T.RepeatWrapping;
     t.needsUpdate = true;
     const m = new T.Mesh(
       new T.PlaneGeometry(WIDE, high),
       new T.ShaderMaterial({
+        transparent: soft,
+        depthWrite: !soft,
         uniforms: { t: { value: t } },
         vertexShader: flat,
-        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y));if(c.a<.4)discard;gl_FragColor=vec4(c.rgb,1.);}`,
+        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y));${soft ? "if(c.a<.01)discard;gl_FragColor=c;" : "if(c.a<.4)discard;gl_FragColor=vec4(c.rgb,1.);"}}`,
       }),
     );
     m.rotation.y = this.#eye.side;
@@ -196,17 +264,16 @@ export class Landscape {
     const forward = camera.getWorldDirection(new T.Vector3());
     const up = new T.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
     const right = new T.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-    const unit = (2 * Math.tan((camera.fov * T.MathUtils.DEG2RAD) / 2)) / high;
     const globe = camera.position.distanceTo(MIDDLE);
     /** Where a point of the picture is at this depth, and how long there a step in the picture is. */
     const at = (x: number, y: number, behind: number) => {
-      const d = globe + behind;
+      const unit = this.#unit(behind);
       const p = camera.position
         .clone()
-        .addScaledVector(forward, d)
-        .addScaledVector(right, x * d * unit)
-        .addScaledVector(up, (high / 2 - y) * d * unit);
-      return [p, d * unit] as const;
+        .addScaledVector(forward, globe + behind)
+        .addScaledVector(right, x * unit)
+        .addScaledVector(up, (high / 2 - y) * unit);
+      return [p, unit] as const;
     };
     this.#across.copy(right);
     // What belongs to a side stays there when the picture is wider.
@@ -222,34 +289,32 @@ export class Landscape {
         [x, y, w, h] = [x * k, line - (line - y) * k, w * k, h * k];
       } else x += Math.sign(x + w / 2) * Math.max(0, half - HALF[which]);
       const [p, k] = at(x + w / 2, y + h / 2, b.behind);
-      shown.home.copy(p);
-      shown.unit = k;
       mesh.position.copy(p);
       mesh.quaternion.copy(camera.quaternion);
       mesh.scale.set(w * k, h * k, 1);
     }
+    // What is between the paintings goes a part of the way with its side.
+    const aside = (x: number) => x + Math.sign(x) * Math.max(0, half - HALF[which]) * 0.7;
+    for (const { o, it, unit } of this.#going) {
+      const [p, k] = at(aside(o.at[0]), o.at[1], o.behind);
+      it.group.position.copy(p);
+      it.group.scale.setScalar(k / unit);
+    }
     for (const kite of this.#kites) {
       const [x, y] = kite.o.at;
-      const [p, k] = at(x + Math.sign(x) * Math.max(0, half - HALF[which]) * 0.7, y, kite.o.behind);
+      const [p, k] = at(aside(x), y, kite.o.behind);
       kite.home(p, k, right, camera.quaternion);
     }
   }
   step(time: number) {
     this.#time.value = time;
+    for (const l of this.#living) l.step(time);
     for (const k of this.#kites) k.step(time);
     this.#falling?.step(time);
-    for (const { board: b, mesh, home, unit } of this.#boards) {
-      if (!b.goes) continue;
-      const { far, high, seconds, looks } = b.goes;
-      const a = (time / seconds) * TURN;
-      mesh.position.copy(home).addScaledVector(this.#across, Math.sin(a) * far * unit);
-      mesh.position.y += Math.sin(a * 2.3) * high * unit;
-      // At each end it turns round, in a short while.
-      const to = Math.max(-1, Math.min(1, Math.cos(a) * 7)) * (looks === "right" ? 1 : -1);
-      mesh.scale.x = b.size[0] * unit * (Math.abs(to) < 0.06 ? 0.06 : to);
-    }
+    for (const g of this.#going) g.it.step(time);
   }
   dispose() {
+    for (const g of this.#going) g.it.dispose();
     this.guests.removeFromParent();
     this.scene.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;

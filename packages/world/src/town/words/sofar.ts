@@ -5,8 +5,8 @@ import type { Friend } from "./friends";
 import { own } from "./goods";
 import type { Happens, Stand } from "./happens";
 import { answerOf, helps, NONE } from "./helps";
-import { STORIES } from "./library";
 import type { Shelves } from "./models";
+import { PRESS } from "./printer";
 import { mixed } from "./rounds";
 import { scenes } from "./scenes";
 import { plain } from "./spots";
@@ -41,7 +41,7 @@ const waits = (many: number): readonly Stand[] =>
 /** What is done already: one sees it now. */
 export class SoFar extends Station<Done> {
   readonly middle = [X, BACK] as const;
-  readonly next = { of: "הספרייה", text: "עכשיו אל הסיפורים שבספרייה.", at: STORIES };
+  readonly next = { of: "העיתון", text: "עכשיו אל מכונת הדפוס: מדפיסים עיתון עם כל הזמנים.", at: PRESS };
   readonly #shelves: Shelves;
   /** Each scene twice. All of them wait here, so that nothing has to be made in between. */
   readonly #scenes = new Map(feats.map((f) => [f, [0, 1].map(() => new scenes[f]()) as Two] as const));

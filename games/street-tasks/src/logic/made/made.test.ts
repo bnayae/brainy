@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { fractionsTask } from "../fractions/item";
+import { type FractionsTask, fractionsTask } from "../fractions/item";
 import { pick } from "../index";
 import * as made from "./index";
 import { chance } from "./seeds";
@@ -23,11 +23,15 @@ const all: Readonly<
       butterfly: [24, 100, 140, 90],
       bridge: [16, 14, 10, 28],
       pies: [10, 20, 15, 20],
+      mixed: [30, 30, 60, 60, 120],
       mosaic: [20, 35, 60, 30],
+      lanterns: [20, 60, 80, 80, 80],
+      lights: [18, 150, 150, 150, 60],
+      rest: [8, 12, 25, 25],
       boards: [18, 17, 40, 25],
     }).map(([at, least]) => [
       at,
-      [(random: () => number) => made.fractions(random).filter((t) => t.at === at), least] as const,
+      [(random: () => number) => made.fractions(random, at as FractionsTask["at"]), least] as const,
     ]),
   ),
   gates: [made.gates, [500, 300, 300, 200, 18]],
@@ -60,7 +64,7 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
         const answer = id.split("=")[1];
         // Lines of a map lie as they lie there, and what has only few answers doesn't tell them in its name.
         if (!answer) continue;
-        const at = offers.indexOf(Number(answer));
+        const at = offers.findIndex((o) => `${o}` === answer);
         expect(at, `${id}: ${offers}`).toBeGreaterThanOrEqual(0);
         places[at] = (places[at] ?? 0) + 1;
       }

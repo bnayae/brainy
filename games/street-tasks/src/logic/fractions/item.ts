@@ -1,5 +1,6 @@
 import { z } from "@brainy/game-sdk";
 import { inParts } from "./fraction";
+import { lightsIn } from "./written";
 
 const fraction = z
   .object({ n: z.number().int().min(1).max(24), of: z.number().int().min(2).max(24) })
@@ -163,6 +164,34 @@ export const piesTask = z
   );
 export type PiesTask = z.infer<typeof piesTask>;
 
+/**
+ * Two amounts of pies, each more than a part of one, that are put together or of which one is taken away. Three are offered as
+ * one writes them, such as "3 1/4".
+ */
+export const mixedTask = z
+  .object({
+    ...common,
+    at: z.literal("mixed"),
+    does: z.enum(["add", "take"]),
+    a: fraction,
+    b: fraction,
+    offers: z.array(z.string().regex(/^(\d{1,2} )?\d{1,2}\/\d{1,2}$|^\d{1,2}$/)).length(3),
+  })
+  .refine(
+    ({ a, b }) => Math.max(a.of, b.of) % Math.min(a.of, b.of) === 0,
+    "only one of them has to be cut smaller",
+  )
+  .refine(({ a, b }) => a.n % a.of > 0 && b.n % b.of > 0, "both of them have slices")
+  .refine(
+    ({ does, a, b }) =>
+      does === "add"
+        ? Math.ceil(a.n / a.of) <= 2 && Math.ceil(b.n / b.of) <= 2
+        : a.n / a.of > b.n / b.of && a.n / a.of < 4,
+    "there is room for them on four plates",
+  )
+  .refine(({ offers }) => new Set(offers).size === 3, "three different answers are offered");
+export type MixedTask = z.infer<typeof mixedTask>;
+
 /** Tiles to light. With `down` it is a part of a part, and without it a part of an amount that lies in so many `rows`. */
 export const mosaicTask = z
   .object({
@@ -183,6 +212,63 @@ export const mosaicTask = z
   );
 export type MosaicTask = z.infer<typeof mosaicTask>;
 
+/**
+ * A hundred lights are one whole. `light`: so much of them to light, and then the same amount in another way of writing. Three
+ * are offered. `compare`: which of two is more.
+ */
+const written = z.string().regex(/^(\d{1,3}\/\d{1,3}|\d\.\d{1,3}|\d{1,3}%)$/);
+const some = (text: string) => {
+  const n = lightsIn(text);
+  return Number.isInteger(n) && n > 0 && n < 100;
+};
+export const lightsTask = z
+  .object({
+    ...common,
+    at: z.literal("lights"),
+    does: z.enum(["light", "compare"]),
+    /** What is asked for, or both that are compared. */
+    asked: z.array(written).min(1).max(2),
+    offers: z.array(written).length(3).optional(),
+  })
+  .refine(
+    ({ asked }) => asked.every(some),
+    "it can be shown with a hundred lights, and not with none or all of them",
+  )
+  .refine(
+    ({ does, asked, offers }) =>
+      does === "light" ? asked.length === 1 && !!offers : asked.length === 2 && !offers,
+    "one is lit, and two are compared",
+  )
+  .refine(
+    ({ asked: [one = ""], offers }) =>
+      !offers ||
+      (new Set(offers.map(lightsIn)).size === 3 && offers.some((o) => lightsIn(o) === lightsIn(one))),
+    "three different amounts are offered, and one of them is the same",
+  );
+export type LightsTask = z.infer<typeof lightsTask>;
+
+/** So far from each other they hang at least, as a part of the rope, or one would hide another. */
+const ROOM = 0.12;
+export const hangs = (all: readonly string[], most: number) => {
+  const at = all.map((t) => lightsIn(t) / 100 / most).sort((a, b) => a - b);
+  return at.every((v, i) => v > 0 && v < 1 && (!i || v - (at[i - 1] ?? 0) > ROOM));
+};
+/** Lanterns on a rope from 0 to `most`. Those that hang there, in their order, and one that one hangs among them. */
+export const lanternsTask = z
+  .object({
+    ...common,
+    at: z.literal("lanterns"),
+    hung: z.array(written).min(1).max(2),
+    mine: written,
+    most: z.union([z.literal(1), z.literal(2)]).default(1),
+  })
+  .refine(
+    ({ hung, mine, most }) => hangs([...hung, mine], most),
+    "each of them hangs on the rope, and none hides another",
+  )
+  .refine(({ hung: [a = "", b] }) => !b || lightsIn(a) < lightsIn(b), "they hang in their order");
+export type LanternsTask = z.infer<typeof lanternsTask>;
+
 /** A ditch so long, and boards of one length. Whole numbers are written over 1. */
 const length = z.object({ n: z.number().int().min(1).max(12), of: z.number().int().min(1).max(12) }).strict();
 export const boardsTask = z
@@ -199,6 +285,21 @@ export const boardsTask = z
     "the right one is offered",
   );
 export type BoardsTask = z.infer<typeof boardsTask>;
+/** The same where it doesn't come out even. Three numbers of boards are offered, each with a part of one. */
+export const restTask = z
+  .object({
+    ...common,
+    at: z.literal("rest"),
+    way: length,
+    board: length,
+    offers: z.array(z.string().regex(/^(\d{1,2} )?\d{1,2}\/\d{1,2}$/)).length(3),
+  })
+  .refine(({ way, board }) => {
+    const all = (way.n * board.of) / way.of;
+    return Number.isInteger(all) && all % board.n > 0 && all / board.n > 1 && all / board.n < 6;
+  }, "some boards fit, and a part of one is over")
+  .refine(({ offers }) => new Set(offers).size === 3, "three different answers are offered");
+export type RestTask = z.infer<typeof restTask>;
 
 /** What is asked in the street of the fractions, each at its own place. */
 export const fractionsTask = z.union([
@@ -210,7 +311,11 @@ export const fractionsTask = z.union([
   butterflyTask,
   bridgeTask,
   piesTask,
+  mixedTask,
   mosaicTask,
+  lightsTask,
+  lanternsTask,
   boardsTask,
+  restTask,
 ]);
 export type FractionsTask = z.infer<typeof fractionsTask>;

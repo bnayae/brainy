@@ -26,9 +26,12 @@
     "shelf_tools": 650,
     "shelf_adventure": 650,
     "vans": 1200,
+    "news": 1600,
     "mouths": 2000,
     "physics": 2000,
-    "sea": 2000
+    "race": 1600,
+    "sea": 2000,
+    "talks": 4000
   },
   "streets": { "languages": 10000 },
   "install": 16000,

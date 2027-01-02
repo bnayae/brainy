@@ -105,10 +105,10 @@ async function leads(page: Page) {
     await expect(page.locator(".bf-task p")).toHaveText(/./);
 }
 /** Sets how much there is of each metal: the metal is chosen, and then the circle sets it. */
-async function cast(page: Page, copper: number, tin: number) {
+async function cast(page: Page, much: number, little: number, of = ["copper", "tin"]) {
   for (const [metal, want] of [
-    ["copper", copper],
-    ["tin", tin],
+    [of[0], much],
+    [of[1], little],
   ] as const) {
     const part = page.locator(`.bf-part[data-metal="${metal}"]`);
     const count = part.locator("output");
@@ -499,6 +499,278 @@ test.describe("in the forge of Hephaestus", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(page.locator(".tw-told")).toContainText("הנחושת (Cu) והבדיל (Sn)", slow);
     await shot(page, "table-2-there");
+    expect(errors).toEqual([]);
+  });
+
+  test("the shield of the hero: a guess, blows that it can't take, what it costs, and a place beside the giant", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מגן של גיבור");
+    // The numbers are made up, so they are read from what is given.
+    const first = page.locator(".bf-ask p").first();
+    const text = await first.innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const silver = text.includes("ביחד") ? n / 4 : text.includes("חלקי זהב, ועל") ? n / 3 : n;
+    const metals = ["gold", "silver"];
+    await cast(page, silver * 3, silver, metals);
+    await page.waitForTimeout(1500);
+    await shot(page, "shield-1-mix");
+    await button(page, "ליצוק").click();
+    await says(page, "מכים, והלוח נעשה מגן");
+    for (const [i, name] of ["אטומים", "איפה זהב טוב"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `shield-2-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "להכות בפטיש").click();
+    await says(page, "זהב בהיר, בדיוק הצבע");
+    await fits(page);
+    await shot(page, "shield-3-told");
+    await button(page, "הלאה").click();
+    await says(page, "חייל היה יוצא איתו לקרב?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "shield-4-guess");
+    await reason(page, 0, "כן, הוא יחזיק");
+    await says(page, "בודקים בפטיש");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "shield-5-stands");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הזהב התעקם, הברונזה החזיקה");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "shield-6-dented");
+    await button(page, "הלאה").click();
+    await reason(page, 2, "בערך 40 שנה");
+    await says(page, "בערך 40 שנות עבודה");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "shield-7-coins");
+    await button(page, "הלאה").click();
+    await says(page, "למה הזהב התעקם, והברונזה לא?");
+    // The reasons stand in any order.
+    const right = "אטומי הכסף בגודל של אטומי הזהב";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "המגן עף למקום שלו").click();
+    await says(page, "המגן במקום");
+    await shot(page, "shield-8-kept");
+    expect(await page.evaluate(() => localStorage.getItem("brainy.keep.bronze-forge"))).toContain(
+      '"things":["shield"]',
+    );
+    // What comes next is of another material.
+    await button(page, "להזמנה הבאה").click();
+    await expect(page.locator('.bf-part[data-metal="copper"]')).toBeVisible(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("the bell: one knocks and listens, a hard blow cracks it, and its sound outlasts the bronze of the giant", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש פעמון");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const tin = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
+    await cast(page, tin * 4, tin);
+    await button(page, "ליצוק").click();
+    await says(page, "נוקשים ומקשיבים");
+    for (const [i, name] of ["אטומים", "עוד כלים"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `bell-1-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await shot(page, "bell-2-hangs");
+    await button(page, "לנקוש בפעמון").click();
+    await page.waitForTimeout(900);
+    await shot(page, "bell-3-rings");
+    await says(page, "צליל נקי שנמשך");
+    await fits(page);
+    await button(page, "הלאה").click();
+    await says(page, "ומה אם נכה בו חזק?");
+    await fits(page);
+    await reason(page, 0, "הוא יצלצל חזק יותר");
+    await says(page, "מכים חזק");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הפעמון נסדק");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "bell-4-cracked");
+    await button(page, "הלאה").click();
+    await says(page, "איזה פעמון יצלצל יותר זמן?");
+    await reason(page, 0, "4 נחושת על כל בדיל");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הפעמון עם הרבה בדיל ממשיך");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "bell-5-two");
+    await button(page, "הלאה").click();
+    await says(page, "למה הפעמון מצלצל כל כך הרבה זמן?");
+    const right = "הבדיל עוצר את השורות";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "הפעמון עף למקום שלו").click();
+    await says(page, "הפעמון במקום");
+    await shot(page, "bell-6-kept");
+    expect(errors).toEqual([]);
+  });
+
+  test("the mirror: one polishes until one sees oneself, and finds only a stain on its back", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש מראה");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const tin = text.includes("ביחד") ? n / 4 : text.includes("חלקי נחושת, ועל") ? n / 3 : n;
+    await cast(page, tin * 3, tin);
+    await button(page, "ליצוק").click();
+    await says(page, "מלטשים אותה");
+    for (const [i, name] of ["אור", "כוכבים"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `mirror-1-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "ללטש").click();
+    await page.waitForTimeout(1800);
+    await shot(page, "mirror-2-polish");
+    await says(page, "רואים בה אתכם!");
+    await fits(page);
+    await shot(page, "mirror-3-face");
+    await button(page, "הלאה").click();
+    await says(page, "מה רואים בצד השני?");
+    await fits(page);
+    await reason(page, 0, "גם שם רואים אותנו, זאת אותה מתכת");
+    await button(page, "לסובב אותה").click();
+    await says(page, "בצד השני רק כתם");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "mirror-4-back");
+    await button(page, "הלאה").click();
+    await says(page, "באיזו מתכת הצבעים נכונים?");
+    await reason(page, 0, "3 נחושת על כל בדיל");
+    await button(page, "לסובב אותה").click();
+    await says(page, "עם הרבה בדיל הצבעים נכונים");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "mirror-5-half");
+    await button(page, "הלאה").click();
+    await says(page, "למה בצד שלא לוטש לא רואים אותנו?");
+    const right = "האור חוזר משם לכל הכיוונים";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "המראה עפה למקום שלה").click();
+    await says(page, "המראה במקום");
+    await shot(page, "mirror-6-kept");
+    expect(errors).toEqual([]);
+  });
+
+  test("the flower: blows open it, and the balance and the years tell it from gold", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell","mirror"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש פרח");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const zinc = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
+    await cast(page, zinc * 4, zinc, ["copper", "zinc"]);
+    await shot(page, "flower-1-mix");
+    await button(page, "ליצוק").click();
+    await says(page, "פותחים את הפרח");
+    for (const [i, name] of ["אטומים", "חצוצרה"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `flower-2-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "להכות בפטיש").click();
+    await says(page, "פרח צהוב, כמו זהב");
+    await fits(page);
+    await shot(page, "flower-3-open");
+    await button(page, "הלאה").click();
+    await says(page, "איך יודעים מי הזהב?");
+    await fits(page);
+    await reason(page, 0, "הם ישקלו אותו דבר");
+    await button(page, "לשחרר את המאזניים").click();
+    await says(page, "הזהב ירד, הפליז עלה");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "flower-4-weigh");
+    await button(page, "הלאה").click();
+    await says(page, "מה יקרה לו עם השנים?");
+    await reason(page, 1, "הוא יתכהה");
+    await button(page, "לתת לשנים לעבור").click();
+    await says(page, "הפליז התכהה, הזהב לא");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "flower-5-years");
+    await button(page, "הלאה").click();
+    await says(page, "הם באותו גודל. למה הזהב כבד יותר?");
+    const right = "כל אטום שלו כבד פי 3";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "הפרח עף למקום שלו").click();
+    await says(page, "הפרח במקום");
+    await shot(page, "flower-6-kept");
     expect(errors).toEqual([]);
   });
 

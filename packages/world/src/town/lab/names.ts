@@ -150,6 +150,10 @@ export interface Letters extends Omit<Tag, "show" | "far"> {
 }
 /** Seconds until letters are there, or gone. */
 const COMES = 0.35;
+/** So near, in metres, letters stand on each other. */
+const NEAR = 0.8;
+const near = (a: Letters, b: Letters) =>
+  Math.hypot(a.at.x - b.at.x, a.at.y + (a.over ?? 0) - b.at.y - (b.over ?? 0), a.at.z - b.at.z) < NEAR;
 /** The letters over the materials of a place that isn't the street of chemistry. Nothing is drawn while there are none. */
 export class NameSet {
   readonly group = new T.Group();
@@ -169,6 +173,8 @@ export class NameSet {
     }
     for (const w of want) {
       if (this.#all.some((n) => n.of?.key === w.key && n.of.name === w.name)) continue;
+      // Letters never come over others: those that go there are gone first.
+      if (this.#all.some((n) => n.of && !want.includes(n.of) && near(n.of, w))) continue;
       const free = this.#all.find((n) => !n.of);
       if (!free) break;
       free.of = w;
