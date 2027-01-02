@@ -182,9 +182,11 @@ export default function Lay({
     const to = ([a, b]: Point) => Math.hypot(p[0] - a, p[1] - b);
     const tongue = Math.min(to([x, y]), to([x1, y1]));
     const lips = Math.min(...mouth.lips.map(to));
+    const throat = to(mouth.throat);
+    // What is nearest to the finger is meant. The root of the tongue comes down close to the throat.
     if (lips < NEAR.lips && lips < tongue) feel("lips");
+    else if (throat < NEAR.throat && throat < tongue) feel("throat");
     else if (tongue < REACH) find(i);
-    else if (to(mouth.throat) < NEAR.throat) feel("throat");
   };
   // Two that lie exactly on each other have no place to look for, so it is told.
   useEffect(() => {
