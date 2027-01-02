@@ -85,6 +85,7 @@ const together = {
     "/games/street-tasks/src/view/acts.ts",
     "/games/street-tasks/src/view/countries/together.ts",
     "/games/street-tasks/src/view/drawings.ts",
+    "/games/street-tasks/src/view/fractions/circles.ts",
     "/games/street-tasks/src/view/fractions/reach.ts",
     "/games/street-tasks/src/view/fractions/street.ts",
     "/games/street-tasks/src/view/goal.ts",
