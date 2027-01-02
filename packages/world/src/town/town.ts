@@ -1580,7 +1580,7 @@ export class Town {
       const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;
       const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick, heads };
       const to = moves.step(dt, now);
-      if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
+      if (to.leads) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
       if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
     }
     const { climb, leap } = moves;

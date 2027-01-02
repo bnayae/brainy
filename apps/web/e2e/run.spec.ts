@@ -290,8 +290,9 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
   await shot(page, "7-bridge");
   const part = Math.abs(second - first);
   // The first tasks have a bridge with marks at the quarters or the eighths.
-  expect([4, 8].some((of) => Math.abs(part - 1 / of) < 0.012)).toBe(true);
-  expect(Math.abs(first / part - Math.round(first / part))).toBeLessThan(0.1);
+  const of = [4, 8].find((n) => Math.abs(part - 1 / n) < 0.012) ?? 0;
+  expect(of, `from ${first} to ${second}`).toBeGreaterThan(0);
+  for (const at of [first, second]) expect(Math.abs(at * of - Math.round(at * of))).toBeLessThan(0.05);
   // It gets there, and the answer is still one's own press.
   await expect(page.locator(".tw-told")).toContainText("לעמוד על");
   expect(errors).toEqual([]);
