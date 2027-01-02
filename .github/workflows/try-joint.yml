@@ -1,0 +1,44 @@
+name: Try
+on: { push: { branches: [claude/project-thread-boj5js] } }
+permissions: { contents: read }
+concurrency: { group: try-joint, cancel-in-progress: true }
+jobs:
+  try:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: galaxy-a16, what: menu.spec }
+          - { size: desktop, what: menu.spec about.spec }
+          - { size: galaxy-a16, what: about.spec mine.spec }
+          - { size: galaxy-a16, what: town.spec, only: "opens right in the square|without 3D" }
+          - { size: galaxy-a16-sideways, what: town.spec, only: "opens right in the square|without 3D" }
+          - { size: desktop, what: town.spec mine.spec, only: "opens right in the square|without 3D|asked for the jump" }
+          - { size: galaxy-a16, what: run.spec, only: "bridge of the quarters|one thumb" }
+          - { size: galaxy-a16, what: speed.spec, only: "what it costs to open" }
+          - { size: galaxy-a16, what: speed.spec, only: "what it costs to stand" }
+          - { size: galaxy-a16, what: areas.spec }
+          - { size: galaxy-a16, what: sailing.spec }
+          - { size: galaxy-a16, what: vessel.spec }
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: ${{ matrix.what }} on ${{ matrix.size }}
+        env: { ONLY: "${{ matrix.only }}" }
+        run: |
+          export VITE_VOICE=1
+          npm run build
+          npm run e2e -- ${{ matrix.what }} --project=${{ matrix.size }} --grep "${ONLY:-.}"
+      - name: Small pictures
+        if: always()
+        run: |
+          command -v convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick) > /dev/null
+          for f in $(find apps/web/shots -name '*.png' | sort | head -24); do
+            convert "$f" -resize '760x760>' -quality 60 /tmp/p.jpg
+            base64 -w 3000 /tmp/p.jpg | sed "s#^#PIC $(basename "$f" .png) #"
+          done
