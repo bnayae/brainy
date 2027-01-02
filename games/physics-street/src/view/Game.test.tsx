@@ -25,9 +25,8 @@ const press = async (name: string) => {
 };
 const start = (more = {}) => render(<Game content={content} look="city" onFinish={vi.fn()} {...more} />);
 
-test("from the apple to the moon, also through a surprise and a wrong guess", async () => {
-  const onFinish = vi.fn();
-  start({ onFinish });
+test("from the apple into the water, also through a surprise and a wrong guess", async () => {
+  start();
   await title("למה הירח לא נופל?");
   await press("הלאה");
   await press("כאן");
@@ -45,11 +44,49 @@ test("from the apple to the moon, also through a surprise and a wrong guess", as
   await press("7");
   await title("נכון, עוד 7");
   await press("הלאה");
+  // One opens a point at the side and closes it, and then one guesses.
+  fireEvent.click(await screen.findByRole("button", { name: "משקל" }));
+  await title("מי כבד יותר?");
+  fireEvent.click(button("משקל"));
+  await press("המטבע");
+  await title("הפתעה: הכבד צף, והקל שקע");
+  await press("הלאה");
+  await press("שוקע");
+  await title("הפתעה: הקרח צף");
+  await press("הלאה");
+  await title("איזה משטח יחזיק הכי חזק?");
+});
+test("at the board one tries surfaces, turns it up by hand, and goes on to the moon", async () => {
+  const onFinish = vi.fn();
+  start({ onFinish, saved: { round: "layer", tried: [] } });
+  await press("קרח");
+  await screen.findByText(/כמעט לא מחזיק/);
+  await press("גומי");
+  await title("הגומי מחזיק הכי חזק");
+  await press("הלאה");
+  await press("גס");
+  await title("הגס מחזיק הכי הרבה");
+  await press("הלאה");
+  await press("גבוה");
+  await screen.findByText(/מסובבים את הגלגל/);
+  for (let i = 0; i < 3; i++) fireEvent.click(button("עוד עשר"));
+  await title("הוא זז לפני הסימן");
+  expect(screen.queryByRole("group", { name: "כמה הקרש עולה" })).toBeNull();
+  await press("הלאה");
+  await press("ייעצר");
+  await title("הפתעה: הוא ממשיך להחליק");
+  await press("הלאה");
+  await press("המלא");
+  await title("הפתעה: הם זזו יחד");
+  await press("הלאה");
+  await press("מחוספס");
+  await title("בדיוק בסימן");
+  await press("הלאה");
   await press("12");
   await screen.findByText(/מהר מדי/);
   await press("8");
   await title("הוא נופל, ומפספס את הארץ");
-  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 0, total: 3 }));
+  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 2, total: 11 }));
   await press("מהתחלה");
   await title("למה הירח לא נופל?");
 });
@@ -63,7 +100,7 @@ test("help is always there: a small hint, and the steps, which say that there is
   fireEvent.click(button("עזרה"));
   fireEvent.click(button("איך דברים נופלים?"));
   expect(screen.getByText(/כוח המשיכה/)).toBeTruthy();
-  for (let i = 0; i < 4; i++) fireEvent.click(button("הבא"));
+  for (let i = 0; i < 6; i++) fireEvent.click(button("הבא"));
   expect(screen.getByText(/לא בגודל האמיתי/)).toBeTruthy();
   fireEvent.click(button("הבנתי"));
   expect(screen.queryByRole("region", { name: "איך דברים נופלים?" })).toBeNull();
@@ -75,4 +112,13 @@ test("one may begin from any round", async () => {
   fireEvent.click(button(/^לימוד/));
   fireEvent.click(button(/^להקיף את הארץ/));
   await title("כמה מהר לזרוק כדי להקיף?");
+});
+
+test("the way back takes the mark off again, and one chooses another one", async () => {
+  start({ saved: { round: "tilt", tried: [] }, onLeave: vi.fn() });
+  await press("נמוך");
+  expect(screen.getByRole("group", { name: "כמה הקרש עולה" })).toBeTruthy();
+  fireEvent.click(button(/חזרה/));
+  await waitFor(() => expect(button("נמוך")).toBeTruthy());
+  expect(screen.queryByRole("group", { name: "כמה הקרש עולה" })).toBeNull();
 });

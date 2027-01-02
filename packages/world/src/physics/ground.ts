@@ -54,14 +54,14 @@ export function sky(tex: Record<string, T.Texture>, now: Hour) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { ...now, noon: { value: tex.noon }, dark: { value: tex.night } },
+      uniforms: { ...now, noon: { value: tex.noon }, dark: { value: tex.night }, late: { value: tex.dusk } },
       vertexShader:
         "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
       // The front takes more of the picture than the back: 60 degrees to each side are .6 of it.
-      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D noon,dark;uniform float night;
+      fragmentShader: `precision highp float;varying vec3 d;uniform sampler2D noon,dark,late;uniform float night,dusk;
 void main(){vec3 n=normalize(d);float a=degrees(atan(n.x,-n.z)),b=abs(a),u=b<60.?b/60.*.6:.6+(b-60.)/120.*.4;
  float e=degrees(asin(n.y)),v=clamp((e+8.)/44.,.004,.996);vec2 q=vec2(.5+.5*sign(a)*u,v);
- vec3 c=mix(textureLod(noon,q,0.).rgb,textureLod(dark,q,0.).rgb,night);
+ vec3 c=mix(mix(textureLod(noon,q,0.).rgb,textureLod(late,q,0.).rgb,dusk),textureLod(dark,q,0.).rgb,night);
  c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(.72,.86,1.3),.38*night);
  gl_FragColor=vec4(c*mix(1.,.72,smoothstep(34.,80.,e)),1.);}`,
     }),
