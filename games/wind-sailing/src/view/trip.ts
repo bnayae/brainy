@@ -1,6 +1,21 @@
 import type { Sailing } from "@brainy/world/sea";
 import type { Sound } from "@brainy/world/street";
-import { boomOf, offOf, type Session, SHOWS, STEP, type State, type Step, windAt } from "../logic";
+import {
+  best,
+  boomOf,
+  drives,
+  felt,
+  NEAR,
+  offOf,
+  pushOf,
+  ropeOf,
+  type Session,
+  SHOWS,
+  STEP,
+  type State,
+  type Step,
+  windAt,
+} from "../logic";
 
 /** What comes of a guess is seen faster than it goes. */
 const FASTER = 1.9;
@@ -94,8 +109,8 @@ export class Trip {
   #stand() {
     const sea = this.#sea;
     if (!sea) return;
-    const { ropes, push, state } = this.#session;
-    const { shown, phase } = state;
+    const { ropes, state } = this.#session;
+    const { shown, phase, point } = state;
     const at = this.at;
     const trying = phase === "shows" && shown;
     const s = sea.stand;
@@ -104,16 +119,29 @@ export class Trip {
     s.turn = at.turn;
     s.speed = at.speed;
     s.wind = this.wind;
+    // The same that moves the boat is what is drawn: how full each sail is, what it does to the wind, and the push. What is
+    // explained is seen with both sails held as they are best there.
+    const off = offOf(at.turn, s.wind);
+    const b = point && Math.abs(off) >= NEAR ? best(off) : null;
+    const speed = b?.speed ?? at.speed;
+    const ropeFor = (k: "jib" | "main") => (b ? ropeOf(b.boom) : trying ? trying.rope : ropes[k]);
+    const does = { jib: pushOf(off, speed, ropeFor("jib")), main: pushOf(off, speed, ropeFor("main")) };
     for (const k of ["jib", "main"] as const) {
-      s[k].out = boomOf(trying ? trying.rope : ropes[k]);
-      s[k].shakes = trying ? at.shakes : phase === "sails" && push ? push[k].shakes : 0.25;
+      const { shakes, wind } = does[k];
+      // A loose sail lies along the wind, however long its rope is.
+      s[k].out = Math.min(boomOf(ropeFor(k)), Math.max(2, felt(off, speed).from));
+      s[k].shakes = shakes;
+      s[k].wind = wind;
     }
+    s.push = (phase === "guess" || phase === "plans") && !point ? 0 : drives(does.jib, does.main);
     const { mark } = state;
     // Whoever is there sees only the water, or the boat would sail through its float.
     sea.mark(mark && (phase !== "sails" || Math.hypot(mark.x - at.x, mark.z - at.z) > 3.5) ? mark : null);
     // Close to the wind it leans the most, and with the wind from behind it stands upright.
-    const off = Math.abs(offOf(at.turn, s.wind));
-    s.leans = Math.min(1, at.speed / 2.2) * Math.sin((Math.min(180, off) * Math.PI) / 180) * (1 - at.shakes);
+    s.leans =
+      Math.min(1, at.speed / 2.2) *
+      Math.sin((Math.min(180, Math.abs(off)) * Math.PI) / 180) *
+      (1 - does.main.shakes);
   }
   /** What is drawn on the water. */
   #marks() {
@@ -122,13 +150,21 @@ export class Trip {
     const { state } = this.#session;
     const { phase, round, mark, legs, shown, point, missed, done } = state;
     const turns = "turn" in (round.guess.choices[0] as object);
-    sea.look = point
-      ? "above"
-      : phase === "plans"
-        ? "over"
-        : phase === "guess" || phase === "shows"
-          ? "tries"
-          : "behind";
+    const { asks } = this.#session;
+    const asked = state.ask?.picked;
+    sea.blows = !!point;
+    sea.asks = !!asks && !asked && asks.in === "boat";
+    if (asks?.in === "balloon") sea.balloon(!!asked);
+    sea.look =
+      asks?.in === "balloon"
+        ? "balloon"
+        : point
+          ? "above"
+          : phase === "plans"
+            ? "over"
+            : phase === "guess" || phase === "shows"
+              ? "tries"
+              : "behind";
     sea.never =
       point === "never" ||
       phase === "plans" ||
@@ -186,9 +222,11 @@ export class Trip {
       this.#marks();
       // Whatever was only tried is over, and the boat is where it was.
       if (now.phase === "shows" || was.phase === "shows") this.#sea?.now();
+    } else if (now.point !== was.point || now.ask !== was.ask) {
+      this.#stand();
+      this.#marks();
     } else if (
       now.mark !== was.mark ||
-      now.point !== was.point ||
       now.missed !== was.missed ||
       now.auto !== was.auto ||
       now.done !== was.done

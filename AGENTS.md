@@ -64,7 +64,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 
 - **`main`:** updated once CI is green.
 - **Google Play, Internal testing only:** what is ready, approved and green on `main` goes up to the testers who are already there.
-- **A version for every significant piece of work** (2027-01-01): as soon as a piece is done and checked it goes up to Internal testing as a version of its own, and doesn't wait for others. Pieces that are ready at the same moment share one. Each version has one full round of checks (`docs/release.md`).
+- **A version for every significant piece of work** (2027-01-01): as soon as a piece is done and checked it goes up to Internal testing as a version of its own, and doesn't wait for others. Pieces that are ready at the same moment share one. Each version has one full round of checks (`docs/release.md`). When more than one version is complete before the upload to Play begins, only the last one goes up, and its notes cover them all (2027-01-02). While one is going up, what gets ready is collected. The moment it is live the next round starts, also for one thing that matters. A version is out only when the store and the site both have it and both were checked (2027-01-02).
 - **Packages:** installed when the work needs them, if their licence is permissive, such as MIT or Apache 2.0. Check the licence first, and use the exact name from the official registry.
 - **Whatever is free, allowed for our use and asks only for credit:** used without asking, such as a font, a sound, a voice or a map under CC BY 4.0. Its row goes into `apps/web/src/about/credits.ts` in the same change, so that the About page never misses it. Any other condition, such as share-alike or non-commercial, still needs a yes.
 

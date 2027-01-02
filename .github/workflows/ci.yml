@@ -93,7 +93,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "later.spec|areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|crossings.spec|run.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|notes.spec|wishes.spec|speed.spec|tablet.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "later.spec|areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|mine.spec|characters.spec|town.spec|crossings.spec|run.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|notes.spec|wishes.spec|speed.spec|tablet.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -274,7 +274,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -286,7 +286,7 @@ jobs:
           # Here the search listens in the browser too, with a recognizer that the test brings.
           export VITE_VOICE=1
           npm run build
-          npm run e2e -- menu.spec characters.spec about.spec notes.spec wishes.spec --project=${{ matrix.size }}
+          npm run e2e -- menu.spec mine.spec characters.spec about.spec notes.spec wishes.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -450,14 +450,11 @@ jobs:
       - run: sh ci/browser.sh
       - name: Sail between the monsters, and by the wind, on ${{ matrix.size }}
         run: |
-          # Sailing by the wind waits for an owner. The monsters are played in the build of the players.
-          if [ "${{ matrix.what }}" = sailing ]; then export VITE_WAITING_GAMES=1; fi
           npm run build
-          if [ "${{ matrix.what }}" = sea ]; then
-            npm run e2e -- sea.spec --project=${{ matrix.size }}
-          else
-            npm run e2e -- sailing.spec --project=${{ matrix.size }}
-          fi
+          case "${{ matrix.what }}" in
+            sea) npm run e2e -- sea.spec --project=${{ matrix.size }} ;;
+            sailing) npm run e2e -- sailing.spec --project=${{ matrix.size }} ;;
+          esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

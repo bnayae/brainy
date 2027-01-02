@@ -10,6 +10,13 @@ export const files = {
   "en-first": new URL("../../../assets/words/voice-en-first.mp3", import.meta.url).href,
   "en-food": new URL("../../../assets/words/voice-en-food.mp3", import.meta.url).href,
   "en-animals": new URL("../../../assets/words/voice-en-animals.mp3", import.meta.url).href,
+  "en-home": new URL("../../../assets/words/voice-en-home.mp3", import.meta.url).href,
+  "en-clothes": new URL("../../../assets/words/voice-en-clothes.mp3", import.meta.url).href,
+  "en-school": new URL("../../../assets/words/voice-en-school.mp3", import.meta.url).href,
+  "en-city": new URL("../../../assets/words/voice-en-city.mp3", import.meta.url).href,
+  "en-nature": new URL("../../../assets/words/voice-en-nature.mp3", import.meta.url).href,
+  "en-tools": new URL("../../../assets/words/voice-en-tools.mp3", import.meta.url).href,
+  "en-adventure": new URL("../../../assets/words/voice-en-adventure.mp3", import.meta.url).href,
   "en-now": new URL("../../../assets/words/voice-en-now.mp3", import.meta.url).href,
   "en-days": new URL("../../../assets/words/voice-en-days.mp3", import.meta.url).href,
   "en-thrice": new URL("../../../assets/words/voice-en-thrice.mp3", import.meta.url).href,
@@ -49,7 +56,11 @@ export class Voice {
     if (url && !this.#files.has(name))
       this.#files.set(
         name,
-        bytes(url, undefined, this.#signal).catch(() => null),
+        bytes(url, undefined, this.#signal).catch(() => {
+          // It may be asked for again.
+          this.#files.delete(name);
+          return null;
+        }),
       );
   }
   /** Makes a recording ready before something of it is said. */

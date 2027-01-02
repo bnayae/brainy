@@ -166,6 +166,22 @@ export class Voyage {
     await sea.goTo(this.#berth);
     if (turn === this.#turn) this.#led(false);
   }
+  /** To the boat that leads to the sailing. True: it is there, and nobody took the helm on the way. */
+  async across() {
+    const sea = this.#sea;
+    if (!sea || this.#busy) return false;
+    const turn = ++this.#turn;
+    this.#session.point(null);
+    this.#session.hand();
+    this.#led(true);
+    sea.look = "behind";
+    const whole = await sea.across();
+    if (this.#gone || turn !== this.#turn) return false;
+    this.#led(false);
+    if (!whole) return false;
+    this.onHand?.(true);
+    return true;
+  }
   hers() {
     if (!this.#hungry || this.#busy) return;
     this.#session.carried();

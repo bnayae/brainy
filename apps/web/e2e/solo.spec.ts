@@ -20,7 +20,7 @@ test("the app opens right in the square, and nothing else is there", async ({ pa
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     Object.assign(window, { brainySteps: 4 });
   });
   await page.goto("/");
@@ -47,7 +47,7 @@ test("the way out of a game is the map: to the street that it is in, and to the 
   test.setTimeout(180_000);
   const slow = { timeout: 60_000 };
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     Object.assign(window, { brainySteps: 4 });
   });
   const heading = (name: string) => page.getByRole("heading", { name });
@@ -65,7 +65,7 @@ test("the way out of a game is the map: to the street that it is in, and to the 
 
 test("the look is chosen in the settings and remembered", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     Object.assign(window, { brainySteps: 4 });
   });
   await page.goto("/#/game/geometry-triangles");

@@ -81,7 +81,7 @@ test.describe("before the two mirrors", () => {
   // CI draws without a graphics chip.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );

@@ -2,7 +2,6 @@ import type { MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Amount,
-  Button,
   Close,
   Door,
   Frame,
@@ -53,7 +52,7 @@ import {
 import { spots } from "@brainy/world/ways/spots";
 import { lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
-import { inGames } from "./games";
+import { home, inGames } from "./games";
 import { useKeys } from "./keys";
 import { playIn } from "./plays";
 import type { Here } from "./WorldMap";
@@ -160,6 +159,10 @@ const withName: Partial<Record<Exclude<Task["act"], Act>, string>> = { pick: "ל
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
+/** From the map one gets anywhere. It is said once each time the app is opened, in the square. */
+let offered = false;
+const OFFER = 10_000;
+
 /** Where that is on the map. Whoever is in a place that isn't on it is where its way in stands. */
 const where = (street: Street, id: string): Here => {
   const way = spots[outside(id) ?? ""]?.[id];
@@ -221,6 +224,8 @@ export default function Town({
   /** Where one learns isn't in the picture: a sign leads there. */
   const [guide, setGuide] = useState<Guide | null>(null);
   const [walked, setWalked] = useState(false);
+  /** The words under the map that offer to begin from it. */
+  const [offer, setOffer] = useState(() => !offered && id === home);
   /** The closed gate that one stands at. */
   const [waits, setWaits] = useState<string | null>(null);
   /** What was touched, and the words it says. */
@@ -339,8 +344,9 @@ export default function Town({
     return () => clearInterval(looks);
   }, [street]);
 
-  // The map covers all of it, so nothing is drawn behind it.
-  useEffect(() => street?.rest(paused), [street, paused]);
+  // The map covers all of it, and so does one's own place, so nothing is drawn behind them.
+  const hidden = paused || (menu && typeof signs.at.page === "string");
+  useEffect(() => street?.rest(hidden), [street, hidden]);
 
   // The light behind the closed gates gathers as the places come, and then they open.
   const next = waysFrom(place.id).find(closed);
@@ -382,6 +388,17 @@ export default function Town({
   );
 
   const words = asked ?? told;
+  const late = !!waits && closed(waits);
+  // The offer goes by itself, or when something else is pressed. Without 3D the map is the only way on, so there it stays.
+  const offers = offer && !!street;
+  const busy = menu || paused || late || !!words;
+  useEffect(() => {
+    if (!offers) return;
+    offered = true;
+    if (busy) return setOffer(false);
+    const ends = setTimeout(() => setOffer(false), OFFER);
+    return () => clearTimeout(ends);
+  }, [offers, busy]);
   const says = useContext(SaysContext);
   const near = !!asked;
   useEffect(() => void (near && says?.("near")), [near, says]);
@@ -405,7 +422,10 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onMap={() => onMap({ from: "near", here: street ? where(street, place.id) : undefined })}
+      onMap={() => {
+        setOffer(false);
+        onMap({ from: "near", here: street ? where(street, place.id) : undefined });
+      }}
       aside={
         <>
           {asked && !menu && (
@@ -444,20 +464,11 @@ export default function Town({
         <div className="tw-world" ref={holder}>
           {!flat && !covered && share < 1 && <Loading share={share}>{place.summary}</Loading>}
         </div>
-        {flat && (
-          <section className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }}>
-            <div className="b-panel">
-              <h2>לאן הולכים?</h2>
-              {waysFrom(place.id)
-                .filter((to) => !shut.includes(to))
-                .map((to) => (
-                  <Button key={to} look="quiet" disabled={closed(to)} onClick={() => go(to)}>
-                    {titles[to]}
-                  </Button>
-                ))}
-              <p className="b-note">העולם התלת-ממדי לא נפתח במכשיר הזה, אז עוברים מכאן.</p>
-            </div>
-          </section>
+        {flat && <div className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }} />}
+        {(flat || offers) && !busy && (
+          <p className="tw-offer" data-fades={!flat || undefined}>
+            אפשר לבחור מכאן לאן ללכת
+          </p>
         )}
         {street && !menu && !paused && (
           <>
@@ -473,8 +484,8 @@ export default function Town({
                 }}
               />
             )}
-            {/* At the globe and while an amount is set nobody runs. */}
-            {!amount && !globe && (
+            {/* At the globe and while an amount is set nobody runs. In an example its two buttons stand there. */}
+            {!amount && !globe && !shows && (
               <Run can={can} onRun={(on) => street.run(on)} onDoes={(ask) => street.does(ask)} />
             )}
             {climbs && !told && (
@@ -609,7 +620,7 @@ export default function Town({
                 onNext={door.more ? () => street.nextCrossing() : undefined}
               />
             )}
-            {waits && closed(waits) ? (
+            {late ? (
               <p className="tw-wait b-panel b-over">
                 {coming(waits).failed
                   ? `${titles[waits]}: צריך אינטרנט כדי להביא`
