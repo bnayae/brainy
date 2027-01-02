@@ -184,8 +184,8 @@ test.describe("the house of the times table", () => {
     await page.getByRole("button", { name: "עזרה", exact: true }).click();
     await shot(page, "times-help-easier");
     await press(page, "תרגיל אחר, קל יותר");
-    await expect.poll(asked, slow).not.toBe(first);
-    expect(await asked()).toBeTruthy();
+    await expect(told(page)).toContainText(/להדליק \d+/, slow);
+    expect(await asked()).not.toBe(first);
     // One isn't asked to go on and on: the offer waits for two mistakes again.
     await page.getByRole("button", { name: "עזרה", exact: true }).click();
     await expect(page.getByRole("button", { name: "לראות דוגמה דומה", exact: true })).toBeVisible();

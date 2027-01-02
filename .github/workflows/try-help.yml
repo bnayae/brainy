@@ -9,14 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         what:
-          - { name: yard, size: galaxy-a16, file: "streets.spec", grep: "each door of the yard" }
-          - { name: easier, size: galaxy-a16, file: "streets.spec", grep: "after two mistakes|treasure" }
-          - {
-              name: easier-2,
-              size: desktop,
-              file: "streets.spec",
-              grep: "after two mistakes|each door of the yard",
-            }
+          - { name: easier, size: galaxy-a16, file: "streets.spec", grep: "after two mistakes" }
+          - { name: easier-2, size: desktop, file: "streets.spec", grep: "after two mistakes" }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
