@@ -34,7 +34,9 @@ async function fits(page: Page) {
         ".bf-sum",
         ".bf-up",
         ".tw-points > div",
-        ".bf-glass",
+        ".bf-bench > .bf-glass",
+        ".bf-both figure",
+        ".b-way-sign",
         ".b-amount",
         ".b-next",
         ".b-help-sign",
@@ -151,6 +153,11 @@ async function walkAway(page: Page, [x, y, key]: [number, number, string] = [1, 
   await up();
   await page.mouse.up();
 }
+/** Up from the bench while an amount is set: there the circle has the place of the stick. */
+async function rise(page: Page) {
+  await button(page, "לקום מהשולחן").click();
+  await expect(page.locator(".bf-bench")).toBeHidden(slow);
+}
 /** From the menu one is at the bench at once. */
 async function toBench(page: Page) {
   await button(page, "הגדרות").click();
@@ -202,7 +209,7 @@ test.describe("in the forge of Hephaestus", () => {
   test.beforeEach(({ page }) => {
     tells(page);
     return page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     });
   });
@@ -442,6 +449,49 @@ test.describe("in the forge of Hephaestus", () => {
     await page.goBack();
     await expect(guide).toBeHidden();
     await expect(page.locator(".b-stick")).toBeVisible({ visible: test.info().project.name !== "desktop" });
+    expect(errors).toEqual([]);
+  });
+
+  test("two plates under the same weight, a look inside, and on to where copper and tin belong", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2}'));
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מי יתכופף יותר?");
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "trial-1-guess");
+    // Another guess than what comes is no mistake.
+    await reason(page, 1, "הלוח שגם הוכה");
+    await says(page, "הלוח שהוכה כמעט לא זז");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "trial-2-seen");
+    await button(page, "להציץ פנימה").click();
+    await says(page, "ככה זה נראה בפנים");
+    await expect(page.locator(".bf-both .bf-glass")).toHaveCount(2);
+    await page.waitForTimeout(6000);
+    await fits(page);
+    await shot(page, "trial-3-inside");
+    await button(page, "ליצוק לוח חדש").click();
+    await says(page, "לוח ברונזה לירך");
+    await cast(page, 18, 2);
+    await rise(page);
+
+    // Over the furnace hangs the table of sparks. Nobody goes there without pressing.
+    const sign = button(page, "אל הטבלה המחזורית");
+    await expect(sign.first()).toBeVisible(slow);
+    await fits(page);
+    await shot(page, "table-1-sparks");
+    await page.locator(".b-way-sign").click();
+    await expect(page.getByRole("heading", { name: "רחוב הכימיה" })).toBeAttached(slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await expect(page.locator(".tw-told")).toContainText("הנחושת (Cu) והבדיל (Sn)", slow);
+    await shot(page, "table-2-there");
     expect(errors).toEqual([]);
   });
 

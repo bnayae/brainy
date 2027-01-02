@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { type Barrel, JUICE, type PlayOptions, Barrels as Tubes } from "@brainy/world/town/plays";
 import { barrels, type FractionsTask } from "../../logic";
+import { BARREL } from "../drawings";
 import { shown as example, words } from "./barrels-words";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
@@ -153,6 +154,7 @@ export const barrelsStation =
     return {
       id,
       title: "ממלאים חביות",
+      drawing: BARREL,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 6.1, 0]),

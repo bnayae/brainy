@@ -20,12 +20,13 @@ import { pacer } from "../pace";
 import { REACH } from "../town/crossings";
 import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
+import { type Fine, fineOf } from "./fine";
 import { Gate } from "./gate";
 import { bytes, unpack } from "./load";
 import { lookOf } from "./looks";
 import type { Mark, StreetLook } from "./looks/look";
 import { cornerMark, Proof, Sign } from "./marks";
-import { Meter, struggles } from "./meter";
+import { Meter } from "./meter";
 import { Pictures, type Place } from "./place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "./quality";
 import type { Corner, Part, Point, Scenery, Thing } from "./scenery";
@@ -112,6 +113,7 @@ export class Street {
   #look: StreetLook;
   #parts: Scenery["parts"];
   #level: Level;
+  readonly #fine: Fine;
   /** What stands in both parts of the street, and the three that are asked about now. */
   #all: Record<string, readonly Thing[]> = {};
   #things: Thing[] = [];
@@ -179,6 +181,18 @@ export class Street {
       powerPreference: "high-performance",
     });
     this.#gl.outputColorSpace = SRGBColorSpace;
+    this.#fine = fineOf(canvas, this.#gl.getContext(), {
+      level: this.#level,
+      adapt: options.adapt,
+      // Fewer leaves and smaller shadows, before the picture gets coarser.
+      spare: () => {
+        if (!this.#level) return false;
+        const level = (this.#level - 1) as Level;
+        saveLevel(level);
+        void this.setLevel(level);
+        return true;
+      },
+    });
     canvas.addEventListener("webglcontextlost", this.#lost);
     canvas.addEventListener("pointerdown", this.#press);
     canvas.addEventListener("pointerup", this.#release);
@@ -362,7 +376,7 @@ export class Street {
     this.#o.onLevel?.(level);
   }
   setAdapt(adapt: boolean) {
-    this.#o.adapt = adapt;
+    this.#fine.adapt = adapt;
   }
   setCalm(calm: boolean) {
     this.#o.calm = calm;
@@ -561,6 +575,22 @@ export class Street {
     const seen = this.#zoom * 1.1;
     return x < seen ? "left" : x > this.#size.w - seen ? "right" : null;
   }
+  /**
+   * The explorer walked away from the question, and it isn't before them any more: on which side it lies, and the other part
+   * where they are now. Null: they are at it, or on the way that was asked for.
+   */
+  get strays(): { side: "left" | "right"; at: string | null } | null {
+    const view = this.#view(this.#home);
+    if (!view || this.away || this.#through || this.#goal || this.#spot === "free") return null;
+    const { x } = this.#where;
+    const off = x - view.x;
+    if (Math.abs(off) < view.half + STRAYS) return null;
+    const at = Object.entries(this.#parts).find(
+      ([stand, part]) =>
+        stand !== this.#home && part !== this.#gatePart && Math.abs(x - part.view.x) < part.view.half,
+    );
+    return { side: off > 0 ? "left" : "right", at: at?.[0] ?? null };
+  }
   /** Runs to stand in front of the gate. */
   async toGate(): Promise<void> {
     const door = this.#o.scenery.gate;
@@ -737,6 +767,7 @@ export class Street {
     if (!this.#raf || this.#dead) return;
     cancelAnimationFrame(this.#raf);
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
@@ -797,9 +828,11 @@ export class Street {
     if (!this.#answers && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
-    if (!this.#o.adapt) return;
-    if (struggles(this.meter.times)) this.#lighten();
-    else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    if (this.#fine.frame(now)) {
+      this.#gl.setPixelRatio(this.#fine.pixels);
+      this.#draw();
+    }
+    if (this.#fine.adapts && this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
   #step(dt: number) {
     this.#walk(dt);
@@ -811,25 +844,6 @@ export class Street {
     this.#look_(dt);
     this.#gate?.step(dt, this.atGate || this.#through, this.#eye, this.#o.calm);
   }
-  #lighten() {
-    this.meter.reset();
-    const max = this.#gl.getPixelRatio();
-    if (max > 1.3) {
-      this.#gl.setPixelRatio(Math.max(1, max * 0.8));
-      this.#draw();
-      return;
-    }
-    if (this.#level === 0) {
-      this.#o.adapt = false;
-      this.#gl.setPixelRatio(1);
-      this.#draw();
-      return;
-    }
-    const level = (this.#level - 1) as Level;
-    saveLevel(level);
-    void this.setLevel(level);
-  }
-
   #walk(dt: number) {
     const want = new Vector2(this.#stick.x, -this.#stick.y).multiplyScalar(RUN);
     // Up on the stick is up on the screen: from a circle one gets straight to the thing above it.
@@ -961,7 +975,7 @@ export class Street {
   #look_(dt: number) {
     const to = this.#aim();
     // The last centimetre at once: the numbers over the street come to rest, and don't creep.
-    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * 3.2);
+    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * FOLLOWS);
     this.#eye.lerp(to.eye, k);
     this.#yaw += (to.yaw - this.#yaw) * k * 0.6;
     this.#zoom += (to.zoom - this.#zoom) * k;
@@ -987,7 +1001,12 @@ export class Street {
     const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 11;
     // Whoever walks out of the picture takes it along.
     const off = this.#where.x - s.x;
-    const out = this.#gate && !far ? Math.sign(off) * Math.max(0, Math.abs(off) - s.half + 0.6) : 0;
+    const eyeZ = upright ? EYE_UP : EYE;
+    // Closer to us less of the street is in the picture than at the things.
+    const room = (s.half * (eyeZ - this.#where.z)) / (eyeZ + PLANE) - 0.6;
+    // The camera comes a moment after, so it goes to where whoever runs will be then.
+    const soon = off + this.#speed.x / FOLLOWS;
+    const out = !far ? Math.sign(soon) * Math.max(0, Math.abs(soon) - room) : 0;
     const slide =
       this.#o.calm || far ? 0 : (this.#where.x - s.x) * (upright ? 0.02 : this.#free.sides ? 0.04 : 0.1);
     eye.set(
@@ -1050,7 +1069,11 @@ export class Street {
         const { x, z } = this.#circle(stand, i);
         circles.place(i, x, z);
       });
-    this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
+    // Whoever measures a level gets the pixels of that level.
+    const { level } = this.#o;
+    this.#gl.setPixelRatio(
+      level === undefined ? this.#fine.pixels : Math.min(devicePixelRatio, qualities[this.#level].pixels),
+    );
     this.#gl.setSize(w, h, false);
     if (!this.#ready) return;
     // The phone was turned: there is another place to stand.
@@ -1107,6 +1130,7 @@ export class Street {
   };
   #hide = () => {
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (document.hidden) this.#o.sound.sleep();
     else this.#o.sound.wake();
@@ -1156,6 +1180,10 @@ const CORNER: Corner = { at: [0, 0], from: 0, sweep: 1, side: 1 };
 /** How near to the gate the camera turns to it, and how far away it turns back. */
 const COME = 2.6;
 const LEAVE = 4.2;
+/** How fast the camera comes after the explorer: in a third of a second it is most of the way. */
+const FOLLOWS = 3.2;
+/** So far past the edge of what is asked about one has walked away from it, in metres. */
+const STRAYS = 1.4;
 
 function disposeGroup(g: Group) {
   g.traverse((o) => {

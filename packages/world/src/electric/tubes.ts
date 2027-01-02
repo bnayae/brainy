@@ -6,13 +6,15 @@ export interface Tube {
   points: readonly Point[];
   colour: string;
   at: number;
-  /** Where on the loop it begins, in metres: small lights run along it and show which way the current goes. */
+  /** Where on the loop it begins, in metres: small warm lights lie in it, and run along it while there is a current. */
   flow?: number;
   /** They run from its end to its beginning. */
   back?: boolean;
   r?: number;
   /** How strong the light around it is. What is made of many short tubes has one round light instead (`Round`). */
   halo?: number;
+  /** It hangs on a wall, and this is where the wall looks: the light around it lies on the wall and isn't cut by it. */
+  wall?: Point;
 }
 /** One soft light around something round. */
 export interface Round {
@@ -21,62 +23,20 @@ export interface Round {
   colour: string;
   when: number;
   halo?: number;
+  wall?: Point;
 }
-const SIDES = 6;
 /** How far its light is seen around it, in metres. */
 const SHINE = 0.42;
+/** The line of the pen around a tube, in metres. It is never thinner than one dot of the screen. */
+const INK = 0.017;
 /** About how far the small lights that run along a loop are from each other, in metres. */
 const APART = 1.5;
+/** How white the middle of the glass is. In its mirror image on the wet ground it is all colour, or only its two edges would shine there. */
+const CORE = 0.86;
 
 /** Where no lights run. */
 const NONE = -1;
 
-/** The light around the tubes: a strip for each, that turns to whoever looks, with round ends. */
-function around(tubes: readonly Tube[], rounds: readonly Round[]): T.BufferGeometry {
-  const a: number[] = [];
-  const b: number[] = [];
-  const corner: number[] = [];
-  const tint: number[] = [];
-  const along: number[] = [];
-  const index: number[] = [];
-  const add = (
-    p: Point,
-    q: Point,
-    colour: string,
-    much: number,
-    r: number,
-    at: number,
-    [from, to]: readonly [number, number],
-  ) => {
-    const c = new T.Color(colour).convertLinearToSRGB().multiplyScalar(much);
-    const n = a.length / 3;
-    for (const [x, y] of [
-      [0, -1],
-      [1, -1],
-      [1, 1],
-      [0, 1],
-    ] as const) {
-      a.push(...p);
-      b.push(...q);
-      corner.push(x, y, r);
-      tint.push(c.r, c.g, c.b);
-      along.push(at, x ? to : from);
-    }
-    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
-  };
-  for (const { points, colour, at, halo = 1, ...way } of tubes)
-    for (const { p, q, from, to } of pieces(points, way))
-      if (halo) add(p, q, colour, halo, 0, at, [from, to]);
-  for (const { at, r, colour, when, halo = 1 } of rounds) add(at, at, colour, halo, r, when, [NONE, NONE]);
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(a, 3));
-  g.setAttribute("end", new T.Float32BufferAttribute(b, 3));
-  g.setAttribute("corner", new T.Float32BufferAttribute(corner, 3));
-  g.setAttribute("tint", new T.Float32BufferAttribute(tint, 3));
-  g.setAttribute("along", new T.Float32BufferAttribute(along, 2));
-  g.setIndex(index);
-  return g;
-}
 /** The straight pieces of a tube, and where on the loop each of them begins and ends. */
 function pieces(points: readonly Point[], { flow, back }: Pick<Tube, "flow" | "back">) {
   let far = 0;
@@ -89,55 +49,84 @@ function pieces(points: readonly Point[], { flow, back }: Pick<Tube, "flow" | "b
   const on = (v: number) => (flow === undefined ? NONE : flow + (back ? far - v : v));
   return all.map(({ p, q, from, to }) => ({ p, q, from: on(from), to: on(to) }));
 }
-/** All the tubes as one shape. */
-function shape(tubes: readonly Tube[]): T.BufferGeometry {
-  const at: number[] = [];
-  const out: number[] = [];
-  const colour: number[] = [];
+
+/**
+ * All the tubes as one shape, and each piece of them as flat strips: first all the light around them, then all the lines of the pen,
+ * the dark rim of the glass, its colour, and the white in its middle with the small lights. So a corner has no line across it, a tube is round and sharp at any size, and it costs hardly a triangle.
+ */
+function strips(tubes: readonly Tube[], rounds: readonly Round[]): T.BufferGeometry {
+  const a: number[] = [];
+  const b: number[] = [];
+  const corner: number[] = [];
+  const tint: number[] = [];
   const along: number[] = [];
+  const size: number[] = [];
+  const wall: number[] = [];
   const index: number[] = [];
-  const [a, b, d] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  const [side, up, n] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
-  for (const { points, colour: paint, at: when, r = 0.035, ...way } of tubes) {
-    const tint = new T.Color(paint).convertLinearToSRGB();
-    for (const { p, q: to, ...flows } of pieces(points, way)) {
-      a.set(...p);
-      b.set(...to);
-      d.subVectors(b, a).normalize();
-      side.crossVectors(d, Math.abs(d.y) > 0.9 ? up.set(1, 0, 0) : up.set(0, 1, 0)).normalize();
-      up.crossVectors(side, d);
-      // A little longer at each end, so that there is no hole at a corner.
-      a.addScaledVector(d, -r * 0.7);
-      b.addScaledVector(d, r * 0.7);
-      const first = at.length / 3;
-      for (const [end, q] of [a, b].entries())
-        for (let i = 0; i < SIDES; i++) {
-          const t = (i / SIDES) * 2 * Math.PI;
-          n.copy(side).multiplyScalar(Math.cos(t)).addScaledVector(up, Math.sin(t));
-          at.push(q.x + n.x * r, q.y + n.y * r, q.z + n.z * r);
-          out.push(n.x, n.y, n.z);
-          colour.push(tint.r, tint.g, tint.b);
-          along.push(when, end ? flows.to : flows.from);
-        }
-      for (let i = 0; i < SIDES; i++) {
-        const j = (i + 1) % SIDES;
-        index.push(first + i, first + SIDES + j, first + j, first + i, first + SIDES + i, first + SIDES + j);
-      }
+  const add = (
+    [p, q]: readonly [Point, Point],
+    [layer, much]: readonly [number, number],
+    { colour, at, r, ring, face }: { colour: string; at: number; r: number; ring: number; face?: Point },
+    [from, to]: readonly [number, number],
+  ) => {
+    const c = new T.Color(colour).convertLinearToSRGB();
+    const n = a.length / 3;
+    for (const [x, y] of [
+      [0, -1],
+      [1, -1],
+      [1, 1],
+      [0, 1],
+    ] as const) {
+      a.push(...p);
+      b.push(...q);
+      corner.push(x, y, layer, much);
+      size.push(r, ring);
+      tint.push(c.r, c.g, c.b);
+      along.push(at, from, to);
+      wall.push(...(face && !layer ? face : [0, 0, 0]));
     }
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  for (const layer of [0, 1, 2, 3, 4]) {
+    for (const { points, colour, at, r = 0.035, halo = 1, wall: face, ...way } of tubes)
+      for (const { p, q, from, to } of pieces(points, way))
+        if (layer || halo) add([p, q], [layer, halo], { colour, at, r, ring: 0, face }, [from, to]);
+    if (!layer)
+      for (const { at, r, colour, when, halo = 1, wall: face } of rounds)
+        add([at, at], [0, halo], { colour, at: when, r: 0.04, ring: r, face }, [NONE, NONE]);
   }
   const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
-  g.setAttribute("out3", new T.Float32BufferAttribute(out, 3));
-  g.setAttribute("tint", new T.Float32BufferAttribute(colour, 3));
-  g.setAttribute("along", new T.Float32BufferAttribute(along, 2));
+  for (const [name, all, n] of [
+    ["position", a, 3],
+    ["end", b, 3],
+    ["corner", corner, 4],
+    ["size", size, 2],
+    ["tint", tint, 3],
+    ["along", along, 3],
+    ["wall", wall, 3],
+  ] as const)
+    g.setAttribute(name, new T.Float32BufferAttribute(all, n));
   g.setIndex(index);
   return g;
 }
-const VERT =
-  "attribute vec3 out3,tint;attribute vec2 along;varying vec3 vN,vE,vC;varying vec2 vA;void main(){vec4 w=modelMatrix*vec4(position,1.);vN=mat3(modelMatrix)*out3;vE=cameraPosition-w.xyz;vC=tint;vA=along;gl_Position=projectionMatrix*viewMatrix*w;}";
-const ON = `uniform float time,run,still,many;varying vec3 vN,vE,vC;varying vec2 vA;
-float lit(){return smoothstep(0.,.14,time-vA.x);}
-float beat(){return still>.5||vA.y<-.5?0.:pow(.5+.5*cos((vA.y-run)*many),9.);}`;
+
+const VERT = `attribute vec4 corner;attribute vec3 end,tint,along,wall;attribute vec2 size;varying vec3 vC,vA;varying vec2 vQ;flat varying vec4 vS;void main(){
+vec3 a=(modelMatrix*vec4(position,1.)).xyz,b=(modelMatrix*vec4(end,1.)).xyz,d=b-a,e=cameraPosition-mix(a,b,.5);float l=length(d),near=length(e);e/=near;
+float w=size.y+size.x+(corner.z<.5?${SHINE.toFixed(2)}:${(INK * 2).toFixed(3)}+near*.0016);vec3 f=dot(wall,wall)>.5?wall:e;
+vec3 o=l>.001?d/l:normalize(cross(vec3(0.,1.,0.),f)),s=normalize(cross(o,f));float x=mix(-w,l+w,corner.x);
+vec3 p=a+o*x+s*corner.y*w+e*(corner.z<.5?.03:.05);vQ=vec2(x,corner.y*w);vS=vec4(l,size,corner.z+min(.99,corner.w*.5));vC=tint;vA=along;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+
+// The glass: dark at its rim, then its colour, and white in its middle, as the drawing has it. Grey glass without a current.
+const FRAG = `precision highp float;uniform float time,run,many,loop,core;varying vec3 vC,vA;varying vec2 vQ;flat varying vec4 vS;void main(){
+float layer=floor(vS.w),much=fract(vS.w)*2.,d=length(vQ-vec2(clamp(vQ.x,0.,vS.x),0.)),px=fwidth(d),r=max(vS.y,px*.9),on=smoothstep(0.,.14,time-vA.x);
+if(layer<.5){float k=clamp(1.-max(0.,abs(d-vS.z)-r)/${SHINE.toFixed(2)},0.,1.);gl_FragColor=vec4(vC,min(.85,much*(.46*k*k+.34*k*k*k*k*k*k))*on);return;}
+if(layer<1.5){float w=r+max(${INK.toFixed(3)},px);gl_FragColor=vec4(mix(vec3(.05,.045,.08),vC*.20,on),smoothstep(w+px*.6,w-px*.6,d));return;}
+if(layer<2.5){gl_FragColor=vec4(mix(vec3(.24,.26,.36),vC*.62,on),smoothstep(r+px*.6,r-px*.6,d));return;}
+if(layer<3.5){float w=r*.80;gl_FragColor=vec4(mix(vec3(.44,.48,.61),vC,on),smoothstep(w+r*.12+px*.5,w-r*.12-px*.5,d));return;}
+float w=r*.42;vec4 c=vec4(mix(vec3(.80,.84,.94),mix(vC,vec3(1.),core*(1.-.49*max(0.,vC.r-vC.b))),on),smoothstep(w+r*.16+px*.5,w-r*.16-px*.5,d));
+if(vA.y>-.5){float far=loop/many,s=(mix(vA.y,vA.z,clamp(vQ.x/max(vS.x,.001),0.,1.))-run)/far+.5,lead=step(mod(floor(s+.001),many),.5),u=(fract(s)-.5)*far;
+vec2 q=vec2(u*.8,d)/(r*mix(.74,1.02,lead));float one=length(q),ring=smoothstep(1.30,1.05,one);c=mix(c,vec4(mix(vec3(.30,.16,.05),mix(vec3(1.,.72,.26),vec3(1.,.97,.80),smoothstep(.95,.35,one)),smoothstep(1.05,.85,one)),1.),ring);}
+gl_FragColor=c;}`;
 
 /**
  * Tubes of glass that light up with the current. Without it they are grey glass with the line of a pen around them, as all that is
@@ -145,59 +134,46 @@ float beat(){return still>.5||vA.y<-.5?0.:pow(.5+.5*cos((vA.y-run)*many),9.);}`;
  */
 export class Tubes {
   readonly group = new T.Group();
-  readonly light: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
-  readonly #u = { time: { value: -1 }, run: { value: 0 }, still: { value: 0 }, many: { value: 1 } };
-  readonly #loop: number;
+  readonly #u = {
+    time: { value: -1 },
+    run: { value: 0 },
+    many: { value: 1 },
+    loop: { value: 1 },
+    core: { value: CORE },
+  };
+  readonly #mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
 
   /** `loop`: how long the whole way around is, in metres, so that the small lights meet where it closes. */
-  constructor(tubes: readonly Tube[], still: boolean, loop: number, rounds: readonly Round[] = []) {
-    this.#loop = loop;
-    this.#u.still.value = still ? 1 : 0;
-    this.#u.many.value = (2 * Math.PI * Math.round(loop / APART)) / loop;
-    const glass = new T.Mesh(
-      shape(tubes),
+  constructor(tubes: readonly Tube[], loop: number, rounds: readonly Round[] = []) {
+    this.#u.loop.value = loop;
+    this.#u.many.value = Math.max(1, Math.round(loop / APART));
+    this.#mesh = new T.Mesh(
+      strips(tubes, rounds),
       new T.ShaderMaterial({
         uniforms: this.#u,
         vertexShader: VERT,
-        fragmentShader: `precision highp float;${ON}void main(){float n=max(0.,dot(normalize(vN),normalize(vE))),on=lit();
-vec3 grey=mix(vec3(.09,.09,.15),mix(vec3(.38,.42,.55),vec3(.72,.77,.90),smoothstep(.72,.97,n)),smoothstep(.20,.46,n));
-vec3 c=mix(vC*.80,mix(vC,vec3(1.),.58),smoothstep(.50,.95,n));c=mix(c,vec3(1.),beat()*.85);c=mix(vC*.22,c,smoothstep(.14,.40,n));
-gl_FragColor=vec4(mix(grey,c,on),1.);}`,
-        // After all the light, so that the line of the drawing stays sharp inside it.
-        transparent: true,
-      }),
-    );
-    glass.renderOrder = 6;
-    this.light = new T.Mesh(
-      around(tubes, rounds),
-      new T.ShaderMaterial({
-        uniforms: this.#u,
-        vertexShader: `attribute vec3 end,corner,tint;attribute vec2 along;varying vec3 vC,vN,vE;varying vec2 vQ,vA;varying float vL,vR;void main(){
-vec3 a=(modelMatrix*vec4(position,1.)).xyz,b=(modelMatrix*vec4(end,1.)).xyz,d=b-a,e=cameraPosition-mix(a,b,.5);float l=length(d),w=${SHINE.toFixed(2)}+corner.z;
-vec3 o=l>.001?d/l:normalize(cross(vec3(0.,1.,0.),e)),s=normalize(cross(o,e));float x=mix(-w,l+w,corner.x);
-vec3 p=a+o*x+s*corner.y*w+normalize(e)*.05;vQ=vec2(x,corner.y*w);vL=l;vR=corner.z;vC=tint;vA=vec2(along.x,along.y);vN=vE=vec3(0.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-        fragmentShader: `precision highp float;${ON}varying vec2 vQ;varying float vL,vR;void main(){float d=abs(length(vQ-vec2(clamp(vQ.x,0.,vL),0.))-vR*.85),k=max(0.,1.-d/${SHINE.toFixed(2)});gl_FragColor=vec4(vC*(k*k*k*.42+k*k*.08)*(1.+1.1*beat())*lit(),1.);}`,
+        fragmentShader: FRAG,
         transparent: true,
         depthWrite: false,
-        blending: T.AdditiveBlending,
         side: T.DoubleSide,
       }),
     );
-    this.light.renderOrder = 4;
-    this.light.frustumCulled = false;
-    this.group.add(this.light, glass);
+    // After all the light, so that the line of the drawing stays sharp inside it.
+    this.#mesh.renderOrder = 6;
+    this.#mesh.frustumCulled = false;
+    this.#mesh.onBeforeRender = (gl) => {
+      this.#u.core.value = gl.getRenderTarget() ? 0.2 : CORE;
+      this.#mesh.material.uniformsNeedUpdate = true;
+    };
+    this.group.add(this.#mesh);
   }
   /** `dt`: how far what flows goes on, in metres. */
   step(time: number, dt: number) {
     this.#u.time.value = time;
-    this.#u.run.value = (this.#u.run.value + dt) % this.#loop;
-    this.light.visible = time > 0;
+    this.#u.run.value = (this.#u.run.value + dt) % this.#u.loop.value;
   }
   dispose() {
-    for (const o of this.group.children)
-      if (o instanceof T.Mesh) {
-        o.geometry.dispose();
-        o.material.dispose();
-      }
+    this.#mesh.geometry.dispose();
+    this.#mesh.material.dispose();
   }
 }

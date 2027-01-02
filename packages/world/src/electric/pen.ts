@@ -3,21 +3,28 @@
  * pen and a violet night, so both are made here out of the same paintings, and nothing more is downloaded.
  */
 
-/** What is darker than what lies around it gets darker, and the painting is a little crisper. */
+/**
+ * Seen from so near that one dot of the painting covers several of the screen, a painting smears. Here every edge in it is pulled
+ * together again (each dot looks a little further away from the edge that it lies at), so an edge stays an edge, as ink does. Then what
+ * is darker than what lies around it gets darker, and the painting is a little crisper.
+ */
 export const pen = (shader: string) =>
   shader.replace(
     "vec4 t=texture2D(map,vU);",
-    `vec4 t=texture2D(map,vU,-.7);{vec3 soft=texture2D(map,vU,1.9).rgb;float d=dot(t.rgb-soft,vec3(.3,.59,.11));
+    `vec4 t=texture2D(map,vU,-.7);vec3 soft=texture2D(map,vU,1.9).rgb;{vec2 dots=vec2(textureSize(map,0)),ax=dFdx(vU)*dots,ay=dFdy(vU)*dots;
+float near=smoothstep(1.3,.55,sqrt(min(dot(ax,ax),dot(ay,ay))));if(near>.01&&plain<.5){vec2 e=1./dots;const vec3 W=vec3(.3,.59,.11);
+float l=dot(textureLod(map,vU,0.).rgb,W),r=dot(textureLod(map,vU+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(map,vU+e*vec2(-.87,-.5),0.).rgb,W),u=dot(textureLod(map,vU+vec2(0.,e.y),0.).rgb,W);
+vec2 g=vec2(.577*(r-m),.667*u-.333*(r+m));t=texture2D(map,vU-e*g/(length(g)+.006)*clamp((r+m+u-3.*l)*18.,-1.,1.)*.85*near,-.7);}
+float d=dot(t.rgb-soft,vec3(.3,.59,.11));
 t.rgb=clamp(t.rgb+(t.rgb-soft)*.75,0.,1.)*mix(1.,.42,smoothstep(.025,.13,-d));}`,
   );
 
-/** The same sky later in the evening: dark violet, with darker clouds, and pink only low over the roofs. */
+/** The sky that was painted for this street (design/2027-01-02-electric-street/sky.py), and over it the grain of the paper. */
 export const evening = (shader: string) =>
   shader.replace(
-    /gl_FragColor=.*$/,
-    `{float l=dot(c,vec3(.3,.59,.11)),hi=max(c.r,max(c.g,c.b)),grey=1.-smoothstep(.40,.72,(hi-min(c.r,min(c.g,c.b)))/max(hi,.01));
-vec3 k=mix(vec3(.88,.50,.52),vec3(.74,.45,.54),smoothstep(7.,14.,e));k=mix(k,vec3(.48,.39,.56),smoothstep(12.,21.,e));k=mix(k,vec3(.32,.31,.52),smoothstep(19.,31.,e));k=mix(k,vec3(.185,.20,.40),smoothstep(28.,46.,e));k=mix(k,vec3(.12,.125,.28),smoothstep(44.,66.,e));
-float cloud=grey*smoothstep(7.,13.,e),rim=smoothstep(.02,.20,c.r-c.b+.06)*cloud*smoothstep(44.,20.,e);
-vec3 s2=k*(.90+.45*(l-.35));s2=mix(s2,k*vec3(.50,.47,.56)+vec3(.015,.012,.03),cloud*.95);s2=mix(s2,mix(k,vec3(.66,.38,.45),.5),rim*.5);
-gl_FragColor=vec4(mix(c*vec3(.62,.50,.62),s2,smoothstep(3.,8.,e)),1.);}}`,
+    /void main\(\)\{.*$/,
+    `void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)/3.14159265,e=degrees(asin(n.y));
+vec3 c=texture2D(map,vec2(a+.5,clamp((e+4.)/68.,.002,.998)),-.6).rgb;
+vec2 p=floor(gl_FragCoord.xy);float g=fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)+fract(sin(dot(p,vec2(39.346,11.135)))*24634.6345)-1.;
+gl_FragColor=vec4(c*(1.+g*.13),1.);}`,
   );

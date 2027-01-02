@@ -9,6 +9,7 @@ import {
   Help,
   Menu,
   Next,
+  Run,
   SettingsButton,
   Stick,
   signsOf,
@@ -298,6 +299,7 @@ export default function Game({
               }}
             />
           )}
+          {walks && !turns && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
           {(town || flat) && !over && (
             <>
               {town && door && (

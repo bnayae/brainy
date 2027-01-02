@@ -29,8 +29,7 @@ const games = [
   "vessel-journey",
   "live-mistakes",
   "monster-sea",
-  // Those that wait for an owner are only in a build that asks for them.
-  ...(process.env.VITE_WAITING_GAMES ? ["wind-sailing"] : []),
+  "wind-sailing",
 ].map((id) => `game/${id}`);
 
 /** What lies over the world and has to stay apart from the others. */
@@ -122,7 +121,7 @@ for (const [i, id] of [...places, ...games].entries())
     test.setTimeout(480_000);
     const errors = watch(page);
     await page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       localStorage.setItem("brainy.demo.geometry-mosaic", "body tail hip head tip leg");
     });
     await quick(page);

@@ -43,10 +43,30 @@ export function nowhere(): PlayCamera {
 }
 /** Where a finger went on to, from the left and from the top. */
 export type Held = (x: number, y: number) => void;
-/** Something that is learned by walking in a street. The street calls it in every picture. */
-export interface Play {
+/** Where in a street one learns, for whoever isn't there yet. */
+export interface PlayGoal {
+  id: string;
+  /** What one learns there, in a few words, and a line of it in a square of 24. */
+  name: string;
+  drawing: string;
+  /** Where one runs to. */
+  at: readonly [x: number, z: number];
+  /** What one sees of it from afar. */
+  sight: readonly [x: number, y: number, z: number];
+}
+/**
+ * What a street has to learn from, whatever it is made of. With this nobody has to look for it: while none of its goals is
+ * in the picture a sign leads to the nearest, and whoever doesn't get there is called (Arrive in the SDK).
+ */
+export interface Learned {
   /** Somebody is at it now. */
   readonly on: boolean;
+  readonly goals: readonly PlayGoal[];
+  /** This one calls where it is now. Null: none does. It says where to go, and never what to answer. */
+  calls(id: string | null): void;
+}
+/** Something that is learned by walking in a street. The street calls it in every picture. */
+export interface Play extends Learned {
   /** One picture on. `cam` stands where the street wants it, and goes to where one sees all of this.
    * `hint`: how much somebody is at the hint of the street, from 0 to 1. Two names never stand in one picture.
    * `page`: how many pixels high the picture is on the page, and how many real ones each of them has. */
@@ -75,6 +95,11 @@ export interface Play {
   point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
+  /**
+   * Where a jump from here comes down, when one counts with it: the next part, or so many steps on. `turn`: which way one
+   * was walking. `runs`: one comes at a run. Null: it is an ordinary jump. Whatever it reaches is reached on foot too.
+   */
+  leaps?(at: readonly [x: number, z: number], turn: number, runs: boolean): [x: number, z: number] | null;
   /**
    * A finger that begins on something that one moves, cuts or strokes. Gives what hears where it goes on to, and then it
    * doesn't turn the camera. From 0 to 1, as `tap`.

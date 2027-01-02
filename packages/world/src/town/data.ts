@@ -10,6 +10,8 @@ export interface Mood {
   /** By day no lamp gives light. */
   day?: boolean;
   mist: Three;
+  /** How much of it there is far away, from 0 to 1. Without it, 0.8. */
+  haze?: number;
   shade: Three;
   dark: Three;
   warm: Three;

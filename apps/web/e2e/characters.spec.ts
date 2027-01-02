@@ -26,7 +26,7 @@ async function open(page: Page, path: string, who: string) {
     // The demonstrations of the fields have a test of their own.
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
     // CI draws without a graphics chip.
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
   }, who);

@@ -22,7 +22,7 @@ vec3 grade(vec3 c,float s){float l=dot(c,vec3(.3,.59,.11)),w=smoothstep(.10,.34,
  ${m.night ? `float own=smoothstep(.62,.86,max(c.r,max(c.g,c.b)))*smoothstep(.16,.42,max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b)));c*=mix(${V(m.night)},vec3(1.08),max(own,w));${m.white ? `c=mix(c,c*${V(m.white)},smoothstep(.46,.72,l));` : ""}` : ""}
  vec3 cool=pow(c,vec3(1.16))*${V(m.shade)}*mix(${V(m.dark)},vec3(1.),s);return ${m.power ? `dimmed(mix(cool,c*${V(m.warm)},w),c,s)` : `mix(cool,c*${V(m.warm)},w)`};}
 vec3 lamps(vec3 c,vec3 p,vec3 n){${m.day ? "return c;" : ""}${m.round ? `vec2 o=p.xz-${V(m.round.slice(0, 2))};float q=length(o);vec3 k=vec3(o/max(q,.01)*length(n.xz),n.y);if(q<${f(m.round[2])}&&dot(n,k)>.96)n=k;` : ""}vec3 g=vec3(0.);for(int i=0;i<NL;i++){vec3 d=L[i]-p;float r=dot(d,d);g+=LC[i]*(.4+.6*max(0.,dot(n,d*inversesqrt(r))))/(1.+r*.20);}return c+(c*.9+.03)*g*1.5;}
-vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);${m.inked ? INK : `return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*.8);`}}
+vec3 mist(vec3 c,vec3 p){float d=distance(p,cameraPosition);${m.inked ? INK : `return mix(c,${V(m.mist)},(1.-exp(-max(0.,d-16.)*.0075))*${f(m.haze ?? 0.8)});`}}
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 ${
@@ -59,3 +59,22 @@ float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,
  return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
 vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:(seen(q.xy,q.z-.0007)+seen(q.xy+vec2(1.3,.6)/${f(size)},q.z-.0009)+seen(q.xy-vec2(.6,1.3)/${f(size)},q.z-.0009))/3.;}
  return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
+
+/**
+ * The ground lies nearer to the eye than anything else, and there one dot of its painting covers several of the screen and smears. So
+ * every edge in it is pulled together again, and stone that comes near gets the fine marks that a painter puts there: specks, and short
+ * strokes along one way. A phone that is asked to draw less does without.
+ */
+export const KEEN = `float magnified=0.;
+float nearness(sampler2D s,vec2 x,vec2 y){vec2 dots=vec2(textureSize(s,0)),a=x*dots,b=y*dots;return plain>.5?0.:smoothstep(1.2,.5,sqrt(min(dot(a,a),dot(b,b))));}
+vec2 pulled(sampler2D s,vec2 u,float near){vec2 e=1./vec2(textureSize(s,0));const vec3 W=vec3(.3,.59,.11);
+float l=dot(textureLod(s,u,0.).rgb,W),r=dot(textureLod(s,u+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(s,u+e*vec2(-.87,-.5),0.).rgb,W),o=dot(textureLod(s,u+vec2(0.,e.y),0.).rgb,W);
+vec2 g=vec2(.577*(r-m),.667*o-.333*(r+m));return u-e*g/(length(g)+.006)*clamp((r+m+o-3.*l)*18.,-1.,1.)*.85*near;}
+vec4 keen(sampler2D s,vec2 u,vec2 x,vec2 y){float n=magnified=nearness(s,x,y);if(n>.02)u=pulled(s,u,n);return n>.98?textureLod(s,u,0.):textureGrad(s,u,x,y);}
+vec4 keen(sampler2D s,vec2 u){vec4 t=texture2D(s,u);float n=magnified=nearness(s,dFdx(u),dFdy(u));return n>.02?mix(t,textureLod(s,pulled(s,u,n),0.),min(1.,n*1.6)):t;}
+vec3 marked(vec3 c,vec2 u){float w=smoothstep(.02,.006,length(fwidth(u)))*magnified;if(w<.02)return c;float where=vn(u*2.3+17.),turn=hash(floor(u*.8)+3.)*6.3;
+if(where>.5){vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;return c*(1.-w*.05*smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*smoothstep(.5,.7,where));}
+return c*(1.-w*.14*smoothstep(.86,.92,vn(u*67.))*smoothstep(.45,.3,where));}`;
+/** The painting of a ground, read that way. A ground that knows by itself when to draw less also draws its own stones. */
+export const keen = (paint: string) =>
+  paint.includes("plain") ? paint : paint.replace(/texture(?:Grad|2D)[(]/g, "keen(");
