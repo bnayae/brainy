@@ -1,5 +1,5 @@
 import * as T from "three";
-import { shapeFrom } from "../town/shape";
+import { farOf, shapeFrom } from "../town/shape";
 import { clamp, type Kit } from "./kit";
 import type { Bring, Show, Way, WayKind } from "./way";
 
@@ -16,6 +16,8 @@ const files = {
 const FLAME = [-0.6, 2.06, -0.95] as const;
 /** How long it takes until it burns, in seconds. */
 const LIGHTS = 1.6;
+/** From here on it is so small in the picture that few triangles are enough, in metres. At the bench one is twice as far. */
+const FAR = 15;
 
 class Lift implements Way {
   readonly group = new T.Group();
@@ -65,21 +67,19 @@ class Lift implements Way {
       picture(files.paint),
       picture(files.lamp),
     ]);
-    const it = new T.Mesh(
-      shapeFrom(file, "mouth"),
-      new T.ShaderMaterial({
-        side: T.DoubleSide,
-        uniforms: {
-          paint: { value: paint },
-          lamp: { value: lamp },
-          burns: this.#burns,
-          time: this.#time,
-          near: this.#near,
-        },
-        vertexShader:
-          "attribute float shade;varying vec3 P,N,V;varying vec2 q;varying float M;void main(){P=position;N=normalize(mat3(modelMatrix)*normal);q=vec2(uv.x,1.-uv.y);M=shade;vec4 w=modelMatrix*vec4(position,1.);V=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-        // What is baked is kept as c = sqrt(v / (v + 1)), as everything of the mine (model/mine/pack.py).
-        fragmentShader: `varying vec3 P,N,V;varying vec2 q;varying float M;uniform sampler2D paint,lamp;uniform float burns,time,near;
+    const look = new T.ShaderMaterial({
+      side: T.DoubleSide,
+      uniforms: {
+        paint: { value: paint },
+        lamp: { value: lamp },
+        burns: this.#burns,
+        time: this.#time,
+        near: this.#near,
+      },
+      vertexShader:
+        "attribute float shade;varying vec3 P,N,V;varying vec2 q;varying float M;void main(){P=position;N=normalize(mat3(modelMatrix)*normal);q=vec2(uv.x,1.-uv.y);M=shade;vec4 w=modelMatrix*vec4(position,1.);V=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
+      // What is baked is kept as c = sqrt(v / (v + 1)), as everything of the mine (model/mine/pack.py).
+      fragmentShader: `varying vec3 P,N,V;varying vec2 q;varying float M;uniform sampler2D paint,lamp;uniform float burns,time,near;
 void main(){vec3 c=texture2D(paint,q).rgb;c*=c;float l=texture2D(lamp,q).r;l*=l;l=l/(1.004-l);vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;
  // Before it is lit one sees it in what the forge throws so far back, and deep inside it is dark.
  float in_=smoothstep(.1,-2.6,P.z),top=.5+.5*n.y;
@@ -89,8 +89,11 @@ void main(){vec3 c=texture2D(paint,q).rgb;c*=c;float l=texture2D(lamp,q).r;l*=l;
  o+=c*vec3(1.,.55,.23)*l*burns*(3.1+.5*near)*(.96+.04*sin(time*9.)*sin(time*5.3));
  vec3 h=reflect(-normalize(V),n);o+=M*burns*vec3(1.,.66,.34)*pow(max(0.,dot(h,normalize(vec3(-.2,.5,.6)))),14.)*.35;
  o=o/(1.+.32*o);gl_FragColor=vec4(pow(o,vec3(.4545)),1.);}`,
-      }),
-    );
+    });
+    const shape = shapeFrom(file, "mouth");
+    const it = new T.LOD();
+    it.addLevel(new T.Mesh(shape, look));
+    it.addLevel(new T.Mesh(farOf(shape, file, "mouth"), look), FAR);
     it.visible = false;
     this.#arch = it;
     this.group.add(it);
