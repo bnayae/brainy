@@ -1,7 +1,18 @@
 import * as T from "three";
-import { Carry, type Load, newLoad } from "../../characters/carry";
-import type { Doer, Doing } from "../../characters/strike";
-import { beam, Country, ease, picture, type Sheet, type Spot, texture } from "../country";
+import {
+  Country,
+  type Crop,
+  cropped,
+  ease,
+  type Flat,
+  framed,
+  ledgeOf,
+  picture,
+  type Sheet,
+  type Spot,
+  type Stand,
+  texture,
+} from "../country";
 import type { Lit, Ways } from "../inside";
 import type { Look } from "../solid";
 import {
@@ -81,6 +92,8 @@ const BOARD: Ways<{ at: Spot; wide: number }> = {
 const LEANS = -0.1;
 /** There it stands behind the man, as long as nobody works at it. */
 const ASIDE: Ways<Spot> = { tall: [-1.6, 2, -2.5], wide: [-2.7, 1.95, -2.2] };
+/** And there it is carried in the evening, out of the picture. */
+const OUT: Ways<Spot> = { tall: [-4.2, 2, -2.5], wide: [-7.4, 1.95, -2.2] };
 /** Where one stands to look at the table, and what one looks at from there. */
 const LOOKS: Ways<{ at: Flat; to: Flat }> = {
   tall: { at: [0.5, -0.5], to: [1.2, -3.2] },
@@ -102,66 +115,40 @@ export const STRIKES = { begins: 2.3, each: 0.62 } as const;
 const TAKES = { from: 1.15, has: 1.5 } as const;
 /** So long the tools go back to the ledge, and then the hands let go of them. */
 const BACK = { lays: 0.55, lets: 0.35 } as const;
-/** One has come near enough to reach it, in metres. */
-const NEAR = 0.3;
 /** How large the tools are, next to the sheet. */
 const TOOL = 0.84;
 const SHEETS = 50;
 const ROWS = 5;
 const WOOD: Look = { color: "#f0c9a0", shade: "#8f7aa0", shine: 0 };
-const DARK: Look = { color: "#b98d6e", shade: "#8a78a4", shine: 0 };
 const STEEL: Look = { color: "#c9d1de", shade: "#77809c", shine: 0.6 };
-type Flat = readonly [x: number, z: number];
 const HANDLE: Look = { color: "#c56a31", shade: "#8b5a6c", shine: 0.12 };
 
-/** The table from near, as a picture that lies over the yard: cut out of the painting, in its own measure. */
-const CLOSE = { wide: 1180, high: 720, x: 0.045, y: 0.475, of: 0.72 } as const;
-function close(painting: T.Texture, evening: boolean): HTMLCanvasElement {
-  const el = document.createElement("canvas");
-  el.width = CLOSE.wide;
-  el.height = CLOSE.high;
-  const c = el.getContext("2d") as CanvasRenderingContext2D;
-  c.beginPath();
-  c.roundRect(9, 9, CLOSE.wide - 18, CLOSE.high - 18, 54);
-  c.save();
-  c.clip();
-  const sky = c.createLinearGradient(0, 0, 0, CLOSE.high);
-  sky.addColorStop(0, "#9ec3dd");
-  sky.addColorStop(0.55, "#e2c79a");
-  sky.addColorStop(1, "#cba374");
-  c.fillStyle = sky;
-  c.fillRect(0, 0, CLOSE.wide, CLOSE.high);
-  const im = painting.image as HTMLImageElement;
-  const k = CLOSE.wide / (CLOSE.of * im.width);
-  c.imageSmoothingQuality = "high";
-  const [x, y, wide, high] = [-CLOSE.x * im.width * k, -CLOSE.y * im.height * k, im.width * k, im.height * k];
-  c.save();
-  // A picture that was made for the graphics chip already stands on its head (street/place/place.ts).
-  c.translate(x, painting.flipY ? y : y + high);
-  c.scale(1, painting.flipY ? 1 : -1);
-  c.drawImage(im, 0, 0, wide, high);
-  c.restore();
-  if (evening) {
+/** The table from near: where it is in the painting. */
+const TABLE: Crop = { x: 0.045, y: 0.475, of: 0.72 };
+const close = (painting: T.Texture, evening: boolean) =>
+  framed((c, wide, high) => {
+    const sky = c.createLinearGradient(0, 0, 0, high);
+    sky.addColorStop(0, "#9ec3dd");
+    sky.addColorStop(0.55, "#e2c79a");
+    sky.addColorStop(1, "#cba374");
+    c.fillStyle = sky;
+    c.fillRect(0, 0, wide, high);
+    const on = cropped(c, painting, TABLE);
+    if (!evening) return;
     c.globalCompositeOperation = "multiply";
     c.fillStyle = "#5b4a86";
-    c.fillRect(0, 0, CLOSE.wide, CLOSE.high);
+    c.fillRect(0, 0, wide, high);
     c.globalCompositeOperation = "lighter";
     for (const [x, y] of FLAMES) {
-      const [a, b] = [(x - CLOSE.x) * im.width * k, (y - CLOSE.y) * im.height * k];
+      const [a, b] = on(x, y);
       const g = c.createRadialGradient(a, b, 0, a, b, 330);
       g.addColorStop(0, "rgba(255,206,120,.95)");
       g.addColorStop(0.16, "rgba(255,160,70,.5)");
       g.addColorStop(1, "rgba(255,120,40,0)");
       c.fillStyle = g;
-      c.fillRect(0, 0, CLOSE.wide, CLOSE.high);
+      c.fillRect(0, 0, wide, high);
     }
-  }
-  c.restore();
-  c.lineWidth = 9;
-  c.strokeStyle = "#2c1a24";
-  c.stroke();
-  return el;
-}
+  });
 
 const sheetVertex =
   "varying vec2 v;varying vec3 tint;uniform float time;void main(){v=uv;tint=instanceColor;vec3 p=position;float k=1.-uv.y;vec4 q=instanceMatrix*vec4(p,1.);float s=instanceMatrix[3].x*3.+instanceMatrix[3].y*5.;q.z+=k*k*.05*sin(time*1.6+s+uv.x*2.);q.x+=k*.012*sin(time*1.1+s);gl_Position=projectionMatrix*modelViewMatrix*q;}";
@@ -171,9 +158,8 @@ const sheetFragment = `uniform sampler2D map;varying vec2 v;varying vec3 tint;vo
 }`;
 /** So near one stands at the board. */
 const REACH = -0.7;
-/** Where the ledge under the sheet is, in the measure of the board, and how high the tools lie over it. */
-const LEDGE = -SHEET.high / SHEET.wide / 2 - 0.04;
-const LIES = LEDGE + 0.045;
+/** How high the tools lie on the ledge under the sheet, in the measure of the board. */
+const LIES = ledgeOf(SHEET.high / SHEET.wide) + 0.045;
 /** How high the sheet for trying lies on the board. */
 const CARDS = 0.02;
 const UP = new T.Vector3(0, 1, 0);
@@ -198,7 +184,7 @@ export class Yard extends Country<typeof files> {
   readonly #chisels = new Map<Edge, T.Group>();
   readonly #mallet = new T.Group();
   #sight: YardSight | null = null;
-  #keys = { pile: "", card: "", piece: "", near: "", hang: "" };
+  #keys = { pile: "", card: "", piece: "", hang: "" };
   /** How long he strikes already, in seconds, and so many blows one sees. */
   #gone = 0;
   #struck = 0;
@@ -209,16 +195,11 @@ export class Yard extends Country<typeof files> {
   /** How far the board came from behind the man, and how dark it is: from 0 to 1. */
   #came = 1;
   #dusk = 0;
-  #near: Sheet | null = null;
-  #closer = 0;
   #petals: { mesh: T.InstancedMesh; at: { x: number; z: number; turn: number; size: number }[] } | null =
     null;
   /** For how long the petals come already, in seconds. */
   #strewn = 0;
   readonly #flames: Sheet[] = [];
-  /** What the hands of whoever plays do, and their body. */
-  readonly #load: Load = newLoad();
-  #carry: Carry | null = null;
   /** What falls: for how long already. */
   #falls = 9;
 
@@ -226,13 +207,8 @@ export class Yard extends Country<typeof files> {
     super(signal, calm, files, places);
   }
   static files = () => Object.values(files);
-  /** Whoever plays does the work here, with their own hands. */
-  readonly does = (o: Doer): Doing => {
-    this.#carry = new Carry(o, this.#load);
-    return this.#carry;
-  };
   /** Where one goes to now, and what one looks at there. Null: wherever one likes. */
-  stand(tall: boolean): { at: Flat; to: Flat } | null {
+  override stand(tall: boolean): Stand | null {
     const s = this.#sight;
     const now = tall ? "tall" : "wide";
     if (s?.goes) return LOOKS[now];
@@ -322,9 +298,6 @@ export class Yard extends Country<typeof files> {
       this.#flames.push(m);
       this.group.add(m);
     }
-    this.#near = this.sheet(1, CLOSE.high / CLOSE.wide, 9);
-    this.#near.visible = false;
-    this.group.add(this.#near);
   }
   /** Where each petal lies along the path: never twice the same way, and always as it was. */
   #strews(now: "tall" | "wide") {
@@ -353,17 +326,7 @@ export class Yard extends Country<typeof files> {
     const b = this.#board;
     b.rotation.x = LEANS;
     const high = SHEET.high / SHEET.wide;
-    const wood = this.own((this.tex.planks as T.Texture).clone());
-    wood.wrapS = T.RepeatWrapping;
-    wood.wrapT = T.MirroredRepeatWrapping;
-    wood.needsUpdate = true;
-    const add = (g: T.BufferGeometry, look: Look, at: readonly Spot[]) =>
-      this.solids.add(b, g, { ...look, map: wood }, at, 0.012);
-    add(beam(1.07, high + 0.06, 0.035, 9), DARK, [[0, 0, -0.03]]);
-    add(beam(0.055, 1.6, 0.05), WOOD, [[-0.38, -0.34, -0.075], [0.38, -0.34, -0.075]]); // biome-ignore format: two legs
-    add(beam(0.9, 0.05, 0.035), DARK, [[0, -0.84, -0.06]]);
-    // The ledge, where the tools lie.
-    add(beam(1.14, 0.045, 0.11), WOOD, [[0, LEDGE, 0.02]]);
+    this.easel(b, high, this.tex.planks as T.Texture, 1.14);
     this.#pile = this.sheet(1, high, 2);
     this.#pile.position.z = -0.006;
     this.solids.add(
@@ -479,7 +442,7 @@ export class Yard extends Country<typeof files> {
     const s = this.#sight;
     if (!s) return;
     const put = (
-      name: "pile" | "card" | "piece" | "near",
+      name: "pile" | "card" | "piece",
       m: Sheet | null,
       key: string,
       draw: () => HTMLCanvasElement,
@@ -495,8 +458,6 @@ export class Yard extends Country<typeof files> {
     const look: SheetLook = { ...sheet, done, open };
     put("pile", this.#pile, JSON.stringify(look), () => pile(look));
     put("piece", this.#piece, `${sheet.cut} ${sheet.colour}`, () => piece(sheet.cut, sheet.colour));
-    if (s.near)
-      put("near", this.#near, s.near, () => close(this.tex.right as T.Texture, s.near === "evening"));
     const on = s.card;
     if (on) {
       const now: Card = on.kind === "trace" ? { ...on, done: on.done || this.#struck > 0 } : on;
@@ -532,7 +493,7 @@ export class Yard extends Country<typeof files> {
     const k = this.calm ? 1 : dt / 1.5;
     this.#came = Math.min(1, Math.max(0, this.#came + (on ? k : -k)));
     const c = ease(this.#came);
-    this.#board.position.set(...ASIDE[now]).lerp(new T.Vector3(...BOARD[now].at), c);
+    this.#board.position.set(...(s?.hang ? OUT : ASIDE)[now]).lerp(new T.Vector3(...BOARD[now].at), c);
     this.#board.position.y += Math.sin(c * Math.PI) * 0.06;
     this.#board.rotation.y = (1 - c) * 0.42;
   }
@@ -594,15 +555,8 @@ export class Yard extends Country<typeof files> {
     m.position.set(0, CARDS - (1 - s) * 0.16, 0.03);
     m.material.opacity = s;
     m.rotation.z = -0.02;
-    const n = this.#near;
-    if (!n) return;
-    const near = this.#sight?.near ? 1 : 0;
-    this.#closer += Math.max(-k, Math.min(k, near - this.#closer));
-    const c = ease(this.#closer);
-    n.visible = c > 0.01;
-    n.position.set(0, (this.tall ? 2.02 : 1.74) - (1 - c) * 0.2, 0.1);
-    n.scale.setScalar(this.tall ? 2.36 : 2.1);
-    n.material.opacity = c;
+    const near = this.#sight?.near ?? null;
+    this.glimpse(dt, near, () => close(this.tex.right as T.Texture, near === "evening"));
   }
   /** Where the chisel stands now, on the board. */
   #target(i: number): { x: number; y: number; turn: number } {
@@ -648,11 +602,11 @@ export class Yard extends Country<typeof files> {
     this.#mallet.position.copy(rest.at);
     this.#mallet.quaternion.copy(rest.turn);
     const g = s.blows && this.#chisels.get(s.blows.edge);
-    if (!s.blows || !g) return this.#lets(dt);
+    if (!s.blows || !g) return this.lets(dt);
     const stood = { at: g.position.clone(), turn: g.quaternion.clone() };
     // Whoever still walks there has nothing in their hands yet.
     this.#gone += dt;
-    if (this.#gone > TAKES.from && !this.#there) this.#gone = TAKES.from;
+    if (this.#gone > TAKES.from && !this.there) this.#gone = TAKES.from;
     const { many } = s.blows;
     const t = this.#gone - STRIKES.begins;
     const i = Math.min(many - 1, Math.max(0, Math.floor(t / STRIKES.each)));
@@ -706,34 +660,20 @@ export class Yard extends Country<typeof files> {
     }
     this.#grips(g, holds);
   }
-  /** Whoever plays came to the board. */
-  get #there(): boolean {
-    const to = this.stand(this.tall ?? true);
-    if (!this.#carry || !to) return true;
-    const me = this.group.worldToLocal(this.#carry.out([0, 0, 0]));
-    return Math.hypot(me.x - to.at[0], me.z - to.at[1]) < NEAR;
-  }
   /** The left hand has the chisel, and the right one the mallet. */
   #grips(chisel: T.Group, much: number) {
-    const c = this.#carry;
-    if (!c) return;
-    this.#board.updateWorldMatrix(true, true);
-    const { Left, Right } = this.#load.hands;
-    const has = (g: typeof Left, m: T.Object3D, at: Spot, way: Spot, palm: Spot, round: number) => {
-      m.localToWorld(g.at.set(...at));
-      g.rod = c.way(new T.Vector3(...way).transformDirection(m.matrixWorld));
-      const size = m.getWorldScale(new T.Vector3()).x;
-      Object.assign(g, { much, palm, round: round * size });
-    };
-    has(Left, chisel, [0, 0.175, 0], [0, 1, 0], [-1, 0, 0.25], 0.019);
-    has(Right, this.#mallet, [0.21, 0, 0], [-1, 0, 0], [1, 0.1, 0.35], 0.016);
-    this.#load.eyes = much > 0.5 ? chisel.getWorldPosition(this.#load.eyes ?? new T.Vector3()) : null;
-  }
-  /** Nothing is struck any more, and the arms hang again. */
-  #lets(dt: number) {
-    const k = Math.exp(-dt * 9);
-    for (const g of Object.values(this.#load.hands)) g.much = g.much < 0.01 ? 0 : g.much * k;
-    this.#load.eyes = null;
+    this.holds("Right", this.#mallet, much, {
+      at: [0.21, 0, 0],
+      way: [-1, 0, 0],
+      palm: [1, 0.1, 0.35],
+      round: 0.016,
+    });
+    this.holds("Left", chisel, much, {
+      at: [0, 0.175, 0],
+      way: [0, 1, 0],
+      palm: [-1, 0, 0.25],
+      round: 0.019,
+    });
   }
   /** What was between the blows falls down, and turns over. */
   #fall(dt: number) {
@@ -788,7 +728,7 @@ export class Yard extends Country<typeof files> {
     h.sheets.instanceMatrix.needsUpdate = true;
   }
   override dispose() {
-    for (const m of [this.#pile, this.#card, this.#piece, this.#near]) m?.material.map?.dispose();
+    for (const m of [this.#pile, this.#card, this.#piece]) m?.material.map?.dispose();
     for (const m of this.#hang ? [this.#hang.sheets, this.#hang.strings] : []) {
       m.geometry.dispose();
       (m.material as T.Material).dispose();

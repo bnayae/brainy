@@ -1,8 +1,10 @@
 import * as T from "three";
+import { Carry, type Load, newLoad } from "../characters/carry";
+import type { Doer, Doing } from "../characters/strike";
 import { Pictures } from "../street/place/place";
 import { SIDE } from "../town/globe/eye";
 import type { Lit, Room, Ways } from "./inside";
-import { Solids } from "./solid";
+import { type Look, Solids } from "./solid";
 
 export type Spot = readonly [x: number, y: number, z: number];
 /** A painting that stands there: where the middle of its foot is, and how high it is. */
@@ -29,6 +31,17 @@ export interface Places {
   /** What the ground is coloured with, and how often it lies there: to the side, and away from us. */
   ground: { color: string; times: readonly [number, number] };
 }
+/** A spot of the floor: to the right, and towards us. */
+export type Flat = readonly [x: number, z: number];
+/** Where one stands to do something, and what one looks at from there. */
+export interface Stand {
+  at: Flat;
+  to: Flat;
+}
+/** One has come near enough to reach it, in metres. */
+const NEAR = 0.3;
+/** How high a picture that lies over the place is, when it is 1 wide. */
+export const GLIMPSE = { wide: 1180, high: 720 } as const;
 export const picture = (name: string) =>
   new URL(`../../assets/town/journey/${name}.avif`, import.meta.url).href;
 export const ease = (k: number) => {
@@ -90,6 +103,96 @@ export abstract class Country<F extends Painted = Painted> implements Room {
       new T.Vector3(...this.light.from).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), SIDE),
     );
     return this.#lit;
+  }
+  // ---- The hands of whoever plays do the work, and not a tool that hangs in the air
+
+  protected readonly load: Load = newLoad();
+  protected carry: Carry | null = null;
+  readonly does = (o: Doer): Doing => {
+    this.carry = new Carry(o, this.load);
+    return this.carry;
+  };
+  /** Where one goes to now, and what one looks at there. Null: wherever one likes. */
+  stand(_tall: boolean): Stand | null {
+    return null;
+  }
+  /** Whoever plays came to where the work is. */
+  protected get there(): boolean {
+    const to = this.stand(this.tall ?? true);
+    if (!this.carry || !to) return true;
+    const me = this.group.worldToLocal(this.carry.out([0, 0, 0]));
+    return Math.hypot(me.x - to.at[0], me.z - to.at[1]) < NEAR;
+  }
+  /**
+   * A hand has the handle of a tool: where on it, which way the handle goes there, and where the palm looks, as the body
+   * sees it. All but the palm in the measure of the tool.
+   */
+  protected holds(
+    side: "Left" | "Right",
+    tool: T.Object3D,
+    much: number,
+    grip: { at: Spot; way: Spot; palm: Spot; round: number },
+  ) {
+    const c = this.carry;
+    if (!c) return;
+    tool.updateWorldMatrix(true, false);
+    const g = this.load.hands[side];
+    tool.localToWorld(g.at.set(...grip.at));
+    g.rod = c.way(new T.Vector3(...grip.way).transformDirection(tool.matrixWorld));
+    const size = tool.getWorldScale(new T.Vector3()).x;
+    Object.assign(g, { much, palm: grip.palm, round: grip.round * size });
+    this.load.eyes = much > 0.5 ? tool.getWorldPosition(this.load.eyes ?? new T.Vector3()) : null;
+  }
+  /** Nothing is held any more, and the arms hang again. */
+  protected lets(dt: number) {
+    const k = Math.exp(-dt * 9);
+    for (const g of Object.values(this.load.hands)) g.much = g.much < 0.01 ? 0 : g.much * k;
+    this.load.eyes = null;
+  }
+
+  // ---- A picture that lies over the place for a while: something from near
+
+  #glimpse: Sheet | null = null;
+  #glimpsed = "";
+  #closer = 0;
+  /** `key`: which one it is. Null: none, and it goes away. */
+  protected glimpse(dt: number, key: string | null, draw: () => HTMLCanvasElement) {
+    if (!this.#glimpse) {
+      if (!key) return;
+      this.#glimpse = this.sheet(1, GLIMPSE.high / GLIMPSE.wide, 9);
+      this.group.add(this.#glimpse);
+    }
+    const m = this.#glimpse;
+    if (key && key !== this.#glimpsed) {
+      this.#glimpsed = key;
+      this.paints(m, draw());
+    }
+    const k = this.calm ? 1 : dt / 0.45;
+    this.#closer += Math.max(-k, Math.min(k, (key ? 1 : 0) - this.#closer));
+    const c = ease(this.#closer);
+    m.visible = c > 0.01;
+    m.position.set(0, (this.tall ? 2.02 : 1.74) - (1 - c) * 0.2, 0.1);
+    m.scale.setScalar(this.tall ? 2.36 : 2.1);
+    m.material.opacity = c;
+  }
+
+  // ---- A board on two legs
+
+  /** `high`: of what it holds, when that is 1 wide. All of it in that measure, around its middle. */
+  protected easel(to: T.Object3D, high: number, planks: T.Texture, foot: number) {
+    const wood = this.own(planks.clone());
+    wood.wrapS = T.RepeatWrapping;
+    wood.wrapT = T.MirroredRepeatWrapping;
+    wood.needsUpdate = true;
+    const add = (g: T.BufferGeometry, look: Look, at: readonly Spot[]) =>
+      this.solids.add(to, g, { ...look, map: wood }, at, 0.012);
+    add(beam(1.07, high + 0.06, 0.035, 9), DARK, [[0, 0, -0.03]]);
+    const top = high / 2 + 0.11;
+    const mid = (top - foot) / 2;
+    add(beam(0.055, top + foot, 0.05), WOOD, [[-0.38, mid, -0.075], [0.38, mid, -0.075]]); // biome-ignore format: two legs
+    add(beam(0.9, 0.05, 0.035), DARK, [[0, 0.3 - foot, -0.06]]);
+    // The ledge, where the tools lie.
+    add(beam(1.14, 0.045, 0.11), WOOD, [[0, ledgeOf(high), 0.02]]);
   }
   /** What one does there is made, once. */
   protected abstract furnish(): void;
@@ -267,10 +370,57 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     this.goes(dt, time);
   }
   dispose() {
+    this.#glimpse?.material.map?.dispose();
     this.#lit?.dispose();
     for (const d of this.#rest) d.dispose();
     this.#pictures.dispose();
   }
+}
+const WOOD: Look = { color: "#f0c9a0", shade: "#8f7aa0", shine: 0 };
+const DARK: Look = { color: "#b98d6e", shade: "#8a78a4", shine: 0 };
+/** Where the ledge of a board is, in the measure of what it holds. */
+export const ledgeOf = (high: number) => -high / 2 - 0.04;
+/** A part of a painting, in parts of it: from where at its left and its top, and how wide. */
+export interface Crop {
+  x: number;
+  y: number;
+  of: number;
+}
+/** A picture that lies over the place: what is drawn in it, with its round corners and its line of ink. */
+export function framed(draw: (c: CanvasRenderingContext2D, wide: number, high: number) => void) {
+  const el = document.createElement("canvas");
+  const { wide, high } = GLIMPSE;
+  el.width = wide;
+  el.height = high;
+  const c = el.getContext("2d") as CanvasRenderingContext2D;
+  const edge = () => {
+    c.beginPath();
+    c.roundRect(9, 9, wide - 18, high - 18, 54);
+  };
+  edge();
+  c.save();
+  c.clip();
+  draw(c, wide, high);
+  c.restore();
+  edge();
+  c.lineWidth = 9;
+  c.strokeStyle = "#2c1a24";
+  c.stroke();
+  return el;
+}
+/** Draws a part of a painting over all of it. Gives where a point of the painting is then. */
+export function cropped(c: CanvasRenderingContext2D, painting: T.Texture, { x, y, of }: Crop) {
+  const im = painting.image as HTMLImageElement;
+  const k = GLIMPSE.wide / (of * im.width);
+  const [wide, high] = [im.width * k, im.height * k];
+  c.save();
+  c.imageSmoothingQuality = "high";
+  // A picture that was made for the graphics chip already stands on its head (street/place/place.ts).
+  c.translate(-x * wide, painting.flipY ? -y * high : (1 - y) * high);
+  c.scale(1, painting.flipY ? 1 : -1);
+  c.drawImage(im, 0, 0, wide, high);
+  c.restore();
+  return (a: number, b: number): [number, number] => [(a - x) * wide, (b - y) * high];
 }
 /** A beam of wood, with its grain along it. */
 export function beam(x: number, y: number, z: number, long = Math.max(x, y, z)) {

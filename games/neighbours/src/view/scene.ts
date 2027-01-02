@@ -32,8 +32,8 @@ const circles: Record<2 | 3, { tall: readonly Spot[]; wide: readonly Spot[]; siz
   },
   2: { tall: [[-0.62, 0.42], [0.62, 0.42]], wide: [[-0.9, 0.3], [0.9, 0.3]], size: 0.38 }, // biome-ignore format: from left to right
 };
-/** In the yard they lie nearer to us, for the same reason. */
-const NEARER = { tall: 0.5, wide: 0.12 } as const;
+/** In the yard they lie a little nearer to us, but never so near that a name comes under the stick. */
+const NEARER = { tall: 0.06, wide: 0.12 } as const;
 /** Behind the circles or between them, so that none of them is hidden. */
 const WAITS: Record<"paper" | "sea", { tall: Spot; wide: Spot }> = {
   // Lower in the picture, so that one sees the board over whoever stands there.
