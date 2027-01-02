@@ -456,6 +456,7 @@ test("what it costs to run in the race by ear, and to come back to it", async ({
     await page.goto("/#/game/ear-race");
     await expect(page.getByRole("button", { name: "להתחיל" })).toBeVisible(slow);
   }
-  every(m.steps, budget.picture.triangles);
+  // One runs along an open street, with its houses on both sides, so what it may cost is what a street may.
+  every(m.steps, budget.picture.world);
   returns(rounds as [Step[], Step[]]);
 });
