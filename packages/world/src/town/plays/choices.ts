@@ -101,9 +101,13 @@ export class Choices {
   get shown() {
     return this.#all.length > 0;
   }
-  /** This one goes on calling whoever isn't there yet. -1: none does. */
-  set calls(i: number) {
-    this.#circles.next = i;
+  /**
+   * This one goes on calling whoever isn't there yet. -1: none does. Where the answers lie there already, all of them call
+   * together, because a single one would look like the one that is meant.
+   */
+  set calls(i: number | "all") {
+    this.#circles.all = i === "all";
+    this.#circles.next = i === "all" ? -1 : i;
   }
   /**
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the

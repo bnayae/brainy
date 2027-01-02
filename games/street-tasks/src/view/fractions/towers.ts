@@ -1,5 +1,6 @@
 import { Towers as Blocks, type Heap, heap, hueOf, type PlayOptions } from "@brainy/world/town/plays";
 import { type FractionsTask, type TowersTask, towers } from "../../logic";
+import { TOWERS } from "../drawings";
 import { BREAK } from "./acts";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
@@ -67,6 +68,7 @@ export const towersStation =
     return {
       id,
       title: "חלקים באותו גודל",
+      drawing: TOWERS,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 6.2, 0]),

@@ -764,6 +764,43 @@ test.describe("the doors of the geometry", () => {
   });
 });
 
+test.describe("in every street one knows where to go", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  // Turned away from it one sees nothing to learn from: the sign names the nearest, and a press leads into it.
+  for (const [street, name] of [
+    ["square", "מה הסילון הבא?"],
+    ["harbour", "מעמיסים שווה בשווה"],
+    ["biology", "ניסוי לילה"],
+    ["chemistry", "שולחן הניסויים"],
+    ["body", "מצאו את העצם"],
+  ] as const)
+    test(`a sign leads to what one learns from: ${street}`, async ({ page }) => {
+      const errors = watch(page);
+      await page.goto(`/#/place/${street}`);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      const sign = page.locator(".b-signpost");
+      // A finger on the picture looks around.
+      const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+      for (let i = 0; i < 12 && !(await sign.count()); i++) {
+        await page.mouse.move(width * 0.75, height * 0.3);
+        await page.mouse.down();
+        await page.mouse.move(width * 0.45, height * 0.3, { steps: 4 });
+        await page.mouse.up();
+        await page.waitForTimeout(900);
+      }
+      await expect(sign).toHaveAccessibleName(`אל ${name}`, slow);
+      await expect(told(page)).toHaveCount(0);
+      // Whoever doesn't go there is called by the sign itself, and then it rests.
+      await expect(sign).toHaveAttribute("data-next", "true", slow);
+      await shot(page, `sign-${street}`);
+      await sign.click();
+      await expect(told(page)).toBeVisible(slow);
+      await expect(sign).toHaveCount(0, slow);
+      expect(errors).toEqual([]);
+    });
+});
+
 test.describe("what grows in the lands", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));

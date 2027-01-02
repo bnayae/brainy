@@ -17,9 +17,10 @@ import {
 } from "three";
 import { build } from "../ahead";
 import { pacer } from "../pace";
+import { type Fine, fineOf } from "../street/fine";
 import { bytes, kindOf, unpack } from "../street/load";
-import { Meter, struggles } from "../street/meter";
-import { qualities, savedLevel } from "../street/quality";
+import { Meter } from "../street/meter";
+import { savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { Gang, Hero } from "./cast";
 import { denOf, type Exit, exitOf, Lips } from "./den";
@@ -72,7 +73,7 @@ export class Vessel {
   #canvas: HTMLCanvasElement;
   #gl: WebGLRenderer;
   #level = savedLevel();
-  #pixels: number;
+  readonly #fine: Fine;
   #scene = new Scene();
   #camera: Camera = new PerspectiveCamera(60, 1, 0.08, 140);
   #air = air();
@@ -133,13 +134,22 @@ export class Vessel {
     this.#canvas = canvas;
     this.#o = options;
     this.#face = options.calm ? 0 : 1;
-    this.#pixels = qualities[this.#level].pixels;
     this.#ways = network(options.turns);
     this.#way = this.#get("trunk");
     this.#exit = exitOf(this.#get("venule"));
     this.#lips = new Lips(this.#exit, this.#air);
     this.#gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.#gl.outputColorSpace = SRGBColorSpace;
+    this.#fine = fineOf(canvas, this.#gl.getContext(), {
+      level: this.#level,
+      adapt: true,
+      // Fewer of what flows, before the picture gets coarser.
+      spare: () => {
+        const more = !this.#signals.easy;
+        this.#signals.easy = true;
+        return more;
+      },
+    });
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
@@ -632,6 +642,7 @@ export class Vessel {
     if (this.#dead || this.#rests || document.hidden) {
       this.#last = 0;
       this.meter.rest();
+      this.#fine.rest();
       return;
     }
     const gone = this.#last ? Math.max(0, (now - this.#last) / 1000) : 1 / 60;
@@ -642,12 +653,7 @@ export class Vessel {
       if (drawn) this.#place(Math.min(0.1, gone));
     });
     this.#gl.render(this.#scene, this.#camera);
-    if (struggles(this.meter.times) && (this.#pixels > 1 || !this.#signals.easy)) {
-      if (this.#pixels > 1) this.#pixels = Math.max(1, this.#pixels - 0.3);
-      else this.#signals.easy = true;
-      this.meter.reset();
-      this.#fit();
-    }
+    if (this.#fine.frame(now)) this.#fit();
     this.onFrame?.();
     this.#start();
   };
@@ -658,7 +664,7 @@ export class Vessel {
   #fit() {
     const { clientWidth: w, clientHeight: h } = this.#canvas;
     if (!w || !h || this.#dead) return;
-    this.#gl.setPixelRatio(Math.min(devicePixelRatio, this.#pixels));
+    this.#gl.setPixelRatio(this.#fine.pixels);
     this.#gl.setSize(w, h, false);
     this.#tall = h > w;
     this.#camera.aspect = w / h;
