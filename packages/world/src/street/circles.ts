@@ -99,7 +99,7 @@ void main() {
   float glow = exp(-abs(r - 0.94) * 7.0) * 0.9 + exp(-max(0.0, r - 0.94) * 4.5) * 0.35;
   glow *= smoothstep(PLATE, 1.15, r);
   // Its line is a tube of light: white in its middle, and its own colour at both sides. Inside it one sees the ground.
-  vec3 tube = mix(light, vec3(1.0), 0.6 + 0.4 * exp(-abs(r - 0.94) * 45.0));
+  vec3 tube = mix(light, vec3(1.0), 0.35 + 0.55 * exp(-abs(r - 0.94) * 40.0));
   vec3 shine = light * (glow * beat * (1.0 - 0.45 * disc) + disc * 0.16 + wave * 0.3) + tube * outer + vec3(1.0) * max(edge, solid * lit) * 0.9;
   float cover = clamp(glow * 0.45 * (1.0 - 0.45 * disc) + disc * 0.3 + outer + max(edge, solid * lit), 0.0, 1.0);
   c = mix(c * a, shine, on);
