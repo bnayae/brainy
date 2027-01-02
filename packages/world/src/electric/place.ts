@@ -55,8 +55,8 @@ export const views = {
   },
   /** Under the awning of the cafe. */
   cafe: {
-    wide: { from: [1.4, 1.8, -2.6], to: [-4.7, 3.1, -8.8], fov: 54 },
-    tall: { from: [1.9, 1.7, -2.2], to: [-4.9, 3.3, -8.7], fov: 66 },
+    wide: { from: [2.4, 1.7, -4.2], to: [-5.2, 2.9, -9.2], fov: 46 },
+    tall: { from: [2.2, 1.7, -4.2], to: [-5.2, 3.3, -9.2], fov: 62 },
   },
   /** What hangs over the street. */
   strings: {
