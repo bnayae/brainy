@@ -1,7 +1,7 @@
 import { Group, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer } from "three";
 import { build } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
-import { blend, Mouth, MouthKit, poses } from "../mouth";
+import { blend, Mouth, MouthKit, type PoseName, poses } from "../mouth";
 import { pacer } from "../pace";
 import { bytes, kindOf } from "../street/load";
 import { savedLevel } from "../street/quality";
@@ -297,8 +297,21 @@ export class Hall {
     if (spot === "body") return tongue(3);
     if (spot === "root") return tongue(6, 0.1);
     if (spot === "jaw") return this.#onGlass(side, 0, -1.7 - pose.jaw * 5, 0.9);
-    if (spot === "throat") return this.#onGlass(side, 0, -3.9, 0.6);
+    // On the neck, where a hand feels it.
+    if (spot === "throat") return this.#onGlass(side, 0.6, -4.1, -1.9);
     return this.#onGlass(side, ...(this.#mouths?.[side].edge ?? ([0, 0, 0] as const)));
+  }
+  /** A few places on the lips of a mouth, for a finger that means them. */
+  lips(side: Side): [number, number][] {
+    return (this.#mouths?.[side].lips ?? []).map((p) => this.#onGlass(side, ...p));
+  }
+  /** Works out poses before a word needs them, one after another, so that no picture waits for them. */
+  async ready(poses: readonly PoseName[]) {
+    for (const name of poses) {
+      await new Promise((done) => setTimeout(done, 30));
+      if (this.#dead) return;
+      this.#kit?.ready(name);
+    }
   }
   /** The back of a tongue as a soft line over the glass, from its middle: of this moment, or of the other word. */
   tongue(side: Side, other?: Said): string {

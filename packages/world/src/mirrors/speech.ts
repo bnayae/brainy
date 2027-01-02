@@ -52,7 +52,8 @@ export class Speech {
     return this.#word;
   }
   set word(w: Said | null) {
-    if (w?.id === this.#word?.id) return;
+    // The same word may be looked at in another place, and then it is another one.
+    if (w?.id === this.#word?.id && w?.key === this.#word?.key) return;
     this.#word = w;
     this.hush();
     this.#wait = Number.NaN;

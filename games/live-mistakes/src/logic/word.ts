@@ -89,6 +89,7 @@ const flows: Record<string, Now["flow"]> = {
   th: { sharp: 0, open: 0, round: 0 },
   s: { sharp: 0.34, open: 0, round: 0 },
   sh: { sharp: 0.68, open: 0, round: 0.7 },
+  v: { sharp: 0.05, open: 0, round: 0 },
 };
 const plain: Now["flow"] = { sharp: 0.17, open: 0.55, round: 0.2 };
 

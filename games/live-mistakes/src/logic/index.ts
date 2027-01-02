@@ -8,7 +8,10 @@ export {
   layPack,
   laySoFar,
   meant,
+  type Place,
   type Point,
+  places,
+  ROUND,
 } from "./lay";
 export { type Letters, type Pair, pair, type Spot, type Stage, spots, type Which, type Word } from "./pair";
 export { type Begun, type Result, Session, type Side, type State, type Step, soFar } from "./session";
