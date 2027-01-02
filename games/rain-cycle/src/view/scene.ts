@@ -35,6 +35,8 @@ export class Scene {
   #gone = false;
   /** Counts what was begun, so that what is over already says nothing. */
   #turn = 0;
+  /** The bay on its way to another beginning. What is done meanwhile is shown only then, or its end would be lost. */
+  #coming?: Promise<void>;
 
   constructor(session: Session, sound: Sound) {
     this.#session = session;
@@ -46,6 +48,7 @@ export class Scene {
   attach(town: Town | null, rain: Rain | null) {
     this.#town = town;
     this.#rain = rain;
+    this.#coming = undefined;
     this.#turn++;
     if (this.#session.state.show?.what === "fall" && rain) {
       rain.set({ ...seen(this.#session.state), drop: false });
@@ -75,7 +78,8 @@ export class Scene {
   }
   async #begin(now: State) {
     const turn = ++this.#turn;
-    await this.#rain?.to({ ...seen(now), drop: false });
+    this.#coming = this.#rain?.to({ ...seen(now), drop: false });
+    await this.#coming;
     if (this.#gone || turn !== this.#turn) return;
     if (now.show) await this.#play(now.show);
   }
@@ -105,6 +109,7 @@ export class Scene {
         // Whoever plays does it, each in its own way.
         await Promise.race([this.#town?.power(aim, 0.35), wait(1300)]);
       }
+      await this.#coming;
       for (const one of [show, ...(show.after ?? [])]) if (still()) await this.#shows(rain, one, still);
     } else await wait(300);
     if (!still()) return;
