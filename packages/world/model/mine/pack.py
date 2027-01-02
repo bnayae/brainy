@@ -115,7 +115,7 @@ def main():
             # Of the rock only its layers are taken from here. Its stones are painted in the app, from `stone`.
             if k == 'things':
                 paint = inked(paint, things['v'], things['f'], things['uv'])
-            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 46 if k == 'things' else 60)
+            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 44 if k == 'things' else 60)
     # The stone and the floor are those of the forge, so that one walks in the same world.
     forge = f'{os.path.dirname(os.path.abspath(__file__))}/../../assets/town/forge'
     picture(wall(f'{forge}/cave.avif'), 'stone', 1024, 50)
@@ -132,7 +132,7 @@ def main():
     # Where they dig has a sheet of its own.
     d, g = np.load(f'{MOVE}/dig-sheet.npz'), np.load(f'{MOVE}/dig.npz')
     im = (np.clip(d['im'], 0, 1) * (.25 + .75 * np.clip(d['open'], 0, 1))).astype('f4')
-    picture(np.clip(inked(im, g['v'], g['f'], g['uv']), 0, 1)**(1 / 2.2), 'dig', 768, 46, '4:4:4')
+    picture(np.clip(inked(im, g['v'], g['f'], g['uv']), 0, 1)**(1 / 2.2), 'dig', 768, 44, '4:4:4')
     # The canary's sheets are her two drawings, with their own lines: well, and tired.
     for k in ('bird', 'bird-tired'):
         picture(np.clip(np.load(f'{MOVE}/{k}-sheet.npz')['im'], 0, 1)**(1 / 2.2), k, 1024, 62, '4:4:4')
