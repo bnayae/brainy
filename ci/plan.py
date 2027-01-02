@@ -22,7 +22,7 @@ AROUND = {"plan", "release"}
 BASE = "check"
 # The browser tests, in parts of equal length: ci/parts.py.
 PLAY = "play"
-# Nothing here reaches the app. The rules check reads them, and it is in BASE.
+# Documents, and nothing that a player sees. The rules check reads them, and it is in BASE.
 WORDS = re.compile(r"^(specs|log|ideas|docs|\.agents)/|^[A-Z]+\.md$")
 # Run by BASE alone. How long each test took only says who plays it, never whether.
 UNIT = re.compile(r"\.test\.(ts|tsx|mjs)$|^ci/test_\w+\.py$|^ci/times\.json$")

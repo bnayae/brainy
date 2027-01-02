@@ -45,6 +45,10 @@ class Plan(unittest.TestCase):
         for f in (
             "games/bronze-forge/src/view/Game.tsx",
             "packages/world/src/index.ts",
+            # The words that a player reads are the app: one that is too long falls out of its place.
+            "games/physics-street/src/packs/rounds.json",
+            "languages/en/physics-street.json",
+            "apps/web/src/about/credits.ts",
             "apps/web/e2e/gate.ts",
             "apps/web/playwright.config.ts",
             "ci/parts.py",
