@@ -137,7 +137,7 @@ export class Boards {
       }),
     ]);
     const w = craft.words(name, 1.15);
-    this.#words.push(craft.add(w, 0, 0.5, BACK - DEEP / 2 - 0.75));
+    this.#words.push(craft.add(w, left + long / 2, 0.5, BACK - DEEP / 2 - 0.75));
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     this.craft.step(dt, cam, on);
