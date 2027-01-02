@@ -1,5 +1,13 @@
 import { city, onAtlas, type Plot, type Point, plots } from "@brainy/world/town/atlas";
-import { inside, lies, mapOf, places, aside as sideways, waysFrom } from "@brainy/world/town/places";
+import {
+  inside,
+  lies,
+  mapOf,
+  places,
+  aside as sideways,
+  streetOf,
+  waysFrom,
+} from "@brainy/world/town/places";
 import { describe, expect, test } from "vitest";
 import { placeAt, Roam, type Screen } from "./roam";
 
@@ -93,7 +101,8 @@ describe("the places as one city", () => {
 });
 
 test("every game with a gate in a street stands on the map of that street", () => {
-  for (const [game, street] of Object.entries(inside)) {
+  for (const game of Object.keys(inside)) {
+    const street = streetOf(game);
     expect(mapOf(street)?.gates[game], `${game} in ${street}: run model/maps.mjs`).toBeDefined();
     const roam = open(street, screens["a phone"] as Screen);
     expect(roam.pins.map((p) => p.id)).toContain(game);
@@ -122,7 +131,7 @@ describe.each(Object.entries(screens))("on %s", (_, screen) => {
   test("everything one gets to from here is there, as before, and nothing covers anything", () => {
     const [w, h] = Math.min(screen.wide, screen.high) < 600 ? [96, 98] : [116, 118];
     for (const spot of all)
-      for (const at of [spot, ...Object.keys(inside).filter((g) => inside[g] === spot)]) {
+      for (const at of [spot, ...Object.keys(inside).filter((g) => streetOf(g) === spot)]) {
         const roam = open(spot, screen, { at });
         const ids = roam.pins.map((p) => p.id);
         for (const to of Object.keys(mapOf(spot)?.gates ?? {})) if (to !== at) expect(ids).toContain(to);

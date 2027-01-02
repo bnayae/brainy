@@ -1,5 +1,5 @@
 import { onAtlas, type Plot, type Point, plots } from "@brainy/world/town/atlas";
-import { inside, mapOf } from "@brainy/world/town/places";
+import { mapOf, streetOf } from "@brainy/world/town/places";
 import { layPins, type Spot } from "./pins";
 
 /** The screen, in pixels, and how much of it is taken at the top and at the bottom. */
@@ -293,7 +293,7 @@ export class Roam {
         else if (id === "square") out.push({ id, at: start });
       } else if (at !== spot && (home || within(view, start))) out.push({ id, at: start });
       for (const [game, gate] of Object.entries(map.gates)) {
-        if (inside[game] !== id || game === at || shut.includes(game)) continue;
+        if (streetOf(game) !== id || game === at || shut.includes(game)) continue;
         const there = onAtlas(id, gate);
         if ((id === spot && home) || within(view, there)) out.push({ id: game, at: there });
       }

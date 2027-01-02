@@ -7,6 +7,8 @@ export const ours = [
   "apps/web/public/icon.svg",
   // What is found on the way: made in code, and drawn in the look of the world.
   "apps/web/src/bag/pictures/",
+  // The cards of one's own place, taken of our own characters in our own world.
+  "apps/web/src/mine/",
   "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
   "packages/world/assets/city-",
@@ -50,4 +52,6 @@ export const ours = [
   "packages/world/assets/town/vessel/",
   "packages/world/assets/town/views/",
   "packages/world/assets/ways/",
+  // Paving stones, drawn in code.
+  "packages/ui/src/stone/",
 ];

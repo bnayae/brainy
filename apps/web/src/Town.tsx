@@ -339,8 +339,9 @@ export default function Town({
     return () => clearInterval(looks);
   }, [street]);
 
-  // The map covers all of it, so nothing is drawn behind it.
-  useEffect(() => street?.rest(paused), [street, paused]);
+  // The map covers all of it, and so does one's own place, so nothing is drawn behind them.
+  const hidden = paused || (menu && typeof signs.at.page === "string");
+  useEffect(() => street?.rest(hidden), [street, hidden]);
 
   // The light behind the closed gates gathers as the places come, and then they open.
   const next = waysFrom(place.id).find(closed);
@@ -473,8 +474,8 @@ export default function Town({
                 }}
               />
             )}
-            {/* At the globe and while an amount is set nobody runs. */}
-            {!amount && !globe && (
+            {/* At the globe and while an amount is set nobody runs. In an example its two buttons stand there. */}
+            {!amount && !globe && !shows && (
               <Run can={can} onRun={(on) => street.run(on)} onDoes={(ask) => street.does(ask)} />
             )}
             {climbs && !told && (

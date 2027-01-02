@@ -1,5 +1,5 @@
 export { CLOSE, courseTo, farOf, type Spot, straight, towards } from "./pilot";
-export { type Choice, type Rank, type Round, ranks, round, windAt } from "./round";
+export { type Ask, type Choice, type Rank, type Round, ranks, round, windAt } from "./round";
 export {
   type Begun,
   type Miss,
@@ -21,10 +21,12 @@ export {
   type Boat,
   best,
   boomOf,
+  drives,
   felt,
   NEAR,
   offOf,
   type Push,
+  pushOf,
   type Ropes,
   ropeOf,
   type Trim,

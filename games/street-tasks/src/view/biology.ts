@@ -42,6 +42,10 @@ const make: MakePlay = (o) => {
     get side() {
       return here().side;
     },
+    goals: plays.flatMap((p) => p.goals),
+    calls(id) {
+      for (const p of plays) p.calls(id);
+    },
     facing: (x, z) => here().facing(x, z),
     step(dt, at, cam, hint) {
       // Whoever is at one of them doesn't see the name of the other one at the side of the picture.

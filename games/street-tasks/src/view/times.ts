@@ -18,6 +18,8 @@ import {
 } from "@brainy/world/town/plays";
 import { homes, keptOf, type Lit, SIDE, type State, sideOfTurn, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { HOUSE } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
 import { more, shown, words } from "./times-words";
@@ -169,15 +171,18 @@ const make: MakePlay = (o) => {
   /** Nobody is there: a light goes over the board again and again, so that one sees from afar where to go. */
   const call = () => {
     const wave = (time * 7) % 34;
+    const [wide, much] = strong ? [5, 1] : [2.4, 0.8];
     house.stones((r, c) => {
       const d = Math.abs(20 - r + c * 0.6 - wave);
-      return d < 2.4
-        ? { hue: hues.now, much: calm ? 0 : 0.8 * (1 - d / 2.4) }
+      return d < wide
+        ? { hue: hues.now, much: calm ? 0 : much * (1 - d / wide) }
         : calm && (r === 1 || c === 1)
-          ? { hue: hues.now, much: 0.6 }
+          ? { hue: hues.now, much: strong ? 1 : 0.6 }
           : null;
     });
   };
+  /** Somebody walks about and doesn't get there, so the same light is wider and brighter for a moment. */
+  let strong = false;
 
   let called = 0;
   house.windows(() => null);
@@ -189,6 +194,12 @@ const make: MakePlay = (o) => {
     get side() {
       return 0;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: HOUSE, at: [0, 1], sight: [0, 0.1, -1] },
+      (on) => {
+        strong = on;
+      },
+    ),
     facing: () => Math.PI,
     step(dt, at, cam, hint = 0) {
       time += dt;

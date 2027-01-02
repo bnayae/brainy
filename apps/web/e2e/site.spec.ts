@@ -54,7 +54,7 @@ test("every place and every game opens on the site, with nothing missing", async
       ),
     ),
   );
-  const waiting = ["quick-quiz", "wind-sailing"];
+  const waiting = ["quick-quiz"];
   const wrong: string[] = [];
   page.on("pageerror", (e) => wrong.push(e.message));
   page.on("console", (m) => /Content Security Policy|can't be shown/.test(m.text()) && wrong.push(m.text()));

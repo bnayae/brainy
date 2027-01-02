@@ -250,6 +250,13 @@ export class Round extends Turns<Word> {
 
 /** So many words of a shelf were found once, and the next one opens. */
 const OPENS = LONG;
+/** How many shelves are open: the next one opens once one knows a little of the one before. */
+export function openOf(shelves: readonly Shelf[], known: Known): number {
+  const met = (s: Shelf | undefined) => s?.words.filter((w) => known.of(w.id)).length ?? 0;
+  let open = 1;
+  while (open < shelves.length && met(shelves[open - 1]) >= OPENS) open++;
+  return open;
+}
 /**
  * The shelf of the next round: one of those that are open, by chance, and not the one before. What isn't known yet comes
  * first.
@@ -260,10 +267,7 @@ export function shelfOf(
   random: () => number = Math.random,
   last: string | null = kept(`${known.key}.shelf`),
 ): Shelf {
-  const met = (s: Shelf | undefined) => s?.words.filter((w) => known.of(w.id)).length ?? 0;
-  let open = 1;
-  while (open < shelves.length && met(shelves[open - 1]) >= OPENS) open++;
-  const all = shelves.slice(0, open);
+  const all = shelves.slice(0, openOf(shelves, known));
   const others = all.filter((s) => s.id !== last);
   const news = others.filter((s) => s.words.some((w) => !known.has(w.id)));
   const from = news.length ? news : others.length ? others : all;

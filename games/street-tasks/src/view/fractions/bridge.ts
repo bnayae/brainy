@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { alongBridge, onBridge, type PlayOptions, Span } from "@brainy/world/town/plays";
 import { along, bridge, type FractionsTask, nextPart } from "../../logic";
+import { BRIDGE } from "../drawings";
 import { shown as example, words } from "./bridge-words";
 import { holds, SHORE } from "./reach";
 import { plain } from "./say";
@@ -44,6 +45,7 @@ export const bridgeStation =
     return {
       id,
       title: "הגשר מ-0 עד 1",
+      drawing: BRIDGE,
       game,
       door: SHORE,
       name: [SHORE[0], 2.6, SHORE[1]],
