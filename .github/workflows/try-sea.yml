@@ -1,15 +1,15 @@
 name: Try
 on: { push: { branches: [claude/project-thread-glnwiw] } }
 permissions: { contents: read }
-concurrency: { group: try-sea-3, cancel-in-progress: true }
+concurrency: { group: try-sea-4, cancel-in-progress: true }
 jobs:
   try-sea:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [sea]
+        size: [galaxy-a16]
+        what: [sailing]
 
     timeout-minutes: 50
     steps:

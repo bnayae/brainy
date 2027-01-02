@@ -230,6 +230,19 @@ test.describe("sailing by the wind", () => {
     expect(errors).toEqual([]);
   });
 
+  test("with less motion one guesses, sees and sails the same", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page);
+    await button(page, "פתוחים").click();
+    await expect(page.locator(".ws-ask h2")).toHaveText(/^הגענו \d+ מטר$/, { timeout: 120_000 });
+    await button(page, "להפליג לבד").click();
+    await button(page, "הגה אוטומטי").click();
+    await says(page, /^הגענו, והרוח/);
+    await fits(page);
+    await shot(page, "18-calm");
+    expect(errors).toEqual([]);
+  });
+
   test("help, the map and the way out are there while one sails", async ({ page }) => {
     const errors = await open(page);
     await help(page, "איך שטים עם הרוח?");
