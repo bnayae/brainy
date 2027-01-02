@@ -1,0 +1,377 @@
+import type { GameProps, MenuTopic } from "@brainy/game-sdk";
+import {
+  Action,
+  Button,
+  Door,
+  Frame,
+  Go,
+  Help,
+  Menu,
+  Next,
+  SettingsButton,
+  Steps,
+  Stick,
+  signsOf,
+  soundTopic,
+  Tip,
+  useBack,
+  useHelp,
+  useMenu,
+  Wash,
+} from "@brainy/ui";
+import { type Journey, journeyFiles, seaFiles } from "@brainy/world/journey";
+import { has3D, Sound } from "@brainy/world/street";
+import type { Door as At, Town } from "@brainy/world/town";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { Route } from "../logic";
+import { type SeaPoint, Session, soFar } from "../logic";
+import { Jelly } from "./Jelly";
+import { useKeys } from "./keys";
+import { useOver } from "./over";
+import { nameOf, type Pick, Scene } from "./scene";
+import { Drawn } from "./signs";
+import { World } from "./World";
+import { points, said } from "./words";
+import "./game.css";
+
+const SidePoints = lazy(() => import("@brainy/ui/points"));
+
+/** What the place is made of, for whoever brings it before one gets here. */
+export const files = () => [...journeyFiles(), ...seaFiles()];
+
+/** How often time goes on while one looks after somebody, in seconds. */
+const TICK = 0.1;
+/** The street where the glowing jelly is a game about DNA. */
+const DNA = "biology";
+
+/** What stays when the player goes to another place and comes back: it waits at the very same point. */
+const kept: { session?: Session; now?: Told } = {};
+type Told = { [K in "onSave" | "onFinish" | "onMoment"]: GameProps<Route>[K] };
+/** For a test: as if the app was just opened. */
+export const forget = () => {
+  kept.session = undefined;
+};
+
+export default function Game({
+  content,
+  character,
+  onFinish,
+  onLeave,
+  onMoment,
+  onSave,
+  topics,
+  tips,
+  ways,
+  from,
+  onMap,
+  covered,
+  saved,
+}: GameProps<Route>) {
+  const [sound] = useState(() => new Sound());
+  const [loud, setLoud] = useState(sound.on);
+  const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  kept.now = { onSave, onFinish, onMoment };
+  const [session] = useState(() => {
+    kept.session ??= new Session({
+      onFinish: (r) => kept.now?.onFinish(r),
+      onMoment: (m) => kept.now?.onMoment?.(m),
+      saved,
+    });
+    return kept.session;
+  });
+  const state = useSyncExternalStore(session.subscribe, () => session.state);
+  const [spot, setSpot] = useState<Pick | null>(null);
+  const [down, setDown] = useState(false);
+  const [flat, setFlat] = useState(() => !has3D());
+  const [town, setTown] = useState<Town | null>(null);
+  const [scene] = useState(
+    () =>
+      new Scene(session, sound, calm, {
+        onSpot: setSpot,
+        onDown: setDown,
+        onOff: (why) => {
+          console.warn("The sea can't be shown:", why);
+          setTown(null);
+          setFlat(true);
+        },
+      }),
+  );
+  const [door, setDoor] = useState<At | null>(null);
+  const [menu, setMenu] = useState(false);
+  const help = useHelp();
+  const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
+  useEffect(
+    () => () => {
+      scene.dispose();
+      sound.close();
+    },
+    [scene, sound],
+  );
+  useEffect(() => {
+    const save = () => kept.now?.onSave?.(session.begun);
+    save();
+    const stop = session.subscribe(save);
+    return () => void stop();
+  }, [session]);
+  // While the map lies over it all of it stands still.
+  useEffect(() => {
+    town?.rest(!!covered);
+    sound.quiet(!!covered);
+  }, [town, sound, covered]);
+  const { phase, sea } = state;
+  const follows = phase === "sea" && sea.phase === "follows";
+  const still = menu || !!covered || !(town || flat);
+  useEffect(() => {
+    if (!follows || still) return;
+    const id = setInterval(() => session.tick(TICK), TICK * 1000);
+    return () => clearInterval(id);
+  }, [session, follows, still]);
+  const ready = useCallback(
+    (t: Town | null, w: Journey | null) => {
+      setTown(t);
+      scene.attach(t, w);
+    },
+    [scene],
+  );
+
+  const root = useRef<HTMLDivElement>(null);
+  useOver(root, scene, town);
+
+  const step = session.sea.example.now;
+  const point = phase === "sea" ? sea.point : null;
+  const answers: readonly Pick[] = phase === "sea" ? session.sea.answers : phase === "over" ? ["again"] : [];
+  const picks = answers.filter((p) => p === "again" || !sea.tried.includes(p));
+  const take = useCallback(
+    (p: Pick) => {
+      if (p === "again") session.restart();
+      else session.choose(p);
+    },
+    [session],
+  );
+  const on = phase === "opens" || (phase === "sea" && ["saw", "right", "over"].includes(sea.phase));
+  const act = useCallback(() => {
+    const now = session.state;
+    if (session.sea.example.on) return session.shows("on");
+    if (now.phase === "sea" && now.sea.point) return session.point(null);
+    if (now.phase === "sea" && now.sea.phase === "follows") return session.sea.saw();
+    if (now.phase === "opens" || (now.phase === "sea" && now.sea.phase !== "guess")) return session.next();
+    if (spot) return take(spot);
+    town?.goIn();
+  }, [session, spot, take, town]);
+  const over = menu;
+  const walks = !!town && !over && !covered;
+  const walk = useCallback(() => help.set(false), [help.set]);
+  useKeys(town, walks, act, walk);
+
+  // The way back closes one thing at a time, and only then leaves.
+  const signs = useMenu(menu, () => setMenu(false));
+  const shown = step !== null;
+  const deep = Number(help.open) + Number(!!point) + Number(shown);
+  const back = () => {
+    if (menu) return signs.back();
+    if (help.open) return help.set(false);
+    if (shown) return session.shows("close");
+    if (point) return session.point(null);
+  };
+  useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
+  const out = ways?.find((w) => w.id === (from ?? "countries"))?.go ?? onLeave;
+  const dna = ways?.find((w) => w.id === DNA)?.go;
+
+  const { title, text, mood } = said(session, state);
+  const shows = (!!town || flat) && !over;
+  const say = shown
+    ? "מחליפים צעד עם החצים."
+    : follows
+      ? "אפשר לדלג עם הכפתור מימין."
+      : picks.length
+        ? spot
+          ? `לוחצים על הכפתור מימין: ${nameOf(spot)}.`
+          : "נכנסים לאחד העיגולים שעל הרצפה."
+        : "לוחצים על החץ כדי להמשיך.";
+  const mid = session.begun && { title: content.title, drawing: <Drawn of="window" /> };
+  const press = (id: SeaPoint) => {
+    sound.play("tap");
+    session.point(id);
+  };
+
+  return (
+    <div
+      ref={root}
+      className="nb-all"
+      onPointerDownCapture={() => sound.wake()}
+      onKeyDownCapture={() => sound.wake()}
+    >
+      <Frame
+        title="קופצים לשכנים"
+        full
+        onMap={onMap && (() => onMap(mid || undefined))}
+        onBack={deep || out ? () => (deep ? back() : out?.()) : undefined}
+        aside={
+          <>
+            <Help
+              help={help}
+              about={`${phase} ${sea.round} ${sea.tried.length}`}
+              missed={false}
+              so={soFar(state)}
+              hint={session.hints && { more: sea.hints > 0, go: () => session.hint() }}
+              steps={session.asks && { name: "דוגמה אחרת, צעד אחר צעד", go: () => session.shows("open") }}
+            />
+            <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
+          </>
+        }
+      >
+        <div
+          className="nb"
+          data-menu={menu || undefined}
+          data-down={down || undefined}
+          data-follows={(down && follows) || undefined}
+        >
+          {flat ? (
+            <div className="nb-flat" />
+          ) : (
+            <World
+              character={character}
+              calm={calm}
+              sound={sound}
+              onReady={ready}
+              onPick={(i) => scene.came(i)}
+              onDoor={setDoor}
+              onThrough={() => setLeaving({ go: () => out?.() })}
+              onOff={() => setFlat(true)}
+            />
+          )}
+          {shows && (
+            <div className="b-panel b-over nb-ask" data-told={mood} aria-live="polite">
+              <h2>{title}</h2>
+              {text && <p>{text}</p>}
+              {shown && <Steps step={step} of={3} />}
+            </div>
+          )}
+          {shows && flat && picks.length > 0 && !point && (
+            <div className="nb-choices b-over">
+              {picks.map((p) => (
+                <Button key={p} look="quiet" onClick={() => take(p)}>
+                  <Drawn of={p} />
+                  {nameOf(p)}
+                </Button>
+              ))}
+            </div>
+          )}
+          {shows && session.points.length > 1 && (
+            <Suspense>
+              <SidePoints
+                points={session.points
+                  .filter((id) => id !== "jelly")
+                  .map((id) => ({
+                    id,
+                    ...points[id],
+                    open: point === id ? "last" : undefined,
+                    seen: sea.seen.includes(id),
+                  }))}
+                onPress={(id) => press(id as SeaPoint)}
+              />
+            </Suspense>
+          )}
+          {shows && (down || flat) && session.points.includes("jelly") && (
+            <Jelly scene={flat ? null : scene} open={point === "jelly"} onPress={() => press("jelly")} />
+          )}
+          {walks && (
+            <Stick
+              onMove={(x, y) => {
+                if (x || y) walk();
+                town.steer(x, y);
+              }}
+            />
+          )}
+          {shows && town && door && !down && (
+            <Door name="חזרה לרחוב הארצות" ready beside={on || !!spot} onPress={() => town.goIn()} />
+          )}
+          {shows && shown && (
+            <Next>
+              <Go
+                to={step === 2 ? "start" : "next"}
+                name={step === 2 ? "עכשיו תורי" : "הצעד הבא"}
+                data-next
+                onClick={() => session.shows("on")}
+              />
+              {step > 0 && (
+                <Go to="back" look="quiet" name="הצעד הקודם" onClick={() => session.shows("back")} />
+              )}
+            </Next>
+          )}
+          {shows && !shown && point && (
+            <Next>
+              <Go to="start" name="ממשיכים" data-next onClick={() => session.point(null)} />
+              {point === "jelly" && dna && (
+                <button type="button" className="b-button nb-dna" data-look="quiet" onClick={dna}>
+                  למה היא זוהרת?
+                </button>
+              )}
+            </Next>
+          )}
+          {shows && !shown && !point && on && (
+            <Next>
+              <Go to="next" name="הלאה" data-next onClick={() => session.next()} />
+            </Next>
+          )}
+          {shows && !shown && !point && follows && (
+            <Action name="לדלג אל הסוף" ready onPress={act}>
+              <Drawn of="skip" />
+            </Action>
+          )}
+          {shows && !shown && !point && spot && picks.includes(spot) && (
+            <Action name={nameOf(spot)} ready calls onPress={act}>
+              <Drawn of={spot} />
+            </Action>
+          )}
+          {shows && tips && <Tip text={say} />}
+          <p className="nb-heard" role="status">
+            {spot ? nameOf(spot) : ""}
+          </p>
+          {menu && (
+            <Menu
+              menu={signs}
+              topics={signsOf(
+                [
+                  learnTopic(session, () => setMenu(false)),
+                  soundTopic(loud, (on) => {
+                    sound.on = on;
+                    setLoud(on);
+                  }),
+                ],
+                topics,
+                { close: () => setMenu(false), leave: (go) => setLeaving({ go }) },
+              )}
+            >
+              {content.title}. תוכן: {content.credit}
+            </Menu>
+          )}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
+        </div>
+      </Frame>
+    </div>
+  );
+}
+
+/** What to do here. Whatever is chosen starts at once, so the menu closes. */
+function learnTopic(session: Session, close: () => void): MenuTopic {
+  return {
+    id: "learn",
+    name: "לימוד",
+    ask: "מה עושים עכשיו?",
+    words: ["ללמוד", "learn", "גיאוגרפיה", "שכנים", "מדינות"],
+    items: [
+      {
+        id: "sea",
+        name: "חלון בתוך הים",
+        note: "מי עולה לנשום, ואיך הזנב מספר את זה",
+        words: ["לווייתן", "דולפין", "כריש", "מדוזה", "ים"],
+        on: session.state.phase === "sea",
+        pick: () => {
+          close();
+          session.restart();
+        },
+      },
+    ],
+  };
+}

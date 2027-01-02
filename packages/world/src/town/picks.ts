@@ -113,13 +113,15 @@ export class Picks {
     this.#time += dt;
     this.#idle = this.here >= 0 || this.#right >= 0 ? 0 : this.#idle + dt;
     if (this.#idle > REST + JUMP + BETWEEN * 3) this.#idle = 0;
+    // Small circles jump lower.
+    const low = Math.min(1, this.offer.size / 0.6);
     const long = Math.min(1.5, 1 / Math.max(0.3, Math.sin(tilt)));
     this.#boards.forEach(({ mesh }, i) => {
       const come = calm ? 1 : Math.min(1, Math.max(0, (this.#time - WAIT - i * BETWEEN) / JUMP));
       const again =
         calm || this.#wrong[i] ? 0 : Math.min(1, Math.max(0, (this.#idle - REST - i * BETWEEN) / JUMP));
       const scale = come <= 0 ? 0 : 1 + 2.7 * (come - 1) ** 3 + 1.7 * (come - 1) ** 2;
-      const up = Math.sin(Math.PI * come) * 0.5 + Math.sin(Math.PI * again) * 0.25;
+      const up = Math.sin(Math.PI * come) * 0.5 * low + Math.sin(Math.PI * again) * 0.25 * low;
       const [x, z] = this.at[i] ?? [0, 0];
       this.#circles.jump(i, up, scale * this.offer.size);
       mesh.position.set(x, 0.024 + up, z);

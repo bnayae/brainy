@@ -4,6 +4,7 @@ import type { Live, Stage } from "../town/live";
 import type { Walk } from "../town/walk";
 import { Case, stands } from "./case";
 import { JourneyGlobe, type Mark, type Sight, type Way } from "./globe";
+import { Inside, type Room } from "./inside";
 import type { Box } from "./labels";
 import { floor, towardsUs, view } from "./place";
 import { Ride, type Rides } from "./ride";
@@ -27,6 +28,8 @@ export class Journey implements Live {
   readonly #off = new AbortController();
   /** What one rides in now, and how far its picture has opened, from 0 to 1. */
   #rides: Rides | null = null;
+  /** The room that one is in, when it isn't a ride. */
+  #inside: Inside | null = null;
   #on = false;
   #open = 0;
   #aspect = 1;
@@ -84,11 +87,28 @@ export class Journey implements Live {
   ride(by: string, at: { x: number; z: number }, weather?: Mark): boolean {
     if ((by !== "ship" && by !== "train") || !this.#ride.has(by, this.#aspect < 1)) return false;
     this.#rides = by;
+    this.#inside = null;
     this.#on = true;
     this.#foot.set(at.x, 0.2, at.z);
     this.#ride.begin(by, at.x, at.z, weather);
     this.#fence();
     return true;
+  }
+  /**
+   * Into a room, from where somebody stands. It tells the camera of the street how to look, and where things are. Null: what
+   * it is made of isn't here yet.
+   */
+  enter(room: Room, at: { x: number; z: number }): Inside | null {
+    const tall = this.#aspect < 1;
+    if (!room.has(tall)) return null;
+    this.#inside?.dispose();
+    this.#inside = new Inside(room, at, tall);
+    this.#rides = null;
+    this.#on = true;
+    this.#foot.set(at.x, 0.2, at.z);
+    room.step(0, this.#time, tall);
+    this.#fence();
+    return this.#inside;
   }
   /** Off board. Gives where one went on board, and there one stands again. Null: one wasn't on any. */
   lands(): { x: number; z: number } | null {
@@ -99,7 +119,10 @@ export class Journey implements Live {
   }
   #fence() {
     Object.assign(this.#walk, { posts: [], solids: [], rounds: [], arches: [], raised: [], ends: [] });
-    Object.assign(this.#walk, this.#ride.walls(this.#aspect));
+    Object.assign(
+      this.#walk,
+      this.#inside ? this.#inside.walls(this.#aspect < 1) : this.#ride.walls(this.#aspect),
+    );
   }
   /** The picture is higher than it is wide. */
   get tall(): boolean {
@@ -122,21 +145,34 @@ export class Journey implements Live {
       void this.#ride.bring(by, this.#aspect < 1).catch(() => this.lands());
       this.#fence();
     }
+    if (turned && this.#inside && this.#on) {
+      void this.#inside.room.bring(this.#aspect < 1).catch(() => this.lands());
+      this.#fence();
+    }
     this.#open = clamp(this.#open + ((this.#on ? 1 : -1) * dt) / (this.#calm ? 0.01 : OPENS), 0, 1);
+    if (this.#open) this.#inside?.step(dt, this.#time, page);
     if (!this.whole) this.#case.step(dt, eye, this.#calm);
     this.globe.step(dt, camera, towardsUs(camera.aspect < 1), page);
   }
-  draw(gl: T.WebGLRenderer, camera: T.PerspectiveCamera, guests: readonly T.Object3D[]) {
-    if (!this.#open || !this.#rides) return;
-    if (!this.#ride.has(this.#rides, camera.aspect < 1)) return;
+  draw(
+    gl: T.WebGLRenderer,
+    camera: T.PerspectiveCamera,
+    guests: readonly T.Object3D[],
+    circles: readonly T.Object3D[] = [],
+  ) {
+    const room = this.#inside;
+    if (!this.#open || !(this.#rides || room)) return;
+    if (this.#rides && !this.#ride.has(this.#rides, camera.aspect < 1)) return;
     const part = this.#open < 1;
     if (part) this.#wave.keep(gl);
-    this.#ride.draw(gl, camera.aspect, this.#time, this.#calm, guests);
+    if (room) room.draw(gl, camera.aspect, this.#on ? [...guests, ...circles] : guests);
+    else this.#ride.draw(gl, camera.aspect, this.#time, this.#calm, guests);
     if (part) this.#wave.draw(gl, this.#open * this.#open * (3 - 2 * this.#open), this.#foot, camera);
     else this.#wave.rest();
   }
   dispose() {
     this.#off.abort();
+    this.#inside?.dispose();
     this.globe.dispose();
     this.#case.dispose();
     this.#ride.dispose();

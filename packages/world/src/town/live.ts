@@ -30,8 +30,16 @@ export interface Live {
   rings?: Rings;
   /** What it draws is all of the picture now, so the street needn't be drawn. */
   readonly whole?: boolean;
-  /** Draws over the picture of the street, or in its place. `guests` are the player and the shadow. */
-  draw?(gl: WebGLRenderer, camera: PerspectiveCamera, guests: readonly Object3D[]): void;
+  /**
+   * Draws over the picture of the street, or in its place. `guests` are the player and the shadow, and `circles` what one
+   * chooses from on the ground.
+   */
+  draw?(
+    gl: WebGLRenderer,
+    camera: PerspectiveCamera,
+    guests: readonly Object3D[],
+    circles: readonly Object3D[],
+  ): void;
   dispose(): void;
 }
 /** Circles on the ground. Standing in one turns its light on. */
@@ -79,4 +87,6 @@ export interface View {
   free?: true;
   /** What one chooses from is in this picture, so its circles are there as well, and one walks into them. */
   circles?: true;
+  /** Whoever stands still turns this way, to what one looks at here. */
+  faces?: number;
 }

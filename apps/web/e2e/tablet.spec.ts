@@ -31,7 +31,7 @@ const games = [
   "monster-sea",
   "wind-sailing",
   // Those that wait for an owner are only in a build that asks for them.
-  ...(process.env.VITE_WAITING_GAMES ? ["world-journey"] : []),
+  ...(process.env.VITE_WAITING_GAMES ? ["world-journey", "neighbours"] : []),
 ].map((id) => `game/${id}`);
 
 /** What lies over the world and has to stay apart from the others. */

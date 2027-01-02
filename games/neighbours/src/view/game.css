@@ -1,0 +1,186 @@
+.nb-all {
+  display: contents;
+}
+.nb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.nb p {
+  text-wrap: pretty;
+}
+.nb-world,
+.nb-canvas,
+.nb-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.nb-flat {
+  background: var(--paper);
+}
+.nb-canvas {
+  display: block;
+  touch-action: none;
+}
+.nb-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.nb .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.nb-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* Without the 3D: the same three, in a row. */
+.nb-choices {
+  position: absolute;
+  inset-inline: 14px;
+  top: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.b-frame .nb-choices .b-button {
+  flex-direction: column;
+  min-width: 96px;
+}
+.b-frame[data-full]:has(.nb) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.nb) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* The task stands where the name of the place is otherwise. */
+.b-frame:has(.nb) > header > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- What to do, and what came of it */
+.nb-ask {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(430px, 100cqw - 28px);
+  display: grid;
+  gap: 2px;
+  padding: 4px 18px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.nb-ask h2 {
+  font-size: clamp(1.35rem, 3cqw, 1.7rem);
+}
+.nb-ask p {
+  font-size: var(--text-s);
+  line-height: 1.35;
+  font-weight: 500;
+  /* It lies over the roof and the top of the globe, so its edge is darker. No word stays alone on the last line. */
+  text-shadow:
+    0 0 2px var(--halo),
+    0 1px 3px var(--halo),
+    0 0 10px var(--halo);
+  text-wrap: balance;
+}
+/* Wide: between the map and the settings. */
+@container (min-width: 641px) {
+  .nb-ask {
+    top: calc(env(safe-area-inset-top) + 8px);
+    max-width: min(560px, 100cqw - 280px);
+  }
+  /* The globe stands at the right of it, so what is said of it is beside it. At the window it is in the middle. */
+  .nb:not([data-down]) .nb-ask {
+    left: 37.500%;
+    max-width: min(560px, 38cqw);
+  }
+}
+
+/* How many days, in the middle of the ring. */
+.nb-days {
+  font-size: 1.5rem;
+}
+/* An animal is a shape, and everything else is lines. */
+.nb-icon[data-shape] {
+  fill: currentColor;
+  stroke-width: 0.5;
+}
+/* ---- The jelly: one presses it where it swims, and its few words stand under it. */
+.nb-jelly {
+  position: absolute;
+  z-index: 1;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.nb-jelly span {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  translate: -50% 0;
+  color: var(--ink);
+  font: 600 var(--text-s) / 1.2 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 14px var(--halo);
+}
+/* Without the 3D it stands at the side, as a word. */
+.nb-jelly[data-flat] {
+  top: 72%;
+  left: 50%;
+  min-width: 96px;
+  min-height: 48px;
+}
+.nb-jelly[data-flat] span {
+  top: 50%;
+  translate: -50% -50%;
+}
+/* The animals swim one above the other, and the points stand between them. */
+.nb[data-down] .tw-points {
+  inset-block-start: calc(32dvh - 24px);
+}
+/* Upright, whoever goes up does so where the words are otherwise. Meanwhile these stand on the floor, which is empty then. */
+@container (max-width: 640px) {
+  .nb[data-follows] .nb-ask {
+    top: 73.5%;
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "routes",
+  "gameId": "neighbours",
+  "title": "קופצים לשכנים",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "grey-whale",
+      "title": "בעקבות הלווייתן האפור",
+      "asks": "לאן הלווייתן האפור שט בכל שנה?",
+      "stops": ["MX", "US", "CA"]
+    }
+  ]
+}

@@ -1428,7 +1428,9 @@ export class Town {
           : this.#globe?.on
             ? this.#globe.facing(this.#at.x, this.#at.z)
             : ((this.#joins ?? this.#plays ?? this.#words)?.facing(this.#at.x, this.#at.z) ??
-              (this.#regard.to && towards(this.#regard.to, this.#at.x, this.#at.z)));
+              (this.#regard.to
+                ? towards(this.#regard.to, this.#at.x, this.#at.z)
+                : (this.#view?.faces ?? null)));
       if (facing !== null) this.#turn += angle(facing - this.#turn) * (1 - Math.exp(-dt * 8));
     }
     const at = this.#at;
@@ -1898,7 +1900,7 @@ export class Town {
         this.#place.draw(this.#gl, this.#camera, [...guests, ...ways.far(this.#camera)]);
       globe?.draw(this.#gl, this.#camera, guests);
       play?.draw?.(this.#gl, this.#camera, guests);
-      this.#live?.draw?.(this.#gl, this.#camera, guests);
+      this.#live?.draw?.(this.#gl, this.#camera, guests, this.#picks ? [this.#picks.group] : []);
     } else this.#gl.clear();
     if (ways.draw(this.#gl, this.#camera)) {
       this.#gl.autoClear = false;

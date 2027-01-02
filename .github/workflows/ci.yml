@@ -93,7 +93,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "later.spec|areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|mine.spec|characters.spec|town.spec|crossings.spec|run.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|journey.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|notes.spec|wishes.spec|speed.spec|tablet.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "later.spec|areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|mine.spec|characters.spec|town.spec|crossings.spec|run.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|journey.spec|neighbours.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|notes.spec|wishes.spec|speed.spec|tablet.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -450,13 +450,13 @@ jobs:
       - run: sh ci/browser.sh
       - name: Sail between the monsters, by the wind, and round the world, on ${{ matrix.size }}
         run: |
-          # The journey waits for an owner. The sea is played in the build of the players.
+          # The journey and the neighbours wait for an owner. The sea is played in the build of the players.
           if [ "${{ matrix.what }}" = journey ]; then export VITE_WAITING_GAMES=1; fi
           npm run build
           case "${{ matrix.what }}" in
             sea) npm run e2e -- sea.spec --project=${{ matrix.size }} ;;
             sailing) npm run e2e -- sailing.spec --project=${{ matrix.size }} ;;
-            journey) npm run e2e -- journey.spec --project=${{ matrix.size }} ;;
+            journey) npm run e2e -- journey.spec neighbours.spec --project=${{ matrix.size }} ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

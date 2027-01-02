@@ -76,10 +76,10 @@ export class Names {
     looks: Looks,
     upright: boolean,
   ): { word: Omit<Word, "at">; at: Dot; deep: number }[] {
-    return under.map(({ text, lit, tall, wide }) => {
+    return under.map(({ text, lit, tall, wide, down: [metres, pixels] = UNDER }) => {
       const [x, z] = upright ? tall : wide;
       const [a, b, deep] = looks.page(new T.Vector3(x, 0.05, z));
-      const down = UNDER[0] * looks.each(deep) + UNDER[1];
+      const down = metres * looks.each(deep) + pixels;
       return { word: { key: "under", text, size: LENGTH, gold: lit }, at: [a, b + down], deep };
     });
   }

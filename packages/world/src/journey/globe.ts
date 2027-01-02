@@ -44,6 +44,8 @@ export interface Under {
   /** Where the middle of its circle is, in a tall picture and in a wide one. */
   tall: readonly [x: number, z: number];
   wide: readonly [x: number, z: number];
+  /** How far under the middle of its circle it is written, in metres of the floor and in pixels. */
+  down?: readonly [metres: number, pixels: number];
 }
 type Made = { line: ReturnType<typeof measured>; ribbon: Ribbon };
 

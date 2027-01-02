@@ -4,6 +4,7 @@ import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
 import { sign as mistakes } from "@brainy/live-mistakes/sign";
 import { sign as sea } from "@brainy/monster-sea/sign";
+import { sign as neighbours } from "@brainy/neighbours/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
@@ -33,7 +34,9 @@ export const games = [
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, journey] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES
+  ? [quickQuiz, journey, neighbours]
+  : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -44,7 +47,10 @@ interface Opened {
   view: GameView;
 }
 /** Places that something in a game leads on to, next to where one came from. */
-export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
+export const leadsOn: Readonly<Record<string, readonly string[]>> = {
+  "bronze-forge": ["chemistry"],
+  neighbours: ["biology"],
+};
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {
@@ -93,7 +99,9 @@ export const partOf: Record<string, Part> = {
   [sea.id]: "sea",
   [winds.id]: "sea",
   // Only where it can be opened, so that nothing of it is in the app before.
-  ...(import.meta.env.VITE_WAITING_GAMES ? { [journey.id]: "places" as const } : {}),
+  ...(import.meta.env.VITE_WAITING_GAMES
+    ? { [journey.id]: "places" as const, [neighbours.id]: "places" as const }
+    : {}),
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
