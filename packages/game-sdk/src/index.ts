@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { z } from "zod";
 import type { Cards } from "./cards";
+import type { Carries } from "./carries";
 import type { PackHeader } from "./define";
 import type { Finds } from "./finds";
 import type { MenuTopic } from "./menu";
@@ -36,6 +37,8 @@ export interface Way {
   title: string;
   /** What one does there, in a few words. */
   summary: string;
+  /** It isn't on this device yet, and is on its way: nobody can go there before. */
+  late?: boolean;
   go(): void;
 }
 
@@ -97,6 +100,8 @@ export interface GameProps<Item> {
   link?: Link;
   /** The cards that were collected, in all the games. Without it nothing is collected. */
   cards?: Cards;
+  /** What one carries from one game to another. Without it nothing is asked for there. */
+  carries?: Carries;
   /** What was found in the area of this game. Without it nothing is found there. */
   finds?: Finds;
   /**
@@ -158,6 +163,7 @@ export function scoreOf({ correct, total }: GameResult): number {
 
 export * from "./arrive";
 export * from "./cards";
+export * from "./carries";
 export * from "./define";
 export * from "./example";
 export * from "./finds";

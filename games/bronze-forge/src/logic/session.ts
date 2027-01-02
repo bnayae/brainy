@@ -1,9 +1,12 @@
 import { answer, judge, type Metal, type Mix, most, type Verdict } from "./alloy";
 import type { Order, Plate } from "./order";
+import { type Clue, cluesOf, type Found, firstOf, type Origin, rightOf } from "./origin";
 
 /** What is remembered between visits: how many plates are ready. */
 export interface Kept {
   made: number;
+  /** What was found out about where metal comes from (origin.ts). Without it, nothing yet. */
+  found?: Found;
 }
 export const nothing: Kept = { made: 0 };
 /** Reads what was kept, whatever is there. */
@@ -11,6 +14,8 @@ export function keptOf(value: unknown, plates: number): Kept {
   const v = (typeof value === "object" && value ? value : {}) as Partial<Kept>;
   return {
     made: Number.isInteger(v.made) ? Math.min(plates, Math.max(0, v.made as number)) : 0,
+    ...(Number.isInteger(v.found) &&
+      (v.found as number) > 0 && { found: Math.min(3, v.found as number) as Found }),
   };
 }
 /** One chooses one of a few things, until it is the right one. */
@@ -33,9 +38,10 @@ export interface Trial {
 }
 /**
  * know: which bar is which. trial: two plates under the same weight. mix: choosing the parts. pour: it is cast. strike: the plate waits for the hammer, and is tried.
- * told: what came out. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
+ * origin: between two orders, where the metals come from. told: what came out. why: how it is known that it works. fit: the plate goes to the giant. done: before the next order. over: the end of a test.
  */
-export type Phase = "know" | "trial" | "mix" | "pour" | "strike" | "told" | "why" | "fit" | "done" | "over";
+export type Phase =
+  "origin" | "know" | "trial" | "mix" | "pour" | "strike" | "told" | "why" | "fit" | "done" | "over";
 export interface Told {
   order: Order;
   mix: Mix;
@@ -64,6 +70,9 @@ export interface State {
   made: number;
   /** A card that came just now, and wasn't looked at yet. */
   card: string | null;
+  /** Where the metals come from, while that is asked, and what was found out about it. */
+  origin: Origin | null;
+  found: Found;
 }
 export interface Result {
   correct: number;
@@ -80,6 +89,16 @@ export interface Options {
   /** Whether a card is in the collection already, and a new one that goes into it. */
   has(card: string): boolean;
   give(card: string): void;
+  /** The mine that copper comes from. Without it nothing is asked about that. */
+  mine?: {
+    /** Whether one can go there now. */
+    there(): boolean;
+    /** Stones were brought from it. */
+    ore(): boolean;
+    /** They are gone into the fire, or `wants` more of them. */
+    took(): void;
+    wants(): void;
+  };
   /** What waited in the middle the last time, from `begun`. It may be old, or of another version. */
   saved?: unknown;
   random?(): number;
@@ -124,6 +143,8 @@ export class Session {
       test: null,
       made: o.kept.made,
       card: null,
+      origin: null,
+      found: o.kept.found ?? 0,
     };
     this.#resume(o.saved);
   }
@@ -209,15 +230,100 @@ export class Session {
 
   /** Comes to the bench. */
   come() {
-    if (!this.#state.open) this.#set({ open: true });
+    if (!this.#state.open) this.#set({ open: true, ...this.#asks() });
   }
+
+  // ---- Where the metals come from
+  /** What is asked about that before this order, when there is something and nobody is in the middle of a plate. */
+  #asks(s: State = this.#state): Partial<State> {
+    const { phase, order, test, made, found, know, trial, origin } = s;
+    const { mine } = this.#o;
+    if (origin || test || !mine?.there() || made < 1 || found >= 3) return {};
+    const starts =
+      phase === firstOf(order) &&
+      (phase !== "know" || (!know.at && !know.right && !know.wrong.length)) &&
+      (phase !== "trial" || trial.at === "guess") &&
+      !this.begun &&
+      !s.tried;
+    if (!starts || (found === 1 && !mine.ore())) return {};
+    const at = found === 0 ? "where" : found === 1 ? "ore" : "tin";
+    return { phase: "origin", origin: this.#origin(at) };
+  }
+  #origin(at: Origin["at"]): Origin {
+    return { at, of: shuffled(cluesOf(at).of, this.#random), wrong: [], right: false, look: null };
+  }
+  /** One can go to where copper comes from, so that is asked some time. */
+  get digs() {
+    return !!this.#o.mine?.there();
+  }
+  /** What is asked before the order that waits. */
+  get asks(): "where" | "ore" | "tin" | null {
+    const at = (this.#state.origin ?? this.#asks().origin)?.at;
+    return at === "where" || at === "ore" || at === "tin" ? at : null;
+  }
+  #finds(found: Found) {
+    this.#o.keep({ made: this.#state.made, found });
+    return { found };
+  }
+  /** Looks at one of the things on the bench from close by, or back: null. */
+  peek(look: Clue | null) {
+    const { origin } = this.#state;
+    if (!origin || (look && !cluesOf(origin.at).clues.includes(look))) return;
+    this.#set({ origin: { ...origin, look } });
+  }
+  #where(i: number) {
+    const { origin } = this.#state;
+    const it = origin?.of[i];
+    if (!origin || !it || origin.right || origin.wrong.includes(i)) return;
+    if (!rightOf(it))
+      return this.#set({ origin: { ...origin, look: null, wrong: [...origin.wrong, i], last: i } });
+    this.#set({
+      origin: { ...origin, look: null, right: true, last: i },
+      ...(origin.at === "tin" && this.#finds(3)),
+    });
+  }
+  /** On: from the right answer to the stone, from there to the opening, and from the last one back to the work. */
+  on() {
+    const { origin } = this.#state;
+    if (!origin) return;
+    if (origin.at === "where" && origin.right) return this.#set({ origin: this.#origin("stone") });
+    if (origin.at === "stone") {
+      this.#o.mine?.wants();
+      this.#o.onMoment("malachite");
+      return this.#set({ origin: this.#origin("open"), ...this.#finds(1) });
+    }
+    if (origin.at === "open" || (origin.at === "tin" && origin.right)) this.#set(this.#works());
+  }
+  /** To the order that waited meanwhile. */
+  #works(): Partial<State> {
+    return { phase: firstOf(this.#state.order), origin: null };
+  }
+  /** What was brought goes into the fire. The view shows it, and then says `melted`. */
+  smelt() {
+    const { origin } = this.#state;
+    if (origin?.at === "ore") this.#set({ origin: this.#origin("melts") });
+  }
+  melted() {
+    const { origin } = this.#state;
+    if (origin?.at !== "melts") return;
+    this.#o.mine?.took();
+    this.#set({ origin: this.#origin("tin"), ...this.#finds(2) });
+  }
+
   /** Goes away from it, at any moment. What was begun waits there, and what is only being shown is over at once. */
   leave() {
     if (!this.#state.open) return;
     if (this.#state.phase === "pour" || this.#state.phase === "strike") this.cast();
     if (this.#state.phase === "fit") this.fitted();
     this.weighed();
-    const { phase, test } = this.#state;
+    this.melted();
+    const { phase, test, origin } = this.#state;
+    // What was found out is told, and the opening stays. A question waits as it is.
+    if (origin?.at === "stone") this.on();
+    const now = this.#state.origin;
+    if (now?.at === "open" || (now?.at === "tin" && now.right))
+      return this.#set({ ...this.#works(), open: false });
+    if (now) return this.#set({ origin: { ...now, look: null }, open: false });
     if (phase === "over" || (test && phase === "done"))
       return this.#set({ ...this.#start(this.#next(this.#state.made)), test: null, open: false });
     if (phase === "done") this.#set(this.#start(this.#next(this.#state.made)));
@@ -226,8 +332,14 @@ export class Session {
 
   /** What one chooses from now, in the order that it is shown: a bar or a reason. */
   get choice(): Choice | null {
-    const { phase, know, order, why, trial } = this.#state;
+    const { phase, know, order, why, trial, origin } = this.#state;
     const ask = order.know?.[know.at];
+    if (phase === "origin" && origin?.of.length)
+      return {
+        found: origin.right ? (origin.last ?? -1) : -1,
+        wrong: origin.wrong,
+        pick: (i) => this.#where(i),
+      };
     if (phase === "know" && ask)
       return {
         found: know.right ? ask.of.indexOf(ask.right) : -1,
@@ -313,8 +425,9 @@ export class Session {
   }
   /** Something is being shown, and nothing else can begin until it is over. */
   get busy() {
-    const { phase, struck, trial } = this.#state;
+    const { phase, struck, trial, origin } = this.#state;
     return (
+      origin?.at === "melts" ||
       (phase === "trial" && trial.at === "load") ||
       phase === "pour" ||
       phase === "fit" ||
@@ -335,7 +448,12 @@ export class Session {
     const { phase, verdict, order, mix, test, made, trial } = this.#state;
     if (phase === "trial" && trial.at === "seen") return this.#set({ trial: { ...trial, at: "look" } });
     if (phase === "trial" && trial.at === "look") return this.#set({ phase: "mix" });
-    if (phase === "done") return this.#set(this.#start(this.#next(made)));
+    if (phase === "done") {
+      this.#set(this.#start(this.#next(made)));
+      const asks = this.#asks();
+      if (asks.origin) this.#set(asks);
+      return;
+    }
     if (phase !== "told" || !verdict) return;
     if (test) return this.#ask();
     if (!verdict.right) return this.#set({ phase: "mix", verdict: null, tried: { mix, verdict } });
@@ -367,9 +485,13 @@ export class Session {
     // A card is a surprise. It comes once, after something was understood, and nothing was promised for it.
     const card = order.card && !this.#o.has(order.card) ? order.card : null;
     this.#set({ phase: "done", made: now, card });
-    this.#o.keep({ made: now });
+    this.#keep(now);
     if (card) this.#o.give(card);
     this.#o.onMoment(order.id);
+  }
+  #keep(made: number) {
+    const { found } = this.#state;
+    this.#o.keep({ made, ...(found && { found }) });
   }
   seen() {
     if (this.#state.card) this.#set({ card: null });
@@ -384,7 +506,7 @@ export class Session {
       this.#random,
     ).slice(0, TEST);
     this.#since = this.#now();
-    this.#set({ open: true, test: { at: 0, count: this.#left.length, all: [] } });
+    this.#set({ open: true, origin: null, test: { at: 0, count: this.#left.length, all: [] } });
     this.#ask();
   }
   #ask() {
@@ -403,27 +525,28 @@ export class Session {
   practise() {
     const { made } = this.#state;
     if (this.busy) return;
-    this.#set({ ...this.#start(this.#next(made)), test: null, open: true });
+    this.#set({ ...this.#start(this.#next(made)), origin: null, test: null, open: true });
   }
   /** The giant is taken apart, and one begins with his foot. The cards stay. */
   again() {
     if (this.busy) return;
-    this.#o.keep({ made: 0 });
-    this.#set({ ...this.#start(this.#next(0)), made: 0, test: null });
+    this.#keep(0);
+    this.#set({ ...this.#start(this.#next(0)), made: 0, origin: null, test: null });
   }
 }
 
 /** How it goes, for whoever listens around the game. Each plate is a round of its own. */
-export function soFar({ phase, know, why, verdict, order, test }: State) {
+export function soFar({ phase, know, why, verdict, order, test, origin }: State) {
   const told = phase === "told" && verdict ? verdict.right : null;
   const reasons = order.why?.reasons;
   return {
-    wrong: know.wrong.length + why.wrong.length + Number(told === false),
+    wrong: (origin?.wrong.length ?? 0) + know.wrong.length + why.wrong.length + Number(told === false),
     right:
+      Number(!!origin?.right) +
       Number(know.right) +
       Number(told === true) +
       Number(why.picked !== null && !!reasons?.[why.picked]?.right),
     over: phase === "over" || (phase === "done" && !test),
-    at: test ? "test" : order.id,
+    at: test ? "test" : origin ? `origin ${origin.at}` : order.id,
   };
 }

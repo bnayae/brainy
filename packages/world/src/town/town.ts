@@ -2,8 +2,8 @@ import { Arrive, type Showing } from "@brainy/game-sdk";
 import {
   CircleGeometry,
   Mesh,
-  type Object3D,
   NoColorSpace,
+  type Object3D,
   PerspectiveCamera,
   Quaternion,
   RepeatWrapping,
@@ -662,6 +662,10 @@ export class Town {
   unlock(to: string) {
     this.#ways?.unlock(to);
   }
+  /** And it is closed, until it is opened again. */
+  lock(to: string) {
+    this.#ways?.lock(to);
+  }
   /** Something that came later, such as what one is asked about. Its programs are ready before it is seen. */
   async adds(it: Object3D) {
     if (this.#dead) return;
@@ -998,6 +1002,10 @@ export class Town {
     this.#o.sound.wake();
     // A hand on the stick always decides.
     this.stay();
+  }
+  /** The picture is upright. */
+  get tall() {
+    return this.#camera.aspect < 1;
   }
   /** Where on the ground the player is. */
   get at(): { x: number; z: number } {

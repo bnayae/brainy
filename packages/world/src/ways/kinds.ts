@@ -6,6 +6,7 @@ import { kind as cauldron } from "./cauldron";
 import { board, height, rows, thirds, vault } from "./chalk";
 import { kind as cradle } from "./cradle";
 import { kind as globe } from "./globe";
+import { kind as hoist } from "./hoist";
 import { kind as lift } from "./lift";
 import { kind as mirror } from "./mirror";
 import { kind as puddle } from "./puddle";
@@ -26,6 +27,7 @@ export const kinds = {
   cradle,
   globe,
   height,
+  hoist,
   lift,
   mirror,
   puddle,

@@ -2,12 +2,15 @@ import { Loading } from "@brainy/ui";
 import { characterById } from "@brainy/world/characters/list";
 import { arrange, Mine, mine as place, spots } from "@brainy/world/mine";
 import type { Sound } from "@brainy/world/street";
-import { carried, pass, Town, take } from "@brainy/world/town";
+import { carried, type Door, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 
 interface Told {
   onReady(town: Town | null, pit: Mine | null): void;
   onSpot(id: string | null): void;
+  /** Somebody is at the lift that leads up. */
+  onDoor(door: Door | null): void;
+  onThrough(to: string): void;
   /** This device can't show it. */
   onOff(): void;
 }
@@ -67,6 +70,8 @@ export function World({
         },
         onProgress: setShare,
         onSpot: (id) => now.current.onSpot(id),
+        onDoor: (door) => now.current.onDoor(door),
+        onThrough: (to) => now.current.onThrough(to),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = town;

@@ -2,12 +2,19 @@ import type { Session } from "./session";
 
 /**
  * The one thing to do now, at the bench. There is always exactly one, so nobody stands there and wonders (next.test.ts).
- * pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. copper, tin: how much of it. change: the last try didn't hold, so the same again
+ * where: out of where metal comes. closer: on to the stone. stone: on to the opening. lift: down, or back to the work.
+ * ore: what was brought goes into the fire. build: on to the order that waited. pick: which bar it is. known: on from it. guess: which plate bends more. peek: into both. work: on to the parts. copper, tin: how much of it. change: the last try didn't hold, so the same again
  * won't either. pour, strike. why: on to the reason. again: back to the parts. question, sum: on in a test. reason: which
  * one it is. fly: the plate goes to the giant. order: the next one. watch: something is being shown, and goes on by itself.
  * card, over: a page of its own has it.
  */
 export type Step =
+  | "where"
+  | "closer"
+  | "stone"
+  | "lift"
+  | "ore"
+  | "build"
   | "pick"
   | "known"
   | "guess"
@@ -30,8 +37,14 @@ export type Step =
   | "over";
 
 export function stepOf(session: Session): Step {
-  const { phase, know, mix, test, verdict, tried, struck, card, trial } = session.state;
+  const { phase, know, mix, test, verdict, tried, struck, card, trial, origin } = session.state;
   switch (phase) {
+    case "origin":
+      if (origin?.at === "where") return origin.right ? "closer" : "where";
+      if (origin?.at === "tin") return origin.right ? "build" : "where";
+      return origin && origin.at !== "melts"
+        ? ({ stone: "stone", open: "lift", ore: "ore" } as const)[origin.at]
+        : "watch";
     case "know":
       return know.right ? "known" : "pick";
     case "trial":
@@ -57,8 +70,8 @@ export function stepOf(session: Session): Step {
   }
 }
 
-/** What waits at the bench for whoever walks around. fresh: nothing was begun. whole: the giant is. */
-export type Waits = "test" | "held" | "missed" | "begun" | "placed" | "whole" | "fresh";
+/** What waits at the bench for whoever walks around. fresh: nothing was begun. whole: the giant is. asks: where metal comes from. ore: stones were brought. */
+export type Waits = "asks" | "ore" | "test" | "held" | "missed" | "begun" | "placed" | "whole" | "fresh";
 
 /** `made` is how many plates there were when this visit began. */
 export function waitsOf(session: Session, made: number): Waits {
@@ -67,6 +80,8 @@ export function waitsOf(session: Session, made: number): Waits {
   if (phase === "told" || phase === "why") return verdict?.right ? "held" : "missed";
   if (tried) return "missed";
   if (session.begun || (order.know && (know.at > 0 || know.right || phase === "mix"))) return "begun";
+  const { asks } = session;
+  if (asks) return asks === "ore" ? "ore" : "asks";
   if (session.whole) return "whole";
   return session.state.made > made ? "placed" : "fresh";
 }

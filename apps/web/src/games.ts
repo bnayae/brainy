@@ -44,7 +44,9 @@ interface Opened {
   view: GameView;
 }
 /** Places that something in a game leads on to, next to where one came from. */
-export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
+export const leadsOn: Readonly<Record<string, readonly string[]>> = {
+  "bronze-forge": ["chemistry", "mine"],
+};
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {
@@ -78,6 +80,7 @@ export const inGames: Record<string, string> = {
   mirrors: mistakes.id,
   sea: sea.id,
   winds: winds.id,
+  mine: mine.id,
 };
 
 /** The gate that leads into a game. */
@@ -103,6 +106,7 @@ export const comesIn: Partial<Record<Part, string>> = {
   mouths: "languages",
   physics: "square",
   sea: "square",
+  ...(import.meta.env.VITE_WAITING_GAMES ? { mine: "forge" } : {}),
 };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */

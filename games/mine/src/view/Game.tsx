@@ -2,6 +2,7 @@ import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
+  Door,
   Frame,
   Go,
   Help,
@@ -19,7 +20,7 @@ import {
 } from "@brainy/ui";
 import { type Mine, mine } from "@brainy/world/mine";
 import { has3D, Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
+import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { EARNS, type Round, type Script, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
@@ -54,6 +55,13 @@ const words: Partial<Record<Round["id"], string[]>> = {};
 const canary = ["כנרית", "ציפור", "גז", "חמצן", "שיר"];
 for (const id of ["cage", "listen", "half", "tired", "first", "wash"] as const) words[id] = canary;
 
+const ores = {
+  found: "הם כבר חוצבים, ומצאו אבנים ירוקות לנפחייה. הן אצלכם.",
+  back: "לנפחייה עם האבנים",
+  up: "לעלות לנפחייה",
+};
+/** What those who dig give, for whoever asked for it at the forge. */
+const ORE = "malachite";
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
@@ -78,6 +86,7 @@ export default function Game({
   onMap,
   covered,
   saved,
+  carries,
 }: GameProps<Script>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
@@ -99,6 +108,7 @@ export default function Game({
   const [town, setTown] = useState<Town | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
+  const [door, setDoor] = useState<At | null>(null);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [taste, setTaste] = useState(false);
@@ -142,6 +152,15 @@ export default function Game({
   const on = opens || (done && !show);
   const out = onLeave;
   const choice = choiceAt(state, spot);
+  // Once they have air they dig, and what was asked for at the forge comes out of the rock.
+  const digs = round.id === "crews" && done && !show;
+  const [ore, setOre] = useState(() => !!carries?.has(ORE));
+  useEffect(() => {
+    if (!digs || !carries || !(carries.asked(ORE) || carries.has(ORE))) return;
+    carries.gives(ORE);
+    setOre(true);
+    scene.finds();
+  }, [digs, carries, scene]);
   const act = useCallback(() => {
     const now = session.state;
     if (now.opens || (now.done && !now.show)) return session.next();
@@ -225,6 +244,8 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
+              onDoor={setDoor}
+              onThrough={() => setLeaving((was) => was ?? { go: () => out?.() })}
               onOff={() => setFlat(true)}
             />
           )}
@@ -233,6 +254,7 @@ export default function Game({
               <p className="mi-goal">{round.goal}</p>
               <h2>{title}</h2>
               <p>{more}</p>
+              {digs && ore && <p className="mi-ore">{ores.found}</p>}
             </div>
           )}
           {flat && !over && (
@@ -283,6 +305,8 @@ export default function Game({
                     onClick={() => session.next()}
                   />
                 </Next>
+              ) : !choice && door ? (
+                <Door name={ores.up} ready onPress={() => town?.goIn()} />
               ) : (
                 choice && (
                   <Action name={choice.word} ready={!show} onPress={act}>
@@ -295,6 +319,9 @@ export default function Game({
                 {choice?.word ?? ""}
               </p>
             </>
+          )}
+          {digs && ore && out && !over && (
+            <Door name={ores.back} ready beside onPress={() => setLeaving({ go: out })} />
           )}
           {earned && !over && (
             <div className="b-over mi-badge" role="status">

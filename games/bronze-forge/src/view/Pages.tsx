@@ -3,6 +3,7 @@ import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Story } from "../logic";
 import guide from "../packs/guide.json";
+import origins from "../packs/origin.json";
 import { Bar } from "./icons";
 
 /** What is read, over the world. The keyboard goes into it, and it closes with its X or with the way back. */
@@ -72,6 +73,20 @@ export function Guide({ onClose }: { onClose(): void }) {
         </bdi>
       </div>
       <Turn at={at} of={guide.length} last="הבנתי" onTurn={setAt} onEnd={onClose} />
+    </Board>
+  );
+}
+
+/** How one finds out where a metal comes from, on another one: iron. */
+export function Traces({ onClose }: { onClose(): void }) {
+  const [at, setAt] = useState(0);
+  return (
+    <Board name="איך מגלים מאיפה באה מתכת?" onClose={onClose}>
+      <h2>איך מגלים מאיפה באה מתכת?</h2>
+      <div className="bf-page" aria-live="polite">
+        <p>{origins.guide[at]}</p>
+      </div>
+      <Turn at={at} of={origins.guide.length} last="הבנתי" onTurn={setAt} onEnd={onClose} />
     </Board>
   );
 }

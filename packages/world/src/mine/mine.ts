@@ -2,6 +2,7 @@ import * as T from "three";
 import { characterById, type Player, summon } from "../characters";
 import { cast } from "../characters/cast";
 import { type Blow, type Doer, type Doing, Strike } from "../characters/strike";
+import { type Lies, Stones } from "../forge/stones";
 import { Moves } from "../physics/moves";
 import { Circles } from "../physics/rings";
 import { type Word, Words } from "../physics/words";
@@ -50,10 +51,17 @@ export interface Scene {
   /** What a point at the side tells about. */
   idea?: string | null;
 }
+/** The green stones that they dig out for the forge, before their feet: in the picture of an upright screen too. */
+const FOUND: readonly (Lies & { at: [number, number, number] })[] = [
+  { what: "malachite", at: [3.74, 0.1, -11.3], turn: 0.5, size: 0.95 },
+  { what: "malachite", at: [4.3, 0.06, -11.45], turn: 2.3, size: 0.8 },
+  { what: "malachite", at: [3.2, 0.06, -11.5], turn: 4.1, size: 0.7 },
+];
 export const STILL: Blows = { fire: null, big: false, shut: false, short: 0, crews: 0 };
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => k * k * (3 - 2 * k);
+const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** How big she and her cage are next to life: a canary is small, and one has to see her sing. */
 const BIG = 1.3;
@@ -463,6 +471,9 @@ export class Mine implements Live {
   async to(s: Scene) {
     const same = s.hall === this.#hall;
     this.#moves.halt();
+    void this.#stones?.then((it) => {
+      if (it) it.group.visible = false;
+    });
     if (!same) return this.set(s);
     this.#hide(s.hides);
     this.#notes.clear();
@@ -483,6 +494,42 @@ export class Mine implements Live {
       this.#gas.much.value = mix(was.gas, s.gas && !s.clean ? 1 : 0, e);
     });
   }
+  /** What was asked for at the forge comes out of the rock. `adds`: into the place. `onLand`: each time that one lies there. */
+  async finds(adds: (o: T.Object3D) => Promise<void>, onLand: () => void) {
+    this.#stones ??= Stones.load().then(async (it) => {
+      if (this.#gone) return it.dispose();
+      it.lay(FOUND);
+      await adds(it.group);
+      return it;
+    });
+    const it = await this.#stones;
+    if (!it || this.#gone) return;
+    it.group.visible = true;
+    let landed = 0;
+    await this.#move(1.5, (k) => {
+      it.lay(
+        FOUND.flatMap((f, i) => {
+          const mine = clamp01(k * 2.2 - i * 0.55);
+          if (!mine) return [];
+          if (mine >= 1 && i >= landed) {
+            landed = i + 1;
+            onLand();
+          }
+          const [x, y, z] = f.at;
+          const back = 1 - mine;
+          return [
+            {
+              ...f,
+              at: [x + back * 0.25, y + back * 0.75 + Math.sin(mine * Math.PI) * 0.45, z - back * 1.25],
+              turn: (f.turn ?? 0) + back * 3,
+              flies: mine < 1,
+            },
+          ];
+        }),
+      );
+    });
+  }
+  #stones: Promise<Stones | undefined | void> | null = null;
   think(idea: string | null) {
     this.#idea = idea;
   }
@@ -1075,6 +1122,7 @@ export class Mine implements Live {
   }
   dispose() {
     this.#gone = true;
+    void this.#stones?.then((it) => it?.dispose());
     this.#bin.abort();
     this.#moves.halt();
     for (const c of this.#crew) {

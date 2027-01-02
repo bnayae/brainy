@@ -15,7 +15,7 @@ import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "./backend";
 import { useCards } from "./cards";
 import { filesOf, gameById, opening } from "./games";
-import { keeper } from "./keep";
+import { carrier, keeper } from "./keep";
 import { keep, kept } from "./kept";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
@@ -60,6 +60,7 @@ export default function GameScreen({
   const [round, setRound] = useState(0);
   const [link, setLink] = useState<Link>();
   const memory = useMemo(() => keeper(game.id), [game]);
+  const [carries] = useState(carrier);
   const cards = useCards();
   // What is found while one plays. It isn't in the first load, and most games have nothing to find yet.
   const [finds, setFinds] = useState<Finds>();
@@ -137,6 +138,7 @@ export default function GameScreen({
           keep={memory}
           cards={cards}
           finds={finds}
+          carries={carries}
           onMoment={(moment) => {
             bag.current?.effort(moment);
             linkAfter(moment).then(setLink, () => setLink(undefined));

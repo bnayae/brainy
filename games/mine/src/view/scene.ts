@@ -15,6 +15,7 @@ import type { Town } from "@brainy/world/town";
 import {
   type Mine as Air,
   blows,
+  floorOf,
   type Id,
   type Plan,
   type Session,
@@ -24,6 +25,8 @@ import {
   windOf,
 } from "../logic";
 
+/** The lift of the upper hall leads up to the forge, as long as nobody rides further down in it. */
+const FORGE = "forge";
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** One has come to where one chooses, or went away from it, in metres. */
 const NEAR = 3.4;
@@ -145,6 +148,15 @@ export class Scene {
     this.#gone = true;
     this.#stop();
   }
+  /** Stones for the forge come out of the rock. */
+  finds() {
+    const town = this.#town;
+    if (town)
+      void this.#mine?.finds(
+        (o) => town.adds(o),
+        () => this.#sound.play("thud"),
+      );
+  }
   /** Whoever wants to walk does, whatever is being shown. */
   walk() {
     const { opens, show } = this.#session.state;
@@ -213,6 +225,8 @@ export class Scene {
     // Only where there is a single one. Among several, the one that calls would be taken for the answer.
     const calls = !over && round.choices.length === 1 ? `${stage}-1` : null;
     this.#town?.beckon(calls);
+    if (round.id === "down" || floorOf(round.id) !== "air" || show) this.#town?.lock(FORGE);
+    else this.#town?.unlock(FORGE);
   }
   async #play(show: Show) {
     const turn = ++this.#turn;

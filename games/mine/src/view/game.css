@@ -94,6 +94,11 @@
   font-size: var(--text-s);
   font-weight: 600;
 }
+.mi-ore {
+  color: var(--right);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
 .mi-badge {
   position: absolute;
   z-index: 2;

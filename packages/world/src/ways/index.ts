@@ -298,6 +298,10 @@ export class Ways {
         s.way.opens?.();
       }
   }
+  /** Closed again, where the way out isn't there for a while, such as a lift that one rides further down. */
+  lock(to: string) {
+    for (const s of this.#all) if (s.o.to === to && s.o.waits && this.#gone?.s !== s) s.locked = true;
+  }
   /** What opens it, as long as it is closed. Before a secret one has to find out something first. */
   tool(to: string): Tool | undefined {
     const s = this.#all.find((a) => a.o.to === to);

@@ -12,6 +12,7 @@ export {
 } from "./alloy";
 export { type Step, stepOf, type Waits, waitsOf } from "./next";
 export { type Order, order, type Plate, plates } from "./order";
+export { type Clue, cluesOf, type Origin, type Place } from "./origin";
 export {
   type Choice,
   type Kept,

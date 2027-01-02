@@ -44,6 +44,10 @@ export const spots: Record<string, Record<string, WaySpot>> = {
   forge: {
     mine: { x: -8.35, z: -18, turn: 0.18, kind: "lift", secret: true, waits: true },
   },
+  // And up again, in the cage of the upper hall (mine/place.ts).
+  mine: {
+    forge: { x: 6.95, z: 2.2, turn: -Math.PI / 2, kind: "hoist", waits: true },
+  },
   // One knee of the bronze skeleton.
   body: {
     vessel: { x: -0.92, z: -7.2, turn: 0, kind: "vein" },

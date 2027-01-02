@@ -1,14 +1,27 @@
-import { type Forge, HAMMER, LETTERS, PICKS, Strike, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, LETTERS, PICKS, STONES, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
-import { lay, PAIR, type Session, type State } from "../logic";
-import { barDrawing, plateDrawing, reasonDrawing } from "./reasons";
+import type { Town, View } from "@brainy/world/town";
+import { lay, PAIR, type Place, type Session, type State } from "../logic";
+import words from "../packs/origin.json";
+import { barDrawing, placeDrawing, plateDrawing, reasonDrawing } from "./reasons";
 
 /** Bars lie to the right of the scales. */
 const ASIDE = 0.26;
+/** The way down to where copper comes from. */
+const MINE = "mine";
+/** How long one stands before the opening until its lantern is lit, in milliseconds. */
+const LIGHTS = 700;
 /** The middle of the door of the furnace, and which way it looks. */
 const DOOR: [number, number, number] = [-2.1, 1.3, 1.15];
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** Whoever plays is there at once, where this picture wants them, and so is the camera. */
+const stands = (town: Town, view: View) => {
+  const at = view.stand?.[town.tall ? "tall" : "wide"];
+  if (at) town.put(at[0], at[1], at[2], view);
+};
+const wordOf = (place: Place) =>
+  (({ ...words.where.choices, ...words.tin.choices }) as Record<Place, { word: string }>)[place].word;
 
 /**
  * What the forge shows for what happens at the bench. It only follows the session, and tells it when something that takes
@@ -34,6 +47,10 @@ export class Scene {
     this.#forge = forge;
     this.#was = {};
     forge?.build(this.#session.plates);
+    const { found, origin } = this.#session.state;
+    // Whoever opened it once finds it open. And what one is asked about comes before one gets to the bench.
+    if (found && origin?.at !== "open") town?.unlock(MINE);
+    this.#brings();
     // The hammer is in the hands of whoever plays, also when that changes in the middle.
     if (forge)
       town?.over((who) => {
@@ -58,23 +75,27 @@ export class Scene {
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
       // Which bar it is one answers on the floor, and for that the camera stands elsewhere.
-      if (!now.open || (now.phase !== "know" && now.phase !== "trial"))
-        town?.look(now.open ? shots.bench : null, "bench");
+      if (!now.open || !["know", "trial", "origin"].includes(now.phase))
+        town?.look(now.open ? shots.bench : null, was.origin?.at === "open" ? undefined : "bench");
       if (!now.open) {
         forge?.halt();
+        forge?.lies(null);
         forge?.build(this.#session.plates);
       }
       forge?.idle(!now.open);
       forge?.guides(now.open ? "bench" : "leads");
     }
     if (was.made !== undefined && now.made < was.made) forge?.build(this.#session.plates);
+    if (now.made !== was.made) this.#brings();
+    if (now.open && town && forge) this.#origin(town, forge, now, was);
+    if (now.open && now.origin?.at === "melts" && was.origin?.at !== "melts") void this.#melt();
     if (now.open && forge) this.#bench(forge, now, was);
     // Back to the parts: the hammer is put down.
     if (
       forge &&
       was.phase !== undefined &&
       was.phase !== now.phase &&
-      (now.phase === "mix" || now.phase === "know")
+      (now.phase === "mix" || now.phase === "know" || now.phase === "origin")
     ) {
       void forge.take(false);
       if (now.open && now.phase === "mix") town?.look(shots.bench);
@@ -92,7 +113,7 @@ export class Scene {
    * What one chooses from stands on the floor, and the player walks to it: the bars in front of the bench, and the
    * reasons beside the anvil.
    */
-  #asks({ open, phase, order, know }: State) {
+  #asks({ open, phase, order, know, origin }: State) {
     const town = this.#town;
     if (!town) {
       this.#asked = null;
@@ -105,21 +126,32 @@ export class Scene {
       return;
     }
     const ask = order.know?.[know.at];
-    const which = phase === "why" || phase === "trial" ? phase : ask?.scale ? "scale" : "bars";
+    const which =
+      phase === "origin"
+        ? origin?.at === "tin"
+          ? "tin"
+          : "origin"
+        : phase === "why" || phase === "trial"
+          ? phase
+          : ask?.scale
+            ? "scale"
+            : "bars";
     const id = `${order.id} ${which} ${know.at}`;
     const fresh = this.#asked?.id !== id;
     const was = fresh ? null : this.#asked;
     this.#asked = { id, wrong: choice.wrong, found: choice.found };
     if (fresh) {
       if (phase === "why") void this.#forge?.take(false);
-      town.look(shots[which]);
+      if (phase !== "origin") town.look(shots[which]);
       const reasons = order.why?.reasons ?? [];
       const draw =
-        phase === "why"
-          ? reasons.map((r) => reasonDrawing(r.draw))
-          : phase === "trial"
-            ? PAIR.map(plateDrawing)
-            : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
+        phase === "origin"
+          ? (origin?.of ?? []).map((p) => placeDrawing(p, wordOf(p)))
+          : phase === "why"
+            ? reasons.map((r) => reasonDrawing(r.draw))
+            : phase === "trial"
+              ? PAIR.map(plateDrawing)
+              : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
       town.choose({ ...PICKS[which], draw });
     }
     for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
@@ -135,6 +167,67 @@ export class Scene {
   /** What is asked on the floor now, and what was shown of the answers. */
   #asked: { id: string; wrong: readonly number[]; found: number } | null = null;
 
+  /** One can go down to the mine now. */
+  digs() {
+    this.#brings();
+  }
+  /** What tells where metal comes from is there once it may be asked. */
+  #brings() {
+    const [town, forge] = [this.#town, this.#forge];
+    const { made, found } = this.#session.state;
+    if (!town || !forge || !made || found > 2 || !this.#session.digs) return;
+    forge.finds((o) => town.adds(o)).catch((e) => console.warn("The stones can't come:", e));
+  }
+  /** Where the metals come from: what lies there, and from where one sees it. */
+  #origin(town: Town, forge: Forge, { origin }: State, was: Partial<State>) {
+    const old = was.open ? was.origin : null;
+    if (!origin) {
+      if (!old) return;
+      forge.lies(null);
+      // Whoever stood before the opening is at the bench again.
+      if (old.at === "open") stands(town, shots.bench);
+      return;
+    }
+    const { at, look, right } = origin;
+    if (at === old?.at && look === old.look && right === old.right) return;
+    if (at !== old?.at) {
+      forge.weigh(null, null);
+      forge.lies(at === "ore" ? "ore" : at === "tin" ? "tin" : at === "melts" ? "ore" : "bench");
+      if (at === "where" || at === "stone" || at === "tin")
+        forge.bars([
+          { metal: "copper", x: STONES.copper, z: 0.05, size: 1.25 },
+          { metal: "tin", x: STONES.tinned, z: 0.05, size: 1.25 },
+        ]);
+      if (at === "ore") forge.clear();
+      if (at === "open") {
+        stands(town, shots.mouth);
+        void wait(LIGHTS).then(() => {
+          if (this.#gone) return;
+          this.#town?.unlock(MINE);
+          this.#sound.play("enter");
+        });
+        return;
+      }
+    }
+    if (look === "stone" || look === "jug" || look === "tinstone") town.look(shots[look]);
+    else if (at === "stone") town.look(shots.stone);
+    else if (at === "ore" || at === "melts") town.look(shots.ore);
+    else if (at === "tin") town.look(right ? shots.tinstone : shots.tin);
+    else town.look(shots.origin);
+  }
+  /** The stones go into the fire, and a bar comes out. */
+  async #melt() {
+    if (this.#forge) {
+      this.#sound.play("throw");
+      await this.#forge.smelt(() => this.#sound.play("pour"));
+      await wait(700);
+    } else await wait(500);
+    const { open, origin } = this.#session.state;
+    if (this.#gone || !open || origin?.at !== "melts") return;
+    this.#sound.play("right");
+    this.#session.melted();
+  }
+
   #bench(forge: Forge, now: State, was: Partial<State>) {
     const { phase, mix, order, know, test, trial } = now;
     if (phase === "trial") {
@@ -148,6 +241,7 @@ export class Scene {
       return;
     }
     forge.pair(false);
+    if (phase === "origin") return;
     if (phase === "know") {
       if (was.phase === "know" && was.know?.at === know.at && was.open) return;
       const ask = order.know?.[know.at];

@@ -1,5 +1,5 @@
 import { LETTERS, pieces } from "@brainy/world/forge";
-import type { Metal, PAIR } from "../logic";
+import type { Metal, PAIR, Place } from "../logic";
 
 /**
  * What is painted in the circle of a reason: a small drawing, or an exercise written there. Everything is in a square of
@@ -336,4 +336,39 @@ export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
   const paint = drawings[draw];
   if (paint) paint(c, paints);
   else write(c, draw, line);
+};
+
+/** Where something may come from: waves, a tree, and a pick with what it broke out of the rock. */
+const WAVES = "M4 20q5-7 10 0t10 0t10 0t10 0M4 30q5-7 10 0t10 0t10 0t10 0";
+const PICK = "M8 20C16 8 32 6 42 14M26 11 12 42M33 38l5-7 6 7zM20 42l3-4 4 4z";
+const places: Record<Place, string> = {
+  sea: WAVES,
+  afar: WAVES,
+  forest: "M24 44V30M24 5l11 14h-6l9 12H10l9-12h-6z",
+  ground: PICK,
+  here: PICK,
+};
+/** That drawing, and its word under it. */
+export const placeDrawing = (of: Place, word: string) => (c: Pen, wide: number) => {
+  c.strokeStyle = c.fillStyle = token("--line") || "white";
+  c.lineCap = c.lineJoin = "round";
+  const k = wide / 48;
+  c.save();
+  c.scale(k, k);
+  c.translate(9, 1.5);
+  c.scale(0.62, 0.62);
+  c.lineWidth = 3.4;
+  c.stroke(new Path2D(places[of]));
+  c.restore();
+  c.direction = "rtl";
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  // As large as fits where the circle is already narrower.
+  const font = (size: number) => {
+    c.font = `700 ${size}px ${token("--font-text")}`;
+  };
+  font(wide * 0.2);
+  const size = Math.min(wide * 0.2, (wide * 0.2 * wide * 0.78) / c.measureText(word).width);
+  font(size);
+  c.fillText(word, wide / 2, wide * 0.83);
 };
