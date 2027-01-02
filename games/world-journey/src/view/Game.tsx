@@ -23,9 +23,10 @@ import {
 import { type Journey, journeyFiles } from "@brainy/world/journey";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { vehicles as all, type Plan, type Point, Session, soFar, type Vehicle } from "../logic";
 import { useKeys } from "./keys";
+import { useOver } from "./over";
 import { names, type Pick, Scene } from "./scene";
 import { Drawn, drawings } from "./signs";
 import { World } from "./World";
@@ -122,6 +123,9 @@ export default function Game({
     [scene],
   );
 
+  const root = useRef<HTMLDivElement>(null);
+  useOver(root, scene, town);
+
   const step = session.example.now;
   const counts = phase === "count" && !step;
   const only = choices[0]?.by ?? "ship";
@@ -186,7 +190,12 @@ export default function Game({
   const mid = session.begun && { title: content.title, drawing: <Drawn d={drawings.globe} /> };
 
   return (
-    <div className="wj-all" onPointerDownCapture={() => sound.wake()} onKeyDownCapture={() => sound.wake()}>
+    <div
+      ref={root}
+      className="wj-all"
+      onPointerDownCapture={() => sound.wake()}
+      onKeyDownCapture={() => sound.wake()}
+    >
       <Frame
         title="מסע מסביב לעולם"
         full

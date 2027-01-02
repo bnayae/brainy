@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { help } from "./menu";
+import { byMap, help } from "./menu";
 
 const slow = { timeout: 90_000 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -56,29 +56,18 @@ const open = async (page: Page) => {
   await says(page, "מסביב לעולם ב-80 יום");
   return errors;
 };
-/** Walks with the keys until the button shows what this circle is for. */
+/** A press on a circle brings one there, and the button shows what it is for. */
 async function into(page: Page, i: number, name: string) {
-  const there = () =>
-    page.evaluate((i) => {
-      const c = document.querySelector<Shown & { feet?(): { x: number; y: number } }>(".wj-canvas");
-      return { pick: c?.picks()[i] ?? null, feet: c?.feet?.() ?? null };
-    }, i);
-  await expect.poll(async () => (await there()).pick, slow).not.toBeNull();
-  const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
-  for (let step = 0; step < 60; step++) {
+  const canvas = page.locator(".wj-canvas");
+  const pick = () => canvas.evaluate((c, i) => (c as Shown).picks()[i] ?? null, i);
+  await expect.poll(pick, slow).not.toBeNull();
+  await expect(async () => {
     if (await button(page, name).count()) return;
-    const { pick, feet } = await there();
-    if (!pick || !feet) throw new Error("Nobody stands there");
-    const [dx, dy] = [pick.x - feet.x, pick.y - feet.y];
-    const aside = Math.abs(dx) > 14;
-    const key = aside ? keys[dx < 0 ? 0 : 1] : keys[dy < 0 ? 2 : 3];
-    await page.keyboard.down(key);
-    // Shorter when it is close, or one runs past it each time.
-    await page.waitForTimeout(Math.min(140, Math.max(25, Math.abs(aside ? dx : dy) * 1.2)));
-    await page.keyboard.up(key);
-    await page.waitForTimeout(60);
-  }
-  throw new Error(`Nobody came to ${name}`);
+    const [at, box] = [await pick(), await canvas.boundingBox()];
+    if (!at || !box) throw new Error("No circle is there");
+    await page.mouse.click(box.x + at.x, box.y + at.y);
+    await expect(button(page, name)).toBeVisible({ timeout: 15_000 });
+  }).toPass(slow);
 }
 
 test.describe("across America", () => {
@@ -170,6 +159,37 @@ test.describe("across America", () => {
     await fits(page);
     await shot(page, "10-by-car");
     await says(page, "הליפקס, יום 64");
+    expect(errors).toEqual([]);
+  });
+
+  test("nobody is stuck: on board one walks and opens the map, goes away, and comes back to the same point", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const errors = await open(page);
+    await button(page, "הלאה").click();
+    await into(page, 1, "רכבת");
+    await button(page, "רכבת").click();
+    await says(page, /^ברכבת, יום/);
+    const day = () => page.locator(".wj-ask h2").textContent();
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(600);
+    await page.keyboard.up("ArrowUp");
+    // While the map lies over it no day goes by.
+    await button(page, "מפה").click();
+    const then = await day();
+    await page.waitForTimeout(4000);
+    expect(await day()).toBe(then);
+    await page.keyboard.press("Escape");
+    await says(page, "הליפקס, יום 56");
+    await button(page, "הלאה").click();
+    await says(page, "מהליפקס לאיסלנד");
+    await byMap(page, "כיכר המזרקה");
+    await expect(page).toHaveURL(/#\/place\/square$|#\/$/, slow);
+    await expect(page.locator(".wj-canvas")).toHaveCount(0, slow);
+    await page.goto("/#/game/world-journey");
+    await says(page, "מהליפקס לאיסלנד");
+    await shot(page, "11-again");
     expect(errors).toEqual([]);
   });
 });

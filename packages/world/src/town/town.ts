@@ -526,7 +526,6 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
-      feet: () => this.feet,
       picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });

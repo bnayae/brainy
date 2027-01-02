@@ -1,8 +1,10 @@
 import * as T from "three";
-import { type Word, Words } from "../physics/words";
+import { Words } from "../physics/words";
 import { ball, ballUniforms, MIDDLE, place, R } from "../town/globe/ball";
 import type { LonLat } from "../town/globe/earth";
-import { along, type By, lineOf, measured } from "./lines";
+import type { Box } from "./labels";
+import { type By, lineOf, measured } from "./lines";
+import { HOUSE, Names, PIN } from "./names";
 import { type Look, Ribbon } from "./ribbon";
 
 /** One way on the globe, as it is now. */
@@ -15,11 +17,8 @@ export interface Way {
   lit?: boolean;
   /** How much of it was travelled, from 0 to 1. Without it, all. */
   part?: number;
-  /**
-   * What is written beside it, such as its length: where along it, and how far from there to the right and up, in pixels of
-   * an upright phone. On a smaller globe it is closer to the side, and as high, because words are as big everywhere.
-   */
-  says?: { text: string; at: number; right: number; up: number };
+  /** What is written beside it, such as its length. */
+  says?: string;
 }
 /** A place on the globe: where a ship lands, or home. */
 export interface Pin {
@@ -46,13 +45,11 @@ export interface Under {
 type Made = { line: ReturnType<typeof measured>; ribbon: Ribbon };
 
 const keyOf = ({ by, from, to, look }: Way) => `${look} ${by} ${from} ${to}`;
-/** How far under the middle of a circle its name is, in metres of the circle and in pixels. */
-const UNDER = [0.2, 17] as const;
-/** How big the globe is on an upright phone, from its middle to its side, in pixels. */
-const PHONE = 148;
+/** The words come when the globe has nearly turned to what it shows, in radians: while it turns they would run over each other. */
+const STILL = 0.06;
 /** How far the north leans to the right, as on the globe of the street. */
 const LEANS = 14 * T.MathUtils.DEG2RAD;
-const HOUSE = "M4 11.500 12 4.500l8 7M6.200 10.500v8.800h11.600v-8.800M10 19.300v-5h4v5";
+const HOME = "M4 11.500 12 4.500l8 7M6.200 10.500v8.800h11.600v-8.800M10 19.300v-5h4v5";
 
 /** A small sign that is always as big on the page, and lies on no side of the globe that nobody sees. */
 function pin(home: boolean): T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
@@ -61,7 +58,7 @@ function pin(home: boolean): T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
   const x = c.getContext("2d") as CanvasRenderingContext2D;
   if (home) {
     x.scale(4, 4);
-    const d = new Path2D(HOUSE);
+    const d = new Path2D(HOME);
     x.lineJoin = x.lineCap = "round";
     for (const [wide, ink] of [
       [5, "rgba(12,20,44,.85)"],
@@ -103,6 +100,12 @@ function pin(home: boolean): T.Mesh<T.PlaneGeometry, T.ShaderMaterial> {
 export class JourneyGlobe {
   readonly group = new T.Group();
   readonly words = new Words();
+  readonly #names = new Names(this.words);
+  /** What the names were laid out for, and how much they are seen. */
+  #for = "";
+  #count = 0;
+  #said = 0;
+  #shut: readonly Box[] = [];
   readonly #ball;
   readonly #blank: T.DataTexture;
   readonly #made = new Map<string, Made>();
@@ -151,6 +154,12 @@ export class JourneyGlobe {
   }
   show(sight: Sight) {
     this.#sight = sight;
+    this.#count++;
+  }
+  /** Where the page has something over the picture, such as a button. Nothing is written there. */
+  shut(boxes: readonly Box[]) {
+    this.#shut = boxes;
+    this.#count++;
   }
   /** Turned so that this point looks at us, with its north nearly up. */
   #pose([lon, lat]: LonLat, out: T.Vector3): T.Quaternion {
@@ -189,51 +198,29 @@ export class JourneyGlobe {
       ribbon.lit += ((w.lit ? 1 : 0) - ribbon.lit) * fade;
       ribbon.mesh.renderOrder = w.lit ? 4 : w.look === "gold" ? 3 : 2;
     }
-    const right = new T.Vector3().setFromMatrixColumn(eye.matrixWorld, 0);
     const up = new T.Vector3().setFromMatrixColumn(eye.matrixWorld, 1);
-    /** A point of it in the street, and whether one sees that side. */
-    const on = (v: T.Vector3) => {
-      const at = this.group.localToWorld(v.clone().multiplyScalar(R * 1.01));
-      const turned = at.clone().sub(MIDDLE).normalize();
-      return { at, seen: turned.dot(eye.position.clone().sub(at).normalize()) };
-    };
-    const aside = T.MathUtils.clamp((metre * R) / PHONE, 0.7, 1.5) / metre;
-    const words: Word[] = [];
     for (const [i, it] of this.#pins.entries()) {
       // The first one is the house.
       const all = s.pins.filter((p) => !p.home);
       const p = i ? all[i - 1] : s.pins.find((q) => q.home);
-      const spot = p && on(place(p.at));
-      it.visible = !!spot && spot.seen > 0.08;
-      if (!p || !spot || !it.visible) continue;
-      it.position.copy(spot.at);
-      it.scale.setScalar((p.home ? 20 : 13) / metre);
+      if (p) it.position.copy(this.group.localToWorld(place(p.at).multiplyScalar(R * 1.01)));
+      const turned = it.position.clone().sub(MIDDLE).normalize();
+      it.visible = !!p && turned.dot(eye.position.clone().sub(it.position).normalize()) > 0.08;
+      if (!p || !it.visible) continue;
+      it.scale.setScalar((p.home ? HOUSE : PIN) / metre);
       if (p.home) it.position.addScaledVector(up, 12 / metre);
-      if (p.name)
-        words.push({
-          key: "pin",
-          text: p.name,
-          at: spot.at.clone().addScaledVector(up, -17 / metre),
-          size: 14,
-        });
     }
-    for (const w of s.ways) {
-      if (!w.says) continue;
-      const { text, at, right: x, up: y } = w.says;
-      const spot = on(along(this.#way(w).line, at));
-      if (spot.seen < 0.05) continue;
-      spot.at.addScaledVector(right, x * aside).addScaledVector(up, y / metre);
-      // Two ways may take just as long, and each has its own words.
-      words.push({ key: `way ${w.by} ${w.from}`, text, at: spot.at, size: 16, gold: !!w.lit });
+    const end = this.#pose([lon, lat], out);
+    const left = this.group.quaternion.angleTo(end);
+    if (left < STILL) {
+      const key = `${this.#count} ${page} ${eye.position.toArray().map((v) => Math.round(v * 5))}`;
+      if (key !== this.#for) {
+        this.#for = key;
+        this.#names.lay(s, new Map(s.ways.map((w) => [w, this.#way(w).line])), end, eye, page, this.#shut);
+      }
     }
-    for (const { text, lit, tall, wide } of s.under ?? []) {
-      const [x, z] = page[1] > page[0] ? tall : wide;
-      const spot = new T.Vector3(x, 0.05, z);
-      const each = page[1] / (2 * eye.position.distanceTo(spot) * Math.tan((eye.fov * Math.PI) / 360));
-      spot.addScaledVector(up, -UNDER[0] - UNDER[1] / each);
-      words.push({ key: "under", text, at: spot, size: 16, gold: lit });
-    }
-    this.words.step(words, eye, page[1]);
+    this.#said += ((left < STILL ? 1 : 0) - this.#said) * (this.#calm ? 1 : 1 - Math.exp(-dt * 9));
+    this.#names.step(this.group, s.under ?? [], eye, page, this.#said);
   }
   dispose() {
     for (const { ribbon } of this.#made.values()) ribbon.dispose();

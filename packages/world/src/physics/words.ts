@@ -16,7 +16,8 @@ export interface Word {
   /** From 0 to 1. */
   show?: number;
 }
-const FONT = "Rubik, sans-serif";
+// As the app calls it, or the letters would be those of the device.
+const FONT = '"Rubik Variable", "Rubik", sans-serif';
 const PX = 64;
 
 export class Words {
@@ -56,6 +57,10 @@ export class Words {
     const made = { mesh, wide: c.width / c.height };
     this.#made.set(id, made);
     return made;
+  }
+  /** How wide its letters are next to their size, without the shade around them. */
+  wide(word: Omit<Word, "at">): number {
+    return (this.#make({ ...word, at: new T.Vector3() }).wide * 128 - 60) / PX;
   }
   /** Made before they are seen, so that nothing stops when they come. */
   ready(words: readonly Omit<Word, "at">[]) {

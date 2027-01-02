@@ -54,8 +54,8 @@ export const floor = {
   },
   two: { tall: [before(-1, 2.6), before(1, 2.6)], wide: [before(-7.2, 1), before(-4.2, 1)] },
   start: { tall: before(-0.9, 4), wide: before(-5.6, 3) },
-  /** Between the two, and in front of neither. */
-  between: { tall: before(0, 4), wide: before(-5.7, 3) },
+  /** Where one waits for the circles: behind them, so that none of them is hidden. */
+  waits: { tall: before(-2.25, 1.1), wide: before(-5.7, -0.9) },
 } as const;
 /** Whoever stands still on board looks ahead, as the painting does. */
 export const aboard = ({ x, z }: { x: number; z: number }): View => {

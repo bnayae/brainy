@@ -36,28 +36,6 @@ const sights: Record<string, At> = {
   opens: [-172, 30],
   panama: [-82, 14],
 };
-/**
- * Where the words beside a way stand: over the land the train, under it the car, and the ship on the open sea of the east,
- * because in the west there are points to press.
- */
-const beside: Record<Vehicle, Omit<NonNullable<Way["says"]>, "text">> = {
-  ship: { at: 0.76, right: 50, up: -12 },
-  train: { at: 0.5, right: -14, up: 19 },
-  car: { at: 0.5, right: -4, up: -36 },
-};
-/** In the example the land is narrow, and the names of both places lie under it. */
-const shown: typeof beside = {
-  ship: { at: 0.4, right: -66, up: -6 },
-  train: beside.train,
-  car: { at: 0.5, right: 44, up: 24 },
-};
-const short = { at: 0.5, right: 46, up: -24 };
-/** At the end nothing is pressed there, and the two lengths are far from each other. */
-const west = { at: 0.3, right: -58, up: 2 };
-const sayOf = (by: Vehicle, text: string, long = true): Way["says"] => ({
-  text,
-  ...(long ? beside[by] : short),
-});
 const middle = (a: Place, b: Place): At =>
   sights[`${a} ${b}`] ??
   sights[`${b} ${a}`] ?? [(places[a].at[0] + places[b].at[0]) / 2, (places[a].at[1] + places[b].at[1]) / 2];
@@ -121,6 +99,10 @@ export class Scene {
     this.#far = false;
     town.look(view);
     this.#follow();
+  }
+  /** Where the page has something over the picture, so that nothing on the globe is written under it. */
+  shut(boxes: Parameters<Journey["shut"]>[0]) {
+    this.#world?.shut(boxes);
   }
   dispose() {
     this.#stop();
@@ -198,7 +180,7 @@ export class Scene {
           size: 0.72,
           draw: picks.map((p) => paint(drawings[p])),
           reach: 99,
-          start: picks.length === 3 ? this.#start : floor.between[this.#world?.tall ? "tall" : "wide"],
+          start: floor.waits[this.#world?.tall ? "tall" : "wide"],
         }
       : null;
     town.choose(offer);
@@ -237,7 +219,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
       ways: other.ways.map((w) =>
         wayOf({ ...w, from: other.from, to: other.to }, w.by, {
           lit: n === 2 && w.by === best,
-          says: { text: n === 0 ? km(w.km) : days(w.days), ...(other.ways.length > 1 ? shown[w.by] : short) },
+          says: n === 0 ? km(w.km) : days(w.days),
         }),
       ),
       pins: [pin(other.from), pin(other.to)],
@@ -255,7 +237,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
       const lit = c.by === spot;
       return wayOf({ by: c.by, from: trip.at, to: c.to }, c.by, {
         lit,
-        says: lit ? sayOf(c.by, km(c.km)) : was && sayOf(c.by, days(was.days)),
+        says: lit ? km(c.km) : was && days(was.days),
       });
     });
     if (point === "sea")
@@ -278,9 +260,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
     return {
       ways: [
         ...(phase === "came" ? gone.slice(0, -1) : gone),
-        ...(phase === "came"
-          ? []
-          : [wayOf(way, way.by, phase === "count" ? { says: sayOf(way.by, km(way.km), false) } : {})]),
+        ...(phase === "came" ? [] : [wayOf(way, way.by, phase === "count" ? { says: km(way.km) } : {})]),
         ...(phase === "count" ? [] : [wayOf(way, "gold", { part })]),
       ],
       pins: [pin(way.from), pin(way.to)],
@@ -289,15 +269,7 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
   }
   const since = fork ?? 0;
   return {
-    ways: trip.legs.map((l, i) =>
-      wayOf(
-        l,
-        "gold",
-        i < since
-          ? {}
-          : { says: { text: days(l.days), ...(i > since ? short : l.by === "ship" ? west : beside[l.by]) } },
-      ),
-    ),
+    ways: trip.legs.map((l, i) => wayOf(l, "gold", i < since ? {} : { says: days(l.days) })),
     pins: [pin("san-francisco"), iceland],
     to: sights.over as At,
   };

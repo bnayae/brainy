@@ -64,7 +64,9 @@ export function World({
       });
       const mine = town;
       world.current = mine;
-      mine.load().then(() => {
+      // What is written on the globe is drawn once, and in the letters of the app.
+      const letters = document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
+      Promise.all([mine.load(), letters]).then(() => {
         if (gone) return;
         now.current.onReady(mine, globe);
         pass();

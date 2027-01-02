@@ -4,6 +4,7 @@ import type { Live, Stage } from "../town/live";
 import type { Walk } from "../town/walk";
 import { Case, stands } from "./case";
 import { JourneyGlobe, type Sight, type Way } from "./globe";
+import type { Box } from "./labels";
 import { floor, towardsUs, view } from "./place";
 import { Ride, type Rides } from "./ride";
 
@@ -43,6 +44,12 @@ export class Journey implements Live {
     const map = tex.earth as T.Texture;
     map.wrapS = T.RepeatWrapping;
     this.globe = new JourneyGlobe(map, light, calm);
+    // One of each, so that the graphics chip is ready for them before one plays.
+    for (const look of ["gold", "ship", "train", "car"] as const)
+      this.globe.ready(
+        [{ by: look === "gold" ? "ship" : look, from: "san-francisco", to: "halifax", look }],
+        ["0"],
+      );
     this.#ride = new Ride(this.#off.signal);
     this.#case = new Case(tex.case as T.Texture);
     this.glows = [this.globe.group, this.#case.group, ...this.globe.over];
@@ -59,6 +66,10 @@ export class Journey implements Live {
   show(sight: Sight, got: readonly string[] = []) {
     this.globe.show(sight);
     this.#case.show(got);
+  }
+  /** Where the page has something over the picture. Nothing is written there. */
+  shut(boxes: readonly Box[]) {
+    this.globe.shut(boxes);
   }
   /** The painting of a ride comes quietly before it is needed. */
   async bring(by: string, tall = this.#aspect < 1): Promise<boolean> {
