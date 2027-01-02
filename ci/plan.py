@@ -8,10 +8,12 @@ The proof is a run of this same workflow that succeeded, in this repository, on 
 adds words or tests to one that passed runs only what that touches. Whatever isn't known here is checked in full, and
 so is everything when GitHub gives no answer.
 
-A full round in which nothing failed but parts of the browser tests is the proof of all the rest. When only words and tests
-changed since then, what is played is the tests that changed and every test of the parts that failed. docs/check-once.md tells how to carry it to another repository.
+A round in which nothing failed but parts of the browser tests is the proof of all the rest, also when it was a short one that
+stood on a round before it. When only words and tests changed since then, what is played is the tests that changed and every
+test of the parts that failed, as those parts wrote them in their logs. docs/check-once.md tells how to carry it to another
+repository.
 """
-import json, os, re, subprocess, sys, tempfile, urllib.parse, urllib.request
+import json, os, re, subprocess, sys, urllib.parse, urllib.request
 
 import parts as shared
 
@@ -78,8 +80,9 @@ def plan(head, back, green, changed, jobs, again=False):
 
 
 def unplayed(answered, jobs):
-    """(the parts of the browser tests that didn't pass, how many parts there were) when everything else in a round passed,
-    or else nothing. `answered`: [(job, how it ended)], with the names that GitHub shows."""
+    """The parts of the browser tests that didn't pass, when everything else in a round did, or else nothing. In a round that
+    stood on an older one, what its plan left out was skipped. `answered`: [(job, how it ended)], with the names that GitHub
+    shows."""
     parts, rest = {}, {}
     for name, how in answered:
         job, _, one = name.removesuffix(")").partition(" (")
@@ -88,9 +91,16 @@ def unplayed(answered, jobs):
         elif job != "release":
             rest.setdefault(job, set()).add(how)
     whole = set(rest) == (set(jobs) | {"plan"}) - {PLAY} and set(parts) == set(range(1, len(parts) + 1))
-    if not whole or not parts or any(how != {"success"} for how in rest.values()):
+    good = lambda job, how: how == {"success"} or (how == {"skipped"} and job not in ("plan", BASE))
+    if not whole or not parts or not all(good(*one) for one in rest.items()):
         return None
-    return sorted(one for one, how in parts.items() if how != "success"), len(parts)
+    return sorted(one for one, how in parts.items() if how != "success")
+
+
+def asked_in(log):
+    """The tests that a part was asked for, as it wrote them before it began, or nothing when they aren't all there."""
+    told = re.findall(r"(?m)^(?:\S+Z )?Asked (\d+) of (\d+): (.+?)\r?$", log)
+    return [name for _, _, name in told] if [(i, n) for i, n, _ in told] == [(str(i + 1), str(len(told))) for i in range(len(told))] else []
 
 
 def confirm(run, proof, needs):
@@ -113,12 +123,17 @@ def confirm(run, proof, needs):
 # ---- What GitHub and git say
 
 
-def ask(path, **query):
-    url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{path}?" + urllib.parse.urlencode({"per_page": 100, **query})
+def read(path, **query):
+    url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{path}?" + urllib.parse.urlencode(query)
     it = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
-    it.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
+    # A log lies with another host, and the key isn't for it.
+    it.add_unredirected_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
     with urllib.request.urlopen(it, timeout=30) as answer:
-        return json.load(answer)
+        return answer.read().decode("utf-8", "replace")
+
+
+def ask(path, **query):
+    return json.loads(read(path, **{"per_page": 100, **query}))
 
 
 def rounds(answer, repo, how="success"):
@@ -151,24 +166,13 @@ def nearly(repo, back, changed, jobs):
             continue
         answered, page = [], 1
         while got := ask(f"{repo}/actions/runs/{ids[sha]}/jobs", per_page=30, page=page)["jobs"]:
-            answered, page = answered + [(j["name"], j["conclusion"]) for j in got], page + 1
-        left = unplayed(answered, jobs)
-        also = left and tests_of(sha, *left)
-        if also:
-            return run | {PLAY}, sha, only, also
+            answered, page = answered + got, page + 1
+        left = unplayed([(j["name"], j["conclusion"]) for j in answered], jobs)
+        job = {j["name"]: j["id"] for j in answered}
+        also = [asked_in(read(f"{repo}/actions/jobs/{job[f'{PLAY} ({one})']}/logs")) for one in left or []]
+        if also and all(also):
+            return run | {PLAY}, sha, only, sum(also, [])
     return None
-
-
-def tests_of(sha, which, parts):
-    """The tests that these parts of a full round on that commit had, or nothing when it wasn't a full one."""
-    with tempfile.TemporaryDirectory() as at:
-        git("worktree", "add", "--detach", f"{at}/then", sha)
-        try:
-            subprocess.run(["npm", "ci", "--ignore-scripts"], check=True, cwd=f"{at}/then", stdout=subprocess.DEVNULL)
-            then = [sys.executable, "ci/parts.py", "names", str(parts), *map(str, which)]
-            return json.loads(subprocess.run(then, check=True, cwd=f"{at}/then", stdout=subprocess.PIPE, text=True).stdout)
-        finally:
-            git("worktree", "remove", "--force", f"{at}/then")
 
 
 def git(*args):

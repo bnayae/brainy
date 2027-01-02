@@ -19,6 +19,8 @@ export interface Word {
 }
 const FONT = "Rubik, sans-serif";
 const PX = 64;
+/** A little closer to whoever looks, and still over the same place. */
+const OVER = "p.xyz*=min(1.,(p.z+.7)/min(p.z,-.8));";
 
 export class Words {
   readonly group = new T.Group();
@@ -46,8 +48,7 @@ export class Words {
         depthWrite: false,
         depthTest: !!lies,
         uniforms: { map: { value: map }, show: { value: 0 } },
-        vertexShader:
-          "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));p.z+=.7;gl_Position=projectionMatrix*p;}",
+        vertexShader: `varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);${lies ? OVER : "p.z+=.7;"}p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));gl_Position=projectionMatrix*p;}`,
         fragmentShader:
           "varying vec2 q;uniform sampler2D map;uniform float show;void main(){vec4 c=texture2D(map,q);gl_FragColor=vec4(c.rgb,c.a*show);}",
       }),

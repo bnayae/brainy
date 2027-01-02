@@ -16,12 +16,11 @@ export const ours = [
   "apps/web/src/share/",
   "games/bronze-forge/src/assets/",
   // The street of the roofs, its gate and the sketch.
+  "packages/world/assets/birds/",
   "packages/world/assets/city-",
   "packages/world/assets/gate",
   "packages/world/assets/sketch-",
   "packages/world/assets/street.bin",
-  // The plumage of the birds (packages/world/src/birds), painted by our own tool.
-  "packages/world/assets/birds/",
   // The cow of the fields (packages/world/model/cow).
   "packages/world/assets/cow/",
   "packages/world/assets/faces/",
@@ -48,7 +47,10 @@ export const ours = [
   "packages/world/assets/town/harbour/",
   "packages/world/assets/town/languages/",
   "packages/world/assets/town/maps/",
+  "packages/world/assets/town/mine/",
   "packages/world/assets/town/physics/",
+  // The room of potions: our own model, with our own stones and wood (packages/world/model/potions).
+  "packages/world/assets/town/potions/",
   "packages/world/assets/town/rain/",
   // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
   "packages/world/assets/town/plain/",

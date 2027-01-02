@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
 import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
+const tongues = JSON.parse(
+  readFileSync(new URL("../../../games/live-mistakes/src/packs/lay.json", import.meta.url), "utf8"),
+) as { items: { id: string; waits?: boolean }[] };
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `shots/${test.info().project.name}-mirrors-${name}.png` });
 };
@@ -288,7 +292,7 @@ test.describe("before the two mirrors", () => {
   });
 
   test("one lays the tongue of one word over another, and finds what moved", async ({ page }) => {
-    await waits(page, ["beg-bag-bug", "pen-pan-cat", "sheep-ship", "three-tree", "at-hat"]);
+    await waits(page, ["beg-bag-bug", "pen-pan-cat", "sheep-ship", "three-tree"]);
     const errors = await open(page);
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
@@ -396,7 +400,9 @@ test.describe("before the two mirrors", () => {
         ["at", "hat", "הגרון"],
       ],
     ] as const
-  ).entries())
+  ).entries()) {
+    // What is still in review isn't shown to anyone, and its rounds are played again with it.
+    if (round.some(([a, b]) => tongues.items.some((s) => s.id === `${a}-${b}` && s.waits))) continue;
     test(`one finds over another five pairs what the tongue, the lips or the throat do, ${n + 1}`, async ({
       page,
     }) => {
@@ -457,6 +463,7 @@ test.describe("before the two mirrors", () => {
       await says(page, "נוגעים במילה ושומעים");
       expect(errors).toEqual([]);
     });
+  }
 
   test("whoever asked for less motion gets the same without it", async ({ page }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");

@@ -1,3 +1,4 @@
+export { stepOf } from "../../scale";
 export { SAME, type Same, type Skeletons } from "../body/bones";
 export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
@@ -108,7 +109,7 @@ export {
   SUN,
 } from "./stands";
 export type { Does } from "./steps";
-export { ExperimentTable, inCircleOf, type OnTable, stepOf, TABLE_SIDE } from "./table";
+export { ExperimentTable, inCircleOf, type OnTable, TABLE_SIDE } from "./table";
 export { drawn, flat, Many, type Stand } from "./things";
 export { type Glows, type Round, stoneAt, stoneOf, TimesHouse } from "./times";
 export { type Heap, heap, Towers } from "./towers";

@@ -613,6 +613,15 @@ test.describe("the map, the compass and the treasure", () => {
   /** The middle of a step of the field: so many to the east and to the south. */
   const step = (c: number, r: number) => [5.95 + (c - 2) * 1.14, -17.1 + (r - 3) * 1.02] as const;
   const reasons = [-1.75, 0, 1.75].map((x) => [5.95 + x, -16.9 + 3.5] as const);
+  /** Whoever meets the tent there stops, and doesn't push against it for minutes. */
+  const reaches = async (page: Page, [x, z]: readonly [number, number]) => {
+    for (let i = 0; i < 3; i++) {
+      await walk(page, [x, z], 0.25, true);
+      const at = await where(page);
+      if (at && Math.hypot(x - at.x, z - at.z) < 0.4) return true;
+    }
+    return false;
+  };
 
   test("one digs, hears to which side it is, finds it, and says where one went", async ({ page }) => {
     const errors = watch(page);
@@ -636,7 +645,7 @@ test.describe("the map, the compass and the treasure", () => {
         [0, -1],
       ] as const) {
         if (c + dc < west || c + dc > east || r + dr < north || r + dr > south) continue;
-        await walk(page, step(c + dc, r + dr), 0.25);
+        if (!(await reaches(page, step(c + dc, r + dr)))) continue;
         [c, r] = [c + dc, r + dr];
         // Nobody digs under the tent.
         if (await page.getByRole("button", { name: "לחפור כאן", exact: true }).isEnabled()) break;
@@ -656,10 +665,15 @@ test.describe("the map, the compass and the treasure", () => {
     const [, edge] = reasons[0] ?? [0, 0];
     const from = (await where(page)) ?? { x: 0, z: 0 };
     for (const aside of [0, 1.2, -1.2, 2.4, -2.4]) {
-      await walk(page, [from.x + aside, from.z], 0.3, true);
-      await walk(page, [from.x + aside, edge], 0.3, true);
+      // Not out of the field: whoever leaves it isn't asked any more, and begins again only from its middle.
+      const x = Math.min(Math.max(from.x + aside, 5.95 - 2.6), 5.95 + 2.6);
+      await walk(page, [x, from.z], 0.3, true);
+      await walk(page, [x, edge], 0.3, true);
       if (((await where(page))?.z ?? 0) > edge - 0.5) break;
     }
+    // Sliding around what stands there one may come out of the field all the same, and begins again only from its middle.
+    await walk(page, reasons[1] ?? [0, edge], 0.3, true);
+    await expect(told(page)).toContainText("✓ האוצר!", slow);
     await tries(page, reasons, /✓ הלכנו/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).not.toContainText("✓", slow);

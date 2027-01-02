@@ -15,6 +15,8 @@ interface Told {
   onTrip(to: string | null): void;
   /** Whether what leads on from here may show itself now. */
   grows(): boolean;
+  /** What leads there isn't on this device yet. */
+  closed(to: string): boolean;
   /** This device can't show it. */
   onOff(): void;
 }
@@ -24,6 +26,7 @@ export function World({
   from,
   calm,
   sound,
+  shut,
   ...told
 }: Told & {
   character?: string;
@@ -31,6 +34,8 @@ export function World({
   from?: string;
   calm: boolean;
   sound: Sound;
+  /** The places that one can't go to from here now. */
+  shut?: readonly string[];
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const world = useRef<Town | null>(null);
@@ -39,7 +44,7 @@ export function World({
   const [covered] = useState(() => carried());
   const now = useRef(told);
   now.current = told;
-  const first = useRef({ character, from, calm, sound });
+  const first = useRef({ character, from, calm, sound, shut });
   useEffect(() => {
     const canvas = document.createElement("canvas");
     canvas.className = "bf-canvas";
@@ -74,6 +79,7 @@ export function World({
         onAside: (side) => now.current.onAside(side),
         onThrough: (to) => now.current.onThrough(to),
         onTrip: (to) => now.current.onTrip(to),
+        closed: (to) => now.current.closed(to),
         grows: () => now.current.grows(),
         onLost: () => off("the graphics were taken away"),
       });

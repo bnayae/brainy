@@ -6,8 +6,20 @@ import { Bench } from "./Bench";
 import { drawings } from "./reasons";
 
 const [bronze] = (game.packs[0]?.items ?? []) as unknown as [Script];
-const begin = (made: number) =>
-  new Session({
+/** `mine`: one can go down to where copper comes from, and what is asked for there is here at once. */
+const begin = (made: number, mine = false) => {
+  let ore = false;
+  return new Session({
+    mine: {
+      there: () => mine,
+      ore: () => ore,
+      took: () => {
+        ore = false;
+      },
+      wants: () => {
+        ore = true;
+      },
+    },
     scripts: game.packs[0]?.items ?? [],
     kept: { made },
     keep: () => {},
@@ -17,10 +29,11 @@ const begin = (made: number) =>
     give: () => {},
     random: () => 0.4,
   });
+};
 
 test("at every step one thing is said, and only one thing calls, and pressing it leads on", () => {
-  for (const made of [0, 1, 2, 7]) {
-    const s = begin(made);
+  for (const [made, mine] of [[0], [1], [2], [7], [1, true], [2, true]] as [number, boolean?][]) {
+    const s = begin(made, mine);
     s.come();
     const { container, rerender, unmount } = render(<Bench session={s} flat />);
     const seen: string[] = [];
@@ -36,13 +49,15 @@ test("at every step one thing is said, and only one thing calls, and pressing it
       const before = s.state;
       act(() => {
         if (step === "watch")
-          return s.state.phase === "trial"
-            ? s.weighed()
-            : s.state.phase === "pour"
-              ? s.poured()
-              : s.state.phase === "fit"
-                ? s.fitted()
-                : s.cast();
+          return s.state.phase === "origin"
+            ? s.melted()
+            : s.state.phase === "trial"
+              ? s.weighed()
+              : s.state.phase === "pour"
+                ? s.poured()
+                : s.state.phase === "fit"
+                  ? s.fitted()
+                  : s.cast();
         const call = calls[0] as HTMLElement;
         if (step === "pick") {
           const ask = s.state.order.know?.[s.state.know.at];
@@ -50,6 +65,16 @@ test("at every step one thing is said, and only one thing calls, and pressing it
           // First a wrong one.
           const button = s.state.know.wrong.length ? at : (at + 1) % (ask?.of.length ?? 1);
           return (call.children[button] as HTMLElement).click();
+        }
+        if (step === "where") {
+          const { of = [], wrong = [] } = s.state.origin ?? {};
+          const right = of.findIndex((p) => p === "ground" || p === "afar");
+          return (call.children[wrong.length ? right : (right + 1) % of.length] as HTMLElement).click();
+        }
+        // Up again, and what was brought goes into the fire the next time that one comes.
+        if (step === "lift" && seen.filter((x) => x === "lift").length === 1) {
+          s.leave();
+          return s.come();
         }
         if (step === "guess") return (call.children[1] as HTMLElement).click();
         if (step === "reason") {
@@ -69,6 +94,8 @@ test("at every step one thing is said, and only one thing calls, and pressing it
         break;
     }
     expect(seen).toContain("strike");
+    if (mine)
+      expect(seen).toEqual(expect.arrayContaining(["closer", "stone", "lift", "ore", "watch", "build"]));
     unmount();
   }
 });
@@ -182,4 +209,23 @@ test("every plate says that it is bronze, and nothing that is said before the an
   }
   // Before the question why, the point of the atoms only asks.
   for (const p of bronze.inside) expect(p.say).not.toMatch(/\d/);
+});
+
+test("one looks at the stone and at the jug from close by, and is back at the question", () => {
+  const s = begin(1, true);
+  s.come();
+  const { container, rerender, getByRole, getByText } = render(<Bench session={s} flat />);
+  const title = () => container.querySelector(".bf-ask h2")?.textContent;
+  const asked = title();
+  act(() => s.peek("jug"));
+  rerender(<Bench session={s} flat />);
+  expect(title()).toBe("כד ישן מנחושת");
+  act(() => getByRole("button", { name: "חזרה לשאלה" }).click());
+  rerender(<Bench session={s} flat />);
+  expect(title()).toBe(asked);
+  act(() => s.choice?.pick(s.state.origin?.of.indexOf("ground") ?? -1));
+  act(() => s.on());
+  rerender(<Bench session={s} flat />);
+  expect(getByText("האבן היא מלכיט")).toBeTruthy();
+  expect(container.querySelector(".bf-formula")?.textContent).toBe("Cu2CO3(OH)2");
 });

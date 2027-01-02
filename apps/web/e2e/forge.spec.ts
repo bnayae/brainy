@@ -219,6 +219,11 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Where the metals come from is asked in a test of its own (underground.spec.ts).
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":0,"found":3}');
+    });
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await fits(page);
@@ -382,12 +387,70 @@ test.describe("in the forge of Hephaestus", () => {
     expect(errors).toEqual([]);
   });
 
+  test("whoever lets go of the stick stands still while the circles are there, and comes to each of them", async ({
+    page,
+  }) => {
+    type Place = HTMLCanvasElement & {
+      where(): { x: number; z: number };
+      picks(): ({ x: number; y: number } | null)[];
+    };
+    const where = () =>
+      page.evaluate(() => {
+        const { x, z } = (document.querySelector("canvas.bf-canvas") as Place).where();
+        return [x, z] as const;
+      });
+    const far = (a: readonly [number, number], b: readonly [number, number]) =>
+      Math.hypot(a[0] - b[0], a[1] - b[1]);
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    const all = page.locator(".bf-heard button");
+    await expect(all.first()).toBeAttached(slow);
+    // The player runs there first, and then a thumb pushes the stick and lets go.
+    await page.waitForTimeout(3000);
+    const before = await where();
+    if (test.info().project.name === "desktop") {
+      await page.keyboard.down("KeyW");
+      await expect.poll(async () => far(before, await where()), slow).toBeGreaterThan(0.1);
+      await page.keyboard.up("KeyW");
+    } else {
+      const box = await page.locator(".b-stick").boundingBox();
+      if (!box) throw new Error("there is no stick");
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y - 45, { steps: 3 });
+      await expect.poll(async () => far(before, await where()), slow).toBeGreaterThan(0.1);
+      await page.mouse.up();
+    }
+    // One step more to come to a stop, and then nothing moves by itself.
+    await page.waitForTimeout(2500);
+    const stood = await where();
+    await page.waitForTimeout(2500);
+    expect(far(stood, await where())).toBeLessThan(0.05);
+    await expect(all.first()).toBeAttached();
+    const names = (await all.allInnerTexts()).map((t) => t.replace("ללכת אל: ", ""));
+    expect(names.length).toBeGreaterThan(1);
+    for (const [i, name] of names.entries())
+      await expect(async () => {
+        const p = await page.evaluate((i) => {
+          const canvas = document.querySelector("canvas.bf-canvas") as Place;
+          const box = canvas.getBoundingClientRect();
+          const p = canvas.picks()[i];
+          return p && { x: box.x + p.x, y: box.y + p.y };
+        }, i);
+        if (p) await page.mouse.click(p.x, p.y);
+        await expect(button(page, `לבחור: ${name}`)).toBeVisible({ timeout: 10_000 });
+      }).toPass(slow);
+    await shot(page, "stands");
+  });
+
   test("nobody is stuck at the bench: one walks away from every state, and the map is always there", async ({
     page,
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const map = async () => {
@@ -401,9 +464,16 @@ test.describe("in the forge of Hephaestus", () => {
     const sign = page.locator(".b-signpost");
     const turns = async () => {
       const { width, height } = page.viewportSize() as { width: number; height: number };
-      await page.mouse.move(width * 0.5, height * 0.45);
+      // A sign to another subject comes up after a while, and when the phone lies down it is in the middle. Whoever looks
+      // around puts the finger beside it.
+      const from = await page.evaluate(
+        ([w, y]) =>
+          [0.5, 0.2, 0.6].find((x) => document.elementFromPoint(x * w, y)?.matches("canvas")) ?? 0.5,
+        [width, height * 0.45] as const,
+      );
+      await page.mouse.move(width * from, height * 0.45);
       await page.mouse.down();
-      await page.mouse.move(width * 0.5 + 170, height * 0.45, { steps: 4 });
+      await page.mouse.move(width * from + 170, height * 0.45, { steps: 4 });
       await page.mouse.up();
       await page.waitForTimeout(700);
     };
@@ -464,7 +534,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);

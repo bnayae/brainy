@@ -67,14 +67,18 @@ export function alike<Task extends { id: string }>(
   turn = 0,
 ): Task | null {
   const own = answer(task);
-  const others = (among?.(task) ?? all.filter((t) => kind?.(t) === kind?.(task)))
+  const mine = kind?.(task);
+  // The size of each is worked out once. There may be more than a thousand, and sorting compares each many times.
+  const others = (among?.(task) ?? all.filter((t) => kind?.(t) === mine))
     .filter((t) => t.id !== task.id && !tells(t).includes(own))
-    .sort((a, b) => size(a) - size(b));
+    .map((t) => ({ t, large: size(t) }))
+    .sort((a, b) => a.large - b.large);
   // One that is harder than the exercise itself is taken only when there is no other.
-  const easier = others.filter((t) => size(t) <= size(task));
+  const most = size(task);
+  const easier = others.filter(({ large }) => large <= most);
   const from = (easier.length ? easier : others).slice(
     0,
     easier.length ? Math.max(TURNS, Math.ceil(easier.length * SHARE)) : 1,
   );
-  return from[turn % from.length] ?? null;
+  return from[turn % from.length]?.t ?? null;
 }
