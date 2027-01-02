@@ -1,4 +1,4 @@
-import { heightOf, leftOf, steeper, wayOf } from "../heights";
+import { heightOf, steeper, wayOf } from "../heights";
 import { type HeightsTask, heightsTask, type Island, type Top, type Unlike } from "../heights-item";
 import { shuffled } from "../ladder";
 import { called, offersOf, one, range, several } from "./kit";
@@ -164,7 +164,8 @@ export function heights(random: () => number): HeightsTask[] {
                 }),
               );
         const metres = one(METRES, random);
-        return leftOf(tops, up) === left
+        // Each of them stands by itself, so there is an island for every top that is higher. A test counts them.
+        return tops.filter((t) => t.high > up).length === left
           ? {
               id: called("sea", [...written(tops), up, metres]),
               level: 3,
