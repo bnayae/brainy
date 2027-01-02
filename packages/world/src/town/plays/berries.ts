@@ -73,6 +73,8 @@ export class BerryVan {
   readonly #crate: Crate;
   readonly #baskets: T.Group[];
   readonly #berries: Crowd;
+  /** What is in the basket of the monkey, and the one that it has in its hand. */
+  readonly #kept: Crowd;
   /** How many are in each basket, and what stands between them. */
   readonly #many: Mark[];
   readonly #and: Mark[];
@@ -88,7 +90,7 @@ export class BerryVan {
     const skin = { shine: 0.8, map: seeded(craft), line: 0.0011 };
     const shape = berry();
     this.#van = new Stall(craft, calm, "berries");
-    this.monkey = new Monkey(craft, calm, new Puppet(craft));
+    this.monkey = new Monkey(craft, calm, new Puppet(craft, false));
     this.#swing = new Hangs(craft, calm, this.monkey);
     this.basket = this.#swing.basket;
     const { x, y, z } = this.basket;
@@ -96,7 +98,8 @@ export class BerryVan {
       craft.add(thing(craft, basket(hue), { map, both: true, line: 0.0011 }), 0, TABLE.y, TABLE.z + NEARER),
     );
     for (const b of this.#baskets) b.scale.setScalar(BIG);
-    const kept = new Crowd(craft, shape, KEPT, skin);
+    const kept = new Crowd(craft, shape, KEPT + 1, skin);
+    this.#kept = kept;
     for (let i = 0; i < KEPT; i++) {
       const a = i * 2.4;
       const r = i ? 0.11 : 0;
@@ -157,6 +160,19 @@ export class BerryVan {
     this.monkey.do(this.#crate.hand.mood ?? "sits");
     this.#swing.step(dt, !!this.monkey.plays || !!this.#crate.hand.mood);
     this.monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - this.monkey.group.position.x) / 3)) : 0);
+    this.#holds();
+  }
+  /** As long as it has nothing else to do a strawberry lies in its open hand. */
+  #holds() {
+    const { idle, palm, group } = this.monkey;
+    if (!idle) {
+      this.#kept.done(KEPT);
+      return;
+    }
+    const at = palm.multiplyScalar(group.scale.x).applyQuaternion(group.quaternion).add(group.position);
+    M.makeRotationFromEuler(E.set(0.2, 0.4, 0.25));
+    this.#kept.set(KEPT, M.scale(S.setScalar(0.2)).setPosition(at.x, at.y + 0.07, at.z + 0.06));
+    this.#kept.done(KEPT + 1);
   }
   dispose() {
     for (const m of [...this.#many, ...this.#and]) m.dispose();

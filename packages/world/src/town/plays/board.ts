@@ -91,6 +91,8 @@ export class Board {
     const legs = piece(craft, 2.1);
     this.mesh = board.mesh;
     this.legs = legs.mesh;
+    // What it carries lies over their upper ends.
+    legs.paint.depthWrite = false;
     this.mesh.visible = this.legs.visible = false;
     craft.own({
       dispose: things.use((t) => {

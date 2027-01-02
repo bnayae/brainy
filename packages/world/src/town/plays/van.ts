@@ -95,7 +95,7 @@ w.xyz+=normalize(mat3(modelMatrix)*o)*thick*facing.w*distance(cameraPosition,w.x
  * The same van behind a painting of it (stall.ts), which is seen only from its sides and from behind. It is open, and a little
  * larger. `aside` says how far to the side one looks. Gives what lets go of it.
  */
-export function shell(craft: Craft, paint: string, lit: { value: number }, aside: string) {
+export function shell(craft: Craft, paint: string, lit: { value: number }, aside: string, back: number) {
   const { r, g, b } = new T.Color(paint).getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
   const own: { dispose(): void }[] = [];
   const half = { value: 0 };
@@ -132,6 +132,7 @@ export function shell(craft: Craft, paint: string, lit: { value: number }, aside
         half.value = lit.value * 0.5;
       };
       o.scale.setScalar(LARGER);
+      o.position.z = -back;
       craft.group.add(m.side === T.BackSide ? unmirrored(o) : o);
     }
   });

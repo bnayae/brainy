@@ -70,7 +70,11 @@ export class Puppet {
   /** Where its left hand is while it has an apple. */
   static readonly HAS = v(SPOTS.palm);
   readonly #limbs: Limbs;
-  constructor(craft: Craft) {
+  /** `apple`: one lies in its left hand as in the painting, as long as it has nothing else to do. */
+  constructor(
+    craft: Craft,
+    readonly apple = true,
+  ) {
     this.#limbs = new Limbs(craft, 64, 4);
   }
   get mesh() {

@@ -133,7 +133,8 @@ export class Stall {
   readonly #gives: (() => void)[] = [];
   #on = 0;
   #t = 0;
-  constructor(craft: Craft, calm: boolean, of: Sells) {
+  /** `back`: so much further it stands from its box. */
+  constructor(craft: Craft, calm: boolean, of: Sells, back = 0) {
     this.#calm = calm;
     const paint = craft.own(
       new T.ShaderMaterial({
@@ -154,6 +155,7 @@ export class Stall {
         mesh = new T.Mesh(shape, paint);
         mesh.frustumCulled = false;
         mesh.renderOrder = 2;
+        mesh.position.z = -back;
         craft.group.add(mesh);
         shows();
       }),
@@ -164,20 +166,22 @@ export class Stall {
       }),
     );
     const ground = light(craft, this.#light);
+    ground.mesh.position.z = -back;
     this.#gives.push(
       grounds.use((t) => {
         ground.paint.uniforms.map = { value: t };
         ground.mesh.visible = true;
       }),
     );
-    this.#gives.push(shell(craft, COLOURS[of], this.#light, ASIDE));
+    this.#gives.push(shell(craft, COLOURS[of], this.#light, ASIDE, back));
     const heap = applesOf(craft, 90, `${ASIDE}bool only(){return aside()>.96;}`);
+    heap.group.position.z = -back;
     craft.group.add(heap.group);
     let n = 0;
     for (const at of trays(0.23)) heap.set(n, at, n++);
     heap.done(n);
     craft.own(this);
-    craft.solid(0, 0.1, 6.3, 1.8);
+    craft.solid(0, 0.1 - back, 6.3, 1.8);
   }
   /** `me`: where whoever plays is, as it sees it, or null when nobody is in this street. */
   step(dt: number, me: readonly [x: number, z: number] | null) {

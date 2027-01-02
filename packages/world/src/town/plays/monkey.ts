@@ -161,6 +161,10 @@ export class Monkey {
       .applyQuaternion(this.#head.turn)
       .add(this.#head.at);
   }
+  /** It only looks around. */
+  get idle() {
+    return !this.plays && this.#mood === "sits";
+  }
   /** And its left hand, wherever that is now. */
   get palm() {
     return (this.#palms[0] as T.Vector3).clone();
@@ -451,7 +455,7 @@ export class Monkey {
     put("head", headAt, head, AT.head);
     const t = this.#calm ? 1 : this.#time;
     const hangs = this.hung;
-    const idle = !this.plays && this.#mood === "sits";
+    const { idle } = this;
     const j: Joints = {
       head: { side, nod, tilt },
       arms: [],
@@ -462,7 +466,7 @@ export class Monkey {
       ),
       face: w.face,
       hangs,
-      has: hangs && idle ? 0.05 * Math.sin(t * 0.9) - 0.1 * Math.max(0, nod) : null,
+      has: hangs && idle && this.#puppet?.apple ? 0.05 * Math.sin(t * 0.9) - 0.1 * Math.max(0, nod) : null,
     };
     this.#joints = j;
     const jaw = Math.max(0, this.#jaw.now[0] ?? 0);
