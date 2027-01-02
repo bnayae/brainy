@@ -4,6 +4,11 @@ import { layers } from "./slope";
 const line = z.string().min(2).max(110);
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
 const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
+const CART = ["puff", "wall", "stones", "size"] as const;
+/** The rounds at the board that rises. */
+export const onBoard: readonly Id[] = SLOPE;
+/** The rounds of the cart, which one may also come to from another subject. */
+export const onRails: readonly Id[] = CART;
 export const acts = [
   ...([
     "under",
@@ -21,6 +26,7 @@ export const acts = [
     "floats",
   ] as const),
   ...([...layers, "low", "mid", "high", "goes", "stays", "light", "heavy", "8", "12"] as const),
+  ...(["right", "still", "left", "walled", "equal", "open", "big", "small"] as const),
 ] as const;
 export type Act = (typeof acts)[number];
 const from = {
@@ -30,27 +36,33 @@ const from = {
   twins: ["two", "together", "one"],
   next: ["7", "6", "5"],
   /** In the water: which of two floats, and where ice belongs. */
-  float: ["coin", "both", "apple"],
+  float: ["coin", "both", "apple", "iron", "ice"],
   same: ["sinks", "floats"],
   /** On the board that rises: what holds best, and how rough it is. */
   layer: ["rubber", "wood", "ice"],
   grain: ["smooth", "rough", "coarse"],
   /** Where one sets the mark before the board is turned up. */
   tilt: ["high", "mid", "low"],
-  /** It slides already, and the board goes down a little. */
+  /** It slides already, and the board goes down. */
   start: ["goes", "stays"],
   load: ["light", "together", "heavy"],
-  dare: ["rubber", "rough", "ice"],
+  dare: ["rubber", "rough", "ice", "smooth", "coarse"],
+  /** On the rails: which way the cart goes, whether it needs something to push against, and a light one and a heavy one, and a big balloon and a small one. */
+  puff: ["right", "still", "left"],
+  wall: ["walled", "equal", "open"],
+  stones: ["light", "together", "heavy"],
+  size: ["big", "together", "small"],
   around: ["12", "8", "5"],
 } as const;
 export type Id = keyof typeof from;
 
 /** What the points at the sides show. Those on the left are for understanding, and those on the right are hints. */
 const inWater = ["push", "air", "fall", "size", "weight", "shape"] as const;
-const onBoard = ["rub", "pulls", "begin", "layers", "angle", "loads"] as const;
-export const ideas = [...inWater, ...onBoard] as const;
+const atBoard = ["rub", "pulls", "begin", "layers", "angle", "loads"] as const;
+const atRails = ["pair", "gas", "moves", "aim", "brick", "mass"] as const;
+export const ideas = [...inWater, ...atBoard, ...atRails] as const;
 export type Idea = (typeof ideas)[number];
-/** In each of the two places the first three are to the left. */
+/** In each of the three places the first three are to the left. */
 export const sideOf = (id: Idea) => (ideas.indexOf(id) % 6 < 3 ? "left" : "right");
 const point = z.object({
   id: z.enum(ideas),
@@ -63,11 +75,13 @@ export type Point = z.infer<typeof point>;
 
 export const round = z
   .object({
-    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, "around"]),
+    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, ...CART, "around"]),
     title: line,
     more: line,
-    /** Before the first step: what the whole street asks. */
+    /** Before the first step: what the whole street asks, or a new place in it. */
     opens: z.object({ title: line, more: line }).optional(),
+    /** The same for whoever was brought here by what they saw in another subject. */
+    comes: z.object({ title: line, more: line }).optional(),
     /** From right to left. */
     choices: z.array(z.object({ act: z.enum(acts), word: z.string().min(1).max(14) })).min(1),
     /** What came out of a choice that wasn't it, and why. */
@@ -78,6 +92,26 @@ export const round = z
     hint: line.optional(),
     /** What to do once the mark is set. */
     turns: line.optional(),
+    /**
+     * What is said instead, when the round came out another way (made.ts). In all of it {mouth}, {few}, {many}, {was} and
+     * {now} are written as they came out, {on} is what lies on the board, {times} is
+     * how much heavier the iron is, and {x3} is three times what a line stands for.
+     */
+    kinds: z
+      .record(
+        z.string(),
+        z.object({
+          title: line.optional(),
+          more: line.optional(),
+          done: line.optional(),
+          why: line.optional(),
+          hint: line.optional(),
+          tells: z.partialRecord(z.enum(acts), line).optional(),
+          words: z.partialRecord(z.enum(acts), z.string().min(1).max(14)).optional(),
+          points: z.partialRecord(z.enum(ideas), z.object({ title: line.optional(), more: line.optional() })).optional(), // biome-ignore format: in a line
+        }),
+      )
+      .optional(),
     /** In the order in which they help. */
     points: z.array(point).max(6).optional(),
   })

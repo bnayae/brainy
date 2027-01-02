@@ -10,11 +10,14 @@ const content = game.packs[0] as ContentPack<Round>;
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   localStorage.clear();
+  // At the cart: the mouth to the right, and then the same with other stones.
+  vi.spyOn(Math, "random").mockReturnValue(0);
 });
 afterEach(() => {
   cleanup();
   forget();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const title = (name: string | RegExp) => screen.findByRole("heading", { name });
@@ -82,11 +85,22 @@ test("at the board one tries surfaces, turns it up by hand, and goes on to the m
   await press("מחוספס");
   await title("בדיוק בסימן");
   await press("הלאה");
+  await title("מה דוחף טיל למעלה?");
+  await press("הלאה");
+  await press("ימינה");
+  await title("הפתעה: היא נסעה לצד השני");
+  await press("הלאה");
+  await press("אותו דבר");
+  await title("נכון, בדיוק לאותו סימן");
+  await press("הלאה");
+  await press("העמוסה");
+  await title("הפתעה: הריקה המשיכה הלאה");
+  await press("הלאה");
   await press("12");
   await screen.findByText(/מהר מדי/);
   await press("8");
   await title("הוא נופל, ומפספס את הארץ");
-  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 2, total: 11 }));
+  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 3, total: 14 }));
   await press("מהתחלה");
   await title("למה הירח לא נופל?");
 });
@@ -100,7 +114,7 @@ test("help is always there: a small hint, and the steps, which say that there is
   fireEvent.click(button("עזרה"));
   fireEvent.click(button("איך דברים נופלים?"));
   expect(screen.getByText(/כוח המשיכה/)).toBeTruthy();
-  for (let i = 0; i < 6; i++) fireEvent.click(button("הבא"));
+  for (let i = 0; i < 7; i++) fireEvent.click(button("הבא"));
   expect(screen.getByText(/לא בגודל האמיתי/)).toBeTruthy();
   fireEvent.click(button("הבנתי"));
   expect(screen.queryByRole("region", { name: "איך דברים נופלים?" })).toBeNull();
@@ -121,4 +135,17 @@ test("the way back takes the mark off again, and one chooses another one", async
   fireEvent.click(button(/חזרה/));
   await waitFor(() => expect(button("נמוך")).toBeTruthy());
   expect(screen.queryByRole("group", { name: "כמה הקרש עולה" })).toBeNull();
+});
+
+test("whoever comes by a link begins at the cart, and by the gate one is where one was", async () => {
+  const onSave = vi.fn();
+  const one = start({ saved: { round: "next", tried: ["5"] }, visit: "puff", onSave, onLeave: vi.fn() });
+  await title("מהסירה אל העגלה");
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ round: "next" }));
+  await press("הלאה");
+  await press("שמאלה");
+  await title("לצד השני");
+  one.unmount();
+  start({ onSave });
+  await title("כמה הוא ייפול עכשיו?");
 });

@@ -34,6 +34,7 @@ export default function GameScreen({
   tips,
   ways,
   from,
+  visit,
   linkAfter,
   there,
   onMap,
@@ -47,6 +48,8 @@ export default function GameScreen({
   tips: boolean;
   ways: Way[];
   from?: string;
+  /** The round that one came for. */
+  visit?: string;
   /** What a moment of the game leads to in another subject. */
   linkAfter(moment: string): Promise<Link | undefined>;
   /** Whether a place can be gone to now. */
@@ -146,6 +149,7 @@ export default function GameScreen({
           tips={tips}
           ways={ways}
           from={from}
+          visit={visit}
           keep={memory}
           cards={cards}
           finds={finds}
