@@ -29,15 +29,12 @@ import {
 } from "./news";
 import { FRONT, Plates, printBeside, printFront, printSheet, SHARP, SHEET } from "./newsprint";
 import type { Language, Pack } from "./pack";
-import { AT, COS, from, PRESS, SIN, TURN } from "./printer";
+import { AT, COS, from, looks, NAMED, NEXT, PRESS, ROW, SHEET_AT, SIN, TURN } from "./printer";
 import { HARD, HINTS, Known, STEPS } from "./rounds";
 import { Choice, plain, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import { recordingOf } from "./voice";
 
-const SHEET_AT = 4.78;
-const ROW = 8.7;
-const NEXT = 1.72;
 /** The sheet: how wide and how high it is, and where its middle is. */
 const [WIDE, TALL, MIDDLE] = [4.18, 3.8, 2.72];
 const TOP = MIDDLE + TALL / 2 + 0.06;
@@ -143,7 +140,7 @@ export class Press implements Stage {
       const spot = new Choice(...from(i * NEXT, ROW), TURN);
       // Its words are under it, and there is nothing to be painted in it.
       spot.bare = true;
-      const [x, z] = from(i * NEXT, ROW + 1.2);
+      const [x, z] = from(i * NEXT, NAMED);
       const name = new Words(18, 2);
       this.ground.add(spot.mesh, name.mesh);
       return { spot, name, under: new T.Vector3(x, 0.02, z) };
@@ -165,19 +162,8 @@ export class Press implements Stage {
     const v = dx * SIN + dz * COS;
     return !!this.#pack && Math.abs(u) < 2.6 + more && v > 6.4 - more && v < 11.2 + more && (was || still);
   }
-  #shot(up: boolean): Shot {
-    if (this.#near) {
-      // Over the head of whoever plays, straight at the sheet. Sideways the words have their place over it.
-      const [x, z] = from(0, SHEET_AT + (up ? 14.4 : 10.2));
-      const [tx, tz] = from(0, SHEET_AT);
-      return { at: [x, up ? 5.2 : 4.9, z], to: [tx, up ? 2.3 : 3.5, tz], fov: up ? 40 : 32 };
-    }
-    return up
-      ? { at: [3.1, 3.8, 11.7], to: [-2.7, 2.05, -1.3], fov: 56 }
-      : { at: [1.73, 3.7, 8.9], to: [-2.7, 1.95, -1.3], fov: 51 };
-  }
   view(up: boolean): Shot {
-    return this.#eye.sees(this.#shot(up));
+    return this.#eye.sees(looks(this.#near, up));
   }
   share() {
     return 1;
@@ -448,9 +434,10 @@ export class Press implements Stage {
     this.#spots.forEach(({ spot, name, under }, i) => {
       const inside = here && !shown && asks && !spot.off && spot.has(her);
       if (inside) this.#at = i;
-      spot.shown = far < 22 && (here ? this.#phase !== "done" && this.#phase !== "waits" : free);
+      // First one looks at the picture, and then the circles come.
+      spot.shown = far < 22 && (here ? asks && !shown && !this.#near : free);
       spot.step(dt, inside, calm);
-      name.shown = here && asks && !shown && !this.#near;
+      name.shown = here && spot.shown;
       name.much = spot.off ? 0.45 : 1;
       name.step(dt, under, cam, page, calm);
     });
@@ -479,7 +466,7 @@ export class Press implements Stage {
         if (moves) this.#was.copy(her);
       } else this.#was.copy(her);
     }
-    this.#eye.step(dt, this.#shot(up), calm || look === 0);
+    this.#eye.step(dt, looks(this.#near, up), calm || look === 0);
     if (!here || shown) return;
     if (!this.#said && this.#t > (this.#phase === "right" ? PRINTS : COMES)) {
       this.#said = true;
