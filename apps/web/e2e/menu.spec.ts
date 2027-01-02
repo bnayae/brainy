@@ -123,7 +123,9 @@ test.describe("the signs", () => {
         await expect(menu(page).getByRole("group")).toHaveCount(1);
         // The bag of the fields has nothing to choose from, so it opens at once and isn't one of these.
         const bag = address.endsWith("-fields") ? 1 : 0;
-        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + bag);
+        // One's own area opens a page, and the languages are there in a build that has more than one.
+        const more = 1 + ((process.env.VITE_LANGUAGES ?? "he,en").includes(",") ? 1 : 0);
+        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + more + bag);
         await whole(page);
         await shot(page, `${at}-${i}`);
       }

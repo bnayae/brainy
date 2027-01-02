@@ -126,7 +126,9 @@ for (const [look, address, ask] of [
     await expect(about(page)).toHaveCount(0);
     expect(await page.locator(ask).innerText()).toBe(task);
     await page.getByRole("button", { name: "הגדרות" }).click();
-    await expect(menu(page).locator(".b-sign")).toHaveCount(5);
+    await expect(menu(page).locator(".b-sign")).toHaveCount(
+      (process.env.VITE_LANGUAGES ?? "he,en").includes(",") ? 7 : 6,
+    );
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);
   });
@@ -180,7 +182,10 @@ test("how one played here: what really happened is counted on this device, nothi
   const errors: string[] = [];
   const sent: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // The board of wishes isn't asked for here (wishes.spec.ts).
+  await page.route("**/functions/v1/wishes", (route) => route.abort());
   page.on("request", (r) => {
+    if (r.url().endsWith("/functions/v1/wishes")) return;
     if (r.method() !== "GET" || !/^(http:\/\/(127\.0\.0\.1|localhost):|data:|blob:)/.test(r.url()))
       sent.push(`${r.method()} ${r.url()}`);
   });
