@@ -554,14 +554,15 @@ export class Electric implements Live {
     this.#before.z = z - 0.15;
   }
   #touch(closed: boolean) {
+    // The clock first: what hangs there already counts by it.
+    if (this.#runs) this.#since = 0;
+    else this.#time = closed ? 0 : -1;
     if (this.#then && closed) {
       const plan = this.#then;
       this.#then = null;
       this.#told.own = false;
       this.#hang(plan, false);
     }
-    if (this.#runs) this.#since = 0;
-    else this.#time = closed ? 0 : -1;
     if (!closed) this.#dark = 0;
     this.#hears.onTouch?.(closed);
   }
