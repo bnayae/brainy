@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Wall } from "../../moves";
 import type { Table, Told } from "./data";
 
 // The measures of element_house in model/parts.py.
@@ -43,6 +44,35 @@ export const tilesOf = ({ words, spot: [x, y, z, turn] }: Table): Tile[] =>
   });
 /** How many windows can stay lit when the wall is dark. */
 const LIT = 6;
+/** Where the wall can be climbed, seen from its middle: to the right, and up. The painted house goes on where a row has a gap. */
+const LOW = { from: -7.5 * CW, to: 7.5 * CW, bottom: 4, top: BASE - 0.12 };
+/** One looks at what is before one's chest, and not before one's hips. */
+const CHEST = 0.35;
+const cellAt = (u: number, v: number): [column: number, row: number] => [
+  Math.floor(u / CW + 9) + 1,
+  7 - Math.floor((v - BASE) / CH),
+];
+function holds(u: number, hips: number): boolean {
+  const v = hips + CHEST;
+  if (v < LOW.top + 0.3) return v > LOW.bottom - 0.5 && u > LOW.from + 0.35 && u < LOW.to - 0.35;
+  return [-0.35, 0.35].every((side) => {
+    const [c, r] = cellAt(u + side, v);
+    if (c < 1 || c > 18 || r < 1) return false;
+    return r > 3 || (r > 1 ? c < 3 || c > 12 : c === 1 || c === 18);
+  });
+}
+/** The wall of the elements as something to climb on (moves/climb.ts). */
+export const climbOf = ({ spot: [x, , z, turn] }: Table): Wall => ({
+  x,
+  z,
+  turn,
+  holds,
+  out: (_, v) => (v < LOW.top ? 1.26 : 0.16),
+  ledge: LOW.top,
+  edge: LOW.bottom,
+  from: LOW.from,
+  to: LOW.to,
+});
 const middle = (z: number) => {
   const [c, r] = placeOf(z);
   return r < 8
@@ -84,6 +114,28 @@ export function table({
   lit.visible = false;
   lit.renderOrder = 3;
   group.add(lit);
+  // Where one is while one climbs: the tile is only a little brighter, without a line round it. Two of them, so that the
+  // light goes from one tile to the next. Chosen looks different: that is the line of light above.
+  const heres = [0, 1].map(() => {
+    const own = { tint: { value: new T.Color() }, show: { value: 0 }, size: { value: new T.Vector2() } };
+    const m = new T.Mesh(
+      lit.geometry,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+        uniforms: own,
+        vertexShader:
+          "uniform vec2 size;varying vec2 q;void main(){q=position.xy*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position.xy*size,0.,1.);}",
+        fragmentShader: `uniform vec3 tint;uniform float show;varying vec2 q;void main(){vec2 d=abs(q);float in_=smoothstep(1.,.93,max(d.x,d.y)),soft_=1.-.45*dot(q,q)*.5;gl_FragColor=vec4((tint*.34+vec3(.10,.09,.07))*in_*soft_*show,1.);}`,
+      }),
+    );
+    m.visible = false;
+    m.renderOrder = 2;
+    group.add(m);
+    return { m, own, z: 0 };
+  });
+  let here = 0;
   let on: number | null = null;
   let want = 0;
   // As long as somebody builds a molecule before it the wall is darker, and only some windows stay lit.
@@ -117,6 +169,37 @@ export function table({
   return {
     group,
     choose,
+    /** Somebody who climbs has this one before them, whose hips are there. Null: nobody does, or there is no element. */
+    here(
+      u: number,
+      hips: number,
+      climbs = true,
+    ): { z: number; symbol: string; name: string; colour: string } | null {
+      let z = 0;
+      if (climbs)
+        for (let i = 1; i <= 118 && !z; i++) {
+          const m = middle(i);
+          if (Math.abs(u - m.x) <= CW / 2 && Math.abs(hips + CHEST - m.y) <= m.h / 2) z = i;
+        }
+      if (z !== here) {
+        here = z;
+        // The one that is darker by now takes the new place.
+        const free =
+          heres.find((h) => h.z === z) ??
+          heres.reduce((a, b) => (a.own.show.value <= b.own.show.value ? a : b));
+        for (const h of heres) if (h !== free) h.z = -1;
+        free.z = z;
+        const word = words[z - 1];
+        if (z && word) {
+          const m = middle(z);
+          free.m.position.set(m.x, m.y, m.out + 0.01);
+          free.own.size.value.set(CW * 0.9, m.h * 0.9);
+          free.own.tint.value.set(word[3]).convertLinearToSRGB();
+        }
+      }
+      const word = words[z - 1];
+      return z && word ? { z, symbol: word[0], name: word[1], colour: word[3] } : null;
+    },
     /** `quiet`: how dark the wall is, from 0 to 1. `stay`: the signs of those that stay lit. */
     step(dt: number, quiet: number, stay: readonly string[] = []) {
       calmer.quiet.value = quiet;
@@ -128,6 +211,11 @@ export function table({
         }
       u.show.value += (want - u.show.value) * (1 - Math.exp(-dt * 7));
       lit.visible = u.show.value > 0.01;
+      for (const h of heres) {
+        const to = h.z > 0 && h.z === here ? 1 : 0;
+        h.own.show.value += (to - h.own.show.value) * (1 - Math.exp(-dt * 6));
+        h.m.visible = h.own.show.value > 0.01;
+      }
     },
     /** The element at a point of the screen (from 0 to 1, from the left and from the top), when none of `rest` hides it. */
     tap(x: number, y: number, cam: T.Camera, rest: readonly T.Object3D[]): Told | null {

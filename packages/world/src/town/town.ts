@@ -19,6 +19,7 @@ import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
+import { Moves } from "../moves";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes, unpack } from "../street/load";
@@ -394,6 +395,7 @@ export class Town {
       over: (make) => this.over(make),
     });
     this.#gates = new Gates(data, (to) => this.#ways.has(to));
+    this.#moves.walls = this.#place.lab?.climbs ?? [];
     this.#cross(ways);
     this.#signs = signsOf(parts, data.gates);
     this.#falls = falls.flatMap(
@@ -848,6 +850,43 @@ export class Town {
     }
   }
 
+  /** A jump, a somersault and a climb (moves/). Always one more way, and never the only one. */
+  readonly #moves = new Moves();
+  /** How much of the height of a jump the camera goes along with. A climb it follows all the way. */
+  #lift = 0;
+  /** The element that whoever climbs has before them now. */
+  get climbs() {
+    return this.#climbs;
+  }
+  #climbs: { z: number; symbol: string; name: string; colour: string } | null = null;
+  /** The button of the jump. In the air it is a somersault, before a wall one climbs on it, and on a wall one lets go. */
+  jump() {
+    if (this.#gone || this.#ways.going || (this.#view && !this.#view.free) || this.#globe?.on) return;
+    this.stay();
+    if (this.#who.sending) return;
+    const before = this.#ways.at();
+    // Into a pool that is open one jumps, as one walks into it.
+    if (before && !this.#moves.busy && this.#ways.leaps(before)) return this.#ways.enter(before);
+    const did = this.#moves.press();
+    if (did) this.#o.sound.play(did === "off" ? "tap" : "throw");
+  }
+  /** For whoever draws the button: what it would do now. */
+  get moving() {
+    return this.#moves;
+  }
+  /** Beside the head of whoever climbs, in the world: to the right (1) or to the left (-1). */
+  beside(side: 1 | -1): Point3 {
+    const { climb } = this.#moves;
+    return climb ? climb.at(climb.u + side * 1.05, climb.v + 0.95, 0.45) : [0, -99, 0];
+  }
+  /** What the action button does on the wall: this element, and no other. */
+  take() {
+    const told = this.#climbs && this.#place.lab?.picks(this.#climbs.z);
+    if (!told) return;
+    this.#told = told;
+    this.#o.sound.play("right");
+    this.#o.onSaid?.(told);
+  }
   /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */
   steer(x: number, y: number) {
     this.#stick = { x, y };
@@ -1292,7 +1331,8 @@ export class Town {
     }
     const at = this.#at;
     const old = { x: at.x, z: at.z };
-    if (this.#speed > 0.05)
+    const moves = this.#moves;
+    if (this.#speed > 0.05 && !moves.leads)
       [at.x, at.z] = stand(
         walk,
         at.x + Math.sin(this.#turn) * this.#speed * dt,
@@ -1307,15 +1347,16 @@ export class Town {
       const up = height(walk, at.x, at.z) - at.y;
       at.y += up * (1 - Math.exp(-dt * (Math.abs(up) > 0.2 ? 30 : 14)));
     }
+    this.#leaps(dt, x, y);
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
-    const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
+    const went = moves.leads ? 0 : dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
     const upright = this.#camera.aspect < 1;
     this.#who.move(
       dt,
       {
         x: at.x,
-        y: at.y,
+        y: at.y + (this.#ways.going ? 0 : moves.leap.high),
         z: at.z,
         facing: this.#turn,
         speed: went,
@@ -1352,13 +1393,16 @@ export class Town {
       ? holds.much * clamp(holds.near + 1 - at.z, 0, 1) * clamp(2 * Math.cos(this.#yaw) - 0.6, 0, 1)
       : 0;
     const middle = at.x * (1 - held);
-    follow(walk, this.#eye, middle, at.y, at.z, this.#yaw, this.#pitch, far, dt);
+    const high = at.y + this.#lift;
+    // On a wall one is where nobody walks, and the camera stays before it.
+    const [cx, cz] = moves.leads ? stand(walk, middle, at.z) : [middle, at.z];
+    follow(walk, this.#eye, cx, high, cz, this.#yaw, this.#pitch, far, dt);
     const yaw = this.#yaw + this.#eye.aside;
-    this.#camera.position.set(...eyeAt(walk, middle, at.y, at.z, yaw, this.#pitch, this.#eye.back));
+    this.#camera.position.set(...eyeAt(walk, cx, high, cz, yaw, this.#pitch, this.#eye.back));
     this.#camera.lookAt(
-      middle - Math.sin(yaw) * 2,
-      at.y + 2.1 - Math.sin(this.#pitch) * 1.6,
-      at.z - Math.cos(yaw) * 2,
+      cx - Math.sin(yaw) * 2,
+      high + 2.1 - Math.sin(this.#pitch) * 1.6,
+      cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
@@ -1417,6 +1461,43 @@ export class Town {
     hinted?.step(dt, at, clientHeight * this.#pixels, this.#ways.at() === this.#o.place.hint?.to);
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
+  }
+  /** What is beyond walking: a jump, a roll or a climb. */
+  #leaps(dt: number, x: number, y: number) {
+    const [moves, at] = [this.#moves, this.#at];
+    if (this.#ways.going) this.#jumpsIn(dt);
+    else {
+      const stick = { x, y };
+      const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick };
+      const to = moves.step(dt, now);
+      if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
+      if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
+    }
+    const { climb, leap } = moves;
+    const lift = climb ? leap.high : leap.high * (moves.leads ? 1 : 0.34);
+    this.#lift += (lift - this.#lift) * (1 - Math.exp(-dt * (climb ? 7 : moves.leads ? 13 : 5)));
+    // The camera stands before the wall, unless a finger turns it.
+    if (climb && this.#looked > 0.8) this.#comes(climb.wall.turn, dt);
+    this.#climbs = this.#place.lab?.climbed(climb) ?? null;
+    this.#who.acts = moves.busy || this.#who.acts ? { moves, speed: this.#speed } : null;
+  }
+  #inside = false;
+  /** On the way into a pool the way itself says how high one is (ways/puddle.ts). */
+  #jumpsIn(dt: number) {
+    const { leap } = this.#moves;
+    if (!this.#ways.leaps(this.#ways.going ?? "")) return;
+    const y = Math.max(0, this.#lead?.y ?? 0);
+    if (!this.#inside) {
+      leap.drop(0, 4);
+      leap.ran = true;
+      this.#inside = true;
+    } else if (leap.phase === "air") {
+      if (dt > 0) leap.up = (y - leap.high) / dt;
+      leap.t += dt;
+      leap.high = y;
+      // On the other side one comes down on one's feet.
+      if (!y && !this.#lead?.hidden && leap.t > 0.9) leap.lands();
+    } else leap.step(dt, this.#at.y, 0);
   }
   /** Whoever comes to a crossing looks at it once, unless something else has the picture. */
   #regards(dt: number, walks: boolean) {

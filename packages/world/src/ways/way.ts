@@ -110,6 +110,8 @@ export interface WayKind {
   tool?: Tool;
   /** Where the sign with its name hangs, if the place has one. */
   sign?: readonly [number, number, number];
+  /** One jumps into it: it is a pool. */
+  leaps?: true;
   /** Otherwise one walks straight through. */
   step?(k: number, from: readonly [number, number]): Step;
   /** `place`: from the way to the world. */
