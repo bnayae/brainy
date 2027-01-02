@@ -341,10 +341,10 @@ export class Dive {
     for (const k of [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10]) this.#before.set(k, this.#point(1, k / 60, 0));
     // It splashes where it comes up, and a little where it goes down.
     const bursts = along([[0.9, 0], [1.3, 1], [2.1, 0.2], [3, 0.7], [4, 0.1], [7, 0.1], [7.8, 0.7], [8.4, 0]], t); // biome-ignore format: seconds and values
-    this.#burst += bursts * dt * 130;
+    this.#burst += bursts * dt * 110;
     for (; this.#burst >= 1; this.#burst--) {
       const at = hole.clone().add(new T.Vector3(luck(-1.1, 1.1) * (1 + span * 0.3), 0, luck(-0.5, 0.9)));
-      this.#throws(at, new T.Vector3((at.x - hole.x) * luck(0.4, 1.2), luck(1.2, 3.4), 0), luck(0.045, 0.14));
+      this.#throws(at, new T.Vector3((at.x - hole.x) * luck(0.4, 1.2), luck(1.2, 3.4), 0), luck(0.035, 0.1));
     }
     this.#was = dt;
     const [at, speed, size] = ["at", "speed", "size"].map(

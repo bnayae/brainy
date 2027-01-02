@@ -176,10 +176,13 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     this.nearly(m, c);
     m.material.opacity = c;
   }
-  /** Where a picture from near lies. `seen`: how much of it is there already, from 0 to 1. */
+  /**
+   * Where a picture from near lies: in a tall picture over the heads of all who stand there, and in a wide one between them.
+   * `seen`: how much of it is there already, from 0 to 1.
+   */
   protected nearly(m: T.Object3D, seen: number) {
-    m.position.set(0, (this.tall ? 2.02 : 1.74) - (1 - seen) * 0.2, 0.1);
-    m.scale.setScalar(this.tall ? 2.36 : 2.1);
+    m.position.set(this.tall ? 0 : -0.62, (this.tall ? 2.64 : 1.78) - (1 - seen) * 0.2, 0.1);
+    m.scale.setScalar(this.tall ? 2.14 : 1.96);
   }
 
   // ---- A board on two legs
