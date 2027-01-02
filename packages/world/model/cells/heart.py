@@ -49,6 +49,6 @@ def glowing(s): t = s.p[:, 1]; s.base("#ffd057", "#ffb23e", 2, .5); s.over("#fff
 add("light", lambda p: np.maximum(arch(.36, .98)(p), np.abs(p[..., 2] - GZ + .03) - .05), glowing, ((-.5, -.05, .9), (.5, 1.1, 1.4)), .035, 140, glow=1., keep=True)
 def masonry(s): tone(s, "#c98b78", "#8a5159", "#f0c0a0"); a = np.where(s.p[:, 1] < .62, s.p[:, 1] - .62, np.arctan2(s.p[:, 1] - .62, np.abs(s.p[:, 0])) * .42); s.over(INK, .9 * ss(.018, .010, np.abs((a / .145) % 1 - .5) * .145))
 add("gate", lambda p: np.maximum(np.maximum(np.maximum(arch(.52, 1.14)(p), -arch(.36, .98)(p)), np.abs(p[..., 2] - GZ + .10) - .24), -p[..., 1]), masonry, ((-.7, -.05, .6), (.7, 1.3, 1.5)), .035, 700, keep=True)
-for i, (x, y) in enumerate(((-.58, 1.75), (-.16, 1.52), (.36, 1.50), (.92, 2.62), (-.92, 2.45))):
+for i, (x, y) in enumerate(((-.58, 1.75), (-.16, 1.52), (.30, 1.48), (.92, 2.62), (-.92, 2.45))):
     z = fall(main, [(x, y, 2.)])[0][2]; f = lambda p, x=x, y=y: arch(.075, .28)(p - A((x, y - .14, 0), "f4")); add(f"window{i}", lambda p, f=f, z=z, y=y: np.maximum.reduce([f(p), np.abs(p[..., 2] - z) - .05, A((y - .14) - p[..., 1])]), lambda s: (s.base("#ffe07a", "#ffb640", 5, .4), s.seams(.018)), ((x - .2, y - .25, z - .1), (x + .2, y + .25, z + .1)), .022, 60, glow=1., keep=True)
 if __name__ == "__main__": F.build(1536, ao=.35, pad=3).save("heart", sys.argv[1] if len(sys.argv) > 1 else ".")

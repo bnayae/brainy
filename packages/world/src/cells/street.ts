@@ -193,8 +193,8 @@ export class CellStreet {
   #rooms(things: Things) {
     const all = new Map<string, Place[]>();
     const put = (name: string, place: Place) => all.set(name, [...(all.get(name) ?? []), place]);
-    const near = new Set([1, 9, 13]);
-    const mid = new Set([2, 3, 5, 7, 8, 18, 19]);
+    const near = new Set([1, 2, 9, 13]);
+    const mid = new Set([3, 5, 6, 7, 8, 15, 18, 19]);
     const house = (
       x: number,
       z: number,

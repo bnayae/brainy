@@ -74,7 +74,7 @@ a=mix(a,vec3(.70,.70,.69),smoothstep(.16,.06,abs(p.y-top+.12))*.7);
 for(int i=0;i<3;i++){vec2 o=p-vec2(-2.7+float(i)*.92,3.75+float(i)*.30);float q=length(o)-.40+(vn(p*6.)-.5)*.07,r=max(abs(o.x-(float(i)-1.)*.12)-.055,max(o.y,-o.y-1.2-float(i)*.25));a=mix(a,vec3(.86,.67,.25),smoothstep(px+.02,-px-.02,min(q,r))*.9);}
 float e=abs(vn(p*vec2(.8,1.1)+30.)-.5);a=mix(a,vec3(.27,.27,.34),smoothstep(.016,.006,e)*.8);
 c=mix(c,a,smoothstep(px,-px,w));c=mix(c,vec3(.22,.22,.30),smoothstep(.05+px,.05-px,abs(w))*.75);
-c=mix(c,vec3(.80,.70,.64),smoothstep(3.6,.2,p.y+(n-.5)*2.4)*.8);gl_FragColor=vec4(c,smoothstep(.0,.5,p.y+(n-.5)*.5));}`,
+c=mix(c,vec3(.80,.70,.64),smoothstep(3.6,.2,p.y+(n-.5)*2.4)*.8);gl_FragColor=vec4(c,smoothstep(.0,.1,p.y+(n-.5)*.1));}`,
     transparent: true,
   });
   const mesh = new Mesh(g, m);
