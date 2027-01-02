@@ -1,15 +1,16 @@
 import * as T from "three";
-import { Pictures } from "../../street/place/place";
 import { type Country, type LonLat, loadEarth, towards } from "../globe/earth";
+import { earthMap } from "../globe/map";
 import { upOf } from "../globe/size";
 import type { Shot, Stage } from "../live";
+import { Around } from "./around";
 import { Mark } from "./choices";
 import { Craft, INK } from "./craft";
+import type { Orbit } from "./orbit";
 
 /** The map stands at the side of the way, and looks to it. */
 const GROUND = [11.1, 13.3, -Math.PI / 2] as const;
 const files = {
-  map: new URL("../../../assets/town/globe/map.avif", import.meta.url).href,
   lands: new URL("../../../assets/town/globe/lands.bin", import.meta.url).href,
 };
 /** So many degrees are seen from side to side, and from here to there from south to north, as high as they lie. */
@@ -240,6 +241,10 @@ function shaped(xyz: number[], uv: number[], index: number[], shade?: number[]) 
 /** A flat map as on the wall of a class. Whatever is pushed over it is stretched as the map does it. */
 export class SizesMap {
   readonly craft: Craft;
+  /** A balcony over the earth, where one sees how large each land really is. */
+  readonly around: Around<Orbit>;
+  /** How large the map stands there, so that one sees the earth behind it. */
+  #large = 1;
   readonly #stage: Stage;
   readonly #off = new AbortController();
   readonly #board = new T.Group();
@@ -277,6 +282,7 @@ export class SizesMap {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUND);
     this.craft = craft;
+    this.around = new Around(stage, GROUND, () => import("./orbit").then((m) => m.Orbit));
     this.#board.position.set(0, UP, 0);
     this.#board.rotation.x = -LEANS;
     craft.group.add(this.#board);
@@ -366,16 +372,13 @@ export class SizesMap {
     craft.solid(0, -0.9, WIDE + 0.3, 2.3);
   }
   async #load() {
-    const pictures = new Pictures(this.#off.signal);
     try {
-      const [earth, map] = await Promise.all([
+      const [earth, held] = await Promise.all([
         loadEarth(files.lands, this.#off.signal),
-        pictures.get(files.map, 2048, undefined, T.NoColorSpace),
+        earthMap(this.#stage.scene.scene),
       ]);
-      if (this.#off.signal.aborted) return map.dispose();
-      map.wrapS = T.RepeatWrapping;
-      map.anisotropy = 8;
-      this.#map = this.#u.map.value = this.craft.own(map);
+      if (this.#off.signal.aborted) return held.dispose();
+      this.#map = this.#u.map.value = this.craft.own(held).map;
       this.#earth = earth.countries;
       this.#sheet.visible = true;
       if (this.#look) this.show(this.#look);
@@ -418,9 +421,10 @@ export class SizesMap {
   }
   /** A place on the map, in the street. */
   #on([lon, lat]: LonLat, mid: number, up = 0): [x: number, y: number, z: number] {
-    const y = Math.min(HIGH, Math.max(0, (upOf(lat) - LOW) * DEGREE)) + up;
+    const k = this.#large;
+    const y = (Math.min(HIGH, Math.max(0, (upOf(lat) - LOW) * DEGREE)) + up) * k;
     return this.craft.out([
-      (lon - mid) * DEGREE,
+      (lon - mid) * DEGREE * k,
       UP + y * Math.cos(LEANS) + 0.12 * Math.sin(LEANS),
       -y * Math.sin(LEANS) + 0.12 * Math.cos(LEANS),
     ]);
@@ -462,11 +466,17 @@ export class SizesMap {
       this.#tiled.full.value = tiles.full;
     }
     this.#draw(look);
-    this.#says.forEach((m, i) => {
+    this.#says.forEach((m, i) => void m.write(look.says[i]?.text ?? ""));
+    this.#put();
+  }
+  /** Each word at its place, also while the map gets smaller. */
+  #put() {
+    const look = this.#look;
+    if (!look) return;
+    for (const [i, m] of this.#says.entries()) {
       const one = look.says[i];
-      m.write(one?.text ?? "");
-      if (one) m.move(this.#on(one.at, mid, one.up));
-    });
+      if (one) m.move(this.#on(one.at, look.mid, one.up));
+    }
   }
   /** Both ways between two cities, as they are on this map. */
   #draw({ way, mid }: SizesLook) {
@@ -517,9 +527,23 @@ export class SizesMap {
     this.#board.add(group);
     this.#ways = { key, group, shapes };
   }
-  step(dt: number, cam: T.Camera, on: boolean) {
+  /** `me`: where the player is, at it or not. */
+  step(dt: number, cam: T.Camera, on: boolean, me?: readonly [x: number, z: number]) {
     this.craft.step(dt, cam, on);
     const look = this.#look;
+    const orbit = this.around.now;
+    if (look && orbit) {
+      // The earth shows the land that is asked about, as it is.
+      const land = this.#pieces.at(-1)?.piece.middle;
+      orbit.at = land ? [land[0], Math.max(-20, Math.min(48, land[1] * 0.7))] : [look.mid, 28];
+    }
+    this.around.step(dt, on, cam as T.PerspectiveCamera, me);
+    const large = 1 - 0.2 * this.around.share;
+    if (large !== this.#large) {
+      this.#large = large;
+      this.#board.scale.setScalar(large);
+      this.#put();
+    }
     const k = (fast: number) => (this.#calm ? 1 : 1 - Math.exp(-dt * fast));
     this.#u.mid.value = look?.mid ?? 0;
     this.#u.peel.value += ((look?.peeled ? 1 : 0) - this.#u.peel.value) * k(look?.peeled ? 2.6 : 1.5);
@@ -560,6 +584,7 @@ export class SizesMap {
   }
   dispose() {
     this.#off.abort();
+    this.around.dispose();
     for (const { piece } of this.#pieces) piece.dispose();
     for (const s of this.#ways?.shapes ?? []) s.dispose();
     for (const m of this.#says) m.dispose();

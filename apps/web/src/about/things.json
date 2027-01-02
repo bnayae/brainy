@@ -97,5 +97,23 @@
   { "word": "mouse", "name": "Mouse", "by": "Christian Gentry", "id": "0af38fa8948a4df0ba7a7939c31eb204" },
   { "word": "goat", "name": "Goat", "by": "hendrikReyneke", "id": "2624ac2ce2364930ba2d5f70eb7aa1ea" },
   { "word": "chicken", "name": "chicken", "by": "polyplant3d", "id": "fef7c1969ee2420ea0e1481c3b4e6ec0" },
-  { "word": "giraffe", "name": "Girrafe", "by": "sambasivarao", "id": "9d3a26928bbe4c66ba834aad3428badf" }
+  { "word": "giraffe", "name": "Girrafe", "by": "sambasivarao", "id": "9d3a26928bbe4c66ba834aad3428badf" },
+  { "word": "shoe", "name": "Boot", "by": "Ami-Via", "id": "a10d3269ea37452fba09d91e97b36367" },
+  { "word": "plate", "name": "Dish", "by": "bogdanzloy20280", "id": "ffbc1f59a2e94267a286d460f948632c" },
+  { "word": "umbrella", "name": "Umbrella", "by": "Diccbudd", "id": "cd12747a36c54cce8befd8faa2f2dee0" },
+  { "word": "spoon", "name": "Spoon", "by": "sylphynford", "id": "9043f465b9e34da5bb87fb45373cb5dd" },
+  { "word": "key", "name": "Key", "by": "owocean", "id": "3ebf41c7d1a54acfa901b6ba34ff7be4" },
+  { "word": "broom", "name": "Broom", "by": "neutralize", "id": "98641e1b07bc47b1b10d5ae79e562a79" },
+  {
+    "word": "paintbrush",
+    "name": "Escoba / Pincel",
+    "by": "C_Dan_O",
+    "id": "81e1c64fa7834f588bb03c3084ddf450"
+  },
+  {
+    "word": "bell",
+    "name": "Bell from Poly by Google",
+    "by": "IronEqual",
+    "id": "cb35450a7e2e4a69b8daa7910b03151e"
+  }
 ]

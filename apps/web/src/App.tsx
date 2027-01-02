@@ -1,16 +1,16 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
 import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
-import { bringQuietly } from "@brainy/world/later";
-import { inside, placeById, places } from "@brainy/world/town/places";
+import { bringQuietly, type Part } from "@brainy/world/later";
+import { inside, placeById, places, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
-import { filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
+import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
-import { usePart } from "./part";
+import { type Far, usePart } from "./part";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -62,14 +62,30 @@ function Screens() {
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
+  // What is in these uses what is in those, so they are asked for after them.
+  const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
+  const body = usePart("body", near("body"));
+  const mouths = usePart("mouths", near("mouths"));
+  const sea = usePart("sea", near("sea"));
   useEffect(() => void bringQuietly(["music"]), []);
+  const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
+  const farIs = (to: string): Far => {
+    const part = far.here ? partFor(to) : undefined;
+    return part === "body" ? body : part === "mouths" ? mouths : part === "sea" ? sea : far;
+  };
   /** A place that isn't on this device yet. Its gate waits closed. */
-  const closed = (to: string) => !!(placeById(to)?.part ?? partOf[inGames[to] ?? to]) && !far.here;
-  // An address of such a place leads to the square, and nobody is moved from there when it comes.
-  const early = (screen === "place" || screen === "game") && !!id && far.here === false && closed(id);
+  const closed = (to: string) => !!partFor(to) && !farIs(to).here;
+  /** The place to go to first, for one that comes only when somebody is there. */
+  const through = (to: string) => {
+    const part = far.here && closed(to) ? partFor(to) : undefined;
+    return part && comesIn[part];
+  };
+  // An address of such a place leads to where it can be waited for, and nobody is moved from there when it comes.
+  const early = (screen === "place" || screen === "game") && !!id && farIs(id).here === false && closed(id);
+  const instead = id && through(id);
   useEffect(() => {
-    if (early) location.replace("#/");
-  }, [early]);
+    if (early) location.replace(instead ? `#/place/${instead}` : "#/");
+  }, [early, instead]);
   useEffect(() => {
     if (!skin) return;
     const root = document.documentElement;
@@ -90,7 +106,7 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || far.here === undefined) return <Loading />;
+  if (!skin || [far, body, mouths, sea].some((part) => part.here === undefined)) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -101,24 +117,35 @@ function Screens() {
     );
   // What holds for the whole app is chosen in the menu of any place and any game.
   const toGame = (g: GameSign) => () => go(`game/${g.id}`);
-  const topics = (here: string) => [
-    placeTopic(here, [
-      ...places.map((p) =>
-        closed(p.id) ? { ...p, summary: onItsWay(far) } : { ...p, go: () => go(`place/${p.id}`) },
-      ),
-      ...games.map((g) => (closed(g.id) ? { ...g, summary: onItsWay(far) } : { ...g, go: toGame(g) })),
-    ]),
-    ...characterTopic(characters, character, (id) => {
-      localStorage.setItem(WHO, id);
-      setCharacter(characterById(id));
-    }),
-    lookTopic(skin, setSkin, coming),
-    tipsTopic(tips, (on) => {
-      localStorage.setItem("brainy.tips", on ? "on" : "off");
-      setTips(on);
-    }),
-  ];
-  const enter = (to: string) => !closed(to) && go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  const topics = (here: string) => {
+    /** What isn't here yet says how far it is, or where one goes to get it. */
+    const late = <T extends { id: string }>(it: T) => {
+      const by = through(it.id);
+      return by && by !== here
+        ? { ...it, summary: `דרך ${titles[by]}`, go: () => go(`place/${by}`) }
+        : { ...it, summary: onItsWay(farIs(it.id)) };
+    };
+    return [
+      placeTopic(here, [
+        ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
+        ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),
+      ]),
+      ...characterTopic(characters, character, (id) => {
+        localStorage.setItem(WHO, id);
+        setCharacter(characterById(id));
+      }),
+      lookTopic(skin, setSkin, coming),
+      tipsTopic(tips, (on) => {
+        localStorage.setItem("brainy.tips", on ? "on" : "off");
+        setTips(on);
+      }),
+    ];
+  };
+  const enter = (to: string) => {
+    const by = through(to);
+    if (by) return go(`place/${by}`);
+    if (!closed(to)) go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
+  };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
   const map = (now: string) =>
     mapOpen && (
@@ -130,6 +157,7 @@ function Screens() {
           shut={shut}
           waits={Object.keys(inGames).filter((to) => waiting(inGames[to] as string))}
           closed={closed}
+          through={(to) => (through(to) === now ? undefined : through(to))}
           go={enter}
           onClose={() => setMap(null)}
         />
@@ -163,7 +191,7 @@ function Screens() {
             paused={!!mapOpen}
             shut={shut}
             closed={closed}
-            coming={far}
+            coming={farIs}
             files={(to) => filesOf(inGames[to], skin.id)}
             onMap={setMap}
           />

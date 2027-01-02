@@ -47,21 +47,36 @@ const slanted =
       c.stroke();
     }
   };
-/** A cross that stands nearer to the pole, with another one in it: 18 parts high and 25 wide, as in Iceland. */
+/** A cross that stands nearer to the pole, with another one in it, as in Iceland and Norway: how many parts high, and where it begins. */
 const cross =
-  (ground: string, outer: string, inner: string): Paint =>
+  (ground: string, outer: string, inner: string, parts: number, begins: number): Paint =>
   (c, w, h) => {
-    const u = h / 18;
+    const u = h / parts;
     c.fillStyle = ground;
     c.fillRect(0, 0, w, h);
     for (const [colour, from, broad] of [
-      [outer, 7, 4],
-      [inner, 8, 2],
+      [outer, begins, 4],
+      [inner, begins + 1, 2],
     ] as const) {
       c.fillStyle = colour;
       c.fillRect(from * u, 0, broad * u, h);
       c.fillRect(0, from * u, w, broad * u);
     }
+  };
+/** Nine stripes, and a white cross in the corner, as in Greece. */
+const striped =
+  (colour: string, white: string): Paint =>
+  (c, w, h) => {
+    const u = h / 9;
+    for (let i = 0; i < 9; i++) {
+      c.fillStyle = i % 2 ? white : colour;
+      c.fillRect(0, i * u, w, u + 1);
+    }
+    c.fillStyle = colour;
+    c.fillRect(0, 0, 5 * u, 5 * u);
+    c.fillStyle = white;
+    c.fillRect(2 * u, 0, u, 5 * u);
+    c.fillRect(0, 2 * u, 5 * u, u);
   };
 /** The flag of each country, and how wide it is for its height. One without `paint` has its own picture: see lands.ts. */
 export const flags: Readonly<Record<string, { wide: number; paint?: Paint }>> = {
@@ -70,7 +85,9 @@ export const flags: Readonly<Record<string, { wide: number; paint?: Paint }>> = 
   EG: { wide: 1.5 },
   BR: { wide: 10 / 7 },
   TZ: { wide: 1.5, paint: slanted("#1eb53a", "#00a3dd", "#111111", "#fcd116") },
-  IS: { wide: 25 / 18, paint: cross("#02529c", "#faf7f0", "#dc1e35") },
+  IS: { wide: 25 / 18, paint: cross("#02529c", "#faf7f0", "#dc1e35", 18, 7) },
+  GR: { wide: 1.5, paint: striped("#0d5eaf", "#faf7f0") },
+  NO: { wide: 22 / 16, paint: cross("#ba0c2f", "#faf7f0", "#00205b", 16, 6) },
 };
 
 const HIGH = 256;

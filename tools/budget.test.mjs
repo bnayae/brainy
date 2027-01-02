@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { firstOf, partsOf, stands, tooHeavy } from "./budget.mjs";
+import { firstOf, partsOf, stands, tooHeavy, weighs } from "./budget.mjs";
 
 const most = { character: 450, helper: 200, face: 8, clip: 400, area: 4000, picture: 1500 };
 const file = (path, kb) => ({ path, bytes: kb * 1000 });
@@ -33,6 +33,15 @@ test("what is too heavy is named, and the drawn street may stay as it was", () =
     "area: 4246 of 5400 KB (the drawn street)",
   );
   expect(stands([], "area", most)).toBeUndefined();
+});
+
+test("a part with a number of its own isn't counted with everything else", () => {
+  const files = [file("assets/far.avif", 300), file("assets/near.avif", 200), file("index.html", 7)];
+  const parts = { countries: ["assets/far.avif"], music: ["assets/near.avif"] };
+  expect(weighs(files, parts, { countries: 10000 })).toEqual({
+    all: 207,
+    parts: [["part", "countries", 300]],
+  });
 });
 
 test("the opening is what the page brings by itself, with what its code can't begin without", () => {

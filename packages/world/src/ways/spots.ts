@@ -26,4 +26,8 @@ export const spots: Record<string, Record<string, WaySpot>> = {
     chemistry: { x: 4.6, z: -18.6, turn: 0, kind: "atom" },
     sea: { x: -16.585, z: -3.9, turn: Math.PI / 2, kind: "boat", secret: true },
   },
+  // One knee of the bronze skeleton.
+  body: {
+    vessel: { x: -0.92, z: -7.2, turn: 0, kind: "vein" },
+  },
 };

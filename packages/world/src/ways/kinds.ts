@@ -7,6 +7,7 @@ import { kind as globe } from "./globe";
 import { kind as mirror } from "./mirror";
 import { kind as puddle } from "./puddle";
 import { kind as tiles } from "./tiles";
+import { kind as vein } from "./vein";
 import type { WayKind } from "./way";
 import { kind as window } from "./window";
 
@@ -21,5 +22,6 @@ export const kinds = {
   mirror,
   puddle,
   tiles,
+  vein,
   window,
 } satisfies Record<string, WayKind>;

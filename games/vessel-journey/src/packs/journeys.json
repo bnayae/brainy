@@ -1,0 +1,13 @@
+{
+  "id": "journeys",
+  "gameId": "vessel-journey",
+  "title": "המסע בכלי הדם",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    { "id": "right-left", "turns": ["right", "left"] },
+    { "id": "left-left", "turns": ["left", "left"] },
+    { "id": "left-right", "turns": ["left", "right"] },
+    { "id": "right-right", "turns": ["right", "right"] }
+  ]
+}

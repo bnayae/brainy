@@ -80,6 +80,8 @@ export interface WayKind {
   hole: readonly [high: number, wide: number];
   /** Where one waits. */
   stand: readonly [x: number, z: number];
+  /** From how near one stands at it, in metres. Without it, as at all the others: less where something else is close. */
+  reach?: number;
   /** What the camera sees meanwhile, in a tall picture and in a wide one. */
   tall: Shot;
   wide: Shot;

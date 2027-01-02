@@ -218,5 +218,22 @@
     "chest",
     "lantern",
     "paddle"
-  ]
+  ],
+  "tenses": ["shoe", "cup", "apple", "book"],
+  "before": ["plate", "empty", "crayon", "letter", "pen", "flower"],
+  "soon": [
+    "umbrella",
+    "spoon",
+    "knife",
+    "pen",
+    "key",
+    "broom",
+    "paintbrush",
+    "soup",
+    "cake",
+    "letter",
+    "door",
+    "box"
+  ],
+  "past": ["bell", "door", "ajar", "cake", "plate", "full", "empty", "box", "painted", "flower"]
 }

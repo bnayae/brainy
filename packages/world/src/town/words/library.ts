@@ -27,6 +27,8 @@ const SPEAKS = 0.5;
 const GOES = 0.9;
 const COMES = 2.4;
 /** Which story was told first the last time. */
+/** How fast whoever tells comes back to the door, in metres a second. */
+const RUNS = 4.6;
 const KEY = "brainy.stories";
 
 const ease = (k: number) => T.MathUtils.smootherstep(k, 0, 1);
@@ -111,6 +113,9 @@ export class Library implements Stage {
   #open = 0;
   #drawn = "";
   #guest: Player | null = null;
+  /** Where whoever tells is, while they have something else to do. Then they run back. */
+  lent: readonly [x: number, z: number] | null = null;
+  #from: [x: number, z: number] = [...TELLS];
   #turn = 0;
 
   constructor(scene: PlaceScene, hands: Hands, goods: T.Texture, shade: T.Mesh) {
@@ -460,14 +465,28 @@ export class Library implements Stage {
   #stands(dt: number, her: T.Vector3, up: boolean, near: boolean) {
     const guest = this.#guest;
     if (!guest) return;
+    this.#shade.visible = near && !this.lent;
+    if (this.lent) {
+      this.#from = [...this.lent];
+      return;
+    }
     guest.group.visible = near;
-    this.#shade.visible = near;
-    if (!near) return;
     const [x, z] = TELLS;
-    const to = Math.atan2(her.x - x, her.z - z);
-    const turn = Math.abs(to) < 1.2 ? to * 0.8 : 0;
-    this.#turn += (turn - this.#turn) * (1 - Math.exp(-dt * 3));
-    guest.move(dt, { x, y: 0, z, facing: this.#turn, speed: 0, turn: 0 }, { upright: up });
+    const way = Math.hypot(x - this.#from[0], z - this.#from[1]);
+    if (!near) this.#from = [x, z];
+    if (!near) return;
+    const runs = way > 0.05;
+    const to = runs
+      ? Math.atan2(x - this.#from[0], z - this.#from[1])
+      : Math.atan2(her.x - x, her.z - z) * 0.8;
+    const turn = runs || Math.abs(to) < 1 ? to : 0;
+    const off = Math.atan2(Math.sin(turn - this.#turn), Math.cos(turn - this.#turn));
+    this.#turn += off * (1 - Math.exp(-dt * (runs ? 9 : 3)));
+    const k = runs ? Math.min(1, (dt * RUNS) / way) : 1;
+    this.#from = [this.#from[0] + (x - this.#from[0]) * k, this.#from[1] + (z - this.#from[1]) * k];
+    this.#shade.position.set(this.#from[0], 0.02, this.#from[1]);
+    const at = { x: this.#from[0], y: 0, z: this.#from[1] };
+    guest.move(dt, { ...at, facing: this.#turn, speed: runs ? RUNS : 0, turn: 0 }, { upright: up });
   }
   dispose() {
     this.#kit.dispose();

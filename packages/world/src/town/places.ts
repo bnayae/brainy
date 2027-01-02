@@ -15,7 +15,7 @@ export interface TownPlace {
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
-  /** The part that brings it, when it isn't in the install of the Android app (later.ts). */
+  /** The part that brings it, when it isn't in the install of the Android app (later.ts). It may use what is in "places". */
   part?: Part;
   /** The paintings by their name. */
   pictures: Record<string, string>;
@@ -27,6 +27,8 @@ export interface TownPlace {
   lab?: true;
   /** A language is learned there. Its code comes with it (words/index.ts). */
   words?: true;
+  /** The body is learned there. The shapes of that street, and its code comes with it (body/index.ts). */
+  body?: string;
   /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
   cloud?: string;
   /**
@@ -216,6 +218,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       garden: new URL("../../assets/town/biology/garden.avif", import.meta.url).href,
       gate: new URL("../../assets/town/biology/gate.avif", import.meta.url).href,
       helix: new URL("../../assets/town/biology/helix.avif", import.meta.url).href,
+      planks: new URL("../../assets/town/body/boards.avif", import.meta.url).href,
       props: new URL("../../assets/town/biology/props.avif", import.meta.url).href,
       sky: new URL("../../assets/town/biology/sky.avif", import.meta.url).href,
       things: new URL("../../assets/town/biology/things.webp", import.meta.url).href,
@@ -316,6 +319,27 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     cloud: "rain",
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
+  {
+    id: "body",
+    title: "היכל השלדים",
+    summary: "שלדים, לב שפועם ומוח, באולם אבן באור ערב",
+    file: new URL("../../assets/town/body/place.bin", import.meta.url).href,
+    body: new URL("../../assets/town/body/things.bin", import.meta.url).href,
+    part: "body",
+    // The ring is that of the geometry, and the paving and the sky are those of the forge.
+    pictures: {
+      blocks: new URL("../../assets/town/body/blocks.avif", import.meta.url).href,
+      gate: new URL("../../assets/town/geometry/gate.avif", import.meta.url).href,
+      paving: new URL("../../assets/town/forge/paving.avif", import.meta.url).href,
+      planks: new URL("../../assets/town/body/boards.avif", import.meta.url).href,
+      plate: new URL("../../assets/town/body/plate.avif", import.meta.url).href,
+      sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
+      slab: new URL("../../assets/town/body/slab.avif", import.meta.url).href,
+    },
+    size: 1_200_000,
+    hint: { to: "biology", grows: "strand" },
+    people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
+  },
 ];
 export const placeById = (id?: string | null) => places.find((p) => p.id === id);
 
@@ -328,6 +352,8 @@ export const intoGames = {
   forge: "הנפחייה",
   rain: "מעגל הגשם",
   sea: "ים המפלצות",
+  vessel: "המסע בכלי הדם",
+  mirrors: "הטעות קמה לחיים",
 } as const;
 /** The place whose gate leads into each of them. */
 export const inside: Record<string, string> = {
@@ -338,7 +364,11 @@ export const inside: Record<string, string> = {
   forge: "square",
   rain: "countries",
   sea: "square",
+  vessel: "body",
+  mirrors: "languages",
 };
+/** A street that one reaches only through another one, and not from the square. */
+export const beyond: Record<string, string> = { body: "biology" };
 export const titles: Record<string, string> = {
   ...Object.fromEntries(places.map((p) => [p.id, p.title])),
   ...intoGames,
@@ -358,12 +388,13 @@ export const waysFrom = (id: string) => {
       "chemistry",
       ...games,
     ];
-  return ["square", ...games];
+  const further = Object.keys(beyond).filter((to) => beyond[to] === id);
+  return [beyond[id] ?? "square", ...games, ...further];
 };
 
 /**
  * Where every place lies on the map of the world: column and row. Each is on the side of the square that it is on from
- * close too (atlas.ts), so one learns where things are only once.
+ * close too (atlas.ts), so one learns where things are only once. What lies before the first row or column has -1.
  */
 export const lies: Record<string, [column: number, row: number]> = {
   biology: [0, 0],
@@ -377,12 +408,14 @@ export const lies: Record<string, [column: number, row: number]> = {
   times: [2, 2],
   fields: [0, 3],
   forge: [2, 3],
+  body: [0, -1],
 };
 /** The same on a screen that is wider than high, where a fourth row has no room: a fourth column stands beside them. */
 export const aside: Record<string, [column: number, row: number]> = {
   ...lies,
   fields: [3, 0],
   forge: [3, 2],
+  body: [-1, 0],
 };
 /** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
 const roads: Record<string, string[]> = {
@@ -403,7 +436,8 @@ const roads: Record<string, string[]> = {
   times: ["square", "fractions", "languages"],
   languages: ["square", "times", "chemistry"],
   countries: ["square", "biology", "chemistry"],
-  biology: ["square", "countries", "geometry"],
+  biology: ["square", "countries", "geometry", "body"],
+  body: ["biology", "square"],
   chemistry: ["square", "countries", "languages"],
   fields: ["geometry", "harbour", "square"],
   forge: ["square"],
@@ -430,6 +464,7 @@ export const filesOf = (id: string): Files => {
   const lies = place.lying && lyingMap(place.lying);
   return [
     place.file,
+    ...(place.body ? [place.body] : []),
     ...Object.values(place.pictures),
     ...(spots[id] ? [sheet.url] : []),
     ...(lies ? [lies] : []),
@@ -454,6 +489,9 @@ export const views: Record<string, string> = {
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
   sea: new URL("../../assets/town/views/sea.webp", import.meta.url).href,
+  vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
+  body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
+  mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
 };
 
 /** A place as it is seen from high up, for the near map. Points on it go from 0 to 1, from the left and from the top. */
@@ -475,6 +513,7 @@ const pictures: Record<string, string> = {
   languages: new URL("../../assets/town/maps/languages.webp", import.meta.url).href,
   countries: new URL("../../assets/town/maps/countries.webp", import.meta.url).href,
   chemistry: new URL("../../assets/town/maps/chemistry.webp", import.meta.url).href,
+  body: new URL("../../assets/town/maps/body.webp", import.meta.url).href,
 };
 export function mapOf(id: string): PlaceMap | undefined {
   const it = (above as unknown as Record<string, Omit<PlaceMap, "url" | "on"> & { ground: number[][] }>)[id];

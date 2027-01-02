@@ -1,0 +1,227 @@
+/* One tongue over another (Lay.tsx). The glass, the line of the word and the buttons are those of the slow look. */
+.lm-lay [data-tone="0"],
+.lm-laid [data-tone="0"] {
+  --tone: var(--word-meant);
+}
+.lm-lay [data-tone="1"],
+.lm-laid [data-tone="1"] {
+  --tone: var(--word-other);
+}
+.lm-lay [data-tone="2"],
+.lm-laid [data-tone="2"] {
+  --tone: var(--word-third);
+}
+.lm-words {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 58px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lm-words button {
+  position: relative;
+  min-width: 56px;
+  min-height: 48px;
+  padding: 0 8px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 1.9rem;
+  font-weight: 800;
+  background: none;
+  border: 0;
+  border-radius: var(--pill);
+  text-shadow:
+    0 0 5px var(--halo),
+    0 0 13px var(--halo);
+  opacity: 0.72;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-words b {
+  color: var(--tone);
+  font-weight: inherit;
+}
+.lm-words :is([aria-pressed="true"], [data-over], [data-next]) {
+  opacity: 1;
+}
+.lm-words [aria-pressed="true"] {
+  text-decoration: underline 2px;
+  text-underline-offset: 7px;
+}
+/* The word whose tongue is only a line. */
+.lm-words [data-over] {
+  text-decoration: underline dotted 3px var(--tone);
+  text-underline-offset: 7px;
+}
+/* The one thing to do now breathes, as everywhere. */
+.lm-words [data-next]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--line);
+  border-radius: var(--pill);
+  animation: lm-calls 1.5s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.lm-words [data-hint]::before {
+  border: 3px solid var(--link);
+}
+@keyframes lm-calls {
+  from {
+    opacity: 0.35;
+    transform: scale(0.94);
+  }
+}
+/* Upright the way out stands in the row of the words. */
+@container (max-aspect-ratio: 105 / 100) {
+  .lm-lay.lm-slow > .b-close {
+    top: calc(env(safe-area-inset-top) + 58px);
+  }
+}
+.lm-lay .lm-ask {
+  top: calc(env(safe-area-inset-top) + 107px);
+  max-width: calc(100cqw - 28px);
+}
+
+/* ---- On the glass: the tongue that is in the mouth, and the one that lies over it. */
+.lm-laid {
+  position: absolute;
+  inset: 0;
+}
+.lm-laid svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.lm-laid path {
+  stroke: var(--tone);
+  stroke-width: 1.5;
+  opacity: 0;
+  transition: opacity 0.35s;
+  filter: drop-shadow(0 0 1.2px var(--halo));
+}
+.lm-laid path:not([data-own]) {
+  stroke-dasharray: 0.1 2.6;
+  stroke-width: 1.7;
+}
+.lm-laid[data-on] path {
+  opacity: 1;
+}
+.lm-laid g {
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.lm-laid g[data-on] {
+  opacity: 1;
+}
+.lm-laid g circle {
+  stroke: var(--ink);
+  stroke-width: 1;
+  filter: drop-shadow(0 0 2px var(--link));
+  animation: lm-beats 1.9s ease-out infinite;
+}
+.lm-laid g circle + circle {
+  animation-delay: 0.95s;
+}
+.lm-laid .lm-here {
+  stroke: var(--ink);
+  stroke-width: 0.9;
+  stroke-dasharray: 1.6 1.6;
+}
+.lm-laid button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-laid [data-calls] {
+  border: 1px solid var(--line);
+  animation: lm-glows 1.5s ease-in-out infinite alternate;
+}
+/* While one looks for the place a touch doesn't speak. */
+.lm-glass:has([data-calls]) .lm-hear svg {
+  opacity: 0;
+}
+/* For whoever goes with the keyboard or a screen reader: the same three places in words. They are seen once one is there. */
+.lm-parts {
+  position: absolute;
+  inset-inline: 14px;
+  bottom: calc(env(safe-area-inset-bottom) + 216px);
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.lm-parts button {
+  min-height: 48px;
+  padding: 0 10px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: var(--text-s);
+  font-weight: 600;
+  background: none;
+  border: 0;
+  text-shadow: 0 0 5px var(--halo);
+  opacity: 0;
+}
+.lm-parts:focus-within button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ---- A screen on its side */
+@container (min-aspect-ratio: 105 / 100) {
+  .lm-words {
+    top: calc(env(safe-area-inset-top) + 8px);
+    right: 72px;
+    left: auto;
+    translate: none;
+    width: calc(64cqw - 40cqh - 84px);
+  }
+  .lm-lay .lm-ask {
+    top: calc(env(safe-area-inset-top) + 66px);
+    right: 72px;
+    width: calc(64cqw - 40cqh - 84px);
+  }
+  /* Its first letter stands beside the frame of the mirror, not on it. */
+  .lm-lay .lm-track {
+    width: calc(64cqw - 40cqh - 88px);
+  }
+}
+@container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {
+  /* Beside the frame of the mirror, never on it. */
+  .lm-words,
+  .lm-lay .lm-ask {
+    width: max(220px, 64cqw - 44cqh - 84px);
+  }
+  .lm-words {
+    top: 13%;
+  }
+  .lm-lay .lm-ask {
+    top: 24%;
+  }
+  .lm-lay .lm-track {
+    width: max(240px, 64cqw - 44cqh - 48px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lm-laid g circle:first-child {
+    opacity: 0.9;
+  }
+}

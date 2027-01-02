@@ -1,7 +1,7 @@
 import { quiet } from "./ahead";
 
 /** What the install of the Android app doesn't hold: apps/web/later.json says which files are in each part. */
-export type Part = "music" | "places" | "sketch";
+export type Part = "body" | "countries" | "mouths" | "music" | "places" | "sea" | "sketch";
 
 /** The side of the Android app. In a browser there is none: there every file is a request away. */
 interface Shelf {
