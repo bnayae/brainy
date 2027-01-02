@@ -1,11 +1,11 @@
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf, shuffled } from "./ladder";
 import { FIZZ, GREY, type Metal, PAIRS, type TableTask, type Why } from "./table-item";
 
 export interface TableKept extends Rung {
   lately: string[];
 }
-export const TABLE_TOP = 6;
-const LATELY = 3;
+/** At the last level anything may come that was there before. */
+export const TABLE_TOP = 7;
 /** More than so many parts too much don't go in. */
 const FULL = 6;
 export const tableNothing: TableKept = { ...ground, lately: [] };

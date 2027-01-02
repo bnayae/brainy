@@ -1,15 +1,11 @@
 import { hoursTakes, troveTakes } from "@brainy/world/town/plays";
+import { made } from "../logic";
 import { heightsStation } from "./countries/heights";
-import { geoHeights } from "./countries/heights-street";
 import { hoursStation } from "./countries/hours";
-import { geoHours } from "./countries/hours-street";
 import { platesStation } from "./countries/plates";
-import { geoPlates } from "./countries/plates-street";
 import { sizesStation } from "./countries/sizes";
-import { geoSizes } from "./countries/sizes-street";
 import { together } from "./countries/together";
 import { troveStation } from "./countries/trove";
-import { geoTrove } from "./countries/trove-street";
 import { street as streetOf } from "./fractions/street";
 import lands, { takes as landsTakes } from "./lands";
 
@@ -17,11 +13,11 @@ export default together(
   lands,
   streetOf(
     [
-      hoursStation(geoHours.packs.flatMap((p) => p.items)),
-      sizesStation(geoSizes.packs.flatMap((p) => p.items)),
-      troveStation(geoTrove.packs.flatMap((p) => p.items)),
-      heightsStation(geoHeights.packs.flatMap((p) => p.items)),
-      platesStation(geoPlates.packs.flatMap((p) => p.items)),
+      hoursStation(made.hours(Math.random)),
+      sizesStation(made.sizes(Math.random)),
+      troveStation(made.troves(Math.random)),
+      heightsStation(made.heights(Math.random)),
+      platesStation(made.plates(Math.random)),
     ],
     true,
   ),

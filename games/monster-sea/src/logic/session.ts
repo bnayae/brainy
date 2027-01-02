@@ -1,4 +1,6 @@
+import { type Keep, Lately } from "@brainy/game-sdk";
 import { breathAt, caughtAt, partOf } from "./cycle";
+import { joined, type Made, makes } from "./made";
 import { catches, downAt } from "./pattern";
 import { type Cross, type Feed, HEADS, type Round, wholeOf } from "./round";
 
@@ -41,16 +43,24 @@ export interface State {
 export interface Begun {
   round: string;
   fed: number[];
+  /** The orders and the times that were made up, so that it comes back as it was. */
+  made: readonly Made[];
 }
 export interface Options {
+  /** What is said in each round. Which heads come down, and how long everything takes, is made up anew every time. */
   rounds: readonly Round[];
   onFinish(result: Result): void;
   /** Something was understood. Whoever is around may have something to offer, and it isn't known here what. */
   onMoment(name: string): void;
   /** What waited in the middle the last time, from `begun`. It may be old, or of another version. */
   saved?: unknown;
+  /** Remembers which orders were there lately. */
+  keep?: Keep;
   now?(): number;
+  random?(): number;
 }
+/** So many of the last orders don't come again. */
+const LATELY = 8;
 const every = Array.from({ length: HEADS }, (_, i) => i);
 
 /**
@@ -61,6 +71,10 @@ export class Session {
   readonly #o: Options;
   readonly #listeners = new Set<() => void>();
   readonly #now: () => number;
+  readonly #random: () => number;
+  readonly #lately: Lately;
+  #made: readonly Made[] = [];
+  #rounds: readonly Round[] = [];
   #state: State;
   #since: number;
   /** Seconds since this round began. */
@@ -76,18 +90,29 @@ export class Session {
     this.#o = o;
     this.#now = o.now ?? Date.now;
     this.#since = this.#now();
+    this.#random = o.random ?? Math.random;
+    this.#lately = new Lately(o.keep, LATELY);
     if (!o.rounds.length) throw new Error("No rounds");
-    this.#state = this.#start(0, []);
-    const { round, fed } = (typeof o.saved === "object" && o.saved ? o.saved : {}) as Partial<Begun>;
-    const at = o.rounds.findIndex((r) => r.id === round);
-    if (at < 0) return;
-    this.#state = this.#start(at, Array.isArray(fed) ? every.filter((h) => fed.includes(h)) : []);
+    const { round, fed, made } = (typeof o.saved === "object" && o.saved ? o.saved : {}) as Partial<Begun>;
+    const old = joined(o.rounds, made);
+    if (old) [this.#made, this.#rounds] = [made as Made[], old];
+    else this.#invent();
+    const at = Math.max(
+      0,
+      o.rounds.findIndex((r) => r.id === round),
+    );
+    this.#state = this.#start(at, old && Array.isArray(fed) ? every.filter((h) => fed.includes(h)) : []);
+  }
+  /** Other heads and other times, in all the rounds. */
+  #invent() {
+    this.#made = makes(this.#o.rounds, this.#lately, this.#random);
+    this.#rounds = joined(this.#o.rounds, this.#made) ?? this.#o.rounds;
   }
   get state() {
     return this.#state;
   }
   get rounds() {
-    return this.#o.rounds;
+    return this.#rounds;
   }
   get time() {
     return this.#time;
@@ -101,12 +126,12 @@ export class Session {
     for (const f of this.#listeners) f();
   }
   #start(at: number, fed: readonly number[]): State {
-    const round = this.#o.rounds[at] as Round;
+    const round = this.#rounds[at] as Round;
     this.#time = 0;
     this.#lands = 0;
     this.#ends = Number.POSITIVE_INFINITY;
     // Whoever comes back to a later round has fed all those before it.
-    const before = this.#o.rounds.slice(0, at).flatMap((r) => (r.kind === "feed" ? r.order : []));
+    const before = this.#rounds.slice(0, at).flatMap((r) => (r.kind === "feed" ? r.order : []));
     const mine = round.kind === "feed" ? fed.filter((h) => round.order.includes(h)) : [];
     const all = every.filter((h) => before.includes(h) || mine.includes(h));
     return {
@@ -132,11 +157,12 @@ export class Session {
   /** What is in the middle now and is worth coming back to, or null. */
   get begun(): Begun | null {
     const { at, round, fed, done } = this.#state;
+    const made = this.#made;
     if (done) {
-      const next = this.#o.rounds[at + 1];
-      return next ? { round: next.id, fed: [] } : null;
+      const next = this.#rounds[at + 1];
+      return next ? { round: next.id, fed: [], made } : null;
     }
-    return at || fed.length ? { round: round.id, fed } : null;
+    return at || fed.length ? { round: round.id, fed, made } : null;
   }
 
   // ---- Time
@@ -154,7 +180,8 @@ export class Session {
     // Our way begins where its arc begins: one leaves when the hand comes there.
     if (phase === "waits") {
       const before = partOf(round.beats, this.#time - dt);
-      if (((arc - before + 1) % 1) * wholeOf(round.beats) <= dt) this.#leave();
+      // A hair more than that, or the hand could step over the very beginning.
+      if (((arc - before + 1) % 1) * wholeOf(round.beats) <= dt + 1e-6) this.#leave();
     } else if (phase === "goes" && this.#time >= this.#ends) this.#arrived();
   }
   /** Which head is down now, or null. */
@@ -292,7 +319,7 @@ export class Session {
     // The first try at the whirlpool is a guess, and nobody has to know it.
     if (misses <= (round.kind === "cross" ? 1 : 2)) this.#clean.add(at);
     this.#o.onMoment(round.id);
-    if (at < this.#o.rounds.length - 1) return;
+    if (at < this.#rounds.length - 1) return;
     this.#o.onFinish({
       correct: this.#clean.size,
       total: this.#o.rounds.length,
@@ -331,14 +358,17 @@ export class Session {
   hint() {
     if (this.#push) this.#set({ hint: this.#push, point: null });
   }
-  /** On to the next round, and from the last one to the beginning. */
+  /** On to the next round, and from the last one to the beginning, where everything is made up anew. */
   next() {
     const { done, at } = this.#state;
-    if (done) this.begin((at + 1) % this.#o.rounds.length);
+    if (!done) return;
+    if (this.#rounds[at + 1]) this.#set(this.#start(at + 1, []));
+    else this.begin(0);
   }
-  /** Any round, from its beginning. */
+  /** Any round, from its beginning, with other heads and other times. */
   begin(at: number) {
-    if (!this.#o.rounds[at]) return;
+    if (!this.#rounds[at]) return;
+    this.#invent();
     if (!at) {
       this.#since = this.#now();
       this.#clean.clear();

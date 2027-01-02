@@ -1,6 +1,6 @@
 import { Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
 import { fitOf, HALVES, type Half, type HelixTask, KINDS, otherSide, sideOf } from "./helix-item";
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf, shuffled } from "./ladder";
 
 /** Why two halves don't close: both are long, both are short, or their teeth aren't as many. */
 export type Clash = "long" | "short" | "teeth";
@@ -26,7 +26,6 @@ export interface HelixKept extends Rung {
   lately: string[];
 }
 export const HELIX_TOP = 4;
-const LATELY = 3;
 export const helixNothing: HelixKept = { ...ground, lately: [] };
 export function helixKeptOf(value: unknown): HelixKept {
   const lately = (value as Partial<HelixKept> | null)?.lately;
@@ -80,13 +79,15 @@ export class Helix {
   #rung: HelixKept;
   #state: HelixState;
   readonly #example = new Example<HelixState>();
-  #looked = 0;
+  #looked: number;
 
   constructor(o: HelixOptions) {
     this.#o = o;
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
   /** What is seen now: one's own ladder, or the example. */
   get state(): HelixState {

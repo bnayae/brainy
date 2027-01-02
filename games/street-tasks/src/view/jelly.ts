@@ -14,7 +14,7 @@ import {
   type Sent,
   threeOf,
 } from "@brainy/world/town/plays";
-import { CLUES, Glow, type GlowState, INTRO, PAGES, type PointId } from "../logic";
+import { CLUES, Glow, type GlowState, INTRO, PAGES, type PointId, rewritten } from "../logic";
 import { BASES } from "./cell-words";
 import { jelly as street } from "./jelly-street";
 import { jellyWords, LIGHT, LINKS } from "./jelly-words";
@@ -88,7 +88,7 @@ export class JellyTopic implements Topic {
   constructor(lab: Laboratory, calm: boolean) {
     const task = street.packs[0]?.items[0];
     if (!task) throw new Error("There is no jellyfish");
-    this.#glow = new Glow(task);
+    this.#glow = new Glow(rewritten(task, Math.random));
     this.#lab = lab;
     this.thing = new Jelly(GARDEN_LAB, calm);
     this.#lessons = new Lessons(GARDEN_LAB, calm);

@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import pack from "../packs/garden-copy.json";
 import { FOUR } from "./cell";
-import { COPY_HINTS, Copy } from "./copy";
+import { COPY_HINTS, Copy, strandOf } from "./copy";
 import { copyTask } from "./copy-item";
+import { chance } from "./made/seeds";
 
 const task = copyTask.parse(pack.items[0]);
 const put = (c: Copy) => c.put(FOUR.indexOf(c.needs ?? "A"));
@@ -36,8 +37,8 @@ test("a letter that doesn't fit stays out, and is told", () => {
 });
 
 test("after the copies a new letter comes in, goes on, and then it ends", () => {
-  for (let k = 0; k < task.strands.length; k++) {
-    const c = new Copy(task, () => k / task.strands.length);
+  for (let seed = 1; seed < 300; seed++) {
+    const c = new Copy(task, chance(seed));
     while (c.now) put(c);
     expect(c.next()).toBe(false);
     expect(c.state.part).toBe("fresh");
@@ -47,6 +48,18 @@ test("after the copies a new letter comes in, goes on, and then it ends", () => 
     expect(c.next()).toBe(false);
     expect(c.next()).toBe(true);
   }
+});
+
+test("a strand is made anew, and one needs each of the four letters for it", () => {
+  const seen = new Set<string>();
+  for (let seed = 1; seed <= 500; seed++) {
+    const strand = strandOf(task, chance(seed));
+    expect(strand).toMatch(/^[ATGC]{8}$/);
+    expect(new Set(strand.slice(0, task.puts)).size, strand).toBe(4);
+    expect(strand).not.toMatch(/(.)\1\1/);
+    seen.add(strand);
+  }
+  expect(seen.size).toBeGreaterThan(400);
 });
 
 test("whoever opens it again copies another strand", () => {

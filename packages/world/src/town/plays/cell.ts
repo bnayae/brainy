@@ -33,7 +33,7 @@ export interface CellSeen {
 export class Cell {
   readonly group = new T.Group();
   readonly #calm: boolean;
-  readonly #chosen: readonly number[];
+  #chosen: readonly number[] = [];
   readonly #glass: RoundGlass;
   readonly #words: T.Mesh;
   readonly #strip: T.Mesh;
@@ -48,9 +48,8 @@ export class Cell {
   #told: Told | null = null;
   #last: [x: number, y: number] = [0, 0];
 
-  constructor(at: LabSpot, calm: boolean, chosen: readonly number[]) {
+  constructor(at: LabSpot, calm: boolean) {
     this.#calm = calm;
-    this.#chosen = chosen;
     const k = at.large;
     this.#glass = new RoundGlass(at, calm);
     const plane = (wide: number, high: number, map: T.Texture, order: number) => {
@@ -77,6 +76,13 @@ export class Cell {
   /** One is on the way in, and sees nothing clearly. */
   get goes() {
     return this.#glass.goes;
+  }
+  /** Other chromosomes are marked this time, so the picture with them is painted anew when one comes to it. */
+  choose(numbers: readonly number[]) {
+    if (`${numbers}` === `${this.#chosen}`) return;
+    this.#chosen = numbers;
+    this.#seen.get("pairs")?.dispose();
+    this.#seen.delete("pairs");
   }
   #picture(depth: Depth): T.Texture {
     const old = this.#seen.get(depth);

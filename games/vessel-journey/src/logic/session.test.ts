@@ -79,15 +79,55 @@ test("the next journey turns elsewhere, and what was reached waits", () => {
   const { s } = make();
   expect(s.begun).toBeNull();
   for (const e of way.slice(0, 5)) s.on(e);
-  expect(s.begun).toEqual({ at: 0, from: "near" });
-  expect(make({ saved: s.begun }).s.state).toMatchObject({ part: "near", moment: "nearer" });
+  const { journey } = s.state;
+  expect(s.begun).toEqual({ journey: journey.id, from: "near" });
+  expect(make({ saved: s.begun }).s.state).toMatchObject({ journey, part: "near", moment: "nearer" });
   for (const e of way.slice(5)) s.on(e);
+  expect(s.begun).toBeNull();
   const old = s.state.journey.turns;
   s.next();
   expect(s.state).toMatchObject({ at: 1, moment: "swim", missed: [] });
   expect(s.state.journey.turns).not.toEqual(old);
-  for (const saved of [null, 7, { at: 99 }, { at: 0, from: "moon" }])
+  for (const saved of [
+    null,
+    7,
+    { at: 0, from: "near" },
+    { journey: "gone" },
+    { journey: journey.id, from: "moon" },
+  ])
     expect(make({ saved }).s.state.moment).toBe("swim");
+});
+
+test("they come by chance, and neither of the last two comes again, also in the next visit", () => {
+  const firsts = new Set<string>();
+  for (let seed = 1; seed < 100; seed++) {
+    let n = seed * 7919;
+    const random = () => {
+      n = (n * 16807) % 2147483647;
+      return n / 2147483647;
+    };
+    let kept: unknown;
+    const keep = {
+      read: () => kept,
+      write: (v: unknown) => {
+        kept = JSON.parse(JSON.stringify(v));
+      },
+    };
+    const seen: string[] = [];
+    for (let visit = 0; visit < 3; visit++) {
+      const { s } = make({ keep, random });
+      for (let i = 0; i < 3; i++) {
+        seen.push(s.state.journey.id);
+        for (const e of way) s.on(e);
+        s.next();
+      }
+      // It had begun already, so it was there as well.
+      seen.push(s.state.journey.id);
+    }
+    firsts.add(seen[0] as string);
+    seen.forEach((id, i) => void expect(seen.slice(Math.max(0, i - 2), i)).not.toContain(id));
+  }
+  expect(firsts.size).toBe(journeys.length);
 });
 
 test("a hint only where one chooses", () => {

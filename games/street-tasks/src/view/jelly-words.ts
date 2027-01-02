@@ -32,10 +32,11 @@ export const LIGHT: Readonly<Record<Light, string>> = {
 };
 type Said = { name: string; text: string };
 
-const STEPS: readonly Said[] = [
+/** `first`: the letters of the first link, as they are written this time. */
+const steps = (first: string): readonly Said[] => [
   { name: "מדוזה שמאירה בירוק", text: "איך היא יודעת להאיר?" },
   { name: "בכל תא שלה יש DNA", text: "הוראות בנייה, כתובות ב-4 אותיות" },
-  { name: "כל 3 אותיות מביאות חרוז", text: "TCT מביאה את החרוז סרין" },
+  { name: "כל 3 אותיות מביאות חרוז", text: `${first} מביאה את החרוז סרין` },
   { name: "הרבה חרוזים יחד הם חלבון", text: "בחלבון הזה יש 238, והוא מאיר" },
 ];
 const HELP = {
@@ -113,7 +114,7 @@ export function jellyWords(glow: Glow, here = -1): Said {
   if (point) return pointWords(glow, point);
   const help = (all: readonly string[]) => all[hints - 1];
   if (part === "intro") {
-    const now = STEPS[state.step] ?? { name: "", text: "" };
+    const now = steps(task.links[0]?.letters ?? "")[state.step] ?? { name: "", text: "" };
     return { ...now, text: help(HELP.intro) ?? now.text };
   }
   if (next) {

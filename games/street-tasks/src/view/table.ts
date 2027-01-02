@@ -12,7 +12,7 @@ import {
   TABLE_SIDE,
   Watch,
 } from "@brainy/world/town/plays";
-import { FIZZ, GREY, type Option, soFar, Table, type TableState, tableKeptOf } from "../logic";
+import { FIZZ, GREY, made, type Option, soFar, Table, type TableState, tableKeptOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { TUBES } from "./drawings";
 import { onePlace } from "./goal";
@@ -75,7 +75,7 @@ const make: MakePlay = (o) => {
   const { calm } = o.stage;
   const { scene } = o.stage.scene;
   const game = new Table({
-    tasks: street.packs[0]?.items ?? [],
+    tasks: made.experiments(Math.random),
     kept: tableKeptOf(o.memory.read()),
     keep: (k) => o.memory.write(k),
   });
