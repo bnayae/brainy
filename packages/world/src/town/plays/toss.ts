@@ -14,9 +14,9 @@ const ENDS = 0.5;
 /** How wide it is in a hand, and in the air. */
 const WIDE = 0.2;
 const MOST = 9;
-/** One sees the box and whoever takes one, and then both of them. */
+/** One sees the box and whoever takes one, and then both of them. The monkey is always below the words. */
 export const BOX = (upright: boolean): [Point, Point, number] =>
-  upright ? [[1, 2.1, 8.2], [-0.1, 1.5, 3], 43] : [[1.5, 1.9, 7.6], [-0.1, 1.6, 2.8], 36];
+  upright ? [[0.75, 2, 8.9], [0, 1.9, 3], 43] : [[1.1, 1.65, 8.6], [0, 2.02, 2.8], 36];
 export const BOTH = (upright: boolean): [Point, Point, number] =>
   upright ? [[0.3, 1.8, 9.3], [0.14, 2.3, 2.6], 45] : [[0.9, 1.6, 8.8], [0.1, 2.4, 2.4], 36];
 /** Half to the street, and half to the monkey. */

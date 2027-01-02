@@ -144,6 +144,8 @@ export class Squeeze extends Feat {
     if (this.took && now !== "grabs" && now !== "gone") this.faces = TO;
     const whole = now === "grabs" || now === "turns";
     this.#whole.visible = whole;
+    // It isn't there when something else happens here.
+    this.#cup.visible = now !== "";
     const open = this.took && !whole && now !== "gone";
     for (const h of this.#halves) h.visible = open;
     Right.rod = Left.rod = null;

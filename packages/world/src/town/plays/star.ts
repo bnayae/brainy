@@ -82,7 +82,7 @@ export class Star extends Feat {
     const { now } = this.b;
     if (now === "take" || now === "grabs") return BOX(upright);
     if (["turns", "twist", "opens", "throw"].includes(now))
-      return upright ? [[-0.02, 2.1, 7.4], [0.05, 1.72, 3.4], 42] : [[0.6, 2, 7], [0, 1.62, 3.4], 30];
+      return upright ? [[0, 1.95, 8.1], [0.08, 2, 3.4], 42] : [[0.5, 1.65, 8], [0.1, 2.07, 3.4], 34];
     return BOTH(upright);
   }
   protected goes() {

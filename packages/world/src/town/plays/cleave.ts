@@ -162,6 +162,8 @@ export class Cleave extends Feat {
     const whole = ["grabs", "turns", "puts", "arms", "cut"].includes(now) || (now === "cuts" && b.t < DOWN);
     const board = new T.Vector3(BARREL[0], MID, BARREL[1]);
     this.#whole.visible = whole;
+    // It isn't there when something else happens here.
+    this.#knife.visible = now !== "";
     const both = (at: T.Vector3, much: number, wide: number) => {
       for (const [g, e] of [
         [Left, 1],
