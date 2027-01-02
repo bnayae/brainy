@@ -11,7 +11,7 @@ import type { Sound } from "../street/sound";
 import { type PlaceData, readPlace } from "../town/data";
 import { placeById } from "../town/places";
 import { PlaceScene } from "../town/scene";
-import { another, GIANT, giant, type Joy, small, stands } from "./joys";
+import { another, flat, GIANT, giant, type Joy, joys, small, stands } from "./joys";
 import { Halo, Letters, Waves } from "./letters";
 import { drawnOf, floorOf, type House, LOOP, streetOf } from "./street";
 import { floats, meetings, type Some, type Thing, Things, thingFiles } from "./things";
@@ -159,6 +159,9 @@ export class Race {
   #floats!: [Float, Float];
   readonly #meeting = new T.Group();
   #both: [Thing, Thing] | null = null;
+  /** Words that aren't things stand there themselves, side by side. */
+  readonly #boards: readonly [Letters, Letters] = [new Letters(), new Letters()];
+  #written = false;
   /** What the thing does when its way was found, and the small ones it may burst into. */
   #joy: Joy | null = null;
   #small!: Some;
@@ -301,10 +304,12 @@ export class Race {
       this.#rings.group,
       this.#waves.mesh,
       ...this.#floats.flatMap((f) => [f.letters.mesh, f.halo.mesh]),
+      ...this.#boards.map((b) => b.mesh),
     ];
     this.#place.glows.push(...glows);
     scene.add(who.group, this.#shadow, this.#meeting, this.#waves.mesh, this.#rings.group, this.#small.mesh);
     for (const f of this.#floats) scene.add(f.holder, f.letters.mesh, f.halo.mesh);
+    for (const b of this.#boards) scene.add(b.mesh);
     this.#fit();
     this.#fork = this.#o.next();
     this.#lay();
@@ -477,8 +482,17 @@ export class Race {
     this.#small.mesh.visible = false;
     this.#metShow = this.#metWants = 0;
     if (!f) return;
+    const wrong: Side = f.says ? -1 : 1;
+    const s = this.#n * PIECE + AT.meets;
     const put = meetings[f.pair];
-    if (!put) return;
+    this.#written = !put;
+    if (!put) {
+      this.#boards.forEach((b, i) => {
+        b.write(f.words[i] as string);
+        b.mesh.position.set(wrong * aside(s) + (i ? 1.6 : -1.6), 2.3, -s);
+      });
+      return;
+    }
     // In the order of the fork: what is on the left, and what is on the right.
     const made = put.map(([name, size, x, y, z, ty = 0, tx = 0, tz = 0]) => {
       const t = this.#things.make(name);
@@ -489,8 +503,6 @@ export class Race {
       return [name, t] as const;
     });
     this.#both = f.words.map((w) => made.find(([name]) => name === w)?.[1]) as [Thing, Thing];
-    const wrong: Side = f.says ? -1 : 1;
-    const s = this.#n * PIECE + AT.meets;
     this.#meeting.position.set(wrong * aside(s), 0, -s);
     this.#meeting.rotation.y = -wrong * 0.16;
   }
@@ -619,6 +631,7 @@ export class Race {
       () => {
         // What one meets there is also said, because it is funny.
         this.#tell("told");
+        if (!this.#both) return;
         this.#speaks(f.pair, (on) => {
           this.#meets(0, on);
           this.#meets(1, on);
@@ -811,10 +824,11 @@ export class Race {
     (this.#floor.pick.value as T.Vector3).setFromColor(right ? MINT : AMBER);
     const [mine, other] = [this.#floats[i], this.#floats[i ? 0 : 1]];
     // Where only letters hung, the thing itself comes out of them.
-    if (right && mine) this.#hang(mine, { ...f, shows: "things" }, i);
-    this.#joy = !right ? null : this.#o.calm ? "round" : another(this.#joy);
+    const shape = this.#things.shape(f.words[i] as string);
+    if (right && mine) this.#hang(mine, { ...f, shows: shape ? "things" : "sounds", letters: f.words }, i);
+    this.#joy = !right ? null : this.#o.calm ? "round" : another(this.#joy, shape ? joys : flat);
     if (this.#joy === "giant") this.#grows(f.words[i] as string);
-    if (this.#joy === "many") this.#small.be(this.#things.shape(f.words[i] as string) as T.BufferGeometry);
+    if (this.#joy === "many") this.#small.be(shape as T.BufferGeometry);
     if (mine) mine.taken = 0.001;
     if (other) other.wants = 0;
     this.#o.onPicked(f, right);
@@ -879,7 +893,7 @@ export class Race {
       letters.show = word || !f ? 0 : size;
       letters.lit = one.lit;
       letters.mesh.position.set(x, y, z);
-      letters.mesh.scale.setScalar(2.7 * Math.max(0.001, 1 - 0.3 * k));
+      letters.mesh.scale.setScalar(2.7 * Math.max(0.001, joy ? is.size * 1.25 : 1 - 0.3 * k));
       letters.step();
       one.halo.mesh.position.set(x, y, z);
       one.halo.mesh.scale.setScalar(4.1);
@@ -896,6 +910,12 @@ export class Race {
     const met = calm ? this.#metShow : pop(this.#metShow);
     this.#meeting.visible = met > 0.01;
     this.#meeting.scale.setScalar(Math.max(0.001, met));
+    this.#boards.forEach((b, i) => {
+      b.show = this.#written ? Math.min(1, met) : 0;
+      b.lit += ((this.#glow[i] as number) * 1.6 - b.lit) * ease(dt, 10);
+      b.mesh.scale.setScalar(Math.max(0.001, met) * (3.1 + 0.35 * b.lit));
+      b.step();
+    });
     this.#both?.forEach((t, i) => {
       t.lit += ((this.#glow[i] as number) - t.lit) * ease(dt, 10);
     });
@@ -1041,6 +1061,7 @@ export class Race {
       f.halo.dispose();
     }
     for (const t of this.#both ?? []) t.dispose();
+    for (const b of this.#boards) b.dispose();
     this.#things?.dispose();
     this.#gone();
     this.#small?.dispose();

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import mouths from "../../../live-mistakes/src/packs/lay.json";
+import first from "../../../live-mistakes/src/packs/pairs.json";
 import pack from "../packs/pairs.json";
 import { Course, pair, ROUND } from ".";
 
@@ -29,7 +31,10 @@ describe("the course of the race by ear", () => {
       for (const id of here) {
         const mine = forks.filter((f) => f.pair === id);
         expect(mine.map((f) => f.meets)).toEqual([true, false, false]);
-        expect(mine.map((f) => f.shows)).toEqual(["things", "things", "sounds"]);
+        const seen = pairs.find((p) => p.id === id)?.things;
+        expect(mine.map((f) => f.shows)).toEqual(
+          seen ? ["things", "things", "sounds"] : ["sounds", "sounds", "sounds"],
+        );
       }
     }
   });
@@ -70,7 +75,7 @@ describe("the course of the race by ear", () => {
       expect(next?.words[next.says]).toBe(f.words[f.says]);
       expect(next?.who).toBe(f.who);
       expect(next?.meets).toBe(false);
-      expect(next?.shows).toBe("things");
+      expect(next?.shows).toBe(pairs.find((p) => p.id === f.pair)?.things ? "things" : "sounds");
     });
   });
   it("begins with one voice, and then each time another one calls", () => {
@@ -86,22 +91,34 @@ describe("the course of the race by ear", () => {
       const before = new Course(pairs, 4, { random }).pairs.map((p) => p.id);
       const after = new Course(pairs, 4, { random, before }).pairs.map((p) => p.id);
       orders.add(before.join());
-      for (const p of pairs) if (!before.includes(p.id)) expect(after).toContain(p.id);
+      const again = (things: boolean) => {
+        const of = pairs.filter((p) => p.things === things).map((p) => p.id);
+        const fresh = of.filter((id) => !before.includes(id)).length;
+        const here = after.filter((id) => of.includes(id));
+        // Nobody comes again while there is another one that one hasn't heard.
+        expect(here.filter((id) => before.includes(id))).toHaveLength(Math.max(0, here.length - fresh));
+        return here.length;
+      };
+      // At least half of a round are things that one can see.
+      expect(again(true)).toBeGreaterThanOrEqual(ROUND / 2);
+      again(false);
     }
     expect(orders.size).toBeGreaterThan(40);
-    const first = Array.from({ length: 60 }, (_, i) =>
+    const begin = Array.from({ length: 60 }, (_, i) =>
       new Course(pairs, 4, { random: dice(i * 99991 + 7) }).next(),
     );
-    expect(new Set(first.map((f) => f?.pair)).size).toBe(pairs.length);
-    expect(new Set(first.map((f) => f?.who)).size).toBe(4);
+    expect(new Set(begin.map((f) => f?.pair)).size).toBe(pairs.length);
+    expect(new Set(begin.map((f) => f?.who)).size).toBe(4);
   });
   it("lets only those call a pair who say it clearly", () => {
     const can = (who: number, id: string) => id !== "pen-pan" || who === 2;
     for (let seed = 1; seed < 60; seed++)
       for (const f of all(new Course(pairs, 4, { random: dice(seed), can }), (n) => n % 4 !== 0))
         expect(can(f.who, f.pair)).toBe(true);
-    const none = new Course(pairs, 4, { random: dice(5), pairs: 9, can: (_, id) => id !== "pen-pan" });
-    expect(none.pairs).toHaveLength(pairs.length - 1);
+    for (let seed = 1; seed < 40; seed++) {
+      const none = new Course(pairs, 4, { random: dice(seed), can: (_, id) => id !== "pen-pan" });
+      expect(none.pairs.map((p) => p.id)).not.toContain("pen-pan");
+    }
   });
   it("shows how to hear it on another pair, and never on the one that is asked", () => {
     const seen = new Set<string>();
@@ -121,7 +138,16 @@ describe("the course of the race by ear", () => {
         course.picked(true);
       }
     }
-    expect(seen.size).toBe(pairs.length);
+    expect(seen.size).toBe(pairs.filter((p) => p.things).length);
+  });
+  it("means by every word what the game of the mouth means by it", () => {
+    const words = new Map([
+      ...mouths.words.map((w) => [w.id, w.means] as const),
+      ...first.items.flatMap((i) => [i.want, i.got].map((w) => [w.id, w.means] as const)),
+    ]);
+    const both = pairs.flatMap((p) => p.words).filter((w) => words.has(w.word));
+    expect(both.length).toBeGreaterThan(10);
+    for (const w of both) expect(w.means, w.word).toBe(words.get(w.word));
   });
   it("gives two hints that ask, and never say a word of the pair or its letters", () => {
     for (const p of pairs)

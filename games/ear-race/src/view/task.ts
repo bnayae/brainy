@@ -38,7 +38,7 @@ export function taskOf({
     const mine = pair.words.find((w) => says !== null && w.word === words[says]);
     return mine ? { word: mine, text: mine.means } : { title: "וזה ההבדל ביניהן", text: pair.differs };
   }
-  const mine = word ? course?.wordOf(word) : undefined;
+  const mine = word && fork ? course?.wordOf(word, fork.pair) : undefined;
   if (mine) return { word: mine, text: mine.means };
   const own = fork ? course?.pairOf(fork.pair) : undefined;
   const hinted = hint ? own?.hints[Math.min(hint, 2) - 1] : undefined;
@@ -56,7 +56,9 @@ export function taskOf({
         ? {
             title: "איזה צליל היה במילה?",
             // Why by letters now: whoever knows the sound hears it in other words as well.
-            text: hinted ?? "מי שמכיר את הצליל שומע אותו גם במילים חדשות.",
+            text:
+              hinted ??
+              (turns < TOLD ? "מטים את המקל לצד של הצליל." : "מי שמכיר את הצליל שומע אותו גם במילים חדשות."),
           }
         : { title: "לאן פונים?", text: hinted ?? (turns < TOLD ? "מטים את המקל לצד של המילה." : undefined) };
     case "wrong":

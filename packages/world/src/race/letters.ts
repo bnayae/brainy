@@ -31,7 +31,9 @@ export class Letters {
   write(text: string) {
     const c = this.#canvas.getContext("2d") as CanvasRenderingContext2D;
     c.clearRect(0, 0, SIZE, SIZE);
-    const size = text.length > 1 ? 190 : 250;
+    // A whole word gets as much room as one letter.
+    const size = text.length > 2 ? 520 / text.length : text.length > 1 ? 190 : 250;
+    const thin = text.length > 2 ? 0.6 : 1;
     c.font = `800 ${size}px ${FONT}`;
     c.textAlign = "center";
     c.textBaseline = "middle";
@@ -44,11 +46,11 @@ export class Letters {
     c.fillText(text, x, y);
     c.shadowColor = "#1fd6ff";
     c.shadowBlur = 34;
-    c.lineWidth = 26;
+    c.lineWidth = 26 * thin;
     c.strokeStyle = "#16b9e6";
     c.strokeText(text, x, y);
     c.shadowBlur = 0;
-    c.lineWidth = 9;
+    c.lineWidth = 9 * thin;
     c.strokeStyle = "#d9fbff";
     c.strokeText(text, x, y);
     c.fillStyle = "#ffffff";

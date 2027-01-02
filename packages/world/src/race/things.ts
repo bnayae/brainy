@@ -165,8 +165,8 @@ type Put = readonly [
   turnZ?: number,
 ];
 /**
- * What one meets on the way that wasn't said: both things of the pair, one on the other. It is funny, and it puts the two
- * words side by side. By the id of the pair, and sizes in metres.
+ * What one meets on the way that wasn't said: both things of the pair. Mostly one is on the other, because it is funny, and
+ * where one would hide the other they stand side by side. By the id of the pair, and sizes in metres.
  */
 export const meetings: Readonly<Record<string, readonly [Put, Put]>> = {
   "ship-sheep": [
@@ -190,8 +190,8 @@ export const meetings: Readonly<Record<string, readonly [Put, Put]>> = {
     ["pan", 4.6, 0, 0, 0, -0.5],
   ],
   "three-tree": [
-    ["three", 2.3, -0.1, 1.75, 1.75, 0.1, 0, 0.16],
-    ["tree", 4.6, 0, 0, 0],
+    ["three", 2.5, -1.45, 0, 0.5, 0.3],
+    ["tree", 3.5, 1.25, 0, -0.2],
   ],
 };
 /** How big each thing is where it floats over its circle, next to the others. */

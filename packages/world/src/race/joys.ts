@@ -6,9 +6,15 @@ import { aside, PIECE, type Side } from "./track";
  */
 export const joys = ["round", "ahead", "many", "giant"] as const;
 export type Joy = (typeof joys)[number];
+/** What a word can do that is only written. */
+export const flat: readonly Joy[] = ["round", "ahead"];
 /** Another one than the last. */
-export function another(last: Joy | null, random: () => number = Math.random): Joy {
-  const all = joys.filter((j) => j !== last);
+export function another(
+  last: Joy | null,
+  from: readonly Joy[] = joys,
+  random: () => number = Math.random,
+): Joy {
+  const all = from.filter((j) => j !== last);
   return all[Math.floor(random() * all.length)] as Joy;
 }
 /** How long it takes, in seconds. */

@@ -119,6 +119,7 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
           const f = course.current?.next() ?? null;
           setFork(f);
           setHint(0);
+          if (f) voice.ready(f.who, [...f.words, f.pair]);
           return f;
         },
         onPicked(_, right) {
@@ -163,7 +164,6 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
   const wake = () => {
     sound.wake();
     sound.quiet(true);
-    void voices.current?.ready();
   };
   const go = useCallback(() => {
     if (!race) return;

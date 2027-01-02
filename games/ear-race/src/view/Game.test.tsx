@@ -122,9 +122,10 @@ describe("the race by ear on the page", () => {
     race.can.again = false;
   });
   it("shows the word once it was said, with the sound that decides marked in it", () => {
-    says("wrong", "sheep");
-    expect(document.querySelector(".er-word b")?.textContent).toBe("ee");
-    screen.getByText("כבשה");
+    const word = asked()?.words[0];
+    says("wrong", word?.word);
+    expect(document.querySelector(".er-word b")?.textContent).toBe(word?.parts[1]);
+    screen.getByText(word?.means as string);
   });
   it("comes to an end, and after it another round begins with all of it again", () => {
     const round = () => {
@@ -197,7 +198,7 @@ describe("the race by ear on the page", () => {
     expect(ask()).not.toContain(asked()?.differs);
     press("עכשיו תורי");
     expect(race.did.at(-1)).toBe("asks again");
-    expect(ask()).toMatch(/לאן פונים/);
+    expect(ask()).toMatch(/לאן פונים|איזה צליל/);
   });
   it("tells at the end what was reached, with the pairs of this round", () => {
     says("ends");

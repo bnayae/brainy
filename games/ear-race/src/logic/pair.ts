@@ -12,6 +12,8 @@ export const pair = z
   .object({
     id: z.string().min(1),
     words: z.tuple([word, word]),
+    /** Both are things that one can see. Without it the pair goes by the letters of its sounds. */
+    things: z.boolean().default(true),
     /** What the mouth does differently, in one short line. */
     differs: z.string().min(1),
     /** Two hints that teach how to hear it: where to listen and for what, and what one's own mouth tells. */

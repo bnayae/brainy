@@ -72,7 +72,11 @@ export class Course {
     const voiced = Array.from({ length: voices }, (_, i) => i);
     const mixed = this.#mixed(all.filter((p) => voiced.some((who) => can(who, p.id))));
     const old = (p: Pair) => Number(before.includes(p.id));
-    this.#pairs = this.#mixed(mixed.sort((a, b) => old(a) - old(b)).slice(0, pairs));
+    const fresh = mixed.sort((a, b) => old(a) - old(b));
+    // Words that are things one can see are more fun, so there are always some of them.
+    const letters = fresh.filter((p) => !p.things).slice(0, Math.floor(pairs / 2));
+    const things = fresh.filter((p) => p.things).slice(0, pairs - letters.length);
+    this.#pairs = this.#mixed([...things, ...letters]);
     if (!this.#pairs.length) throw new Error("No pairs");
   }
   #mixed<A>(list: readonly A[]): A[] {
@@ -96,8 +100,9 @@ export class Course {
   }
   /** It was asked for another one, and there was none. */
   over = false;
-  wordOf(word: string): Word | undefined {
-    return this.#all.flatMap((p) => p.words).find((w) => w.word === word);
+  /** The same word may stand in two pairs, and another sound decides in each. */
+  wordOf(word: string, pair: string): Word | undefined {
+    return this.pairOf(pair)?.words.find((w) => w.word === word);
   }
   pairOf(id: string): Pair | undefined {
     return this.#all.find((p) => p.id === id);
@@ -109,7 +114,7 @@ export class Course {
       this.over = true;
       return null;
     }
-    const shows = this.#right < THINGS ? "things" : "sounds";
+    const shows = pair.things && this.#right < THINGS ? "things" : "sounds";
     const old = this.#last;
     // After a wrong turn the very same word comes again, in the same voice: one has just heard what it is.
     const again = this.#missed && old?.pair === pair.id;
@@ -171,7 +176,7 @@ export class Course {
     if (!own) return [];
     const said = (p: Pair) => p.words.map((w) => w.word);
     const other = alike(
-      this.#mixed(this.#all.filter((p) => p === own || this.#can(fork.who, p.id))),
+      this.#mixed(this.#all.filter((p) => p === own || (p.things && this.#can(fork.who, p.id)))),
       own,
       // The word one has to choose by is never in it.
       { kind: () => "pair", tells: said, answer: () => fork.words[fork.says], size: () => 0 },
