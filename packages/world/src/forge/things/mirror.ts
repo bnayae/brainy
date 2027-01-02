@@ -44,6 +44,8 @@ const FACE = 0.845;
 const LEANS = 0.09;
 /** One picture is so many points wide and high. */
 const SHARP = 384;
+/** The place, and whoever plays. */
+const BOTH: readonly number[] = [0, 1];
 const HALF = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 const [OVER, ASIDE] = [new T.Matrix4().makeScale(1, 1, -1), new T.Matrix4().makeScale(-1, 1, 1)];
 
@@ -58,6 +60,10 @@ export class Seen {
   readonly player = { value: null as T.Texture | null };
   readonly camera = new T.PerspectiveCamera();
   #targets: T.WebGLRenderTarget[] = [];
+  /** How `turned` was when each of the two was painted. By it each stays where it is in the glass until the next time. */
+  readonly when = [0, 1].map(() => ({ value: new T.Matrix4() })) as [T.IUniform, T.IUniform];
+  #count = 0;
+  #old = Number.POSITIVE_INFINITY;
 
   constructor() {
     this.camera.matrixAutoUpdate = this.camera.matrixWorldAutoUpdate = false;
@@ -131,8 +137,26 @@ export class Seen {
     this.turned.value.copy(HALF).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     return true;
   }
-  /** Paints what it was aimed at. `without`: what isn't in the picture, such as the mirror. `alone`: nor is whoever plays. */
-  paint(gl: T.WebGLRenderer, scene: T.Scene, without: T.Object3D, alone = false) {
+  /**
+   * Which of them are painted now. A mirror shows the whole place once more, so each picture of the game would cost twice.
+   * Whoever plays moves, and is painted in every third picture. The place stands still: it is painted again when one looks
+   * from elsewhere, and now and then, for the fire in it.
+   */
+  due(): readonly number[] {
+    if (!this.#targets.length || this.#old > 1e6) return BOTH;
+    this.#count = (this.#count + 1) % 3;
+    this.#old++;
+    if (this.#count === 1) return [1];
+    const was = this.when[0].value.elements;
+    const moved = this.turned.value.elements.some((v, i) => Math.abs(v - (was[i] ?? 0)) > 0.004);
+    return this.#count === 2 && (moved || this.#old > 45) ? [0] : [];
+  }
+  /** Nobody sees it now. What is in it is too old when somebody does again. */
+  forget() {
+    this.#old = Number.POSITIVE_INFINITY;
+  }
+  /** Paints what it was aimed at. `which`: 0 is the place, and 1 whoever plays. `without`: what isn't in the picture, such as the mirror. `alone`: nor is whoever plays. */
+  paint(gl: T.WebGLRenderer, scene: T.Scene, without: T.Object3D, alone = false, which = BOTH) {
     if (!this.#targets.length) {
       const o = { generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter };
       this.#targets = [0, 1].map(() => new T.WebGLRenderTarget(SHARP, SHARP, o));
@@ -142,6 +166,9 @@ export class Seen {
     const alpha = gl.getClearAlpha();
     without.visible = false;
     for (const [i, target] of this.#targets.entries()) {
+      if (!which.includes(i)) continue;
+      if (!i) this.#old = 0;
+      this.when[i as 0 | 1].value.copy(this.turned.value);
       this.camera.layers.set(i);
       gl.setClearAlpha(i ? 0 : 1);
       gl.setRenderTarget(target);
@@ -173,16 +200,18 @@ export class Mirror {
     half_: { value: 0 },
     /** How red everything looks in it: with little tin it is a mirror of copper. */
     red: { value: 0 },
-    turned: this.seen.turned,
+    turned0: this.seen.when[0],
+    turned1: this.seen.when[1],
     place: this.seen.place,
     player: this.seen.player,
   };
   readonly #cloth: T.Mesh;
   readonly #parts: T.Mesh<T.BufferGeometry, T.ShaderMaterial>[];
 
-  constructor() {
-    const disc = turned(DISC, 112, 90).rotateX(Math.PI / 2);
-    const stem = turned(STEM, 48, 60).translate(0, -0.97, 0);
+  /** `far`: one that is seen only from further away, with fewer corners. */
+  constructor(far = false) {
+    const disc = (far ? turned(DISC, 36, 9, 0.1) : turned(DISC, 64, 18, 0.1)).rotateX(Math.PI / 2);
+    const stem = (far ? turned(STEM, 10, 13) : turned(STEM, 24, 28)).translate(0, -0.97, 0);
     // Which of them a point belongs to: the disc is 1, and the foot is 0.
     for (const [g, part] of [
       [disc, 1],
@@ -199,8 +228,8 @@ export class Mirror {
         uniforms: this.#u,
         vertexShader:
           "attribute float part;varying vec3 p,n0,eye,at;varying float is;void main(){p=position;is=part;n0=(modelViewMatrix*vec4(normal,0.)).xyz;vec4 w=modelMatrix*vec4(p,1.);at=w.xyz;vec4 v=viewMatrix*w;eye=v.xyz;gl_Position=projectionMatrix*v;}",
-        fragmentShader: `uniform vec3 tint;uniform float hot,red,done,crack,half_;uniform sampler2D place,player;uniform mat4 turned;varying vec3 p,n0,eye,at;varying float is;${METAL}
- vec3 look(float dull){vec4 q=turned*vec4(at,1.);vec2 u=q.xy/q.w;vec3 a=texture2D(place,u,dull).rgb;vec4 h=texture2D(player,u,dull);vec3 m=h.rgb/max(h.a,.004);m=mix(m*12.92,1.055*pow(max(m,0.),vec3(1./2.4))-.055,step(.0031,m));return mix(a,m,clamp(h.a,0.,1.));}
+        fragmentShader: `uniform vec3 tint;uniform float hot,red,done,crack,half_;uniform sampler2D place,player;uniform mat4 turned0,turned1;varying vec3 p,n0,eye,at;varying float is;${METAL}
+ vec3 look(float dull){vec4 q=turned0*vec4(at,1.),o=turned1*vec4(at,1.);vec3 a=texture2D(place,q.xy/q.w,dull).rgb;vec4 h=texture2D(player,o.xy/o.w,dull);vec3 m=h.rgb/max(h.a,.004);m=mix(m*12.92,1.055*pow(max(m,0.),vec3(1./2.4))-.055,step(.0031,m));return mix(a,m,clamp(h.a,0.,1.));}
  /* Three bent lines from the rim that meet a little beside the middle. */
  float cracks(vec2 q){q-=vec2(.12,-.1);float l=0.;for(int i=0;i<5;i++){float a=float(i)*1.31+.3,c=cos(a),s=sin(a);vec2 t=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float b=.06*(abs(fract(t.x*2.3+float(i)*.37)-.5)*4.-1.);l=max(l,step(0.,t.x)*step(t.x,crack*1.15)*(1.-ease(.004,.016,abs(t.y-b*min(1.,t.x*4.)))));}return l;}
  void main(){vec3 w=normalize(n0),f=normalize(-eye),s=normalize(cross(vec3(0.,1.,0.),f)),t=cross(f,s),n=vec3(dot(w,s),dot(w,t),dot(w,f));n.z=abs(n.z);
@@ -236,7 +265,7 @@ export class Mirror {
     );
     this.#parts = [body, line];
     this.#cloth = new T.Mesh(
-      new T.SphereGeometry(1, 48, 24),
+      new T.SphereGeometry(1, 32, 12),
       new T.ShaderMaterial({
         vertexShader:
           "varying vec3 n,p;void main(){p=position;float a=atan(p.y,p.x),r=1.-.17*cos(a*4.)+.04*sin(a*7.+1.);vec3 q=vec3(p.xy*r,p.z*(1.+.25*sin(p.x*5.+p.y*3.)));n=(modelViewMatrix*vec4(normal*vec3(1.,1.,2.2)+vec3(.35*sin(p.y*9.+p.x*3.),.35*sin(p.x*8.),0.),0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}",
@@ -278,9 +307,13 @@ export class Mirror {
   }
   /** Before the place is drawn: what one sees in it from there. */
   paint(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera): boolean {
-    if (!this.group.visible || !this.aim(eye)) return false;
-    this.seen.paint(gl, scene, this.group);
-    return true;
+    if (!this.group.visible || !this.aim(eye)) {
+      this.seen.forget();
+      return false;
+    }
+    const which = this.seen.due();
+    if (which.length) this.seen.paint(gl, scene, this.group, false, which);
+    return which.length > 0;
   }
   /** The same, once: as it is seen from there, and it stays so for whoever walks by. */
   keep(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera): boolean {

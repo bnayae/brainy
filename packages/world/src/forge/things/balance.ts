@@ -42,9 +42,9 @@ export class Balance {
       m.add(new T.Mesh(g, this.#line));
       return m;
     };
-    const bar = new T.CylinderGeometry(0.013, 0.013, 2 * BALANCE.wide, 14).rotateZ(Math.PI / 2);
-    const ends = [-1, 1].map((s) => new T.SphereGeometry(0.026, 16, 12).translate(s * BALANCE.wide, 0, 0));
-    const all = [bar, ...ends, new T.SphereGeometry(0.034, 18, 14)];
+    const bar = new T.CylinderGeometry(0.013, 0.013, 2 * BALANCE.wide, 8).rotateZ(Math.PI / 2);
+    const ends = [-1, 1].map((s) => new T.SphereGeometry(0.026, 8, 6).translate(s * BALANCE.wide, 0, 0));
+    const all = [bar, ...ends, new T.SphereGeometry(0.034, 10, 7)];
     for (const g of all) g.deleteAttribute("uv");
     this.#beam = both(mergeGeometries(all));
     const thread = new T.CylinderGeometry(0.005, 0.005, BALANCE.thread, 6).translate(
@@ -54,7 +54,7 @@ export class Balance {
     );
     this.#threads = [0, 1].map(() => new T.Mesh(thread, this.#line.clone()));
     for (const m of this.#threads) (m.material as T.ShaderMaterial).side = T.FrontSide;
-    this.group.add(both(turned(POST, 40, 60)), this.#beam, ...this.#threads);
+    this.group.add(both(turned(POST, 20, 26)), this.#beam, ...this.#threads);
     this.group.visible = false;
     this.lean(0);
   }

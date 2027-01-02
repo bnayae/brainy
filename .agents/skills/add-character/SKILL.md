@@ -125,6 +125,7 @@ There are three weights of the same character, each made from the one before:
 | --- | --- | --- |
 | `work/<id>.glb` | `node to-glb.mjs <id>` | The full one, to keep |
 | `work/<id>-light.glb` | `node light.mjs work/<id>.glb work/<id>-light.glb` | Pages where the character is seen up close. About 90,000 triangles with the outline, under 1 MB |
+| A lighter one for somebody who lives in a place | `node far.mjs in.glb out.glb .4 .02` | Nobody plays as them, so the clothes, the hair and the outline get fewer triangles. The face and the ink keep theirs |
 | `packages/world/assets/characters/<id>.glb` | `packages/world/model/character.mjs` on the light one. How to run it is written at its top | The game. **About 35,000 triangles with the outline, 0.6 MB.** A test stops one that is over 55,000 with its shadow |
 
 - `character.mjs` with `own-lines` leaves out the black copy, and the game draws the line from the part itself. Better for new files: a copy that was thinned by itself cuts into the part and leaves black patches. For example `node character.mjs runner-light.glb runner.glb 15000 own-lines 3 2`: 15,000 triangles, hands three times finer than the rest, and hair twice as fine. Thin locks fall apart with less.
