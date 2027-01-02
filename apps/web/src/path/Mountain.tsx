@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Line } from "./line";
 import { drawMountain, type Frame, lampAt, lookAt, type Pictures, picturesFor } from "./mountain";
@@ -41,7 +42,7 @@ const marked = (
   }
   c.stroke();
   c.textAlign = "center";
-  c.direction = "rtl";
+  c.direction = dir;
   for (const { x, text, now } of shown) {
     c.fillStyle = now ? css.getPropertyValue("--sky-tie") : css.color;
     c.font = `${now ? 600 : 500} 16px ${css.fontFamily}`;

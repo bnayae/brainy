@@ -24,7 +24,7 @@ export function words(
   x.font = `${ltr ? 700 : 600} ${size}px ${family || "sans-serif"}`;
   x.textAlign = "center";
   x.textBaseline = "middle";
-  x.direction = ltr ? "ltr" : "rtl";
+  x.direction = ltr || document.dir === "ltr" ? "ltr" : "rtl";
   x.fillStyle = colour;
   x.shadowColor = "rgba(8, 12, 22, 0.85)";
   x.shadowBlur = 14;

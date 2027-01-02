@@ -8,6 +8,14 @@ test("a number is written in words as it is read", () => {
   expect(inWords(1219)).toBe("אלף מאתיים ותשע עשרה");
   expect(inWords(2133)).toBe("אלפיים מאה שלושים ושלוש");
 });
+test("another language says it without the Hebrew and, and ties the tens to the ones", async () => {
+  vi.resetModules();
+  vi.doMock("@brainy/language", async (real) => ({ ...(await real<object>()), source: false }));
+  const other = (await import("./words")).inWords;
+  expect(other(4825)).toBe("ארבעת אלפים שמונה מאות עשרים-חמש");
+  expect(other(1213)).toBe("אלף מאתיים שלוש עשרה");
+  vi.doUnmock("@brainy/language");
+});
 test("the number has four digits and no zero, so each of its words says one", () => {
   for (const r of [0, 0.5, 0.9999]) expect(`${askNumber(() => r)}`).toMatch(/^[1-9]{4}$/);
 });

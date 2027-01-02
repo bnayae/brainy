@@ -1,3 +1,4 @@
+import { source } from "@brainy/language";
 import { titles } from "@brainy/world/town/places";
 import type { Moment } from "../path/path";
 import { skillBy, type Told } from "../path/steps";
@@ -68,6 +69,8 @@ const THOUSANDS = [
 /** A number of four digits in words, for whoever reads them well. */
 export function inWords(n: number): string {
   const [th, h, t, o] = [...`${n}`].map(Number) as [number, number, number, number];
+  // Only Hebrew says "and" before the last of them. Others tie the tens to the ones: twenty-five.
+  if (!source) return [THOUSANDS[th], HUNDREDS[h], t === 1 ? TEENS[o] : `${TENS[t]}-${ONES[o]}`].join(" ");
   const all = [THOUSANDS[th], HUNDREDS[h], ...(t === 1 ? [TEENS[o]] : [TENS[t], ONES[o]])].filter(
     Boolean,
   ) as string[];

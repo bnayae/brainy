@@ -51,3 +51,9 @@ test("nothing lies over the world in a way that a phone can't draw or that gets 
   expect(ui(".b-x { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }")).toContain("before");
   expect(ui(".b-x { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }")).toBe("");
 });
+test("painted words and dates go by the language that was chosen", () => {
+  const ts = (text) => check({ "packages/world/src/yard/post.ts": text });
+  expect(ts('c.direction = "rtl";')).toContain("`dir`");
+  expect(ts('new Intl.DateTimeFormat("he", {})')).toContain("`language`");
+  expect(ts("c.direction = dir;")).toBe("");
+});

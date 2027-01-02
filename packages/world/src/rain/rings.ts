@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { lettering } from "../street/marks";
 import type { Rings } from "../town/live";
@@ -36,7 +37,7 @@ function worded(word: string) {
   x.font = `600 46px ${FONT}`;
   // As wide as its words, so that none is squeezed.
   [c.width, c.height] = [Math.max(WORD, Math.ceil(x.measureText(word).width) + 60), 96];
-  x.direction = "rtl";
+  x.direction = dir;
   const w = c.width;
   lettering(x, word, [w / 2, 48, w - 6, 92], 46, { back: "#0b1220", text: "#ffffff", font: FONT }, 600);
   return picture(c);

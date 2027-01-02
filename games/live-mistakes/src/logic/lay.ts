@@ -1,12 +1,17 @@
 import { z } from "@brainy/game-sdk";
 import { type Word, word } from "./pair";
 
+/** Where in the mouth two words can differ, for a finger that looks for it. */
+export const places = ["tongue", "lips", "throat"] as const;
+export type Place = (typeof places)[number];
 /** Two words of a set whose tongues are laid one over the other: on which mouth, and the tongue of which word. */
 const lay = z.object({
   on: word.shape.id,
   over: word.shape.id,
   /** What moved, or that nothing did. */
   what: z.string().min(2).max(140),
+  /** The places where one sees the difference. More than one is right when more than one moves. */
+  where: z.array(z.enum(places)).min(1).default(["tongue"]),
   /** The two lie exactly on each other, so there is no place to look for. */
   same: z.boolean().optional(),
 });
@@ -19,6 +24,13 @@ const set = z
     /** The colour of each word. Two that have the same sound have the same one. */
     tones: z.array(z.number().int().min(0).max(2)),
     lays: z.array(lay).min(1),
+    /**
+     * A word may differ from one word in its vowel, and from another one in how it begins. So a set may say in which part
+     * of a word to look, and at which letters.
+     */
+    looks: z
+      .record(word.shape.id, z.object({ key: z.number().int().min(0), hot: word.shape.hot }))
+      .default({}),
   })
   .refine((s) => s.tones.length === s.words.length, "a colour for each word")
   .refine((s) => s.lays.every((l) => [l.on, l.over].every((w) => s.words.includes(w))), "of its own words")
@@ -35,8 +47,7 @@ export type LayStep = "hear" | "lay" | "where" | "told" | "end";
 export interface LayState {
   set: LaySet;
   at: number;
-  /** Which comparison of the set, and the two words of it: the one that the mouth says, and the one that is laid over. */
-  which: number;
+  /** Which of the two words that are compared now, in the order of the set. */
   lay: LayOf;
   step: LayStep;
   /** The word that the mouth says now. */
@@ -44,18 +55,31 @@ export interface LayState {
   /** The word whose tongue lies over it, or nothing yet. */
   over: Word | null;
   heard: readonly string[];
-  /** A place was touched where the tongues are close. */
-  missed: boolean;
+  /**
+   * A place was touched that isn't the one. little: the tongue moves there only a little. less: something moves, and
+   * elsewhere more. same: nothing does.
+   */
+  missed: "little" | "less" | "same" | null;
   /** What comes next shines. */
   hint: boolean;
 }
 /** What waits for the next time. */
 export interface LayBegun {
-  /** The sets in the order that they come this time. */
-  order: string[];
   set: string;
   lay: number;
+  /** The sets of this round, in their order. */
+  round?: string[];
 }
+/** So many sets are one round. The next one brings others. */
+export const ROUND = 5;
+const shuffled = <T>(all: readonly T[], random: () => number): T[] => {
+  const out = [...all];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+};
 
 /** From which share of the widest gap on a place counts as the one where the tongue moved. */
 const ENOUGH = 0.6;
@@ -94,60 +118,72 @@ export function meant(p: Point, one: readonly Point[], other: readonly Point[]):
 
 /** Touch the words, hear them, lay one tongue over the other and find what moved. Without anything that is seen or heard. */
 export class Lay {
-  #sets: readonly LaySet[];
+  /** Every set there is, those of this round, and those that were seen already. */
+  readonly #all: readonly LaySet[];
+  #round: readonly LaySet[];
+  #seen = new Set<string>();
   readonly #random: () => number;
   readonly #words: ReadonlyMap<string, Word>;
+  readonly #looked = new Map<string, Word>();
   readonly #listeners = new Set<() => void>();
   #state: LayState;
 
-  constructor(
-    sets: readonly LaySet[],
-    words: readonly Word[],
-    saved?: unknown,
-    random: () => number = Math.random,
-  ) {
+  constructor(sets: readonly LaySet[], words: readonly Word[], saved?: unknown, random = Math.random) {
+    this.#all = sets;
     this.#random = random;
     this.#words = new Map(words.map((w) => [w.id, w]));
-    for (const w of sets.flatMap((s) => s.words)) if (!this.#words.has(w)) throw new Error(`No word ${w}`);
+    for (const s of sets)
+      for (const w of [...s.words, ...Object.keys(s.looks)])
+        if (!this.#words.has(w) || !s.words.includes(w)) throw new Error(`No word ${w}`);
     const old = (typeof saved === "object" && saved ? saved : {}) as Partial<LayBegun>;
-    const order = Array.isArray(old.order) ? old.order.map((id) => sets.find((s) => s.id === id)) : [];
-    const whole = new Set(order).size === sets.length && order.every((s) => !!s);
-    this.#sets = whole ? (order as LaySet[]) : this.#mix(sets);
-    const at = whole ? this.#sets.findIndex((s) => s.id === old.set) : -1;
-    this.#state = this.#start(Math.max(0, at), this.#sets[at]?.lays[old.lay ?? 0] ? (old.lay ?? 0) : 0);
+    const begun = sets.find((s) => s.id === old.set);
+    const round = Array.isArray(old.round) ? old.round.map((id) => sets.find((s) => s.id === id)) : [];
+    // Whoever comes back finds the same round. One from before there were rounds begins with its own set.
+    this.#round =
+      begun && round.includes(begun) && round.every((s) => !!s)
+        ? (round as LaySet[])
+        : this.#draw(begun ? [begun] : []);
+    const at = begun ? this.#round.indexOf(begun) : 0;
+    for (const s of this.#round.slice(0, at)) this.#seen.add(s.id);
+    this.#state = this.#start(at, begun?.lays[old.lay ?? 0] ? (old.lay ?? 0) : 0);
   }
-  /** Another order every time. What was last isn't first. */
-  #mix(sets: readonly LaySet[], last?: LaySet): LaySet[] {
-    const left = [...sets];
-    const order: LaySet[] = [];
-    while (left.length) {
-      const from = !order.length && left.length > 1 ? left.filter((s) => s !== last) : left;
-      const one = from[Math.floor(this.#random() * from.length)] as LaySet;
-      order.push(one);
-      left.splice(left.indexOf(one), 1);
-    }
-    return order;
+  /** The sets of a round by chance, and first of all those that nobody saw yet. */
+  #draw(first: readonly LaySet[] = []): LaySet[] {
+    const free = shuffled(
+      this.#all.filter((s) => !first.includes(s)),
+      this.#random,
+    );
+    const fresh = free.filter((s) => !this.#seen.has(s.id));
+    return [...first, ...fresh, ...free.filter((s) => !fresh.includes(s))].slice(0, ROUND);
   }
-  #word(id: string) {
-    return this.#words.get(id) as Word;
+  /** A word as this set looks at it. */
+  #word(id: string, set = this.#state.set): Word {
+    const w = this.#words.get(id) as Word;
+    const look = set.looks[id];
+    if (!look) return w;
+    const name = `${set.id} ${id}`;
+    const made = this.#looked.get(name) ?? {
+      ...w,
+      hot: look.hot,
+      stages: w.stages.map(({ key: _, ...s }, i) => (i === look.key ? { ...s, key: true } : s)),
+    };
+    this.#looked.set(name, made);
+    return made;
   }
   #start(at: number, which = 0): LayState {
-    const set = this.#sets[at] as LaySet;
-    const is = set.lays[which] as LayOf;
-    // What moved is the same whichever of the two is laid over the other.
-    const lay = this.#random() < 0.5 ? is : { ...is, on: is.over, over: is.on };
+    const set = this.#round[at] as LaySet;
+    const lay = set.lays[which] as LayOf;
     // Whoever comes to the second comparison has heard all but the new word.
     const heard = which ? set.lays.slice(0, which).flatMap((l) => [l.on, l.over]) : [];
     return {
       set,
       at,
-      which,
       lay,
       step: "hear",
-      word: this.#word(lay.on),
+      word: this.#word(lay.on, set),
       over: null,
       heard,
-      missed: false,
+      missed: null,
       hint: false,
     };
   }
@@ -158,17 +194,26 @@ export class Lay {
   get state() {
     return this.#state;
   }
+  /** The sets of this round. */
   get sets() {
-    return this.#sets;
+    return this.#round;
+  }
+  /** Every set there is. */
+  get all() {
+    return this.#all;
   }
   get words(): Word[] {
-    return this.#state.set.words.map((w) => this.#word(w));
+    return this.wordsOf(this.#state.set);
+  }
+  wordsOf(set: LaySet): Word[] {
+    return set.words.map((w) => this.#word(w, set));
   }
   get begun(): LayBegun | null {
-    const { set, which, at, step } = this.#state;
+    const { set, lay, at, step } = this.#state;
+    const which = set.lays.indexOf(lay);
     return step === "end" || (!at && !which && step === "hear")
       ? null
-      : { order: this.#sets.map((s) => s.id), set: set.id, lay: which };
+      : { set: set.id, lay: which, round: this.#round.map((s) => s.id) };
   }
   #set(s: Partial<LayState>) {
     this.#state = { ...this.#state, hint: false, ...s };
@@ -188,7 +233,7 @@ export class Lay {
     const both = now.includes(lay.on) && now.includes(lay.over);
     if (over) {
       // Touching the other one turns the two round. A third word may come once it was told what moved in these two.
-      if (id === over.id) this.#set({ word: over, over: word });
+      if (id === over.id) this.#set({ word: over, over: word, missed: null });
       else if (id !== word.id && step === "told") this.#set({ word: this.#word(id), over: word });
       return;
     }
@@ -198,25 +243,34 @@ export class Lay {
   lay() {
     const { step, lay } = this.#state;
     if (step !== "lay") return;
-    this.#set({ step: "where", word: this.#word(lay.on), over: this.#word(lay.over), missed: false });
+    this.#set({ step: "where", word: this.#word(lay.on), over: this.#word(lay.over), missed: null });
   }
   /** A place on the tongue was touched, and there the two are so far apart. */
   found(i: number, g: ReturnType<typeof gaps>) {
     if (this.#state.step !== "where") return;
+    if (!this.#state.lay.where.includes("tongue")) return this.#set({ missed: g.same ? "same" : "less" });
     const right = g.same || (g.at[i] ?? 0) >= (g.at[g.widest] ?? 0) * ENOUGH;
-    this.#set(right ? { step: "told" } : { missed: true });
+    this.#set(right ? { step: "told" } : { missed: "little" });
+  }
+  /** The lips were touched, or the throat. */
+  feel(place: Exclude<Place, "tongue">) {
+    if (this.#state.step !== "where") return;
+    this.#set(this.#state.lay.where.includes(place) ? { step: "told" } : { missed: "less" });
   }
   /** On to what comes next. Whoever doesn't want to look for the place is told what moved. */
   go() {
-    const { step, at, set, which } = this.#state;
+    const { step, at, set, lay } = this.#state;
     if (step === "where") return this.#set({ step: "told" });
     if (step === "end") {
-      this.#sets = this.#mix(this.#sets, set);
+      if (this.#all.every((s) => this.#seen.has(s.id))) this.#seen.clear();
+      this.#round = this.#draw();
       return this.#set(this.#start(0));
     }
     if (step !== "told") return;
-    if (which + 1 < set.lays.length) return this.#set(this.#start(at, which + 1));
-    if (at + 1 < this.#sets.length) return this.#set(this.#start(at + 1));
+    const which = set.lays.indexOf(lay) + 1;
+    if (which < set.lays.length) return this.#set(this.#start(at, which));
+    this.#seen.add(set.id);
+    if (at + 1 < this.#round.length) return this.#set(this.#start(at + 1));
     this.#set({ step: "end", over: null });
   }
   hint() {
@@ -229,16 +283,18 @@ export class Lay {
       ? lay.what
       : null;
   }
-  /** Any set, from its beginning. */
+  /** Any set, from its beginning. One that isn't in this round comes instead of the one that is open. */
   begin(id: string) {
-    const at = this.#sets.findIndex((s) => s.id === id);
-    if (at >= 0) this.#set(this.#start(at));
+    const set = this.#all.find((s) => s.id === id);
+    if (!set) return;
+    if (!this.#round.includes(set)) this.#round = this.#round.map((s, i) => (i === this.#state.at ? set : s));
+    this.#set(this.#start(this.#round.indexOf(set)));
   }
 }
 
 /** The same for the tongues that are laid over each other (soFar in session.ts). */
 export const laySoFar = ({ step, missed, set }: LayState) => ({
-  wrong: Number(missed),
+  wrong: Number(!!missed),
   right: Number(step === "told"),
   over: step === "told" || step === "end",
   at: set.id,

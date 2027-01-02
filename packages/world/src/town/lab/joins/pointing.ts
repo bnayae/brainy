@@ -1,4 +1,4 @@
-import { sentence } from "@brainy/language";
+import { dir, sentence } from "@brainy/language";
 import * as T from "three";
 import type { Tile } from "../table";
 import { NOISE } from "./noise";
@@ -158,7 +158,7 @@ export class Pointing {
     word(symbol, 106, W / 2, b + 145, 8);
     x.fillStyle = "#fff";
     x.shadowColor = "rgba(8,12,22,.95)";
-    x.direction = "rtl";
+    x.direction = dir;
     word(sentence(name), name.length > 10 ? 38 : name.length > 6 ? 46 : 62, W / 2, 288, 12, 3);
     x.shadowBlur = 0;
     this.#map.needsUpdate = true;

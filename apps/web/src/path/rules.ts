@@ -127,6 +127,9 @@ export const rounds: Readonly<Record<string, Of>> = {
     [/^(foot|shin|thigh)$/, "ratio-parts"],
     [/^(belly|shoulder|upper)$/, "ratio-bigger"],
     [/^(fore|face)$/, "ratio-whole"],
+    // The plates that are made up after the giant is whole, by what is given.
+    [/^made-(base|extra)-/, "ratio-bigger"],
+    [/^made-total-/, "ratio-whole"],
     [/^test$/],
   ],
 };
@@ -142,10 +145,11 @@ export const whole: Readonly<Record<string, Of>> = {
   ],
   rain: [
     [/^bring$/, "water-vapour", "clouds"],
+    // The same scene asks for another thing each time: what is missing is what one understood.
     [/^missing$/, "mountain-rain"],
     [/^missing-heat$/, "water-vapour"],
     [/^missing-cold$/, "clouds"],
-    [/^where(-|$)/, "water-returns"],
+    [/^where(-(air|slow|sea))?$/, "water-returns"],
   ],
   vessel: [[/^(right|left)-/, "blood-flows", "body-signals", "vessels-narrow", "cells-leave"]],
   mirrors: [

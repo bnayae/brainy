@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import { Line } from "../path/line";
 import { drawMountain, type Frame, lookAt, type Pictures } from "../path/mountain";
 import { dayName, subjects, type Told } from "../path/steps";
@@ -11,6 +12,8 @@ export const PICTURE = [1080, 1350] as const;
 export const PAGE = [1080, 1530] as const;
 const SIDE = 60;
 type Ink = CanvasRenderingContext2D;
+/** So far from the side where one begins to read, and a part that is so wide from there on. */
+const at = (x: Ink, from: number, wide = 0) => (dir === "rtl" ? x.canvas.width - from - wide : from);
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const title = (size: number) => `700 ${size}px ${css("--font-title")}`;
@@ -49,11 +52,11 @@ function lines(x: Ink, words: string, wide: number): string[] {
   }
   return out;
 }
-/** Writes from the right, and gives how far down it came. */
-function write(x: Ink, words: string, right: number, y: number, wide: number, high: number): number {
+/** Writes from where one begins to read, and gives how far down it came. */
+function write(x: Ink, words: string, from: number, y: number, wide: number, high: number): number {
   let down = y;
   for (const l of lines(x, words, wide)) {
-    x.fillText(l, right, down);
+    x.fillText(l, from, down);
     down += high;
   }
   return down;
@@ -66,7 +69,7 @@ async function foot(x: Ink, h: number, dark: boolean) {
   const logo = await pictureAt(dark ? onDark : onLight);
   const wide = 320;
   const high = (wide * logo.naturalHeight) / logo.naturalWidth || 90;
-  x.drawImage(logo, SIDE - 8, h - 60 - high, wide, high);
+  x.drawImage(logo, at(x, x.canvas.width - SIDE + 8 - wide, wide), h - 60 - high, wide, high);
   x.fillStyle = x.strokeStyle = dark ? INK.white : INK.word;
   x.font = text(28);
   const rows = [
@@ -76,12 +79,12 @@ async function foot(x: Ink, h: number, dark: boolean) {
   rows.forEach(([drawing, say], i) => {
     const y = h - 84 - (rows.length - 1 - i) * 46;
     x.save();
-    x.translate(x.canvas.width - SIDE - 30, y - 24);
+    x.translate(at(x, SIDE, 30), y - 24);
     x.scale(1.3, 1.3);
     x.lineWidth = 1.5;
     x.stroke(new Path2D(drawing));
     x.restore();
-    x.fillText(say, x.canvas.width - SIDE - 46, y);
+    x.fillText(say, at(x, SIDE + 46), y);
   });
 }
 const begin = ([w, h]: readonly [number, number]): [HTMLCanvasElement, Ink] => {
@@ -89,8 +92,8 @@ const begin = ([w, h]: readonly [number, number]): [HTMLCanvasElement, Ink] => {
   c.width = w;
   c.height = h;
   const x = c.getContext("2d") as Ink;
-  x.direction = "rtl";
-  x.textAlign = "right";
+  x.direction = dir;
+  x.textAlign = "start";
   x.textBaseline = "alphabetic";
   return [c, x];
 };
@@ -122,15 +125,15 @@ async function told(x: Ink, h: number, says: Says) {
   }
   const first = one ? y : y - size * 1.08;
   x.fillStyle = INK.white;
-  x.fillText(says.first, w - SIDE, first);
+  x.fillText(says.first, at(x, SIDE), first);
   const after = one ? x.measureText(`${says.first} `).width : 0;
   x.fillStyle = INK.gold;
-  x.fillText(says.second, w - SIDE - after, y);
+  x.fillText(says.second, at(x, SIDE + after), y);
   y += 66;
   x.font = text(40);
   x.fillStyle = INK.white;
   for (const m of more) {
-    x.fillText(m, w - SIDE, y);
+    x.fillText(m, at(x, SIDE), y);
     y += 54;
   }
   x.shadowBlur = 0;
@@ -196,7 +199,8 @@ export async function ofSummary(
     unit: 150,
     end: [0.52, 0.72],
     foot: [0.2, 0.9],
-    moon: 0.25,
+    // At the side where nothing is written.
+    moon: dir === "rtl" ? 0.25 : 0.75,
   });
   drawMountain(x, p, line, look, { scale: 2, t: 1 });
   x.restore();
@@ -204,11 +208,11 @@ export async function ofSummary(
   x.shadowColor = "rgba(10, 8, 30, 0.8)";
   x.shadowBlur = 14;
   x.font = title(88);
-  x.fillText("מה למדתי", w - SIDE, 130);
+  x.fillText("מה למדתי", at(x, SIDE), 130);
   const days = all.flatMap((l) => (l.day === null ? [] : [l.day]));
   x.font = text(36);
   if (days[0] !== undefined)
-    x.fillText(`${dayName(days[0])} עד ${dayName(Math.max(today, days.at(-1) ?? 0))}`, w - SIDE, 184);
+    x.fillText(`${dayName(days[0])} עד ${dayName(Math.max(today, days.at(-1) ?? 0))}`, at(x, SIDE), 184);
   x.shadowBlur = 0;
 
   // A line of steps for each subject, all of them on the same scale.
@@ -219,18 +223,18 @@ export async function ofSummary(
   const from = days[0] ?? today;
   has.forEach(([id, name], i) => {
     const mine = all.filter((l) => l.subject === id);
-    const right = w - SIDE - i * (each + gap);
-    const left = right - each;
+    const left = at(x, SIDE + i * (each + gap), each);
+    const right = left + each;
     const ground = 590;
     const up = 124 / most;
-    const at = (d: number | null, n: number) =>
+    const on = (d: number | null, n: number) =>
       d === null ? left + 4 + n * 3 : left + 16 + ((d - from) / Math.max(1, today - from)) * (each - 34);
     x.beginPath();
     x.moveTo(left, ground);
     let y = ground;
     const dots: [number, number][] = [];
     mine.forEach((l, n) => {
-      const ax = at(l.day, n);
+      const ax = on(l.day, n);
       x.lineTo(ax, y);
       y -= up;
       x.lineTo(ax + 3, y);
@@ -259,24 +263,24 @@ export async function ofSummary(
     x.fillText(name, left + each / 2, ground + 48);
     x.font = text(28);
     x.fillText(mine.length === 1 ? "דבר אחד" : `${mine.length} דברים`, left + each / 2, ground + 88);
-    x.textAlign = "right";
+    x.textAlign = "start";
   });
 
   const half = (w - 2 * SIDE - 60) / 2;
-  const head = (say: string, right: number, y: number) => {
+  const head = (say: string, from: number, y: number) => {
     x.fillStyle = INK.blue;
     x.font = title(42);
-    x.fillText(say, right, y);
+    x.fillText(say, from, y);
     x.fillStyle = INK.word;
     x.font = text(32);
   };
-  const [one, two] = [w - SIDE, w - SIDE - half - 60];
+  const [one, two] = [at(x, SIDE), at(x, SIDE + half + 60)];
   head("כבר לבד", one, 790);
   let y = 846;
   for (const l of all.slice(-5).reverse()) {
     x.fillStyle = INK.word;
     x.fillText("✓", one, y);
-    y = write(x, l.name, one - 42, y, half - 42, 40) + 14;
+    y = write(x, l.name, at(x, SIDE + 42), y, half - 42, 40) + 14;
   }
   const hard = all.filter((l) => l.hinted).at(-1);
   let z = 790;
@@ -292,9 +296,9 @@ export async function ofSummary(
   const low = Math.max(y, z, 1160) + 24;
   if (last && low < h - 260) {
     x.fillStyle = "#e0a93f";
-    x.fillRect(w - SIDE - 3, low - 36, 3, 150);
-    head("אפשר לשאול אותי", w - SIDE - 28, low);
-    write(x, `איך זה עובד, ולמה: ${last.name}?`, w - SIDE - 28, low + 54, w - 2 * SIDE - 60, 42);
+    x.fillRect(at(x, SIDE, 3), low - 36, 3, 150);
+    head("אפשר לשאול אותי", at(x, SIDE + 28), low);
+    write(x, `איך זה עובד, ולמה: ${last.name}?`, at(x, SIDE + 28), low + 54, w - 2 * SIDE - 60, 42);
   }
   x.fillStyle = "rgba(27, 27, 58, 0.25)";
   x.fillRect(SIDE, h - 168, w - 2 * SIDE, 1);

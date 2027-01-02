@@ -1,10 +1,10 @@
-import { z } from "@brainy/game-sdk";
+import { said as text, z } from "@brainy/game-sdk";
 import { answer, metals } from "./alloy";
 import { order, why } from "./order";
 import { type Waits, waits } from "./waits";
 
-const line = z.string().min(2).max(170);
-const short = z.string().min(1).max(60);
+const line = text(2, 170);
+const short = text(1, 60);
 const said = z.object({ title: short, text: line });
 const two = <T extends z.ZodType>(one: T) => z.object({ base: one, extra: one });
 /** A question about the plate that came out otherwise: how it is called when it is bad, and when it is nearly right. */
@@ -46,8 +46,10 @@ const words = z.object({
   done: z.object({ placed: said, whole: said, next: line, more: line }),
   walk: z.object(
     Object.fromEntries(
-      waits.filter((w) => w !== "test").map((w) => [w, z.tuple([z.string().max(60), line])]),
-    ) as Record<Exclude<Waits, "test">, z.ZodTuple<[z.ZodString, z.ZodString]>>,
+      waits
+        .filter((w) => w !== "test")
+        .map((w) => [w, z.tuple([z.union([z.literal(""), text(1, 60)]), line])]),
+    ) as unknown as Record<Exclude<Waits, "test">, z.ZodTuple<[z.ZodString, z.ZodString]>>,
   ),
   sum: z.object({ title: line, all: line, some: line }),
   /** By what is given: much of the first metal, of the second, or of both. */

@@ -113,6 +113,78 @@ export const more: typeof words = {
     said: new URL("../../assets/mirrors/words/cat.mp3", import.meta.url).href,
     slow: new URL("../../assets/mirrors/words/slow-cat.mp3", import.meta.url).href,
   },
+  vet: {
+    said: new URL("../../assets/mirrors/words/vet.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-vet.mp3", import.meta.url).href,
+  },
+  wet: {
+    said: new URL("../../assets/mirrors/words/wet.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-wet.mp3", import.meta.url).href,
+  },
+  pool: {
+    said: new URL("../../assets/mirrors/words/pool.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-pool.mp3", import.meta.url).href,
+  },
+  pull: {
+    said: new URL("../../assets/mirrors/words/pull.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-pull.mp3", import.meta.url).href,
+  },
+  this: {
+    said: new URL("../../assets/mirrors/words/this.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-this.mp3", import.meta.url).href,
+  },
+  win: {
+    said: new URL("../../assets/mirrors/words/win.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-win.mp3", import.meta.url).href,
+  },
+  wing: {
+    said: new URL("../../assets/mirrors/words/wing.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-wing.mp3", import.meta.url).href,
+  },
+  light: {
+    said: new URL("../../assets/mirrors/words/light.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-light.mp3", import.meta.url).href,
+  },
+  right: {
+    said: new URL("../../assets/mirrors/words/right.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-right.mp3", import.meta.url).href,
+  },
+  fan: {
+    said: new URL("../../assets/mirrors/words/fan.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-fan.mp3", import.meta.url).href,
+  },
+  van: {
+    said: new URL("../../assets/mirrors/words/van.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-van.mp3", import.meta.url).href,
+  },
+  sip: {
+    said: new URL("../../assets/mirrors/words/sip.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-sip.mp3", import.meta.url).href,
+  },
+  zip: {
+    said: new URL("../../assets/mirrors/words/zip.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-zip.mp3", import.meta.url).href,
+  },
+  chip: {
+    said: new URL("../../assets/mirrors/words/chip.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-chip.mp3", import.meta.url).href,
+  },
+  jet: {
+    said: new URL("../../assets/mirrors/words/jet.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-jet.mp3", import.meta.url).href,
+  },
+  yet: {
+    said: new URL("../../assets/mirrors/words/yet.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-yet.mp3", import.meta.url).href,
+  },
+  at: {
+    said: new URL("../../assets/mirrors/words/at.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-at.mp3", import.meta.url).href,
+  },
+  hat: {
+    said: new URL("../../assets/mirrors/words/hat.mp3", import.meta.url).href,
+    slow: new URL("../../assets/mirrors/words/slow-hat.mp3", import.meta.url).href,
+  },
 };
 /** All that the hall is made of, for whoever brings it ahead. */
 export const mirrorFiles = () => [

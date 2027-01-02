@@ -1,3 +1,5 @@
+import { language } from "@brainy/language";
+import { shut } from "../games";
 import type { Lit } from "./path";
 import all from "./skills.json" with { type: "json" };
 
@@ -9,7 +11,8 @@ export interface Known {
   place: string;
   subject: string;
 }
-export const skills: readonly Known[] = all;
+/** What is learned in a place that isn't for this language isn't told about, and no step leads there. */
+export const skills: readonly Known[] = all.filter((s) => !shut.includes(s.place));
 export const skillBy = (id: string) => skills.find((s) => s.id === id);
 /** The heaps of the mountain, in their order. */
 export const subjects: readonly (readonly [id: string, name: string])[] = [
@@ -50,14 +53,14 @@ const DAY = 86_400_000;
 const dateOf = (day: number) => new Date(day * DAY);
 /** A day in words, as a child reads it: 24 בפברואר. */
 export const dayName = (day: number) =>
-  new Intl.DateTimeFormat("he", { day: "numeric", month: "long", timeZone: "UTC" }).format(dateOf(day));
+  new Intl.DateTimeFormat(language, { day: "numeric", month: "long", timeZone: "UTC" }).format(dateOf(day));
 
 /** What lies at the foot of the mountain: the months between the first lantern that has a day and today. */
 export function months(days: readonly (number | null)[], today: number): { day: number; text: string }[] {
   const known = days.filter((d): d is number => d !== null);
   const first = known[0];
   if (first === undefined) return [];
-  const name = (d: Date) => new Intl.DateTimeFormat("he", { month: "long", timeZone: "UTC" }).format(d);
+  const name = (d: Date) => new Intl.DateTimeFormat(language, { month: "long", timeZone: "UTC" }).format(d);
   const out = [{ day: first, text: name(dateOf(first)) }];
   const d = dateOf(first);
   for (let m = d.getUTCMonth() + 1; ; m++) {

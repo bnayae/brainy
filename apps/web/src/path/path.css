@@ -168,9 +168,10 @@
 .pw article h3 {
   font: 700 var(--text-l) / 1.2 var(--font-title);
 }
+/* Time goes to the right here in every language, and so do the arrows. */
 .pw-turn {
   display: flex;
-  flex-direction: row-reverse;
+  direction: ltr;
   gap: 8px;
 }
 .pw-turn button,

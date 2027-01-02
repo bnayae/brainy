@@ -194,7 +194,14 @@
     "שלג חצי שנה, ובכל זאת יש יער": "Snow for half the year, and still there is a forest",
     "בקיץ השמש לא שוקעת בלילה": "In summer the sun doesn't set at night",
     "יש צהריים שבהם הצל נעלם": "On some days the shadow disappears at noon",
-    "חצי שנה אור, וחצי שנה חושך": "Half a year of light, and half a year of dark"
+    "חצי שנה אור, וחצי שנה חושך": "Half a year of light, and half a year of dark",
+    "אין חורף, והאוויר חם ולח תמיד": "There is no winter, and the air is always warm and humid",
+    "כמעט אף פעם אין עננים, ויבש מאוד": "There are hardly ever clouds, and it is very dry",
+    "ארבע עונות, וכל אחת אחרת": "Four seasons, each one different",
+    "חורף ארוך וקפוא, וקיץ קצר": "A long frozen winter, and a short summer",
+    "מתחת לטחב האדמה תמיד קפואה": "Under the moss the ground is always frozen",
+    "כל השנה היום ארוך כמו הלילה": "All year the day is as long as the night",
+    "יום לוהט, ואחריו לילה קר מאוד": "A burning hot day, and then a very cold night"
   },
   "games/street-tasks/src/packs/square-jets.json": {
     "המזרקה שמציירת קו": "The fountain that draws a line"
@@ -932,7 +939,7 @@
     "בכל תא שלה יש DNA": "Each of its cells has DNA",
     "הוראות בנייה, כתובות ב-4 אותיות": "Building instructions, written in 4 letters",
     "כל 3 אותיות מביאות חרוז": "Every 3 letters bring a bead",
-    "TCT מביאה את החרוז סרין": "TCT brings the bead called serine",
+    "{0} מביאה את החרוז סרין": "{0} brings the bead called serine",
     "הרבה חרוזים יחד הם חלבון": "Many beads together are a protein",
     "בחלבון הזה יש 238, והוא מאיר": "This protein has 238, and it glows",
     "ממשיכים עם החץ, בקצב שלך": "Go on with the arrow, at your own pace",
