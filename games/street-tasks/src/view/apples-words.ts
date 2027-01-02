@@ -2,7 +2,7 @@ import { type ApplesTask, apples } from "../logic";
 import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
 
-const { leftOf, meant, shows, stepsOf, sumOf, worth } = apples;
+const { leftOf, shows, stepsOf, sumOf, worth } = apples;
 
 const many = (n: number) => (n === 1 ? "תפוח אחד" : `${n} תפוחים`);
 const tens = (n: number) => (n === 10 ? "שורה אחת שלמה" : `${n / 10} שורות שלמות`);
@@ -10,24 +10,15 @@ const asks = (t: ApplesTask): Words =>
   t.ask === "took"
     ? { name: `היו ${t.from}, ונשארו ${leftOf(t)}`, text: "כמה תפוחים הקוף לקח?" }
     : { name: `היו ${t.from}, והקוף לקח ${t.take}`, text: "כמה נשארו מתחת לבד?" };
-/**
- * They teach a way with the numbers that one sees already, and leave to whoever plays what one works out. With the last one
- * the edge of the cloth goes up.
- */
-const helps = (t: ApplesTask): readonly [string, string] => {
-  switch (t.ask) {
-    case "take":
-      return [`מתחילים מ-${t.from} ויורדים ${t.take} צעדים`, "קצה הבד עלה. מה קרה בשורה שלמטה?"];
-    case "ten":
-      return ["קודם יורדים עד 10. כמה צריך להוריד?", "השורה הקטנה התרוקנה. כמה עוד מורידים?"];
-    case "took":
-      return [`מתחילים ממה שנשאר, ועולים עד ${t.from}`, "קודם עולים עד העשרת הבאה, ואז ממשיכים"];
-    case "rows":
-      return [`כמה שורות שלמות יש ב-${t.take}?`, "השורה הקטנה לא השתנתה. כמה נשארו מעליה?"];
-    case "near":
-      return [`איזה מספר עגול קרוב ל-${t.take}?`, "מורידים אותו, ומחזירים מה שירד יותר מדי"];
-  }
-};
+/** They teach a way. What one works out on it is left to whoever plays. */
+const helps = ({ ask, from, take }: ApplesTask): readonly [string, string] =>
+  ({
+    take: [`מתחילים מ-${from} ויורדים ${take} צעדים`, `איזה מספר ועוד ${take} מגיע ל-${from}?`],
+    ten: ["קודם יורדים עד 10. כמה זה?", "וכמה עוד נשאר להוריד מה-10?"],
+    took: ["מתחילים ממה שנשאר, ועולים", "קודם עד העשרת הקרובה. כמה זה?"],
+    rows: [`כמה שורות שלמות יש ב-${take}?`, "השורה הקטנה לא השתנתה"],
+    near: [`${take} זה כמעט מספר עגול. איזה?`, "מורידים אותו. כמה הורדנו יותר מדי?"],
+  })[ask] as [string, string];
 const SAYS = 2;
 function why(s: apples.State): Words {
   const { task: t, hints, solved } = s;
@@ -87,35 +78,6 @@ function off(t: ApplesTask, said: number): Words {
         : `בודקים בארגז: ${many(sum - t.from)} יותר מדי`,
   };
 }
-/** Another box, step by step. */
-export function shown(t: ApplesTask): readonly Words[] {
-  const [a, b] = stepsOf(t);
-  const left = leftOf(t);
-  const on = (): Words => {
-    switch (t.ask) {
-      case "take":
-        return {
-          name: `יורדים ${t.take} צעדים מ-${t.from}`,
-          text: `סופרים לאחור: ${Array.from({ length: t.take }, (_, i) => t.from - 1 - i).join(", ")}`,
-        };
-      case "ten":
-        return {
-          name: `מורידים ${a === 1 ? "אחד" : a} ומגיעים ל-10`,
-          text: `ועוד לא הורדנו הכול. נשאר להוריד ${b}`,
-        };
-      case "took":
-        return { name: `מ-${left} עד ${left + a} עולים ${a}`, text: `ומשם עד ${t.from} עולים עוד ${b}` };
-      case "rows":
-        return { name: `${t.take} הם ${tens(t.take)}`, text: "מורידים רק שורות שלמות, והשורה הקטנה נשארת" };
-      case "near":
-        return {
-          name: `מורידים ${a} במקום ${t.take}`,
-          text: b === 1 ? "ירד אחד יותר מדי, ולכן הוא חוזר" : `ירדו ${b} יותר מדי, ולכן הם חוזרים`,
-        };
-    }
-  };
-  return [asks(t), on(), done(t)];
-}
 /** `said`: what was chosen last. */
 export function words(s: apples.State, said: number | null): Words {
   const { task, phase, hints } = s;
@@ -126,5 +88,24 @@ export function words(s: apples.State, said: number | null): Words {
   const now = phase === "off" && said !== null ? off(task, said) : asks(task);
   return { name: now.name, text: hint ?? now.text };
 }
-/** For whoever checks that no help says what is asked for. */
-export const helpOf = (t: ApplesTask) => ({ all: helps(t), answer: meant(t) });
+const backs = (n: number) => (n === 1 ? "אחד יותר מדי, אז הוא חוזר" : `${n} יותר מדי, אז הם חוזרים`);
+/** Another one of the same kind, solved step by step. */
+export function shown(t: ApplesTask): readonly Words[] {
+  const [a, b] = stepsOf(t);
+  const { from, take } = t;
+  const left = leftOf(t);
+  const way: Record<ApplesTask["ask"], Words> = {
+    take: {
+      name: `מ-${from} יורדים ${take} צעדים`,
+      text: Array.from({ length: take }, (_, i) => from - 1 - i).join(", "),
+    },
+    ten: { name: `${from} פחות ${a} הם 10`, text: `ומה-10 מורידים עוד ${b}` },
+    took: {
+      name: `מ-${left} עולים ${a === 1 ? "אחד" : a} ומגיעים ל-${left + a}`,
+      text: `ומשם עוד ${b} עד ${from}`,
+    },
+    rows: { name: `מורידים ${tens(take)}`, text: `השורה הקטנה נשארת: ${many(b)}` },
+    near: { name: `${from} פחות ${a} הם ${from - a}`, text: `הורדנו ${backs(b)}` },
+  };
+  return [asks(t), way[t.ask], done(t)];
+}
