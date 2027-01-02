@@ -57,6 +57,36 @@ test("from the apple into the water, also through a surprise and a wrong guess",
   await press("שוקע");
   await title("הפתעה: הקרח צף");
   await press("הלאה");
+  await title("אותה קפיצה, עולם אחר");
+});
+test("one goes to other worlds, sets the mark, jumps, and sees the sum and then all of them together", async () => {
+  start({ saved: { round: "leap", tried: [] }, onLeave: vi.fn() });
+  await press("ירח 1/6");
+  await title("לאיזה גובה נגיע בירח?");
+  // The way back leads home from there, and one chooses again.
+  fireEvent.click(button(/חזרה/));
+  await press("ירח 1/6");
+  const mark = (to: string) => screen.getByRole("group", { name: `איפה הסימן: ${to} מטר` });
+  mark("1");
+  for (let i = 0; i < 4; i++) fireEvent.click(button("עוד אחד"));
+  mark("5");
+  await press("לקפוץ בירח");
+  await title("כמעט! הגענו מטר אחד מעל הסימן");
+  expect(screen.getByRole("img", { name: "1 : 1/6 = 1 × 6 = 6" })).toBeTruthy();
+  await press("הלאה");
+  await title("כמה גבוה נקפוץ בעולם אחר?");
+  for (const [name, world, up] of [
+    ["מאדים 3/8", "מאדים", 6],
+    ["צדק 2 1/2", "צדק", -2],
+  ] as const) {
+    await press(name);
+    for (let i = 0; i < Math.abs(up); i++) fireEvent.click(button(up > 0 ? "עוד אחד" : "פחות אחד"));
+    await press(`לקפוץ ב${world}`);
+    await title(/בדיוק בסימן/);
+    await press("הלאה");
+  }
+  await title("כבידה חלשה, קפיצה גבוהה");
+  await press("הלאה");
   await title("איזה משטח יחזיק הכי חזק?");
 });
 test("at the board one tries surfaces, turns it up by hand, and goes on to the moon", async () => {
@@ -100,7 +130,7 @@ test("at the board one tries surfaces, turns it up by hand, and goes on to the m
   await screen.findByText(/מהר מדי/);
   await press("8");
   await title("הוא נופל, ומפספס את הארץ");
-  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 3, total: 14 }));
+  expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 3, total: 15 }));
   await press("מהתחלה");
   await title("למה הירח לא נופל?");
 });

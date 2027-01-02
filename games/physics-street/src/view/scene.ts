@@ -1,6 +1,7 @@
 import {
   type Hangs,
   type Idea as InWater,
+  type Leaps,
   mirrored,
   type Physics,
   type Push,
@@ -9,6 +10,7 @@ import {
   STANDS,
   type StageName,
   spots,
+  type Thinks,
   type Thought,
   type Tilt,
   views,
@@ -17,17 +19,25 @@ import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import {
   type Act,
+  heightOf,
   type Id,
+  isWorld,
   type Layer,
   type Load,
   MARKS,
+  NAMES,
+  PULLS,
+  partsOf,
   type Ride,
   rolls,
   type Session,
   type Show,
   type State,
+  seenOf,
   slips,
   stops,
+  type WorldId,
+  written,
 } from "../logic";
 import { layerNames } from "./signs";
 
@@ -38,7 +48,7 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** How steep the board is while one chooses, in degrees. */
 const REST = 6;
 const stages: Partial<Record<Id, StageName>> = {
-  ...{ float: "water", same: "water", around: "earth" },
+  ...{ float: "water", same: "water", leap: "leap", around: "earth" },
   ...{ layer: "slope", grain: "slope", tilt: "slope", start: "slope", load: "slope", dare: "slope" },
   ...{ puff: "cart", wall: "cart", stones: "cart", size: "cart" },
 };
@@ -48,6 +58,7 @@ const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next:
 const from = {
   tree: views.tree,
   water: views.water,
+  leap: views.leap,
   slope: views.slope,
   cart: views.cart,
   earth: views.hill,
@@ -55,11 +66,20 @@ const from = {
 /** From right to left. One alone is in the middle, and two have the middle between them. */
 const places = ({ choices: [a, b, c] }: State["round"]) =>
   (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
+/** In another world, or out among the stars. Null: here in the street. */
+const away = ({ trip, all }: Pick<State, "trip" | "all">) => trip?.world ?? (all ? "space" : null);
 /** What is in this circle now, if anything. */
 export function choiceAt(state: State, spot: string | null) {
   const i = spots.findIndex((s) => s.id === spot);
   const s = spots[i];
-  if (!s || state.opens || state.done || state.angle !== null || s.stage !== stageOf(state.round.id))
+  if (
+    !s ||
+    state.opens ||
+    state.done ||
+    state.angle !== null ||
+    away(state) ||
+    s.stage !== stageOf(state.round.id)
+  )
     return null;
   return places(state.round)[i % 3] ?? null;
 }
@@ -133,6 +153,45 @@ function railsOf({ round: { id }, ride, done, point }: State): Rails {
     return { ...more, far: at(lasts * 0.9), full: 0.72, blows: true, knows: true, flags: [{ name: "עד כאן", far }] }; // biome-ignore format: in a line
   return { ...more, far, full: 0, flags: [mark(before), mark(now)] };
 }
+/** The ruler: where one may go, what is marked there, and in the end all of them together. */
+function leapsOf({ trip, all, been, done, show, round, opens }: State): Leaps {
+  const metre = { kind: "earth", at: 1, name: "מטר" } as const;
+  if (all) {
+    const reached = been.map((world) => ({
+      world,
+      at: heightOf(world),
+      name: NAMES[world],
+      high: high(world),
+    }));
+    const tall = Math.min(16, Math.ceil(Math.max(...reached.map((r) => r.at))) + 1);
+    return { world: "space", tall, parts: 10, levels: [], reached: [{ world: "earth", at: 1, name: "כדור הארץ", high: "1" }, ...reached] }; // biome-ignore format: in a line
+  }
+  if (!trip) {
+    const offers = opens ? [] : round.choices.flatMap(({ act, word }) => (isWorld(act) ? [{ world: act, name: word, pull: written(...PULLS[act]) }] : [])); // biome-ignore format: in a line
+    return { world: null, tall: 4, parts: 10, levels: [], offers };
+  }
+  const { world, mark } = trip;
+  const parts = partsOf(world);
+  const came = heightOf(world);
+  const over = done && !show;
+  return {
+    world,
+    tall: Math.max(seenOf(world, mark), over ? Math.min(16, Math.ceil(came) + 1) : 0),
+    // A whole metre is cut as on any ruler.
+    parts: parts === 1 ? 10 : parts,
+    levels: [
+      metre,
+      // Where both are the same there is only one of them.
+      ...(over && mark / parts === came
+        ? []
+        : [{ kind: "mine", at: mark / parts, name: over ? "הסימן" : written(mark, parts) } as const]),
+      ...(over ? [{ kind: "came", at: came, name: high(world) } as const] : []),
+    ],
+    trail: over ? came : 0,
+    pull: [...PULLS[world], `ב${NAMES[world]}`],
+  };
+}
+const high = (world: WorldId) => written(PULLS[world][1], PULLS[world][0]);
 /** From the side to which the air has room. */
 const viewsOf = (ride?: Ride) => (ride?.mouth === "left" ? { ...views, ...mirrored } : views);
 /** What is seen when nothing moves. */
@@ -140,6 +199,7 @@ const seen = (state: State): Seen => {
   const stage = stageOf(state.round.id);
   const still = { hour: "dusk", hangs: null, fell: 0 } as const;
   if (stage === "slope") return { ...still, tilt: tiltOf(state) };
+  if (stage === "leap") return { hour: "noon", hangs: null, fell: 0, leaps: leapsOf(state) };
   return stage === "cart" ? { ...still, rails: railsOf(state) } : orchardOf(state);
 };
 const orchardOf = ({ round: { id }, wet, tree, throws, done, tried, picked, point }: State): Seen => ({
@@ -194,7 +254,12 @@ export class Scene {
     this.#was = now;
     orchard?.set(seen(now));
     this.#chooses = false;
-    if (orchard) orchard.every = () => this.#near();
+    if (orchard) {
+      orchard.every = () => this.#near();
+      orchard.cuts = () => this.#cut();
+      // Whoever comes back from another place is where they were, also in another world.
+      if (away(now)) town?.cut(orchard.ruler.view);
+    }
     if (orchard) town?.over(orchard.wonders);
     if (now.opens) this.#opens(now);
     this.#signs();
@@ -207,15 +272,30 @@ export class Scene {
     this.#gone = true;
     this.#stop();
   }
+  /** In the dark between two worlds. */
+  #cut() {
+    const { trip, all, round, opens } = this.#session.state;
+    const town = this.#town;
+    if (!town || !this.#orchard) return;
+    if (away({ trip, all })) return town.cut(this.#orchard.ruler.view);
+    const stage = stageOf(round.id);
+    // Back from there one stands before the worlds again, also when it goes on further up.
+    town.cut({ ...(stage === "slope" ? views.leap : from[stage]), stand: views.leap.stand });
+    if (opens) this.#opens(this.#session.state);
+    else this.#back();
+    if (stage === "slope") void this.#ahead(this.#turn);
+  }
   /** Whoever wants to walk does, whatever is being shown. */
   walk() {
+    // From another world one walks home, once one is down again.
+    if (away(this.#session.state)) return this.#session.next();
     if (this.#session.state.opens) this.#session.next();
     if (!this.#chooses) this.#town?.look(null);
   }
   /** Whether one chooses now, and stands by the circles. Then one sees all of them, and what they are about. */
   #close(): boolean {
     const { round, opens, done, show, angle } = this.#session.state;
-    if (!this.#town || opens || done || show || angle !== null) return false;
+    if (!this.#town || opens || done || show || angle !== null || away(this.#session.state)) return false;
     const { x, z } = this.#town.at;
     const at = STANDS[stageOf(round.id)];
     return Math.hypot(x - at.x, z - at.z) < (this.#chooses ? AWAY : NEAR);
@@ -227,6 +307,7 @@ export class Scene {
   /** The camera goes to where one chooses, or back to the player. */
   #back() {
     const { round, ride, opens, done } = this.#session.state;
+    if (away(this.#session.state)) return;
     this.#chooses = this.#close();
     if (this.#chooses) this.#town?.look(ride ? viewsOf(ride).cart : from[stageOf(round.id)]);
     // What was solved is looked at as long as one wants to.
@@ -238,8 +319,11 @@ export class Scene {
     const was = this.#was;
     this.#was = now;
     if (now.show && now.show !== was.show) void this.#play(now.show);
+    else if (away(now) !== away(was)) this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id), true);
     else if (now.point !== was.point) this.#think(now);
     else if (now.angle !== was.angle) this.#turns(now, was);
+    else if (now.trip && now.trip.world === was.trip?.world && now.trip !== was.trip)
+      this.#orchard?.ruler.mark(leapsOf(now));
     else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens)
       this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id));
     this.#signs();
@@ -252,7 +336,9 @@ export class Scene {
   }
   #think({ round, point }: State) {
     const stage = stageOf(round.id);
-    if (stage === "slope") this.#orchard?.slope.think(point as Thought | null);
+    if (stage === "leap")
+      this.#orchard?.ruler.think(point === "arrows" || point === "share" ? (point as Thinks) : null);
+    else if (stage === "slope") this.#orchard?.slope.think(point as Thought | null);
     else if (stage === "cart") this.#orchard?.cart.think(point as Push | null);
     else this.#orchard?.water.think(point as InWater | null);
   }
@@ -266,11 +352,12 @@ export class Scene {
     }
     this.#orchard?.slope.turn(now.angle);
   }
-  /** `goes`: it goes on at another place. */
-  #begin(now: State, goes: boolean) {
+  /** `goes`: it goes on at another place. `flies`: in another world, and the camera waits until it is dark. */
+  #begin(now: State, goes: boolean, flies = false) {
     const turn = ++this.#turn;
     this.#chooses = false;
-    if (now.opens) this.#opens(now);
+    if (flies) goes = false;
+    else if (now.opens) this.#opens(now);
     else this.#back();
     if (goes && stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
     if (!this.#orchard) return;
@@ -279,16 +366,19 @@ export class Scene {
     void this.#orchard.to(seen(now)).then(() => {
       if (this.#gone || turn !== this.#turn) return;
       this.#changes = false;
+      // Whoever is helped sees at once what the fraction means.
+      if (now.trip && this.#session.state.point) this.#think(this.#session.state);
       this.#signs();
     });
   }
   /** The circles of this round, and once it is solved there are none. */
   #signs() {
     const { round, done, show, opens, angle } = this.#session.state;
-    const over = opens || done || !!show || angle !== null || this.#changes;
+    const over = opens || done || !!show || angle !== null || this.#changes || !!away(this.#session.state);
     this.#orchard?.rings.show(
       stageOf(round.id),
-      places(round).map((c) => (c && !over ? c.word : null)),
+      // What a world is called stands over it.
+      places(round).map((c) => (c && !over ? (isWorld(c.act) ? "" : c.word) : null)),
     );
     // Only where there is a single one. Among several, the one that calls would be taken for the answer.
     const calls = !over && round.choices.length === 1 ? `${stageOf(round.id)}-1` : null;
@@ -299,6 +389,7 @@ export class Scene {
     this.#changes = false;
     const on = () => !this.#gone && turn === this.#turn;
     const [town, orchard] = [this.#town, this.#orchard];
+    orchard?.ruler.think(null);
     if (town && orchard) {
       const view =
         show.what === "story"
@@ -311,7 +402,9 @@ export class Scene {
                 ? views.slides
                 : show.what === "puff"
                   ? viewsOf(this.#session.state.ride)[show.load.wall ? "apart" : "rolls"]
-                  : views.fall;
+                  : show.what === "leap"
+                    ? orchard.ruler.view
+                    : views.fall;
       town.look(view);
       // First one stands there and the camera too, so that nothing of it is missed.
       for (let i = 0; i < 40 && on() && !town.stands; i++) await wait(50);
@@ -373,6 +466,17 @@ export class Scene {
         orchard.cart.pin(railsOf(state));
         await wait(700);
         return orchard.cart.go(railsOf(state));
+      }
+      case "leap": {
+        const over = orchard.leap(show.high, show.lasts);
+        await wait(420);
+        this.#sound.play("throw");
+        // Up there, where one stops for a moment, one sees how high it is.
+        await Promise.race([over, wait(show.lasts * 500)]);
+        orchard.ruler.mark(leapsOf({ ...this.#session.state, show: null }));
+        await over;
+        this.#sound.play("thud");
+        return;
       }
       case "throw":
         this.#sound.play("throw");

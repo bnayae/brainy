@@ -16,6 +16,12 @@ export interface Stage {
   /** Only in the hall of skeletons. */
   bones?: Skeletons;
 }
+/** How high somebody is carried, in metres, and how much of the way from the ground to the ground is behind them, from 0 to 1. */
+export interface Lifted {
+  high: number;
+  /** Null: still on the ground, and the knees bend. */
+  way: number | null;
+}
 /** What moves in a place, or comes and goes there. A game that has a place of its own brings it (forge/forge.ts). */
 export interface Live {
   /** `page`: how wide and how high the picture is on the page, and how many real pixels each of its pixels has. */
@@ -24,6 +30,10 @@ export interface Live {
   meet?(host: Host): void;
   /** The button at what leads on means this one now. */
   means?(to: string | null): void;
+  /** Something here carries whoever plays through the air, such as a spring in another world. Null: nothing does. */
+  lifts?(): Lifted | null;
+  /** One is somewhere else for a while, where nothing of this place is. */
+  readonly elsewhere?: boolean;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
   /** The circles of this place, when they aren't like those of the streets. */

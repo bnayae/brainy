@@ -3,10 +3,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { NOISE } from "./light";
 
 /** The disc of stone that one stands on in every world: its middle, and how far it goes. The ruler stands at its far side. */
-export const C = { x: 2.25, z: -2.05 };
-export const DISC = 3.15;
-/** Where one jumps. */
-export const LEAP = { x: 0.7, z: -2.05 };
+export const C = { x: 2.55, z: -2.2 };
+export const DISC = 2.75;
+/** Where one jumps: as far away as the ruler is and beside it, so that one reads on it how high the feet are. */
+export const LEAP = { x: 3.62, z: -1.98 };
 export const POST = { x: 3.9, z: -1.05 };
 
 /** The worlds that one jumps in. The place where one stands is the same in all of them (ruler.ts). */
@@ -33,7 +33,10 @@ interface Look {
   /** There is no ground, and one floats over clouds. */
   clouds?: true;
 }
-const LOOKS: Record<WorldId, Look> = {
+/** Out among the stars, where all of them are looked at together. */
+export type Around = WorldId | "space";
+const LOOKS: Record<Around, Look> = {
+  space: { sky: [[0.035, 0.03, 0.1], [0.13, 0.1, 0.27]], stars: 1, ground: [[0, 0, 0], [0, 0, 0], [0, 0, 0]], hills: 0, pits: 0, steps: 0, haze: 0, disc: 0 }, // biome-ignore format: in a line
   moon: { sky: [[0.025, 0.025, 0.06], [0.05, 0.05, 0.1]], stars: 1, ground: [[0.31, 0.3, 0.34], [0.8, 0.77, 0.74], [0.64, 0.61, 0.59]], hills: 7, pits: 1, steps: 0, haze: 0, disc: 0 }, // biome-ignore format: in a line
   pluto: { sky: [[0.04, 0.06, 0.2], [0.15, 0.2, 0.42]], stars: 0.8, ground: [[0.36, 0.26, 0.28], [0.93, 0.79, 0.7], [0.74, 0.5, 0.42]], hills: 9, pits: 0.35, steps: 0, peaks: 24, haze: 0.25, disc: 0.5 }, // biome-ignore format: in a line
   mars: { sky: [[0.56, 0.35, 0.3], [0.84, 0.6, 0.45]], stars: 0, ground: [[0.4, 0.13, 0.08], [0.88, 0.42, 0.2], [0.7, 0.3, 0.15]], hills: 4, pits: 0.35, steps: 1, haze: 0.5, disc: 1.5 }, // biome-ignore format: in a line
@@ -44,7 +47,8 @@ const LOOKS: Record<WorldId, Look> = {
   neptune: { sky: [[0.08, 0.17, 0.5], [0.3, 0.5, 0.86]], stars: 0.1, ground: [[0.12, 0.22, 0.58], [0.8, 0.9, 1], [0.26, 0.44, 0.84]], hills: 0, pits: 0, steps: 0, haze: 0.5, disc: 0.6, clouds: true }, // biome-ignore format: in a line
 };
 /** What colour the air of a world gives to what stands in it. */
-export const airOf = (id: WorldId): Rgb => {
+export const lookOf = (id: WorldId) => LOOKS[id];
+export const airOf = (id: Around): Rgb => {
   const { sky, haze } = LOOKS[id];
   const most = Math.max(...sky[1]);
   return sky[1].map((v) => 1 - haze * 0.6 * (1 - v / most)) as unknown as Rgb;
@@ -247,7 +251,7 @@ export class Worlds {
   readonly group = new T.Group();
   readonly #tall: T.IUniform<number>;
   readonly #time: T.IUniform<number>;
-  readonly #made = new Map<WorldId, Made>();
+  readonly #made = new Map<Around, Made>();
   readonly #sky = new T.Mesh(new T.SphereGeometry(300, 32, 20));
   readonly #ground = new T.Mesh(fan());
   readonly #rocks = new T.Mesh(rocks());
@@ -265,15 +269,17 @@ export class Worlds {
     this.group.add(this.#sky, this.#ground, this.#rocks, this.#earth);
     this.group.visible = false;
   }
-  show(id: WorldId | null) {
+  show(id: Around | null) {
     this.group.visible = !!id;
     if (!id) return;
     const look = LOOKS[id];
     let made = this.#made.get(id);
     if (!made) {
-      made = look.clouds
-        ? { sky: cloudsOf(look, this.#time) }
-        : { sky: skyOf(look), ground: groundOf(look, this.#tall), rocks: rocksOf(look) };
+      if (id === "space") made = { sky: skyOf(look) };
+      else
+        made = look.clouds
+          ? { sky: cloudsOf(look, this.#time) }
+          : { sky: skyOf(look), ground: groundOf(look, this.#tall), rocks: rocksOf(look) };
       this.#made.set(id, made);
     }
     this.#sky.material = made.sky;
@@ -284,7 +290,9 @@ export class Worlds {
   }
   step(eye: T.Vector3, tall: boolean) {
     this.#sky.position.copy(eye);
-    this.#earth.position.set(eye.x + 100, eye.y + (tall ? 15 : 22), eye.z - (tall ? 18 : 52));
+    // It is finer where one looks from, and there is always some of it under that.
+    this.#ground.position.x = Math.min(-11, eye.x - 1);
+    this.#earth.position.set(eye.x + 100, eye.y + (tall ? 15 : 9), eye.z + (tall ? -6.6 : 61));
   }
 }
 const earth = (map: T.Texture | undefined) =>

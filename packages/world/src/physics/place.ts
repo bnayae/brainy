@@ -35,7 +35,7 @@ export const physics: TownPlace = {
 
 /** The places where one chooses: under the branch, at the water beside the way, and further up between the walls: at the board, at the
  * cart across from it, and at the small earth. */
-export const stages = ["tree", "water", "slope", "cart", "earth"] as const;
+export const stages = ["tree", "water", "leap", "slope", "cart", "earth"] as const;
 export type StageName = (typeof stages)[number];
 type Both = Record<"wide" | "tall", number>;
 /** The middle of three circles, and from there to the right for whoever looks at what they are about. */
@@ -56,6 +56,14 @@ export const STANDS: Record<StageName, Stand> = {
     right: [0, -1],
     ring: { wide: 0.5, tall: 0.37 },
     apart: { wide: 1.2, tall: 0.83 },
+  },
+  /** Before the ruler, and each world stands behind its circle. */
+  leap: {
+    x: 1.35,
+    z: -2.05,
+    right: [0, 1],
+    ring: { wide: 0.5, tall: 0.37 },
+    apart: { wide: 1.3, tall: 0.9 },
   },
   slope: {
     x: 1.2,

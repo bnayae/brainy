@@ -1,4 +1,5 @@
 import { type Load, rolls } from "./cart";
+import { fasterOf, heightOf, lastsOf, marked, type Trip } from "./leap";
 import type { Board, Floats, Made, Sinks } from "./made";
 import type { Act, Id } from "./round";
 import { type Layer, LOWER, MARKS, slips, stops } from "./slope";
@@ -20,6 +21,8 @@ export type Show =
   | { what: "raise"; on: Layer; to: number; two?: true }
   /** It slides, and the board is lowered while it does. */
   | { what: "lower"; on: Layer; from: number; to: number; stops: boolean }
+  /** One jumps in another world: so high, in metres, and for so many seconds. */
+  | { what: "leap"; high: number; lasts: number }
   /** The mouth of the balloon opens. */
   | { what: "puff"; load: Load };
 
@@ -61,6 +64,9 @@ export function solves(id: Id, act: Act, { ride, board, wet, throws }: Made = {}
       return act !== "both" && act === (wet?.floats ?? "apple") && floats(act as Floats);
     case "same":
       return act === (floats(wet?.asks ?? "ice") ? "floats" : "sinks");
+    // Nowhere is the wrong place to go. What one marks there is right or not (leap.ts).
+    case "leap":
+      return true;
     case "layer":
     case "grain": {
       const all =
@@ -91,6 +97,12 @@ export function solves(id: Id, act: Act, { ride, board, wet, throws }: Made = {}
       return flies(throws?.[act as keyof typeof throws] ?? Number(act)) === "circles";
   }
 }
+export const leaps = ({ world }: Trip): Show => ({
+  what: "leap",
+  high: heightOf(world),
+  lasts: lastsOf(world) / fasterOf(world),
+});
+export { marked };
 export function shows(id: Id, act: Act, { ride, board, throws }: Made = {}): Show {
   const { on, to = LOWER } = board ?? BOARD;
   if (id === "story") return { what: "story" };

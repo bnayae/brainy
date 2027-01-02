@@ -1,13 +1,16 @@
 import * as T from "three";
+import type { View } from "../town/live";
 import { block } from "../ways/kit";
 import { at, metal, one, outline, inked as painted, part } from "./ink";
 import type { Hour } from "./light";
+import { type Offer, Planets, type Reached } from "./planets";
 import { Line } from "./things";
+import { Arrow } from "./water";
 import { FONT, type Word } from "./words";
-import { airOf, C, DISC, LEAP, POST, SUN, type WorldId, Worlds } from "./worlds";
+import { type Around, airOf, C, DISC, LEAP, POST, SUN, Worlds } from "./worlds";
 
 /** The gate stands beside the ruler, and both look at the way. */
-const GATE = { x: 3.75, z: -3.25 };
+const GATE = { x: 3.8, z: -3.62 };
 /** In the other worlds the light comes from behind whoever plays. */
 const AIR = { value: new T.Vector3(1, 1, 1) };
 const inked: typeof painted = (now, code, { uniforms, head = "", glow = "", ...how } = {}) =>
@@ -28,7 +31,13 @@ export interface Level {
 /** What one sees when nothing moves. */
 export interface Leaps {
   /** Null: at home, in the orchard. */
-  world: WorldId | null;
+  world: Around | null;
+  /** At home: those that one may go to, from right to left. */
+  offers?: readonly Offer[];
+  /** In the end: all of them beside the ruler. */
+  reached?: readonly Reached[];
+  /** How strong it pulls here, next to the earth, and where that is. */
+  pull?: readonly [over: number, under: number, name: string];
   /** Up to how many metres it goes, and into how many parts each of them is cut. */
   tall: number;
   parts: number;
@@ -36,6 +45,8 @@ export interface Leaps {
   /** How high somebody came, as a row of dots. */
   trail?: number;
 }
+/** What is shown in the air for a point at the side. */
+export type Thinks = "arrows" | "share";
 const HUES = { earth: "#8fdcff", mine: "#ffd76a", came: "#6dffb0" } as const;
 
 /** The numbers, in one picture of four by four. */
@@ -70,10 +81,36 @@ function numbers() {
   return map;
 }
 
+/** A bar of light with a line of ink around it. What fell out doesn't shine any more. */
+const BAR = new T.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  vertexShader:
+    "varying vec2 q;varying vec3 c;void main(){q=uv;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
+  fragmentShader:
+    "varying vec2 q;varying vec3 c;void main(){vec2 e=min(q,1.-q)/fwidth(q);float d=min(e.x,e.y),on=step(.9,c.r);vec3 v=mix(c*.82,c*1.12,q.y)+on*.16*smoothstep(.5,.0,abs(q.x-.5));gl_FragColor=vec4(mix(vec3(.16,.09,.05),v,smoothstep(1.5,2.6,d)),smoothstep(0.,1.,d));}",
+});
 const BALL = new T.SphereGeometry(0.075, 16, 12);
 const light = (c: string) =>
   new T.MeshBasicMaterial({ color: new T.Color().setStyle(c, T.LinearSRGBColorSpace), toneMapped: false });
 const m4 = new T.Matrix4();
+const o3 = new T.Object3D();
+const GOLDEN = new T.Color().setRGB(1, 0.84, 0.36, T.LinearSRGBColorSpace);
+const FALLEN = new T.Color().setRGB(0.66, 0.58, 0.46, T.LinearSRGBColorSpace);
+const at3 = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+/** All of the ruler, which goes up so many metres, whoever jumps beside it, and the edge of the disc under both. */
+export const worldView = (tall: number, all = false): View => {
+  const shot = (share: number, fov: number, base: number, least: number): View["wide"] => {
+    const high = Math.max(tall, least) / share;
+    const back = high / (2 * Math.tan((fov * Math.PI) / 360));
+    const y = high * base;
+    return { from: [POST.x - back, y, -2.05], to: [POST.x, y - back * 0.05, -2.05], fov };
+  };
+  const stand: [number, number, number] = [LEAP.x, LEAP.z, Math.PI / 2];
+  // In the end everything is a little further, so that what stands beside it fits too.
+  return { wide: shot(0.43, 41, 0.34, 4.4), tall: shot(all ? 0.5 : 0.45, 60, 0.28, 5.6), stand: { wide: stand, tall: stand } }; // biome-ignore format: in a line
+};
 const [from, to] = [new T.Vector3(), new T.Vector3()];
 
 export class Ruler {
@@ -93,6 +130,21 @@ export class Ruler {
     ball: new T.Mesh(BALL, light(HUES[kind])),
   }));
   readonly #trail = new T.InstancedMesh(new T.SphereGeometry(0.045, 10, 8), light("#ffffff"), 40);
+  readonly planets: Planets;
+  /** From where one sees it now. It is always the same object, and goes along while the ruler grows. */
+  readonly view: View = worldView(7);
+  /** How high somebody is now, how far the spring is pressed (or, over zero, how far it jumped up), and how dark it is. */
+  up = 0;
+  press = 0;
+  dark = 0;
+  readonly #arrows = [new Arrow(), new Arrow(), new Arrow()] as const;
+  readonly #bars: T.InstancedMesh;
+  readonly #ties = [0, 1, 2, 3, 4, 5].map(() => new Line(HUES.came, 0.03, true));
+  readonly #plate: T.Object3D;
+  readonly #veil: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  #goal = 4;
+  #idea: Thinks | null = null;
+  #since = 0;
   #is: Leaps | null = null;
 
   constructor(now: Hour, tex: Record<string, T.Texture>, view: T.Texture | undefined) {
@@ -149,6 +201,45 @@ export class Ruler {
     this.group.add(this.#disc, this.#post, this.#cap, foot, this.#gate(all, view), this.worlds.group);
     for (const { line, soft, ball } of this.#levels) this.group.add(soft.mesh, line.mesh, ball);
     this.group.add(this.#trail);
+    this.planets = new Planets(now, tex.globe, gold("vO.y*2.2"));
+    this.group.add(this.planets.group, ...this.#ties.map((t) => t.mesh), ...this.#arrows.map((a) => a.mesh));
+    this.#bars = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateY(-Math.PI / 2), BAR, 40); // biome-ignore format: in a line
+    this.#bars.frustumCulled = false;
+    this.#bars.renderOrder = 6;
+    this.group.add(this.#bars);
+    const plate = mesh(part(at(new T.CylinderGeometry(0.4, 0.43, 0.06, 40), 0, 0, 0)), metal(".16,.22,.42", ".62,.72,.95"), 0.01); // biome-ignore format: in a line
+    const glow = new T.Mesh(
+      new T.PlaneGeometry(1.9, 1.9).rotateX(-Math.PI / 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        vertexShader:
+          "varying vec2 q;void main(){q=(uv-.5)*1.9;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader:
+          "varying vec2 q;void main(){float r=length(q),w=fwidth(r),l=smoothstep(.022+w,.010,abs(r-.60))+.8*smoothstep(.014+w,.006,abs(r-.51));float a=max(l,.85*smoothstep(.66,.60,r)+.5*smoothstep(.95,.62,r)*step(.6,r)*.8);gl_FragColor=vec4(mix(vec3(.60,.36,.98),vec3(1.,.95,1.),l),a);}",
+      }),
+    );
+    glow.position.set(LEAP.x, 0.02, LEAP.z);
+    this.#plate = plate;
+    plate.position.set(LEAP.x, 0.05, LEAP.z);
+    this.#disc.add(plate, glow);
+    this.#veil = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        uniforms: { dark: { value: 0 }, at: { value: new T.Vector3() }, wide: { value: 1 } },
+        vertexShader: "varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}",
+        // It closes around whoever jumps, as in an old film, and opens in another world.
+        fragmentShader:
+          "varying vec2 q;uniform float dark,wide;uniform vec3 at;void main(){float r=length((q-clamp(at.xy,-.8,.8))*vec2(wide,1.)),o=(1.-dark)*(1.-dark)*3.2,w=fwidth(r)*1.5;gl_FragColor=vec4(.035,.03,.085,smoothstep(o-w,o+w,r)*step(.001,dark));}",
+      }),
+    );
+    this.#veil.renderOrder = 99;
+    this.#veil.frustumCulled = false;
+    this.#veil.visible = false;
+    this.group.add(this.#veil);
     this.#trail.frustumCulled = false;
     this.group.visible = false;
   }
@@ -219,49 +310,166 @@ export class Ruler {
   }
   set(is: Leaps | null) {
     this.#is = is;
-    if (is) this.#tall.value = is.tall;
+    this.#idea = null;
+    this.#goal = is?.tall ?? 4;
     if (is) this.#parts.value = is.parts;
     this.worlds.show(is?.world ?? null);
+    this.planets.set(is?.offers ?? [], is?.reached ?? []);
     AIR.value.set(...(is?.world ? airOf(is.world) : ([1, 1, 1] as const)));
+    this.pull(99);
   }
-  step(eye: T.PerspectiveCamera, show: number, words: Word[]) {
+  /** What is marked there, while all the rest stays as it is. */
+  mark({ levels, tall, trail }: Pick<Leaps, "levels" | "tall" | "trail">) {
+    if (!this.#is) return;
+    this.#is = { ...this.#is, levels, tall, trail };
+    this.#goal = tall;
+  }
+  /** The ruler is pulled out, or pushed together, and the camera goes along. */
+  pull(dt: number) {
+    const now = Math.max(this.#goal, this.up + (this.up ? 1 : 0));
+    this.#tall.value += (Math.min(16, now) - this.#tall.value) * (1 - Math.exp(-dt * 4));
+    Object.assign(this.view, worldView(this.#tall.value, !!this.#is?.reached));
+  }
+  think(idea: Thinks | null) {
+    this.#idea = idea;
+    this.#since = 0;
+  }
+  /** What is shown for a point at the side: the forces, or how the pull is cut into parts. */
+  #thinks(dt: number, big: number, metre: number, wide: boolean, words: Word[]) {
+    const [gives, pulls, home] = this.#arrows;
+    for (const a of this.#arrows) a.mesh.visible = false;
+    this.#bars.visible = false;
     const is = this.#is;
-    this.group.visible = !!is && show > 0;
+    if (!is?.pull || !this.#idea) return;
+    this.#since += dt;
+    const [over, under, name] = is.pull;
+    const k = Math.min(1, this.#since / 0.5);
+    const say = (text: string, y: number, z: number, colour: string, size = 13) =>
+      words.push({ key: "idea", text, at: new T.Vector3(3, y, z), size, colour, show: k });
+    if (this.#idea === "arrows") {
+      // The push is as long in every world, and only the other one changes.
+      const long = 0.75 * big;
+      const top = Math.max((wide ? 1.5 : 2.1) * big, (long * over) / under + (wide ? 0.15 : 0.5) * big);
+      // On a wide page there is room beside the gate, and on a tall one over it.
+      const z = LEAP.z - (wide ? 125 * metre : 0.62 * big);
+      const [second, third] = [z - Math.max(0.75 * big, 50 * metre), z - Math.max(1.3 * big, 90 * metre)];
+      gives.put(at3(3, 0.12, z), 1.5 * big, HUES.earth, k);
+      pulls.put(at3(3, top, second), (-long * over) / under, HUES.mine, k);
+      home.put(at3(3, top, third), -long, "#cfc6b4", k * 0.8);
+      for (const a of this.#arrows) a.mesh.rotation.y = -Math.PI / 2;
+      for (const a of this.#arrows) a.mesh.scale.x *= 1.3 * big;
+      say("הדחיפה", 1.72 * big, z, HUES.earth);
+      say("המשיכה", top + 0.2 * big, second, HUES.mine);
+      // Under it, so that the two words never run into one another.
+      say("בארץ", top - long - 8 * metre, third, "#e6dfd0", 12);
+      return;
+    }
+    // All of the pull of the earth, and under it what is there of it: the parts that are too many fall out.
+    this.#bars.visible = true;
+    const long = 2.5 * big * Math.min(1, under / over);
+    const each = long / under;
+    const [mid, high] = [LEAP.z - (wide ? 168 * metre : 0.75 * big), 0.34 * big];
+    const left = mid - (2.5 * big) / 2;
+    let n = 0;
+    const put = (i: number, y: number, falls: number, lean: number, bright: number) => {
+      o3.position.set(3, y - falls, left + (i + 0.5) * each);
+      o3.rotation.set(lean, 0, 0);
+      o3.scale.set(0.05, high, each * 0.86);
+      o3.updateMatrix();
+      this.#bars.setMatrixAt(n, o3.matrix);
+      this.#bars.setColorAt(n++, bright ? GOLDEN : FALLEN); // biome-ignore format: in a line
+    };
+    const [top, low] = wide ? [1.75 * big, 0.6 * big] : [4.1 * big, 3.05 * big];
+    for (let i = 0; i < under; i++) put(i, top, 0, 0, 1);
+    const falls = Math.min(1, Math.max(0, this.#since - 0.9) / 0.7) ** 2;
+    for (let i = 0; i < Math.max(over, under); i++) {
+      // Those on the left fall, so that what is left is counted from the ruler.
+      const stays = i >= under - over;
+      const by = Math.abs(Math.sin(i * 12.9 + 1) * 43.7) % 1;
+      put(i, low, stays ? 0 : falls * (0.16 + 0.24 * by) * big, stays ? 0 : falls * (by - 0.5) * 1.3, stays || !falls ? 1 : 0); // biome-ignore format: in a line
+    }
+    this.#bars.count = n;
+    this.#bars.instanceMatrix.needsUpdate = true;
+    if (this.#bars.instanceColor) this.#bars.instanceColor.needsUpdate = true;
+    say("הכבידה של כדור הארץ", top + high * 0.95, mid, "#fff0c4");
+    say(`הכבידה ${name}`, low + high * 0.95, mid, "#fff0c4");
+  }
+  step(dt: number, eye: T.PerspectiveCamera, show: number, words: Word[], calm: boolean) {
+    const is = this.#is;
+    this.group.visible = (!!is && show > 0) || this.dark > 0;
+    const { dark, at: middle, wide } = this.#veil.material.uniforms as Record<string, T.IUniform>;
+    this.#veil.visible = this.dark > 0;
+    if (dark) dark.value = this.dark;
+    if (wide) wide.value = eye.aspect;
+    if (middle) middle.value.copy(from.set(LEAP.x, 1 + this.up, LEAP.z).project(eye));
     if (!is) return;
+    this.pull(calm ? 99 : dt);
     const tall = this.#tall.value;
     this.#disc.visible = !!is.world;
     this.#post.scale.y = tall;
     this.#cap.position.y = tall;
+    // The spring gives way under the feet, and throws them up.
+    this.#plate.position.y = 0.05 + 0.05 * this.press;
     this.worlds.step(eye.position, eye.aspect < 1);
     const front = POST.x - DEEP / 2 - 0.05;
     // How much a pixel of the page is there, on a phone.
     const metre =
       (2 * (front - eye.position.x) * Math.tan((eye.fov * Math.PI) / 360)) / (eye.aspect < 1 ? 780 : 400);
+    const big = Math.max(1, metre * (eye.aspect < 1 ? 62 : 40));
+    this.#thinks(dt, big, metre, eye.aspect > 1, words);
+    const side = 26 * metre;
+    this.planets.step(this.#now.time.value, show, words, { x: front, z: POST.z, side: WIDE / 2 + side, big: 14 * metre }); // biome-ignore format: in a line
+    this.#ties.forEach((t, i) => {
+      const r = is.reached?.[i];
+      if (!r) t.hide();
+      else t.put(from.set(front, r.at, POST.z - WIDE / 2), to.set(front, r.at, POST.z + WIDE / 2), show);
+    });
+    /** So high the last name on the right was, and each of them is a little over the one before it. */
+    let under = -9;
+    const all = [...is.levels].sort((a, b) => a.at - b.at);
+    /** And so low the one over it on the left is, from the top down. */
+    const highest = Math.max(...all.map((l) => l.at));
     for (const { kind, line, soft, ball } of this.#levels) {
-      const level = is.levels.find((l) => l.kind === kind);
+      const level = all.find((l) => l.kind === kind);
       ball.visible = !!level;
-      if (!level) {
-        line.hide();
-        soft.hide();
-        continue;
-      }
+      if (level) continue;
+      line.hide();
+      soft.hide();
+    }
+    for (const level of all) {
+      const mine = this.#levels.find((l) => l.kind === level.kind);
+      if (!mine) continue;
+      const { line, soft, ball } = mine;
       // Over all of the ruler, and out to its left, where its name is. Whoever stands there would hide a low one.
       const way = level.at > 2.2 ? -1 : 1;
-      to.set(front, level.at, POST.z + way * (WIDE / 2 + (way < 0 ? 0.5 : 0.14)));
+      to.set(front, level.at, POST.z + way * (WIDE / 2 + (way < 0 ? 24 : 7) * metre));
+      const thick = Math.max(0.6, metre * 62);
+      line.mesh.scale.x = line.mesh.scale.z = thick;
       line.put(from.set(front, level.at, POST.z - (way * WIDE) / 2), to);
       soft.put(from, to, 0.28);
       ball.position.copy(to);
+      ball.scale.setScalar(thick);
       if (!level.name) continue;
-      // The name lies over its line, and under the line of another that is close above it.
-      const close = is.levels.some((l) => l !== level && l.at > level.at && l.at - level.at < tall * 0.06);
       const half = level.name.length * 2.7 * metre;
-      const at = new T.Vector3(front, level.at, to.z + (way < 0 ? -0.5 * half : half + 5 * metre));
-      if (way < 0) at.y += (close ? -1 : 1) * tall * 0.032;
-      words.push({ key: kind, text: level.name, at, size: 12, colour: HUES[kind] });
+      const at = new T.Vector3(
+        front,
+        level.at,
+        to.z + (way > 0 ? half + 6 * metre : eye.aspect > 1 ? -half - 6 * metre : -0.5 * half),
+      );
+      if (way < 0) {
+        // On a tall page it is over its line, where there is room, and on a wide one at its end.
+        if (eye.aspect < 1) at.y += 11 * metre;
+        const gap = highest - level.at;
+        if (gap > 0) at.y -= Math.max(0, 20 * metre - gap);
+      } else {
+        at.y = Math.max(at.y, under + (/\//.test(level.name) ? 27 : 19) * metre);
+        under = at.y;
+      }
+      words.push({ key: level.kind, text: level.name, at, size: /\//.test(level.name) ? 17 : 13, colour: HUES[level.kind] }); // biome-ignore format: in a line
     }
     let n = 0;
     for (let y = 0.3; is.trail && y < is.trail - 0.1 && n < 40; y += Math.max(0.3, is.trail / 24))
-      this.#trail.setMatrixAt(n++, m4.makeTranslation(LEAP.x, y, LEAP.z));
+      this.#trail.setMatrixAt(n++, m4.makeScale(big, big, big).setPosition(LEAP.x, y, LEAP.z));
     this.#trail.count = n;
     this.#trail.visible = n > 0;
     this.#trail.instanceMatrix.needsUpdate = true;

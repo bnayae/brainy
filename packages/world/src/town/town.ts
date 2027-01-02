@@ -130,7 +130,7 @@ export interface TownOptions {
   /** The phone took the 3D away. */
   onLost?(): void;
   /** What moves here, or comes and goes, for a place that belongs to a game. */
-  live?(stage: Stage): Live;
+  live?(stage: Stage): Live | Promise<Live>;
   /** What is learned in this street by walking in it, and what it remembers. Its code comes together with the place. */
   play?(): Promise<{ make: MakePlay; takes?: Takes; memory: PlayOptions["memory"] } | null>;
   /** Circles where one can do something. */
@@ -465,7 +465,9 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      this.#live = live({ scene: this.#place, data, parts, tex, calm });
+      const made = await live({ scene: this.#place, data, parts, tex, calm });
+      if (this.#dead) return made.dispose();
+      this.#live = made;
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
@@ -1157,6 +1159,18 @@ export class Town {
     // Forward is away from that camera, and it stays so when the camera comes back.
     this.#yaw = this.#faces() - this.#eye.aside;
   }
+  /** The same at once, without any way there, for what changes while nobody sees it: in the dark. */
+  cut(view: View) {
+    this.look(view);
+    this.stay();
+    const tall = this.#camera.aspect < 1 ? "tall" : "wide";
+    [this.#seen, this.#there] = [view[tall], 1];
+    const stand = view.stand?.[tall];
+    if (!stand) return;
+    [this.#at.x, this.#at.z, this.#turn] = stand;
+    this.#speed = 0;
+    this.#moves.leap.rest();
+  }
   /** The player sends its power to a point, around a ring that looks the way of `turn`. It is over when it landed. */
   async power([x, y, z]: [x: number, y: number, z: number], turn = 0, wide = 0.7): Promise<void> {
     // Eight corners are the most that one shape of light has.
@@ -1519,6 +1533,8 @@ export class Town {
     for (const f of this.#falls) f.step(long, this.#at.x, this.#at.z, this.#camera);
     const { chosen, near } = this.#crossings;
     const meant = chosen ? this.#data.gates.findIndex((g) => g.to === chosen.to) : -1;
+    const here = !this.#live?.elsewhere;
+    this.#gates.group.visible = this.#ways.group.visible = this.#place.stands.visible = here;
     this.#gates.step(dt, meant, this.#camera.position, at, this.#o.calm);
     const called = this.#data.gates[this.#gates.called]?.to;
     this.#glow?.step(dt, { near, chosen: chosen?.to, called }, at, this.#o.calm);
@@ -1580,7 +1596,10 @@ export class Town {
   /** What is beyond walking: a jump, a roll or a climb. */
   #leaps(dt: number, x: number, y: number) {
     const [moves, at] = [this.#moves, this.#at];
+    const lifted = this.#ways.going ? null : (this.#live?.lifts?.() ?? null);
+    if (!lifted) moves.leap.rode();
     if (this.#ways.going) this.#jumpsIn(dt);
+    else if (lifted) moves.leap.rides(dt, lifted.high, lifted.way);
     else {
       const stick = { x, y };
       const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;

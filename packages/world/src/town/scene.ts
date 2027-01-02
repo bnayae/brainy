@@ -85,6 +85,8 @@ const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high] }: Gap) => {
  * place it draws. `light` is for a phone: smaller shadows and mirrors.
  */
 export class PlaceScene {
+  /** What was built in the street and stands still. */
+  readonly stands = new T.Group();
   readonly scene = new T.Scene();
   readonly #o: PlaceData;
   readonly #light: boolean;
@@ -168,6 +170,7 @@ export class PlaceScene {
       mirror: { value: this.#mirror.texture },
       mirrored: { value: new T.Matrix4() },
     };
+    this.scene.add(this.stands);
     this.#houses(parts, tex);
     this.#behind(tex);
     this.#trees(tex);
@@ -259,7 +262,7 @@ export class PlaceScene {
     const stands = (sheet: string, shape: T.BufferGeometry, m: T.ShaderMaterial) => {
       const mesh = new T.Mesh(shape, m);
       this.#painted.set(sheet, [...(this.#painted.get(sheet) ?? []), mesh]);
-      this.scene.add(mesh);
+      this.stands.add(mesh);
       return mesh;
     };
     for (const p of parts) {
@@ -297,8 +300,7 @@ export class PlaceScene {
       g.setAttribute("shade", new T.Float32BufferAttribute([1, 1, 1, 1], 1));
       sheets.set(sheet, [...(sheets.get(sheet) ?? []), g]);
     }
-    for (const [sheet, all] of sheets)
-      this.scene.add(new T.Mesh(mergeGeometries(all), this.painted(tex[sheet], { holes: true })));
+    for (const [sheet, all] of sheets) this.stands.add(new T.Mesh(mergeGeometries(all), this.painted(tex[sheet], { holes: true }))); // biome-ignore format: in a line
   }
 
   // Trees and tables, cut out of one painting, always facing the player.

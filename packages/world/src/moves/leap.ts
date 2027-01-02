@@ -55,6 +55,8 @@ export class Leap {
   flip: Flip | null = null;
   /** It began at a run. */
   ran = false;
+  /** Something else carries one through the air, and this much of the way is behind one. Null: nobody does. */
+  carried: number | null = null;
   /** How hard one came down, from 0 to 1. */
   hard = 0;
   /** Counts the jumps, so that they take turns with the legs. */
@@ -141,8 +143,31 @@ export class Leap {
     this.ran = false;
     this.#leaves();
   }
+  /** One is carried through the air by something that isn't a jump. First the knees bend: then `way` is null. */
+  rides(dt: number, high: number, way: number | null) {
+    if (way === null) {
+      if (this.phase === "ground") {
+        this.up = -MOST;
+        this.lands();
+      } else this.t = Math.min(LANDS * 0.24, this.t + dt * 0.5);
+      return;
+    }
+    if (this.phase !== "air") this.drop(0);
+    this.carried = way;
+    if (dt > 0) this.up = (high - this.high) / dt;
+    this.high = high;
+    this.t += dt;
+  }
+  /** And it lets go of one, on the ground. */
+  rode() {
+    if (this.carried === null) return;
+    this.carried = null;
+    this.up = -MOST * 0.6;
+    this.lands();
+  }
   /** Nothing of it is left: one was taken somewhere else. */
   rest() {
+    this.carried = null;
     this.phase = "ground";
     this.t = this.high = this.up = 0;
     this.flip = null;
@@ -213,6 +238,7 @@ export class Leap {
   }
   /** How much of the way through the air is behind one, from 0 to 1. */
   get way() {
+    if (this.carried !== null) return this.carried;
     return this.t / Math.max(1e-3, this.t + untilGround(this.high, this.up));
   }
 }

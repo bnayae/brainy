@@ -1,4 +1,5 @@
 import { z } from "@brainy/game-sdk";
+import { type WorldId, worlds } from "./leap";
 import { layers } from "./slope";
 
 const line = z.string().min(2).max(110);
@@ -27,6 +28,7 @@ export const acts = [
   ] as const),
   ...([...layers, "low", "mid", "high", "goes", "stays", "light", "heavy", "8", "12"] as const),
   ...(["right", "still", "left", "walled", "equal", "open", "big", "small"] as const),
+  ...worlds,
 ] as const;
 export type Act = (typeof acts)[number];
 const from = {
@@ -38,6 +40,8 @@ const from = {
   /** In the water: which of two floats, and where ice belongs. */
   float: ["coin", "both", "apple", "iron", "ice"],
   same: ["sinks", "floats"],
+  /** Beside the ruler: where one jumps. Three of them are there each time. */
+  leap: worlds,
   /** On the board that rises: what holds best, and how rough it is. */
   layer: ["rubber", "wood", "ice"],
   grain: ["smooth", "rough", "coarse"],
@@ -60,9 +64,10 @@ export type Id = keyof typeof from;
 const inWater = ["push", "air", "fall", "size", "weight", "shape"] as const;
 const atBoard = ["rub", "pulls", "begin", "layers", "angle", "loads"] as const;
 const atRails = ["pair", "gas", "moves", "aim", "brick", "mass"] as const;
-export const ideas = [...inWater, ...atBoard, ...atRails] as const;
+const atRuler = ["tug", "arrows", "soil", "metre", "flip", "share"] as const;
+export const ideas = [...inWater, ...atBoard, ...atRails, ...atRuler] as const;
 export type Idea = (typeof ideas)[number];
-/** In each of the three places the first three are to the left. */
+/** In each of these places the first three are to the left. */
 export const sideOf = (id: Idea) => (ideas.indexOf(id) % 6 < 3 ? "left" : "right");
 const point = z.object({
   id: z.enum(ideas),
@@ -75,7 +80,7 @@ export type Point = z.infer<typeof point>;
 
 export const round = z
   .object({
-    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, ...CART, "around"]),
+    id: z.enum(["story", "first", "twins", "next", "float", "same", "leap", ...SLOPE, ...CART, "around"]),
     title: line,
     more: line,
     /** Before the first step: what the whole street asks, or a new place in it. */
@@ -90,6 +95,11 @@ export const round = z
     why: line,
     /** A small push, which doesn't give the answer. */
     hint: line.optional(),
+    /** In another world: what one is asked before the jump, and what came out of it (leap.ts). */
+    asks: line.optional(),
+    ends: z
+      .object({ right: line, near: line, far: line, all: z.object({ title: line, more: line }) })
+      .optional(),
     /** What to do once the mark is set. */
     turns: line.optional(),
     /**
@@ -119,4 +129,6 @@ export const round = z
     (r) => r.choices.map((c) => c.act).join() === from[r.id].join(),
     "the choices are those of its round",
   );
+/** What the circles of the ruler stand for. */
+export const isWorld = (act: Act): act is WorldId => (worlds as readonly string[]).includes(act);
 export type Round = z.infer<typeof round>;

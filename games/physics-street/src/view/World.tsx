@@ -60,6 +60,8 @@ export function World({
     fits();
     const turns = new ResizeObserver(fits);
     turns.observe(canvas);
+    const ruler = import("@brainy/world/physics/ruler");
+    ruler.catch(() => undefined);
     let town: Town | undefined;
     try {
       town = new Town(canvas, {
@@ -67,8 +69,8 @@ export function World({
         place,
         adapt: true,
         spots,
-        live: (stage) => {
-          orchard = new Physics(stage, DENSE);
+        live: async (stage) => {
+          orchard = new Physics(stage, DENSE, (await ruler).Ruler);
           orchard.rings.light(characterById(first.current.character).power.color);
           live.current = orchard;
           return orchard;

@@ -1,6 +1,19 @@
 export { type Load, type Roll, rolls } from "./cart";
 export { DENSE, falls, flies, floats, landsFirst, type Show } from "./fall";
 export {
+  heightOf,
+  NAMES,
+  type Piece,
+  PULLS,
+  partsOf,
+  seenOf,
+  sumOf,
+  type Trip,
+  type WorldId,
+  worlds,
+  written,
+} from "./leap";
+export {
   type Board,
   type Chance,
   type Floats,
@@ -13,6 +26,17 @@ export {
   told,
   type Wet,
 } from "./made";
-export { type Act, acts, type Id, type Idea, onBoard, onRails, type Point, type Round, round } from "./round";
+export {
+  type Act,
+  acts,
+  type Id,
+  type Idea,
+  isWorld,
+  onBoard,
+  onRails,
+  type Point,
+  type Round,
+  round,
+} from "./round";
 export { type Begun, type Options, type Result, Session, type State, soFar } from "./session";
 export { type Layer, layers, MARKS, slips, stops } from "./slope";

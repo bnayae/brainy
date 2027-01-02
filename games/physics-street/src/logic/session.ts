@@ -1,6 +1,17 @@
-import { type Show, shows, solves } from "./fall";
+import { leaps, marked, type Show, shows, solves } from "./fall";
+import { fill, highest, kindOf, land, offered, type Trip, toldOf, type WorldId } from "./leap";
 import { type Chance, type Made, make, ordered, told } from "./made";
-import { type Act, type Id, type Idea, ideas, onRails, type Point, type Round, sideOf } from "./round";
+import {
+  type Act,
+  type Id,
+  type Idea,
+  ideas,
+  isWorld,
+  onRails,
+  type Point,
+  type Round,
+  sideOf,
+} from "./round";
 import { slips } from "./slope";
 
 export interface Result {
@@ -26,6 +37,11 @@ export interface State extends Made {
   done: boolean;
   /** The mark is set, and now one turns the board up by oneself, so far already. Null: nothing is turned. */
   angle: number | null;
+  /** One is in another world, and sets the mark there. Null: at home. */
+  trip: Trip | null;
+  /** Where one jumped since this began, and all of them are looked at together. */
+  been: readonly WorldId[];
+  all: boolean;
   /** The point at the side that is open, and those that were opened in this round and those like it. */
   point: Idea | null;
   seen: readonly Idea[];
@@ -41,6 +57,8 @@ export interface Begun {
   tried: Act[];
   /** Where the first answer was the right one, and where it wasn't. */
   first: Partial<Record<Id, boolean>>;
+  /** The worlds where one has jumped. */
+  worlds?: readonly WorldId[];
 }
 export interface Options {
   rounds: readonly Round[];
@@ -59,6 +77,7 @@ const COUNT: readonly Id[] = [
   "next",
   "float",
   "same",
+  "leap",
   "layer",
   "grain",
   "tilt",
@@ -77,6 +96,7 @@ const ONCE: readonly Id[] = [
   "twins",
   "float",
   "same",
+  "leap",
   "tilt",
   "start",
   "load",
@@ -85,6 +105,10 @@ const ONCE: readonly Id[] = [
   "stones",
   "size",
 ];
+/** So many worlds, and then one looks at all of them together. */
+const WORLDS = 3;
+/** After so many marks that were wrong one sees at once what the fraction means, and after so many that were right not any more. */
+const HELPS = 2;
 /** As far as the board goes up, in degrees. */
 const HIGHEST = 50;
 
@@ -100,6 +124,11 @@ export class Session {
   #rounds: readonly Round[];
   readonly #made: Partial<Record<Id, Made>> = {};
   readonly #chance: Chance;
+  /** Every world where one was, until one was in all of them. */
+  #worlds: WorldId[] = [];
+  /** How many marks were right in a row, or below zero how many were wrong, and whether one is helped now. */
+  #row = 0;
+  #helped = false;
   /** What waits for the end of a visit. */
   #waits: Begun | null = null;
 
@@ -124,8 +153,11 @@ export class Session {
     return this.#rounds.findIndex((r) => r.id === id);
   }
   #resume(value: unknown) {
-    const { round, tried, first } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
+    const { round, tried, first, worlds } = (
+      typeof value === "object" && value ? value : {}
+    ) as Partial<Begun>;
     if (this.#find(round) < 0) return;
+    if (Array.isArray(worlds)) this.#worlds = worlds.filter((w) => isWorld(w));
     for (const id of COUNT) {
       const was = typeof first === "object" ? first?.[id] : undefined;
       if (typeof was === "boolean") this.#first[id] = was;
@@ -145,7 +177,12 @@ export class Session {
     if (visits) return this.#waits && { ...this.#waits, first: { ...this.#first } };
     const on = done ? this.#rounds[this.#after(at)] : round;
     if (!on || on.id === this.#rounds[0]?.id) return null;
-    return { round: on.id, tried: done ? [] : tried, first: { ...this.#first } };
+    return {
+      round: on.id,
+      tried: done ? [] : tried,
+      first: { ...this.#first },
+      ...(this.#worlds.length && { worlds: this.#worlds }),
+    };
   }
   get state() {
     return this.#state;
@@ -168,12 +205,17 @@ export class Session {
   #start(at: number): State {
     const plain = this.#rounds[at] as Round;
     const { id } = plain;
-    const how = make(id, this.#chance, this.#made[id]);
+    const how =
+      id === "leap"
+        ? { offers: offered(this.#worlds, this.#chance) }
+        : make(id, this.#chance, this.#made[id]);
     if (how) this.#made[id] = how;
-    const round = how ? told(plain, how) : plain;
+    // What is said of each world is chosen once one is there (leap.ts).
+    const choices = (how?.offers ?? []).flatMap((act) => plain.choices.find((c) => c.act === act) ?? []);
+    const round = id === "leap" ? { ...plain, choices } : how ? told(plain, how) : plain;
     const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
     const { ride, board, wet, tree, throws, offers } = how ?? {};
-    return { ride, board, wet, tree, throws, offers, at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
+    return { ride, board, wet, tree, throws, offers, at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, trip: null, been: [], all: false, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -182,13 +224,16 @@ export class Session {
 
   /** Something can be chosen now. */
   get ready() {
-    const { show, done, opens } = this.#state;
-    return !show && !done && !opens;
+    const { show, done, opens, trip } = this.#state;
+    return !show && !done && !opens && !trip;
   }
   act(act: Act) {
     const { round, tried } = this.#state;
     const { id } = round;
     if (!this.ready || !round.choices.some((c) => c.act === act)) return;
+    // First one goes there, and nobody is asked anything before.
+    if (id === "leap" && isWorld(act))
+      return this.#set({ picked: act, trip: land(act, this.#chance), point: this.#helped ? "share" : null, hint: false }); // biome-ignore format: in a line
     const right = solves(id, act, this.#state);
     // First the mark, and then one turns it up and sees.
     if (id === "tilt" && this.#state.angle === null)
@@ -216,6 +261,43 @@ export class Session {
     else this.act(picked);
     return now - angle;
   }
+  /** The mark goes up or down the ruler, by so many parts of a metre. */
+  mark(by: number): number {
+    const { trip, show, done } = this.#state;
+    if (!trip || show || done) return 0;
+    const now = Math.min(highest(trip.world), Math.max(1, trip.mark + by));
+    if (now !== trip.mark) this.#set({ trip: { ...trip, mark: now } });
+    return now - trip.mark;
+  }
+  /** And now one jumps, and sees. */
+  leap() {
+    const { trip, show, done, misses, hits, been } = this.#state;
+    if (!trip || show || done) return;
+    const right = marked(trip);
+    this.#first.leap ??= right;
+    this.#row = right ? Math.max(0, this.#row) + 1 : Math.min(0, this.#row) - 1;
+    if (Math.abs(this.#row) >= HELPS) this.#helped = !right;
+    this.#worlds = [...this.#worlds.filter((w) => w !== trip.world), trip.world];
+    this.#set({
+      show: leaps(trip),
+      point: null,
+      hint: false,
+      missed: !right,
+      done: true,
+      been: [...been, trip.world],
+      misses: misses + Number(!right),
+      hits: hits + Number(right),
+    });
+    // After the last of them all of them are new again.
+    if (this.#worlds.length >= 8) this.#worlds = [trip.world];
+  }
+  /** Home from another world, to choose again. */
+  home() {
+    const { trip, show, done } = this.#state;
+    if (!trip || show) return;
+    if (done) return this.next();
+    this.#set({ trip: null, picked: null, point: null, hint: false });
+  }
   /** The mark isn't there any more, and one sets another one. */
   let() {
     if (this.#state.angle !== null) this.#set({ angle: null, picked: null });
@@ -237,13 +319,18 @@ export class Session {
   }
   /** What one reads now: what to do, or what came out of it. */
   get told(): { title: string; more: string } {
-    const { round, opens, show, picked, missed, hint, done, visits } = this.#state;
+    const { round, opens, show, picked, missed, hint, done, visits, trip, all } = this.#state;
     const first = (visits && round.comes) || round.opens;
     if (opens && first) return first;
+    if (all && round.ends) return round.ends.all;
     // While it falls one looks, and nothing is given away.
-    if (show) return { title: round.title, more: round.more };
-    const open = round.points?.find((p) => p.id === this.#state.point);
+    if (show) return trip ? toldOf(round, trip, false) : { title: round.title, more: round.more };
+    const open = this.#points.find((p) => p.id === this.#state.point);
     if (open) return open;
+    if (trip) {
+      const told = toldOf(round, trip, done);
+      return hint && round.hint ? { ...told, more: fill(round.hint, trip) } : told;
+    }
     const why = picked && round.tells[picked];
     if (done) return missed && why ? { title: why, more: round.why } : { title: round.done, more: round.why };
     if (this.#state.angle !== null && round.turns) return { title: round.title, more: round.turns };
@@ -255,19 +342,37 @@ export class Session {
     const { done, show, at, opens, visits } = this.#state;
     if (opens) return this.#set({ opens: false });
     if (!done || show) return;
+    const { trip, been, all } = this.#state;
+    if (trip || all) {
+      if (trip && been.length >= WORLDS) return this.#set({ trip: null, all: true });
+      // Another world, and what was before stays as it was.
+      if (trip) return this.#set({ ...this.#start(at), opens: false, visits, been });
+    }
     const to = this.last ? 0 : this.#after(at);
     const on = visits && onRails.includes(this.#rounds[to]?.id as Id);
     // A visit ends where the next place begins, and whoever was in the middle of the street goes on from there.
     if (visits && !on && this.#waits) return this.leave();
     this.#begin(to, on);
   }
+  /** What they say now. In another world it is about that one, and at home there are none beside the ruler. */
+  get #points(): readonly Point[] {
+    const { round, trip, done } = this.#state;
+    if (round.id !== "leap") return round.points ?? [];
+    if (!trip || done) return [];
+    const kinds = kindOf(round, trip.world).points;
+    return (round.points ?? []).map((p) => {
+      const it = { ...p, ...kinds?.[p.id] };
+      return { ...it, title: fill(it.title, trip), more: fill(it.more, trip) };
+    });
+  }
   /** The points at the sides, as long as nothing is being shown. `next`: the one that helps most now. */
   get points(): readonly (Point & { side: "left" | "right"; open: boolean; seen: boolean; next: boolean })[] {
-    const { round, show, opens, point, seen } = this.#state;
-    if (show || opens || !round.points) return [];
-    const next = round.points.find((p) => !seen.includes(p.id));
+    const { show, opens, point, seen } = this.#state;
+    const all = this.#points;
+    if (show || opens) return [];
+    const next = all.find((p) => !seen.includes(p.id));
     return ideas.flatMap((id) => {
-      const p = round.points?.find((q) => q.id === id);
+      const p = all.find((q) => q.id === id);
       if (!p) return [];
       return [
         {
@@ -321,8 +426,9 @@ export class Session {
     this.#set({});
   }
   get hints() {
-    const { hint, round } = this.#state;
-    return this.ready && !hint && !!round.hint;
+    const { hint, round, trip, show, done } = this.#state;
+    const asked = round.id === "leap" ? !!trip && !show && !done : this.ready;
+    return asked && !hint && !!round.hint;
   }
   hint() {
     if (this.hints) this.#set({ hint: true });

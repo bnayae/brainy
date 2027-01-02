@@ -154,6 +154,27 @@ const DROPS: Pose = {
   LeftFoot: [12, 0, 0],
   RightFoot: [12, 0, 0],
 };
+// ---- Up high where hardly anything pulls: one drifts, with the arms out and the legs loose.
+const DRIFTS: Pose = {
+  Hips: [4, 0, 0],
+  Spine: [-3, 0, 0],
+  Spine1: [-4, 0, 0],
+  Spine2: [-4, 0, 0],
+  Neck: [-4, 0, 0],
+  Head: [-6, 0, 0],
+  LeftShoulder: [0, 0, 12],
+  RightShoulder: [0, 0, -12],
+  LeftArm: [-112, 0, 46],
+  RightArm: [-118, 0, -42],
+  LeftForeArm: [-20, 0, 0],
+  RightForeArm: [-14, 0, 0],
+  LeftUpLeg: [-34, 0, 7],
+  RightUpLeg: [-6, 0, -6],
+  LeftLeg: [52, 0, 0],
+  RightLeg: [30, 0, 0],
+  LeftFoot: [34, 0, 0],
+  RightFoot: [40, 0, 0],
+};
 // ---- A somersault and a roll: small and round, the chin on the chest and the hands on the shins.
 const TUCKS: Pose = {
   Hips: [0, 0, 0],
@@ -225,6 +246,21 @@ const CLINGS: Pose = {
   LeftLeg: [70, 0, 0],
   RightLeg: [70, 0, 0],
 };
+
+/** How much a joint swings while one drifts, forwards and to the side, and when. */
+const DRIFTING: readonly (readonly [joint: string, x: number, z: number, at: number])[] = [
+  ["LeftArm", 12, 9, 0],
+  ["RightArm", 11, 8, 1.7],
+  ["LeftForeArm", 9, 0, 0.9],
+  ["RightForeArm", 9, 0, 2.5],
+  ["LeftUpLeg", 10, 2, 2.1],
+  ["RightUpLeg", 12, 2, 5.0],
+  ["LeftLeg", 13, 0, 2.9],
+  ["RightLeg", 13, 0, 5.9],
+  ["Spine1", 3, 3, 0.4],
+  ["Hips", 3, 2, 1.2],
+  ["Head", 4, 2, 2.2],
+];
 
 const other = (joint: string) =>
   joint.startsWith("Left")
@@ -359,7 +395,18 @@ export class Acrobat implements Acro {
       free = 1;
     } else if (phase === "air") {
       const k = leap.way;
-      if (leap.ran) {
+      if (leap.carried !== null) {
+        this.#set(SPRINGS);
+        // Whoever is up there for long has time to let go, and swings a little.
+        const long = ease(0.8, 2.4, leap.t / Math.max(0.05, k));
+        this.#set(k < 0.5 || long > 0.5 ? DRIFTS : HANGS, ease(0.16, 0.44, k) * (0.35 + 0.65 * long));
+        for (const [j, x, z, at] of DRIFTING)
+          (this.#goal.get(j) as Quaternion).multiply(
+            q.setFromEuler(e.set(x * DEG * long * Math.sin(leap.t * 1.9 + at), 0, z * DEG * long * Math.sin(leap.t * 1.3 + at), "YXZ")), // biome-ignore format: in a line
+          );
+        this.#set(DROPS, ease(0.66, 0.95, k));
+        quick = 9 + 9 * (1 - long);
+      } else if (leap.ran) {
         this.#set(this.#side(PUSHES));
         this.#set(this.#side(FLIES), ease(0.06, 0.42, k));
         this.#set(this.#side(COMES), ease(0.46, 0.84, k));

@@ -110,6 +110,58 @@
   }
 }
 
+/* An amount with a fraction in it: one over the other, and a line between them. */
+.ps-frac {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12em;
+  direction: ltr;
+  vertical-align: middle;
+}
+.ps-frac > span {
+  display: inline-grid;
+  font-size: 0.66em;
+  line-height: 1.05;
+  font-weight: 700;
+  text-align: center;
+}
+.ps-frac i {
+  font-style: normal;
+  padding-inline: 0.12em;
+}
+.ps-frac i + i {
+  border-top: 0.11em solid currentColor;
+}
+/* One : the pull = how high. It is written from left to right, and each step comes after the one before it. */
+.ps-sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35em;
+  direction: ltr;
+  margin-block: 4px 2px;
+  font: 700 clamp(1.5rem, 3.4cqw, 1.8rem) / 1.15 var(--font-title);
+}
+.ps-sum > span {
+  display: flex;
+  gap: 0.35em;
+  animation: ps-dawn 0.5s backwards;
+}
+.ps-sum b {
+  display: grid;
+  grid-template-rows: 1.35em auto;
+  place-items: center;
+}
+.ps-sum small {
+  font: 500 0.875rem / 1.2 var(--font-text);
+}
+.ps-sum [data-tone="pull"] {
+  color: var(--link);
+}
+.ps-sum [data-tone="came"] {
+  color: var(--right);
+}
+
 /* Without the 3D: the same three, in a row. */
 .ps-choices {
   position: absolute;
@@ -197,7 +249,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ps-link {
+  .ps-link,
+  .ps-sum > span {
     animation: none;
   }
 }

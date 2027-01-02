@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Doer, Doing } from "../characters/strike";
-import type { Live, Stage, View } from "../town/live";
+import type { Lifted, Live, Stage, View } from "../town/live";
 import { AT, cleared } from "./basin";
 import { Cart, AT as RAILS, type Rails } from "./cart";
 import { Earth, MIDDLE } from "./earth";
@@ -10,13 +10,12 @@ import { fallen, step } from "./motion";
 import { Moves } from "./moves";
 import { Ouch, type Wonder } from "./ouch";
 import { Circles } from "./rings";
-import { type Leaps, Ruler } from "./ruler";
+import type { Leaps, Ruler } from "./ruler";
 import { AT as BOARD, Slope, type Tilt } from "./slope";
 import { Bodies, type Body, built, Dashes, Line } from "./things";
 import { hanging, trees } from "./trees";
 import { type Dense, type Idea, Water, type Wets } from "./water";
 import { type Word, Words } from "./words";
-import { LEAP, POST } from "./worlds";
 
 /** What hangs on the long branch: an apple beside a ball of iron, two apples on a string beside one, or an apple alone. */
 export type Hangs = "iron" | "twins" | "apple";
@@ -191,6 +190,15 @@ export const views = {
     free: true,
     circles: true,
   },
+  /** Before the ruler, and the worlds that one may go to. */
+  leap: {
+    wide: { from: [-2.75, 2.5, -2.05], to: [3.9, 1.5, -2.05], fov: 54 },
+    tall: { from: [-2.75, 3.0, -2.05], to: [3.9, 1.75, -2.05], fov: 73 },
+    // At the side, so that nobody hides what there is to choose.
+    stand: { wide: [1.6, -4.3, Math.PI / 2], tall: [1.9, -3.5, Math.PI / 2] },
+    free: true,
+    circles: true,
+  },
   hill: {
     wide: { from: [0, 3.0, -5.0], to: [0, 2.35, MIDDLE.z], fov: 60 },
     tall: { from: [0, 3.3, -2.6], to: [0, 1.7, MIDDLE.z], fov: 60 },
@@ -198,24 +206,6 @@ export const views = {
     circles: true,
   },
 } satisfies Record<string, View>;
-/** In another world: all of the ruler, which goes up so many metres, and the disc that it stands on. */
-export const worldView = (tall: number): View => {
-  const shot = (share: number, fov: number, base: number): View["wide"] => {
-    const high = Math.max(tall, 4.3) / share;
-    const back = high / (2 * Math.tan((fov * Math.PI) / 360));
-    const y = high * base;
-    const z = share > 0.5 ? -1.9 : -2.05;
-    return { from: [POST.x - back, y, z], to: [POST.x, y - back * 0.05, z], fov };
-  };
-  return {
-    wide: shot(0.62, 41, 0.34),
-    tall: shot(0.45, 60, 0.28),
-    stand: {
-      wide: [LEAP.x, LEAP.z, Math.PI / 2],
-      tall: [LEAP.x, LEAP.z, Math.PI / 2],
-    },
-  };
-};
 /** The same of the cart while its mouth points to the left, and it goes to the right. */
 export const mirrored = {
   cart: other(views.cart, BOARD.z, { tall: 0.14 }),
@@ -254,6 +244,10 @@ export class Physics implements Live {
   readonly slope: Slope;
   readonly cart: Cart;
   readonly ruler: Ruler;
+  /** Told in the dark, between two worlds. */
+  cuts: (() => void) | null = null;
+  #world: string | null = null;
+  #lifted: Lifted | null = null;
   /** All of the orchard. In another world it isn't there. */
   readonly #home = new T.Group();
   /** What is far along the way is drawn more simply. */
@@ -277,7 +271,8 @@ export class Physics implements Live {
   /** One that fell down to the earth lies there, until the next one is thrown. */
   #lies: number | null = null;
 
-  constructor(o: Stage, dense: Dense) {
+  /** `Made`: the ruler and its worlds, which are a file of their own. */
+  constructor(o: Stage, dense: Dense, Made: typeof Ruler) {
     this.#o = o;
     const { scene, tex, data, parts } = o;
     const orchard = cleared((data as unknown as { orchard: Orchard }).orchard);
@@ -303,7 +298,7 @@ export class Physics implements Live {
     this.water = new Water(now, dense, o.calm);
     this.slope = new Slope(now, o.calm);
     this.cart = new Cart(now, o.calm);
-    this.ruler = new Ruler(now, tex, tex.beyond);
+    this.ruler = new Made(now, tex, tex.beyond);
     this.#home.add(
       this.#sky,
       this.#moon,
@@ -350,7 +345,10 @@ export class Physics implements Live {
     this.slope.set(tilt);
     this.cart.set(rails);
     this.ruler.set(leaps);
-    this.#home.visible = !leaps?.world;
+    this.#world = leaps?.world ?? null;
+    this.#home.visible = !this.#world;
+    this.#lifted = null;
+    this.ruler.up = this.ruler.press = this.ruler.dark = 0;
     this.#hangs = hangs;
     this.#drop = drop;
     this.#t = fell;
@@ -374,6 +372,20 @@ export class Physics implements Live {
     const was = { night: night.value, dusk: dusk.value, shown: this.#shown, grown: this.earth.grown };
     const dark = next.hour === "night" ? 1 : 0;
     const late = next.hour === "dusk" ? 1 : 0;
+    // To another world it goes dark, and there one is somewhere else.
+    if ((next.leaps?.world ?? null) !== this.#world) {
+      await this.#move(0.45, (k) => {
+        this.ruler.dark = k;
+      });
+      this.set(next);
+      this.cuts?.();
+      void this.#move(0.7, (k) => {
+        this.ruler.dark = 1 - k;
+      }).then(() => {
+        this.ruler.dark = 0;
+      });
+      return;
+    }
     const back = this.cart.go(next.rails ?? { far: 0, full: 1 });
     await this.#move(dark === was.night && late === was.dusk ? 0.5 : 2.2, (k) => {
       night.value = mix(was.night, dark, ease(0, 1, k));
@@ -393,6 +405,7 @@ export class Physics implements Live {
   /** Whatever was being shown is over at once, for whoever walks away in the middle of it. */
   halt() {
     this.#moves.halt();
+    this.#lifted = null;
   }
   /** As the story is told: an apple on the head. Nobody is hurt, and somebody begins to wonder. */
   async legend() {
@@ -432,6 +445,28 @@ export class Physics implements Live {
   async guess(units: number) {
     this.#guess = units;
     await this.#move(0.9, () => {});
+  }
+  /** The spring is pressed down and throws whoever stands on it so high. They are in the air for so many seconds. */
+  async leap(high: number, lasts: number) {
+    const { ruler } = this;
+    await this.#move(0.42, (k) => {
+      this.#lifted = { high: 0, way: null };
+      ruler.press = -Math.sin(Math.min(1, k * 1.15) * Math.PI * 0.5);
+    });
+    await this.#move(lasts, (k) => {
+      // What is thrown up loses as much speed in every moment, so that this is exactly how high it is.
+      const up = 4 * high * k * (1 - k);
+      this.#lifted = { high: up, way: k };
+      ruler.up = up;
+      const t = k * lasts;
+      ruler.press = t < 0.9 ? 1.4 * Math.exp(-5 * t) * Math.cos(24 * t) : 0;
+    });
+    this.#lifted = null;
+    ruler.up = ruler.press = 0;
+  }
+  lifts = () => this.#lifted;
+  get elsewhere() {
+    return !!this.#world;
   }
   /** Somebody throws an apple from the mountain. */
   async throwAt(speed: number) {
@@ -490,7 +525,7 @@ export class Physics implements Live {
     ] as const)
       it.step(dt, on ? this.#shown : 0, words, camera.aspect < 1 ? 1 : 0.86);
     this.earth.step(dt, h * pixels, calm);
-    this.ruler.step(camera, this.#shown, words);
+    this.ruler.step(dt, camera, this.#shown, words, calm);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);
     this.every?.();

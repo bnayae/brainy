@@ -3,7 +3,20 @@ import game from "../index";
 import guide from "../packs/guide.json" with { type: "json" };
 import { rolls } from "./cart";
 import { solves } from "./fall";
-import { type Act, DENSE, falls, flies, floats, layers, make, type Options, Session, slips } from "./index";
+import {
+  type Act,
+  DENSE,
+  falls,
+  flies,
+  floats,
+  layers,
+  make,
+  type Options,
+  PULLS,
+  Session,
+  slips,
+  type Trip,
+} from "./index";
 import { LOWER, MARKS, stops } from "./slope";
 
 const rounds = game.packs[0]?.items ?? [];
@@ -26,6 +39,18 @@ const slope = ["rubber", "coarse", "mid", "goes", "together", "rough"] as const;
 const answer = ({ state }: Session) =>
   state.round.choices.find((c) => solves(state.round.id, c.act, state))?.act as Act;
 const wrong = (s: Session) => s.state.round.choices.find((c) => c.act !== answer(s))?.act as Act;
+/** Three worlds beside the ruler, each with the right mark, and then all of them together. */
+const jumps = (s: Session) => {
+  for (let i = 0; i < 3; i++) {
+    if (i) s.next();
+    s.act(s.state.round.choices[0]?.act as Act);
+    const { world, mark } = s.state.trip as Trip;
+    s.mark(PULLS[world][1] - mark);
+    s.leap();
+    s.shown();
+  }
+  s.next();
+};
 /** Somebody turns the wheel until the box slides. */
 const up = (s: Session) => {
   for (let i = 0; i < 60 && !s.state.show; i++) s.turn(1);
@@ -74,7 +99,7 @@ describe("the physics", () => {
   });
   test("every round has one answer, and every other choice is told why", () => {
     // The others are in made.test.ts, because each time they come out another way.
-    for (const r of rounds.filter((r) => !make(r.id, () => 0))) {
+    for (const r of rounds.filter((r) => !make(r.id, () => 0) && r.id !== "leap")) {
       expect(r.choices.filter((c) => solves(r.id, c.act)).length, r.id).toBe(1);
       for (const { act } of r.choices)
         if (!solves(r.id, act)) expect(r.tells[act], `${r.id} ${act}`).toBeTruthy();
@@ -90,18 +115,30 @@ test("whoever knows everything gets to the moon without the twins", () => {
   s.next();
   play("under");
   expect(s.told.title).toBe("ככה מספרים על ניוטון");
-  for (const a of ["together", "7", "apple", "floats", ...slope, "cart", "cart", "cart", "8"] as const) {
+  for (const a of [
+    "together",
+    "7",
+    "apple",
+    "floats",
+    "leap",
+    ...slope,
+    "cart",
+    "cart",
+    "cart",
+    "8",
+  ] as const) {
     s.next();
     // The cart has a question of its own before its first step.
     if (s.state.opens) s.next();
-    play(a === "cart" ? answer(s) : a);
+    if (a === "leap") jumps(s);
+    else play(a === "cart" ? answer(s) : a);
     // The board is turned up by hand.
     if (a === "mid") up(s);
   }
   expect(onMoment.mock.calls.flat()).toEqual(
-    ["story", "first", "next", "float", "same", "layer", "grain", "tilt", "start", "load", "dare", "puff", "wall", "stones", "around"], // biome-ignore format: in a line
+    ["story", "first", "next", "float", "same", "leap", "leap", "leap", "layer", "grain", "tilt", "start", "load", "dare", "puff", "wall", "stones", "around"], // biome-ignore format: in a line
   );
-  expect(onFinish).toHaveBeenCalledWith({ correct: 14, total: 14, durationMs: 0 });
+  expect(onFinish).toHaveBeenCalledWith({ correct: 15, total: 15, durationMs: 0 });
   s.next();
   expect(s.state.opens).toBe(true);
 });
@@ -128,7 +165,7 @@ test("whoever is surprised sees why, and tries it once more with two apples", ()
   play("sinks");
   s.begin("around");
   play("12", "5", "8");
-  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 14, durationMs: 0 });
+  expect(onFinish).toHaveBeenCalledWith({ correct: 0, total: 15, durationMs: 0 });
 });
 test("a hint is small, and goes away with the next choice", () => {
   const { s, play } = begin();
@@ -151,14 +188,16 @@ test("what was reached waits, and whatever else was kept is no problem", () => {
   const kept = JSON.parse(JSON.stringify(s.begun));
   const again = begin({ saved: kept });
   expect(again.s.state).toMatchObject({ round: { id: "next" }, tried: ["5"], opens: false });
-  for (const a of ["7", "apple", "sinks", "ice", "rubber"] as const) {
-    again.play(a);
+  for (const a of ["7", "apple", "sinks", "leap", "ice", "rubber"] as const) {
+    if (a === "leap") again.s.begin("layer");
+    else again.play(a);
+    if (a === "leap") continue;
     again.s.next();
   }
   expect(again.s.begun).toMatchObject({ first: { next: false, float: true, same: false, layer: false } });
   again.s.begin("around");
   again.play("8");
-  expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 14, durationMs: 0 });
+  expect(again.onFinish).toHaveBeenCalledWith({ correct: 2, total: 15, durationMs: 0 });
   for (const saved of [null, 7, "x", {}, { round: "no" }, { round: "next", tried: 3, first: null }])
     expect(begin({ saved }).s.state.show).toBeNull();
 });

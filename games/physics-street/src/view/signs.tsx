@@ -32,6 +32,12 @@ export const ideas: Record<Idea, string> = {
     "M4 15h11v-5H4zM6.500 18.200a1.600 1.600 0 1 0 .01 0M12.500 18.200a1.600 1.600 0 1 0 .01 0M18 9h3M17.500 12.500H21M18 16h3",
   aim: "M4 12h16M15 7l5 5-5 5",
   brick: "M4 5h16v14H4zM4 9.700h16M4 14.300h16M9 5v4.700M15 5v4.700M12 9.700v4.600M9 14.300V19M15 14.300V19",
+  tug: "M12 3.500v11M8 11l4 4 4-4M4 20h16",
+  arrows: "M8 20V5M5 8l3-3.500L11 8M16 5v9M13.500 11.500 16 14l2.500-2.500",
+  soil: "M12 3v8M9 8.500l3 3 3-3M4 14.500h16M6 19l2.500-4.500M11 19l2.500-4.500M16 19l2.500-4.500",
+  metre: "M3 8h18v8H3zM6.500 8v3.500M10 8v5M13.500 8v3.500M17 8v5",
+  flip: "M8 4v16M4.500 16.500 8 20l3.500-3.500M16 20V4M12.500 7.500 16 4l3.500 3.500",
+  share: "M12 3.500a8.500 8.500 0 1 0 8.500 8.500H12zM15.500 3.500v5h5a5.500 5.500 0 0 0-5-5z",
   mass: "M7 9h10l3 10H4zM12 9a2.500 2.500 0 1 0-.01 0",
 };
 /** What is written at the mark that each surface leaves. */
@@ -46,6 +52,8 @@ export const Drawn = ({ d, className }: { d: string; className?: string }) => (
     <path d={d} strokeWidth="1.700" />
   </svg>
 );
+/** One is pushed up from the ground. */
+export const jump = <Drawn d="M12 16.500V4M7.500 8.500 12 4l4.500 4.500M5 20h14" />;
 /** Choosing what one stands on. */
 export const choose = <Drawn d={check} />;
 /** A way to another subject: two rings that hold each other. */

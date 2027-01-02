@@ -25,11 +25,23 @@ import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { onBoard, onRails, type Round, Session, soFar } from "../logic";
+import {
+  isWorld,
+  NAMES,
+  onBoard,
+  onRails,
+  PULLS,
+  type Round,
+  Session,
+  soFar,
+  sumOf,
+  written,
+} from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
+import { Say, Sum } from "./Say";
 import { choiceAt, Scene } from "./scene";
-import { choose, Drawn, ideas, lines, Rings } from "./signs";
+import { choose, Drawn, ideas, jump, lines, Rings } from "./signs";
 import { World } from "./World";
 import "./game.css";
 
@@ -48,6 +60,7 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   next: { name: "כמה הוא ייפול עכשיו?", note: "1, 3, 5, ואז?" },
   float: { name: "מי יצוף?", note: "תפוח ומטבע במים" },
   same: { name: "לאן שייך קרח?", note: "משקל סגולי" },
+  leap: { name: "סרגל הקפיצה", note: "כמה גבוה קופצים בירח?" },
   layer: { name: "איזה משטח מחזיק?", note: "קרח, עץ או גומי" },
   grain: { name: "חלק או גס?", note: "חיכוך של עץ" },
   tilt: { name: "מתי הוא יזוז?", note: "מרימים את הקרש לבד" },
@@ -65,6 +78,7 @@ const rubs = ["חיכוך", "משטח", "קרש", "החלקה", "זווית", "f
 const pushes = ["ניוטון", "החוק השלישי", "פעולה ותגובה", "בלון", "טיל", "עגלה", "כוח", "newton", "rocket"];
 const words: Partial<Record<Round["id"], string[]>> = {
   ...{ layer: rubs, grain: rubs, tilt: rubs, start: rubs, load: rubs, dare: rubs },
+  leap: ["קפיצה", "כוכבים", "כוכבי לכת", "ירח", "מאדים", "כבידה", "שברים", "jump", "planets", "gravity"],
   ...{ puff: pushes, wall: pushes, stones: pushes, size: pushes },
 };
 
@@ -155,9 +169,12 @@ export default function Game({
     [scene],
   );
 
-  const { round, show, done, opens, angle } = state;
+  const { round, show, done, opens, angle, trip } = state;
   /** The board is turned up by hand now. */
-  const turns = angle !== null && !show;
+  const rises = angle !== null && !show;
+  /** The mark on the ruler is set now, in another world. */
+  const marks = !!trip && !done && !show;
+  const turns = rises || marks;
   /** There is only one thing to do, and that is to go on. */
   const on = opens || (done && !show);
   // Back to the street that one came from, such as by the cloud in the street of chemistry. Its gate leads there too.
@@ -170,11 +187,12 @@ export default function Game({
   const act = useCallback(() => {
     const now = session.state;
     if (now.opens || (now.done && !now.show)) return session.next();
+    if (now.trip) return session.leap();
     const it = choiceAt(now, spot);
     if (it) return session.act(it.act);
     town?.goIn();
   }, [spot, town, session]);
-  const turn = useCallback((by: number) => void session.turn(by), [session]);
+  const turn = useCallback((by: number) => session.turn(by) || session.mark(by), [session]);
   const over = menu || guide || taste;
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
@@ -191,6 +209,7 @@ export default function Game({
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
     if (taste) return setTaste(false);
+    if (marks) return session.home();
     if (turns) return session.let();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -208,7 +227,9 @@ export default function Game({
   const say = on
     ? "לוחצים על החץ כדי להמשיך."
     : turns
-      ? "מסובבים את הגלגל עם האצבע, כמו שעון."
+      ? marks
+        ? "מסובבים את הגלגל כדי להזיז את הסימן, ואז קופצים."
+        : "מסובבים את הגלגל עם האצבע, כמו שעון."
       : choice
         ? `לוחצים על הכפתור מימין: ${choice.word}.`
         : door
@@ -268,13 +289,19 @@ export default function Game({
           )}
           {(town || flat) && !over && (
             <div className="b-panel b-over ps-ask" data-told={mood} aria-live="polite">
-              <h2>{title}</h2>
-              <p>{more}</p>
+              <h2>
+                <Say text={title} />
+              </h2>
+              {trip && done && !show && <Sum steps={sumOf(trip.world)} />}
+              <p>
+                <Say text={more} />
+              </p>
             </div>
           )}
           {flat && !over && (
             <div className="ps-choices b-over">
               {!on &&
+                !trip &&
                 round.choices.map((c) => (
                   <Button
                     key={c.act}
@@ -282,7 +309,7 @@ export default function Game({
                     aria-disabled={!session.ready}
                     onClick={() => session.act(c.act)}
                   >
-                    {c.word}
+                    {c.word} {isWorld(c.act) && <Say text={written(...PULLS[c.act])} />}
                   </Button>
                 ))}
             </div>
@@ -302,8 +329,16 @@ export default function Game({
               />
             </Suspense>
           )}
-          {(town || flat) && turns && !over && (
+          {(town || flat) && rises && !over && (
             <Amount thumb name="כמה הקרש עולה" value={angle} onTurn={(by) => session.turn(by)} />
+          )}
+          {(town || flat) && marks && !over && (
+            <Amount
+              thumb
+              name={`איפה הסימן: ${written(trip.mark, PULLS[trip.world][0])} מטר`}
+              value={trip.mark}
+              onTurn={(by) => session.mark(by)}
+            />
           )}
           {walks && !turns && (
             <Stick
@@ -317,7 +352,12 @@ export default function Game({
           {(town || flat) && !over && (
             <>
               {town && door && (
-                <Door name={`חזרה ${homeward}`} ready beside={on || !!choice} onPress={() => town.goIn()} />
+                <Door
+                  name={`חזרה ${homeward}`}
+                  ready
+                  beside={on || !!choice || !!trip}
+                  onPress={() => town.goIn()}
+                />
               )}
               {on ? (
                 <Next>
@@ -327,6 +367,10 @@ export default function Game({
                     onClick={() => session.next()}
                   />
                 </Next>
+              ) : trip ? (
+                <Action name={`לקפוץ ב${NAMES[trip.world]}`} ready={marks} onPress={act}>
+                  {jump}
+                </Action>
               ) : (
                 choice && (
                   <Action name={choice.word} ready={!show} onPress={act}>
