@@ -233,12 +233,23 @@ export function drawMountain(
       ink = g;
       draw();
       ink = c;
+      // The seam wanders as it goes down, as a crack in the rock does. A straight one is seen at once in the snow.
       const k = g.createLinearGradient(x0, 0, x1, 0);
-      k.addColorStop(comes ? 1 : 0, "#000");
-      k.addColorStop(comes ? 0 : 1, "transparent");
-      g.globalCompositeOperation = "destination-in";
+      const [clear, full] = comes ? [0.36, 0.64] : [0.64, 0.36];
+      k.addColorStop(full, "transparent");
+      k.addColorStop(clear, "#000");
+      g.globalCompositeOperation = "destination-out";
       g.fillStyle = k;
-      g.fillRect(x0, 0, x1 - x0, h);
+      const wide = x1 - x0;
+      const row = 2 / scale;
+      for (let y = 0; y < h; y += row) {
+        const way =
+          0.5 * Math.sin(y * 0.083 + x0) + 0.3 * Math.sin(y * 0.19 + 1) + 0.2 * Math.sin(y * 0.41 + 2);
+        g.save();
+        g.translate(way * 0.34 * wide, 0);
+        g.fillRect(x0 - wide, y, 3 * wide, row);
+        g.restore();
+      }
       c.drawImage(piece, x0, 0, piece.width / scale, piece.height / scale);
     };
     const ends = atX(line.end);
@@ -257,10 +268,12 @@ export function drawMountain(
       const under = (x: number, wide: number, draw: () => void) => {
         c.save();
         c.beginPath();
-        c.moveTo(atX(x), h * 9);
+        // From a whole pixel, or what is below shows through as a thin line.
+        const edge = Math.floor(atX(x) * scale) / scale;
+        c.moveTo(edge, h * 9);
         for (let i = 0; i <= 8; i++) {
           const at = x + (i / 8) * wide;
-          c.lineTo(atX(at), atY(line.at(at) - down - 0.05));
+          c.lineTo(i ? atX(at) : edge, atY(line.at(at) - down - 0.05));
         }
         c.lineTo(atX(x + wide), h * 9);
         c.clip();

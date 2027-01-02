@@ -25,7 +25,9 @@ export function inRows(all: Card[], held: readonly string[]): Card[] {
     const col = i - row * across;
     // The middle one is a little higher, as stars are.
     const y = (row + 0.5 + (here > 2 && col % 2 ? -low : low)) / rows;
-    return [100 - ((col + 0.5) * 100) / here, 100 * y];
+    // Four in a row leave room at the sides for a long name.
+    const x = here > 3 ? 14 + (col * 72) / (here - 1) : ((col + 0.5) * 100) / here;
+    return [100 - x, 100 * y];
   };
   const { across, rows } = rowsOf(mine.length);
   return mine.map((c, i) => ({
