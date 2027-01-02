@@ -106,23 +106,28 @@ def curve(x, y, high, lean, bend, n=14):
 
 
 def crinoid(c, x, y, high, color, k):
-    """A sea lily: a stalk of small discs, and a crown of arms like feathers."""
+    """A sea lily, which is an animal: roots that hold on to the sand, a thin stalk of small discs, and arms like feathers
+    that close around its mouth like a cup. No arm hangs down, or it would look like a palm."""
     r = np.random.default_rng(k)
     lean, bend = r.uniform(-60, 60), r.uniform(-26, 26)
-    s = high / 420
-    d = Draw((x - 260 * s - 70, y - high - 210 * s, x + 260 * s + 70, y + 14))
+    s = high / 330
+    d = Draw((x - 260 * s - 70, y - high - 270 * s, x + 260 * s + 70, y + 60))
     dark = np.array(color) * 0.74
     stalk = curve(x, y, high, lean, bend, 26)
-    d.taper(stalk, (17 * s, 11 * s), color)
+    for q in (-2.4, -1.5, -0.7, 0.6, 1.4, 2.3):
+        t = np.linspace(0, 1, 9)
+        root = np.stack([x + q * 24 * s * t, y - 8 * s + (20 - abs(q) * 3) * s * t + 5 * s * np.sin(t * 9 + q)], 1)
+        d.taper(root, (9 * s, 2.5 * s), dark)
+    d.taper(stalk, (14 * s, 9 * s), color)
     for i in range(1, len(stalk) - 1):
-        (a, b), w = stalk[i], (17 - 6 * i / 26) * s / 2
+        (a, b), w = stalk[i], (14 - 5 * i / 26) * s / 2
         d.d.line(d._p([(a - w, b), (a + w, b)]), fill=(54, 30, 38, 190), width=max(2, round(3 * s)))
     a, b = stalk[-1]
     arms = [(-1) ** i * (i // 2 + (0.5 if 0 else 0)) for i in range(1, 12)]
     for q in sorted(arms, key=lambda q: -abs(q)):
         t = np.linspace(0, 1, 12)
-        out, up = q * 26 * s, (168 - abs(q) * 9) * s
-        p = np.stack([a + out * (t + 0.5 * np.sin(t * 2.6)), b - up * t**0.92], 1)
+        out, up = q * 25 * s, (222 - abs(q) * 15) * s
+        p = np.stack([a + out * np.sin(t * 1.62 + 0.1) * (1.1 - 0.12 * t + 0.16 * t**4), b - up * t ** (1 + abs(q) * 0.06)], 1)
         for j in range(2, 12):
             for w in (-1, 1):
                 u, v = p[j]
@@ -188,16 +193,18 @@ def sea():
         c = over(c, (214, 255, 240), np.clip(1 - off, 0, 1) ** 0.7 * a * np.clip(1.15 - yy / H, 0, 1))
     # Far away the garden of sea lilies is only a shade in the water.
     for i, x in enumerate((180, 420, 660, 980, 1210, 1390, 1640, 1900, 2170, 2420)):
-        far = crinoid(c.copy(), x, H * 0.74, 250 + (i * 73) % 120, (66, 150, 168), 30 + i)
+        far = crinoid(c.copy(), x, H * 0.76, 190 + (i * 73) % 110, (66, 150, 168), 30 + i)
         c = c * 0.55 + far * 0.45
     c = land(c, ridge(0.735, 4, 12, 9), (72, 146, 150), 5, 2, 0.45, 0.6, (60, 122, 130))
     c = land(c, ridge(0.8, 6, 16, 12), (176, 190, 158), 7, 2.6, 0.2, 0.8, (150, 158, 130))
-    plan = [(300, 1230, 520, (232, 150, 112)), (560, 1262, 400, (226, 196, 118)), (900, 1236, 470, (214, 112, 120)),
-            (1085, 1290, 330, (236, 172, 120)), (1545, 1280, 380, (226, 196, 118)), (1725, 1240, 540, (224, 126, 112)),
-            (2050, 1276, 420, (214, 118, 134)), (2330, 1240, 500, (236, 172, 120))]
+    c = land(c, ridge(0.86, 8, 14, 10), (222, 206, 160), 9, 3, 0, 1, (186, 164, 124))
+    # They stand in groups, one higher than the other. The yellow one before us is the one that one may touch
+    # (packages/world/src/journey/canyon/canyon.ts, LILY).
+    plan = [(300, 1290, 360, (232, 150, 112)), (420, 1310, 230, (214, 118, 134)), (600, 1300, 280, (226, 196, 118)), (880, 1292, 330, (214, 112, 120)),
+            (1010, 1312, 200, (236, 172, 120)), (1530, 1306, 300, (236, 190, 96)), (1680, 1296, 400, (224, 126, 112)), (1800, 1314, 230, (236, 172, 120)),
+            (2050, 1300, 290, (214, 118, 134)), (2330, 1290, 370, (236, 172, 120))]
     for i, (x, y, high, col) in enumerate(plan):
         c = crinoid(c, x, y, high, col, 50 + i)
-    c = land(c, ridge(0.9, 8, 14, 10), (222, 206, 160), 9, 3, 0, 1, (186, 164, 124))
     r = np.random.default_rng(3)
     for i in range(26):
         x = (i + r.uniform(0.15, 0.85)) * W / 26

@@ -187,8 +187,9 @@ def grains():
     return c
 
 
-out = Path(sys.argv[1])
-out.mkdir(parents=True, exist_ok=True)
-for name in sys.argv[2:] or ["shell", "tracks", "leaf", "grains"]:
-    Image.fromarray(globals()[name]().clip(0, 255).astype("uint8")).save(out / f"{name}.avif", quality=56, speed=4)
-    print(name, (out / f"{name}.avif").stat().st_size)
+if __name__ == "__main__":
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    for name in sys.argv[2:] or ["shell", "tracks", "leaf", "grains"]:
+        Image.fromarray(globals()[name]().clip(0, 255).astype("uint8")).save(out / f"{name}.avif", quality=56, speed=4)
+        print(name, (out / f"{name}.avif").stat().st_size)

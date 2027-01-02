@@ -157,8 +157,9 @@ export const points: Record<Point, { name: string; side: "left" | "right"; drawi
     drawing:
       "M12 20.500C7 17 3.500 12.500 4 8.500c1-.8 2-.9 3-.5 1-1.700 2.500-2.200 3.500-1.800q1.500-1.400 3 0c1-.4 2.500.1 3.500 1.800 1-.4 2-.3 3 .5.500 4-3 8.500-8 12M12 20.500V7M12 20.500L7.500 9M12 20.500L16.500 9",
   },
-  // One presses the jelly itself.
+  // One presses these themselves, where they are in the picture.
   jelly: { name: "אל ה-DNA", side: "left", drawing: "" },
+  lily: { name: "מי זה?", side: "right", drawing: "" },
 };
 export interface Said {
   title: string;
@@ -551,6 +552,10 @@ function rockSaid(session: Session): Said {
       },
       layers: { title: "חול בקערה", text: "מה ששופכים מכסה את מה שכבר היה שם. מה בקערה הגיע קודם?" },
       trace: { title: "מה נשאר בשכבה", text: wall.trace },
+      lily: {
+        title: "חבצלת ים: בעל חיים, ולא צמח",
+        text: "היא נראית כמו פרח, אבל יש לה מערכת עיכול. היא קרובה לכוכב הים, וחיה גם היום.",
+      },
     };
     return told[point];
   }

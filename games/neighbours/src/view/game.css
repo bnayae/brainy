@@ -149,7 +149,7 @@
   fill: currentColor;
   stroke-width: 0.5;
 }
-/* ---- The jelly: one presses it where it swims, and its few words stand under it. */
+/* ---- The jelly and the sea lily: one presses them where they are, and a few words stand under each. */
 .nb-jelly {
   position: absolute;
   z-index: 1;
@@ -173,6 +173,10 @@
     0 1px 2px var(--halo),
     0 0 6px var(--halo),
     0 0 14px var(--halo);
+}
+/* Under the arms of the sea lily is its stalk, and under that the sand. So its words stand on it. */
+.nb-jelly[data-of="lily"] span {
+  top: 62%;
 }
 /* Without the 3D it stands at the side, as a word. */
 .nb-jelly[data-flat] {

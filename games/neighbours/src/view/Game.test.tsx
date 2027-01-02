@@ -157,6 +157,9 @@ test("in the canyon one finds out for whom it is kept, reads its wall, and goes 
   press("ים");
   press("לדלג אל הסוף");
   expect(title("פעם היה כאן ים")).toBeTruthy();
+  press(/^מי זה/);
+  expect(title("חבצלת ים: בעל חיים, ולא צמח")).toBeTruthy();
+  press("ממשיכים");
   press("הלאה");
   press("הלאה");
   expect(title("מי השכנה הבאה?")).toBeTruthy();
@@ -258,6 +261,11 @@ test("nothing that helps or explains names the one that goes up, and every word 
         s.choose(left[seed % left.length] as Choice);
       } else {
         reads();
+        for (const p of here.points) {
+          s.point(p);
+          reads();
+        }
+        s.point(null);
         if (phase === "looks") s.saw();
         else s.next();
       }

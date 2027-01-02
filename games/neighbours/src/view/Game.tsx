@@ -25,11 +25,11 @@ import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Route } from "../logic";
 import { isPlace, type Place, type Point, Session, soFar } from "../logic";
-import { Jelly } from "./Jelly";
 import { useKeys } from "./keys";
 import { useOver } from "./over";
 import { type Down, nameOf, type Pick, Scene } from "./scene";
 import { Drawn } from "./signs";
+import { Touch, type Touched } from "./Touch";
 import { World } from "./World";
 import { points, said } from "./words";
 import "./game.css";
@@ -192,6 +192,7 @@ export default function Game({
     title: content.title,
     drawing: <Drawn of={SIGNS[phase as Place] ?? "chisel"} />,
   };
+  const touched = session.points.find((p): p is Touched => p === "jelly" || p === "lily");
   const press = (id: Point) => {
     sound.play("tap");
     session.point(id);
@@ -275,8 +276,13 @@ export default function Game({
               />
             </Suspense>
           )}
-          {shows && (where || flat) && session.points.includes("jelly") && (
-            <Jelly scene={flat ? null : scene} open={point === "jelly"} onPress={() => press("jelly")} />
+          {shows && (where || flat) && touched && (
+            <Touch
+              of={touched}
+              scene={flat ? null : scene}
+              open={point === touched}
+              onPress={() => press(touched)}
+            />
           )}
           {walks && (
             <Stick

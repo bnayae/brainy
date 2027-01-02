@@ -6,6 +6,7 @@ import type { Box } from "./labels";
 import { along, type By, lineOf, measured } from "./lines";
 import { HOUSE, Looks, MARK, Names, ON, PIN } from "./names";
 import { type Look, Ribbon } from "./ribbon";
+import { type Tint, Tints } from "./tints";
 
 /** One way on the globe, as it is now. */
 export interface Way {
@@ -34,6 +35,8 @@ export interface Sight {
   pins: readonly Pin[];
   /** What is in the middle of it. */
   to: LonLat;
+  /** Countries in colours of their own, to tell neighbours apart. */
+  tints?: readonly Tint[];
   /** What is written on the floor, under each circle. */
   under?: readonly Under[];
 }
@@ -121,6 +124,7 @@ export class JourneyGlobe {
   readonly #made = new Map<string, Made>();
   readonly #pins: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>[] = [];
   readonly #marks = new Map<Mark, T.Mesh<T.PlaneGeometry, T.ShaderMaterial>>();
+  readonly #tints = new Tints();
   #sight: Sight | null = null;
   #here: LonLat | null = null;
   readonly #u;
@@ -134,7 +138,7 @@ export class JourneyGlobe {
     this.#u.come.value = 1;
     this.#ball = ball(this.#u, light);
     this.group.position.copy(MIDDLE);
-    this.group.add(this.#ball);
+    this.group.add(this.#ball, this.#tints.mesh);
     // Most of the time there are two or three of them, and never more.
     for (let i = 0; i < 5; i++) {
       const it = pin(i ? null : HOME);
@@ -171,6 +175,7 @@ export class JourneyGlobe {
   }
   show(sight: Sight) {
     this.#sight = sight;
+    this.#tints.show(sight.tints ?? []);
     this.#count++;
   }
   /** Where the page has something over the picture, such as a button. Nothing is written there. */
@@ -201,6 +206,7 @@ export class JourneyGlobe {
     }
     this.group.quaternion.copy(this.#pose(this.#here, out));
     this.group.updateMatrixWorld(true);
+    this.#tints.step(dt, this.#calm);
     this.#u.turn.value.setFromMatrix4(this.group.matrixWorld);
 
     const far = eye.position.distanceTo(MIDDLE) - R;
@@ -266,5 +272,6 @@ export class JourneyGlobe {
     this.#ball.geometry.dispose();
     this.#ball.material.dispose();
     this.#blank.dispose();
+    this.#tints.dispose();
   }
 }

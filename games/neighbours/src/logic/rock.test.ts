@@ -29,7 +29,11 @@ test("the first time one finds the shell high up in the wall, and that there was
   c.next();
   expect(finish(c).right).toBe("lime");
   c.next();
+  expect(c.points).not.toContain("lily");
   expect(finish(c).right).toBe("sea");
+  expect(c.points).toEqual(["lily"]);
+  c.point("lily");
+  expect(c.state.point).toBe("lily");
   c.next();
   expect(c.state.phase).toBe("over");
   expect(c.answers).toEqual([]);

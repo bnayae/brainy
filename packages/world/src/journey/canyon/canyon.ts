@@ -150,6 +150,9 @@ const wasFragment = `uniform sampler2D map;uniform float k,shape;varying vec2 v;
 }`;
 const plainVertex =
   "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+const SHAPE = 16 / 9;
+/** Where the yellow sea lily is in the picture of the sea: from its left, from above, and how wide, in parts of its height. */
+const LILY = { x: 0.604, y: 0.61, size: 0.17 } as const;
 /** Where that picture stands: behind the model, and before everything of today. */
 const WAS: Ways<{ at: Spot; high: number }> = {
   tall: { at: [0, -0.3, -2.9], high: 6.4 },
@@ -190,6 +193,12 @@ export class Canyon extends Country<typeof files> {
     if (!s?.lens) return null;
     const { x, z } = this.#spot(s.lens);
     return { at: [x + BESIDE, REACH], to: [x + 0.08, z] };
+  }
+  /** The sea lily that one may touch: the middle of its arms, and how wide they are. */
+  lily(tall: boolean): { at: T.Vector3; size: number } {
+    const { at, high } = WAS[tall ? "tall" : "wide"];
+    const x = (LILY.x - 0.5) * high * SHAPE;
+    return { at: new T.Vector3(at[0] + x, at[1] + high * (1 - LILY.y), at[2]), size: high * LILY.size };
   }
   show(sight: CanyonSight) {
     const was = this.#sight;
@@ -271,13 +280,13 @@ export class Canyon extends Country<typeof files> {
         uniforms: {
           map: { value: this.tex.sea ?? null },
           k: { value: 0 },
-          shape: { value: 16 / 9 },
+          shape: { value: SHAPE },
         },
         vertexShader: plainVertex,
         fragmentShader: wasFragment,
       }),
     );
-    this.#was = new T.Mesh(this.own(new T.PlaneGeometry(16 / 9, 1)), mat);
+    this.#was = new T.Mesh(this.own(new T.PlaneGeometry(SHAPE, 1)), mat);
     this.#was.renderOrder = -5.5;
     this.#was.visible = false;
     this.group.add(this.#was);

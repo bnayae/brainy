@@ -184,11 +184,12 @@ export class Scene {
     if (this.#where === "rock") this.#rooms?.rock.show(this.#rock());
     this.#names();
   }
-  /** Where the jelly is on a page of this size, and how wide it is there. Null: one isn't behind the window. */
-  jelly(wide: number, high: number): { x: number; y: number; r: number } | null {
-    const [sea, inside] = [this.#rooms?.sea, this.#inside];
-    if (!sea || !inside || this.#where !== "sea" || !wide || !high) return null;
-    const { at, size } = sea.jelly(wide < high);
+  /** Where the animal that one may touch is on a page of this size, and how wide it is there. Null: it isn't there. */
+  touch(of: "jelly" | "lily", wide: number, high: number): { x: number; y: number; r: number } | null {
+    const [rooms, inside] = [this.#rooms, this.#inside];
+    const where = of === "jelly" ? "sea" : "rock";
+    if (!rooms || !inside || this.#where !== where || !wide || !high) return null;
+    const { at, size } = of === "jelly" ? rooms.sea.jelly(wide < high) : rooms.rock.lily(wide < high);
     const [x, y] = inside.page(at, [wide, high]);
     const [side] = inside.page(at.clone().setX(at.x + size / 2), [wide, high]);
     return { x, y, r: Math.abs(side - x) };
@@ -406,7 +407,8 @@ export class Scene {
     if (phase !== "way" && phase !== "north")
       return { ways: [], pins: [HERE.MX.pin, ...COAST], to: [-112, 38] };
     const step = way.example.now;
-    if (step !== null) return { ways: [], pins: RHINE.slice(0, step === 2 ? 2 : 1), to: [6, 49] };
+    if (step !== null)
+      return { ways: [], pins: RHINE.slice(0, step === 2 ? 2 : 1), to: [6, 49], tints: tints(["FR", "DE"]) };
     // Without their names one only sees that there are three. They come when one looks at the borders.
     const names = s.point === "border";
     const here = HERE[s.task.from];
@@ -415,9 +417,22 @@ export class Scene {
       shown(id) ? { at: NEXT[id].at, name: answers(id) } : { at: NEXT[id].at },
     );
     const to = s.chosen ? NEXT[s.chosen].looks : here.to;
-    return { ways: [], pins: [here.pin, ...pins], to: [...to] };
+    const all = [s.task.from, ...ways[s.task.from].near];
+    return { ways: [], pins: [here.pin, ...pins], to: [...to], tints: tints(all) };
   }
 }
+/** The colour of each country on the globe: no two that touch each other have the same one. */
+const COLOURS = {
+  MX: "#f6b21f",
+  US: "#8d63d8",
+  CA: "#e4507c",
+  GT: "#3fae63",
+  BZ: "#e4507c",
+  CU: "#3fae63",
+  FR: "#f6b21f",
+  DE: "#8d63d8",
+} as const;
+const tints = (all: readonly (keyof typeof COLOURS)[]) => all.map((id) => ({ id, color: COLOURS[id] }));
 /** Where one is, when one looks for the next one. */
 const HERE: Record<From, { pin: Sight["pins"][number]; to: readonly [number, number] }> = {
   MX: { pin: { at: [-102, 23.5], name: "מקסיקו" }, to: [-98, 25] },

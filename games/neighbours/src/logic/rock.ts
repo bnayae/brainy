@@ -25,9 +25,9 @@ export type Find = (typeof finds)[number];
 export type RockAnswer = CareAnswer | Rock | Was;
 /**
  * `scope`: what one sees from near. `bench`: what lies there. `lens`: what each layer is made of. `layers`: how one layer
- * comes over the other. `trace`: what stayed, once more.
+ * comes over the other. `trace`: what stayed, once more. `lily`: who lives in the sea that came back.
  */
-export type RockPoint = "scope" | "bench" | "lens" | "layers" | "trace";
+export type RockPoint = "scope" | "bench" | "lens" | "layers" | "trace" | "lily";
 export interface RockTask {
   care: Care;
   find: Find;
@@ -99,6 +99,12 @@ export class Canyon extends Stop<RockTask, RockAnswer, RockPoint> {
     const { round, task } = this.state;
     if (!round) return SEES.care;
     return round === 2 ? SEES.was : task.find === "trace" ? SEES.trace : SEES.falls;
+  }
+  /** Once the sea is there one may touch who lives in it. */
+  override get points(): readonly RockPoint[] {
+    const { phase, round, task } = this.state;
+    const there = round === 2 && task.rock === "lime" && (phase === "right" || phase === "over");
+    return there ? ["lily"] : super.points;
   }
   protected get sides(): readonly RockPoint[] {
     return [["scope", "bench"] as const, ["lens", "layers"] as const, ["trace", "lens"] as const][

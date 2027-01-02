@@ -19,7 +19,9 @@
   display: grid;
   justify-items: center;
   gap: 2px;
-  width: 52px;
+  /* A long word takes its room, so that it ends before the edge of the screen. */
+  width: max-content;
+  min-width: 52px;
   height: 70px;
 }
 .tw-points button {
