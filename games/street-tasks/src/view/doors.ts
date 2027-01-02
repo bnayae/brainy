@@ -86,7 +86,7 @@ export const doorsStation =
       side: DOORWAYS.ground[2],
       big: BIG,
       holds: (x, z, on) => reach.geometry(on, x, z),
-      shot: (at, upright) => row.shot(upright, [at[0], at[1]]),
+      shot: (at, upright, aspect) => row.shot(upright, [at[0], at[1]], aspect),
       doing: () => pads,
       reasons: {
         at: whys,

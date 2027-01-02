@@ -25,6 +25,8 @@ const BOW = 0.34;
 const NEXT = 0.32;
 /** A door as near as this to the line from the camera to the player would hide them. */
 const AWAY = 2.6;
+/** In an upright window wider than this, next to its height, the controls come up close to the circles of the reasons. */
+const LOW = 0.53;
 /** So far to the side one still sees whoever stands there, upright. */
 const ROOM = 2.9;
 /** What is written further to the side than this is cut on a narrow phone. */
@@ -691,11 +693,11 @@ export class DoorsRow {
     return [-1.9, 0, 1.9].map((x) => this.craft.spot(x, REASONS));
   }
   /** `at`: whoever plays. Upright the picture is narrow, so it goes along with whoever stands at its edge. */
-  shot(upright: boolean, at: readonly [x: number, z: number]): Shot {
+  shot(upright: boolean, at: readonly [x: number, z: number], aspect: number): Shot {
     const [aside] = this.craft.in(...at);
     const by = Math.sign(aside) * Math.max(0, Math.abs(aside) - ROOM);
     return upright
-      ? this.craft.shot([by, 5.4, 17], [by, 1.5, 1.3], 58)
+      ? this.craft.shot([by, 5.4, 17], [by, aspect > LOW ? 0.5 : 1.5, 1.3], 58)
       : this.craft.shot([0, 4.8, 12.6], [0, 1.15, 1.1], 46);
   }
   dispose() {

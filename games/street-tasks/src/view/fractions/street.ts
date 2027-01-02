@@ -236,7 +236,7 @@ export const street =
         }
         const upright = cam.aspect < 1;
         choices.upright = upright;
-        watch.step(dt, !!now, last.shot(here, upright), cam);
+        watch.step(dt, !!now, last.shot(here, upright, cam.aspect), cam);
         for (const s of all) s.step(dt, s === now ? here : null, cam, here);
         const to = now ? circles(now) : nowhere;
         if (to !== pads) {

@@ -50,6 +50,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   shot(
     at: Point,
     upright: boolean,
+    /** How wide the picture is next to its height. */
+    aspect: number,
   ): { from: [number, number, number]; to: [number, number, number]; fov: number };
   /** The place that it belongs to, when it isn't the street. It opens around whoever is at it. */
   around?: Around;
