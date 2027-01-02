@@ -32,8 +32,14 @@ const begins = async (page: Page, address: string) => {
   await page.goto(address);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await page.waitForTimeout(2500);
-  // The clock of the page may have run ahead of ours while it loaded.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1500);
+  // The clock of the page runs on while we ask for it, more so on a slow machine.
+  for (let ahead = 5_000; ; ahead *= 2)
+    try {
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + ahead);
+      break;
+    } catch (e) {
+      if (ahead > 60_000) throw e;
+    }
 };
 /** Walks with the stick, one picture after the other. */
 const goes = async (page: Page, [x, z]: readonly [number, number], near = 0.35, most = 160) => {

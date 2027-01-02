@@ -515,3 +515,9 @@
   stroke: var(--wrong);
   stroke-dasharray: 0.8 1.2;
 }
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .ws-ask {
+    opacity: 0;
+  }
+}

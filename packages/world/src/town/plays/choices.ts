@@ -1,4 +1,4 @@
-import { asking } from "@brainy/language";
+import { asking, dir } from "@brainy/language";
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
@@ -165,8 +165,8 @@ export class Choices {
         Math.min(most, room / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)));
       const every = all.map((o) => o.under ?? "");
       const whole = fitOf(every);
-      // Nearer to the camera they look larger, and must not leave the picture.
-      const split = fitOf(every.flatMap(halved)) * 0.86;
+      // Nearer to the camera they look larger, and must not leave the picture. Latin words are longer and reach its edge.
+      const split = fitOf(every.flatMap(halved)) * (dir === "ltr" ? 0.76 : 0.86);
       // Small words are hard to read on a phone, so they rather go on in a second line.
       const two = this.#upright && whole < SMALL && split > whole * 1.15;
       (two ? halved(one.under) : [one.under]).forEach((text, k) => {
