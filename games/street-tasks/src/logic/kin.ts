@@ -122,7 +122,7 @@ export class Kin {
   }
   /** So many places are compared. */
   get places() {
-    return Math.max(...this.#task.beings.map((b) => b.beads));
+    return this.#task.places;
   }
   /** Both were compared, and one can go on. */
   get done() {

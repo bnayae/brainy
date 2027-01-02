@@ -1,0 +1,6 @@
+{
+  "packages/world/src/electric/place.ts": {
+    "רחוב החשמל": "Electric Street",
+    "הפסקת חשמל. מחזירים את האור לרחוב, מעגל אחרי מעגל": "The power is out. Bring the light back to the street, circuit after circuit"
+  }
+}

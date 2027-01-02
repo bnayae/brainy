@@ -56,6 +56,9 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
 /** What comes alive between the two mirrors. */
 const MIRRORS = "packages/world/assets/mirrors/things/";
 const mirrored = ["pan", "goat", "boat"];
+/** What one hears in the race by ear (packages/world/model/race/things.py). */
+const RACE = "packages/world/assets/race/";
+const raced = ["ship", "cap", "cup", "ball", "bag", "ladybug", "pan"];
 
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
@@ -113,7 +116,7 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
-  // Who says the words in the street of languages (tools/words), and between its mirrors.
+  // Who says the words in the street of languages (tools/words), between its mirrors, and who calls them in the race by ear.
   {
     kind: "voices",
     name: "Kokoro-82M",
@@ -121,20 +124,28 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://huggingface.co/hexgrad/Kokoro-82M",
     text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
-    files: ["packages/world/assets/words/", "packages/world/assets/mirrors/words/"],
+    files: [
+      "packages/world/assets/words/",
+      "packages/world/assets/mirrors/words/",
+      "packages/world/assets/race/voices",
+    ],
   },
   // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
   // Objaverse, and each thing has the page of its maker.
   ...things.map(
-    ({ word, name, by, id }): Credit => ({
+    ({ name, by, id, word }): Credit => ({
       kind: "things",
       name,
       by,
       licence: "CC BY 4.0",
       at: `https://sketchfab.com/3d-models/${id}`,
       changed: "models",
-      // The pan, the goat and the boat also come alive between the two mirrors.
-      files: ["packages/world/assets/words/", ...(mirrored.includes(word) ? [MIRRORS] : [])],
+      // The pan, the goat and the boat also come alive between the two mirrors, and some are in the race by ear.
+      files: [
+        "packages/world/assets/words/",
+        ...(mirrored.includes(word) ? [MIRRORS] : []),
+        ...(raced.includes(word) ? [RACE] : []),
+      ],
     }),
   ),
   // The living things in the laboratory (packages/world/src/town/plays/shapes.ts). The whale, the tuna and the moth are our own.
@@ -253,7 +264,10 @@ export const credits: Credit[] = [
     by: "Arseny Kapoulkine",
     licence: "MIT",
     at: "https://github.com/zeux/meshoptimizer",
-    packages: ["three/examples/jsm/libs/meshopt_decoder.module.js"],
+    packages: [
+      "three/examples/jsm/libs/meshopt_decoder.module.js",
+      "three/examples/jsm/libs/meshopt_simplifier.module.js",
+    ],
     text: { copy: "MIT", notice: "Copyright (C) 2016-2026, by Arseny Kapoulkine" },
   },
   {

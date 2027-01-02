@@ -18,6 +18,7 @@
     "countries": 10000,
     "english": 3000,
     "languages": 6000,
+    "mine": 5000,
     "shelf_home": 650,
     "shelf_clothes": 650,
     "shelf_school": 650,
@@ -28,7 +29,10 @@
     "news": 1600,
     "mouths": 2000,
     "physics": 2000,
-    "sea": 2000
+    "potions": 1000,
+    "race": 1600,
+    "sea": 2000,
+    "talks": 4000
   },
   "streets": { "languages": 10000 },
   "install": 16000,

@@ -3,9 +3,20 @@ import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/
 import { LETTERS } from "@brainy/world/forge";
 import { Formula } from "@brainy/world/formula";
 import { lazy, Suspense, useState } from "react";
-import { fill, type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
+import {
+  type Clue,
+  cluesOf,
+  fill,
+  type Metal,
+  type Mix,
+  PAIR,
+  type Session,
+  type State,
+  stepOf,
+} from "../logic";
+import origins from "../packs/origin.json";
 import { Glass } from "./Glass";
-import { Bar, balance, cloth, flame, hammer, turn, yes } from "./icons";
+import { Bar, balance, cloth, flame, hammer, lift, turn, yes } from "./icons";
 import type { Inside } from "./inside";
 import { lineOf } from "./lines";
 
@@ -25,6 +36,34 @@ const looksInside: Record<string, string> = {
   horn: "M3 10.500h11c3 0 5-1.500 7-4.500v11c-2-3-4-4.500-7-4.500M3 9v5M7 10.500v6.500h6v-4.500M9 8v2.500M12 8v2.500",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
+
+/** A piece of stone, a jug, a pick, and a question. */
+const looksAt: Record<Clue, string> = {
+  stone: "M4 17l2.500-8L12 5l6.500 3L20 15l-4 4.500H8zM6.500 9l5 3.500L18.500 8M11.500 12.500 10 19.500",
+  tinstone: "M12 3l6 7-3 10H9L6 10zM6 10h12M12 3v17",
+  jug: "M8 4h7M9 4c0 4-4 5-4 10 0 4 3 6 6.500 6S18 18 18 14c0-5-4-6-4-10M16 8c4-1 5 4 1.500 5.500",
+  mine: "M4 9.500C8 4 15 3.500 20 7M12.500 5.500 6 20M16 18.500l2.500-3.500 3 3.500z",
+  why: "M8.500 9a3.500 3.500 0 1 1 5.500 3c-1.500 1-2 1.500-2 3M12 19v.1",
+};
+/** What is told about where the metals come from: what one looks at, what came of a guess, or what is asked. */
+function originWords({ origin }: State): { goal: string; title: string; more: string; formula?: string } {
+  const at = origin?.at ?? "where";
+  const all = origins[at];
+  const { goal, title, more } = all;
+  if (!origin) return { goal, title, more };
+  if (at === "stone") {
+    const { why, formula } = origins.stone;
+    return { goal, title: origin.look ? why.title : title, more: origin.look ? why.more : more, formula };
+  }
+  if (origin.look && origin.look !== "why") return { goal, ...origins.clues[origin.look] };
+  if ("right" in all && origin.right) return { goal, ...all.right };
+  const last = origin.of[origin.last ?? -1];
+  const told =
+    last && "choices" in all
+      ? (all.choices as Record<string, { title?: string; more?: string }>)[last]
+      : null;
+  return { goal, title: told?.title ?? title, more: told?.more ?? more };
+}
 
 /** What is in the hands of whoever does it. */
 const tools = { hammer, cloth, turn, balance };
@@ -142,6 +181,7 @@ export function Bench({
   onGo,
   look = null,
   onLook,
+  onLift,
 }: {
   session: Session;
   flat: boolean;
@@ -152,9 +192,11 @@ export function Bench({
   /** What one looks into now, at the anvil: the atoms of the plate. */
   look?: string | null;
   onLook?(id: string | null): void;
+  /** Down to the mine. */
+  onLift?(): void;
 }) {
   const { state } = session;
-  const { phase, order, know, hints, why, test, mix, verdict, trial, trying, script } = state;
+  const { origin, phase, order, know, hints, why, test, mix, verdict, trial, trying, script } = state;
   const { words, inside } = script;
   const ask = order.know?.[know.at];
   const told = outcome(state);
@@ -163,15 +205,21 @@ export function Bench({
   const reason = why.picked === null ? null : order.why?.reasons[why.picked];
   const asks = !!stands && !why.wrong.includes(here);
   // What can be chosen on the floor, in words.
-  const choice = !flat && session.choice?.found === -1 ? session.choice : null;
+  const choice = !flat && session.choice?.found === -1 && !origin?.look ? session.choice : null;
   const all =
-    phase === "why"
-      ? order.why?.reasons.map((r) => r.text)
-      : phase === "trial"
-        ? PAIR.map((p) => words.trial?.[p].name ?? "")
-        : phase === "try"
-          ? session.attempt?.guesses.map((g) => g.text)
-          : ask?.of.map((m) => looks[m]);
+    phase === "origin"
+      ? origin?.of.map(
+          (p) =>
+            (({ ...origins.where.choices, ...origins.tin.choices }) as Record<string, { word: string }>)[p]
+              ?.word ?? "",
+        )
+      : phase === "why"
+        ? order.why?.reasons.map((r) => r.text)
+        : phase === "trial"
+          ? PAIR.map((p) => words.trial?.[p].name ?? "")
+          : phase === "try"
+            ? session.attempt?.guesses.map((g) => g.text)
+            : ask?.of.map((m) => looks[m]);
   const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
@@ -215,6 +263,18 @@ export function Bench({
     text = asks ? stands.text : ((stands ?? reason)?.tell ?? null);
     if (reason?.right) mood = "right";
   }
+  const from = phase === "origin" ? originWords(state) : null;
+  if (from) {
+    title = from.title;
+    text = from.more;
+    mood = origin?.look
+      ? "ask"
+      : origin?.right || origin?.at === "stone"
+        ? "right"
+        : origin?.wrong.length
+          ? "wrong"
+          : "ask";
+  }
   if (phase === "fit") {
     title = order.name;
     text = words.fit.text;
@@ -232,17 +292,30 @@ export function Bench({
   const pick = (m: Metal) => () => session.pick(m);
   // The one thing to do now: it is said here, and it is what shines (`data-next`, packages/ui).
   const step = stepOf(session);
-  const line = sees ? "החץ מחזיר לסדן." : lineOf(step, session, { chosen: part, flat, here });
+  const line =
+    origin?.look && origin.at !== "stone"
+      ? "החץ מחזיר לשאלה."
+      : sees
+        ? "החץ מחזיר לסדן."
+        : lineOf(step, session, { chosen: part, flat, here });
   const turns = part && (step === part || step === "change");
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
     <>
       {phase !== "over" && (
         <div className="b-panel b-over bf-ask" data-told={mood} aria-live="polite">
-          {phase !== "fit" && phase !== "pour" && <img src={FACE} alt="" width="72" height="72" />}
+          {phase !== "fit" && phase !== "pour" && phase !== "origin" && (
+            <img src={FACE} alt="" width="72" height="72" />
+          )}
           <div>
+            {from && <p className="bf-goal">{from.goal}</p>}
             <h2>{title}</h2>
             {text && <p>{text}</p>}
+            {from?.formula && (
+              <p className="bf-formula">
+                <Formula of={from.formula} />
+              </p>
+            )}
             {wrongs.map((h) => (
               <p key={h} className="bf-hint">
                 {h}
@@ -251,6 +324,82 @@ export function Bench({
             {line && <p className="bf-do">{line}</p>}
           </div>
         </div>
+      )}
+
+      {origin && (
+        <>
+          {!origin.right && cluesOf(origin.at).clues.length > 0 && (
+            <Suspense>
+              <SidePoints
+                points={cluesOf(origin.at).clues.map((id, i) => ({
+                  id,
+                  name: id === "why" ? origins.stone.why.name : origins.clues[id].name,
+                  drawing: looksAt[id],
+                  side: i ? ("right" as const) : ("left" as const),
+                  open: id === origin.look ? ("last" as const) : undefined,
+                }))}
+                onPress={(id) => session.peek(id === origin.look ? null : (id as Clue))}
+              />
+            </Suspense>
+          )}
+          {origin.look && origin.at !== "stone" && (
+            <Next>
+              <Go to="start" name="חזרה לשאלה" data-next onClick={() => session.peek(null)} />
+            </Next>
+          )}
+          {flat && !origin.look && !origin.right && origin.of.length > 0 && (
+            <div className="bf-reasons b-over" data-next>
+              {all?.map((word, i) => (
+                <button
+                  type="button"
+                  className="b-card bf-reason"
+                  key={word}
+                  aria-disabled={origin.wrong.includes(i)}
+                  data-wrong={origin.wrong.includes(i) || undefined}
+                  onClick={() => session.choice?.pick(i)}
+                >
+                  {word}
+                  {origin.wrong.includes(i) && (
+                    <span role="img" aria-label="לא מתאים">
+                      ✕
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+          {origin.right && (
+            <Next>
+              <Go
+                autoFocus
+                data-next
+                to="next"
+                name={origin.at === "where" ? "להסתכל מקרוב" : "להמשיך לבנות"}
+                onClick={() => session.on()}
+              />
+            </Next>
+          )}
+          {origin.at === "stone" && (
+            <Action name="להמשיך אל הפתח" calls ready onPress={() => session.on()}>
+              {yes}
+            </Action>
+          )}
+          {origin.at === "open" && (
+            <>
+              <div className="bf-up b-over">
+                <Go to="next" look="quiet" name="להמשיך לבנות" onClick={() => session.on()} />
+              </div>
+              <Action name="לרדת אל המכרה" calls ready onPress={() => onLift?.()}>
+                {lift}
+              </Action>
+            </>
+          )}
+          {origin.at === "ore" && (
+            <Action name="להכניס את האבנים לאש" calls ready onPress={() => session.smelt()}>
+              {flame}
+            </Action>
+          )}
+        </>
       )}
 
       {phase === "know" && ask && !know.right && flat && (

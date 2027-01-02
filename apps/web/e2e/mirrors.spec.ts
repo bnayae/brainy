@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
 import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
+const tongues = JSON.parse(
+  readFileSync(new URL("../../../games/live-mistakes/src/packs/lay.json", import.meta.url), "utf8"),
+) as { items: { id: string; waits?: boolean }[] };
 const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `shots/${test.info().project.name}-mirrors-${name}.png` });
 };
@@ -10,6 +14,11 @@ const button = (page: Page, name: string | RegExp) => page.getByRole("button", {
 const says = (page: Page, title: string | RegExp) =>
   expect(page.locator(".lm-ask h2")).toHaveText(title, slow);
 const near = (page: Page) => page.getByRole("region", { name: "לראות לאט" });
+/** The two words lie one over the other, and the mouth stands where they differ. The line alone takes a moment to go. */
+async function laid(page: Page) {
+  await expect(page.locator(".lm-laid")).toHaveAttribute("data-on", "true", slow);
+  await expect(page.locator(".lm-laid svg > path").first()).toHaveCSS("opacity", "1", slow);
+}
 
 /** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
 async function fits(page: Page) {
@@ -283,7 +292,7 @@ test.describe("before the two mirrors", () => {
   });
 
   test("one lays the tongue of one word over another, and finds what moved", async ({ page }) => {
-    await waits(page, ["beg-bag-bug", "pen-pan-cat", "sheep-ship", "three-tree", "at-hat"]);
+    await waits(page, ["beg-bag-bug", "pen-pan-cat", "sheep-ship", "three-tree"]);
     const errors = await open(page);
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
@@ -300,7 +309,7 @@ test.describe("before the two mirrors", () => {
     const bothLie = async () => {
       for (const line of await page.locator(".lm-laid svg > path").all()) {
         await expect(line).toHaveAttribute("d", /^M/, slow);
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
       }
     };
     await says(page, "נוגעים במילה ושומעים");
@@ -391,7 +400,9 @@ test.describe("before the two mirrors", () => {
         ["at", "hat", "הגרון"],
       ],
     ] as const
-  ).entries())
+  ).entries()) {
+    // What is still in review isn't shown to anyone, and its rounds are played again with it.
+    if (round.some(([a, b]) => tongues.items.some((s) => s.id === `${a}-${b}` && s.waits))) continue;
     test(`one finds over another five pairs what the tongue, the lips or the throat do, ${n + 1}`, async ({
       page,
     }) => {
@@ -412,15 +423,14 @@ test.describe("before the two mirrors", () => {
         await word(b).click();
         await button(page, "להניח לשון על לשון").click();
         await says(page, "איפה ההבדל?");
-        const line = page.locator(".lm-laid svg > path").first();
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
         await page.waitForTimeout(900);
         await shot(page, `4-${a}-${b}-1`);
         const loud = async () => (await hums.getAttribute("data-on")) !== null;
         const before = await loud();
         // The other one comes to the mouth, and then one sees what changes.
         await word(b).click();
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
         await page.waitForTimeout(900);
         await shot(page, `4-${a}-${b}-2`);
         expect((await loud()) !== before, `${a} ${b}`).toBe(where === "הגרון");
@@ -453,6 +463,7 @@ test.describe("before the two mirrors", () => {
       await says(page, "נוגעים במילה ושומעים");
       expect(errors).toEqual([]);
     });
+  }
 
   test("whoever asked for less motion gets the same without it", async ({ page }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");

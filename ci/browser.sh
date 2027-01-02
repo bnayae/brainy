@@ -26,7 +26,10 @@ mesa() {
 stored() {
   ls "$STORE"/*.deb >/dev/null 2>&1 || return 1
   # apt and not dpkg: some of them take the place of an older one that others here need, and apt knows in which order.
-  timeout --kill-after=10 180 sudo apt-get install -y -qq --no-install-recommends "$STORE"/*.deb >/dev/null || return 1
+  # They also go where apt keeps what it downloaded. Without that it brings the same version from the network all the same,
+  # and on a computer with a slow one that took six minutes and not fifteen seconds.
+  sudo cp "$STORE"/*.deb /var/cache/apt/archives/
+  timeout --kill-after=10 180 sudo apt-get install -y -qq --no-download --no-install-recommends "$STORE"/*.deb >/dev/null || return 1
   browser && drawer
 }
 if [ "${1:-}" = fetch ]; then

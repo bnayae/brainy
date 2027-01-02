@@ -1,7 +1,6 @@
 """Shares the browser tests out between the computers, so that all of them are done at about the same time.
 
   parts.py run 3 8        The third of eight parts: builds what its tests need, plays them, and sees that each one answered.
-  parts.py names 8 3 5    The names of the tests of the third and the fifth of eight parts of a full round.
   parts.py learn FOLDER   Writes ci/times.json anew from the reports of a round (gh run download RUN -p 'part-*' -D FOLDER).
 
 The tests are read from Playwright itself, so a new one is in a part without being named anywhere. How long each one took
@@ -21,6 +20,8 @@ OWN = {"rooms": "", "solo": "", "site": "", "speed": r"^what it costs to open"}
 # Most tests play the build of the players. These need another one, with the microphone, as in the app.
 BUILDS = {
     "voice": ({"VITE_VOICE": "1"}, {"menu", "mine", "characters", "about", "notes", "wishes"}),
+    # A street that waits for an owner isn't in the build of the players (apps/web/src/games.ts).
+    "waiting": ({"VITE_WAITING_GAMES": "1"}, {"electric"}),
 }
 # Seconds of tests in one part, and a test that nobody measured yet. Shorter parts are sooner played again when one
 # fails, and each costs about a minute before it begins.
@@ -122,7 +123,9 @@ def run(part, parts, only, match="", also=()):
         sys.exit(f"No test matches {match}.")
     if gone:
         sys.exit(f"No tests were found in {', '.join(gone)}.")
-    print(f"Part {part} of {parts}: {len(mine)} tests.", flush=True)
+    print(f"Part {part} of {parts}: {len(mine)} tests.")
+    # If this part fails, the next plan reads here which tests are still to be played (ci/plan.py).
+    print("\n".join(f"Asked {i} of {len(mine)}: {name(t)}" for i, t in enumerate(mine, 1)), flush=True)
     wrong, answered = [], []
     os.makedirs(f"{WEB}/shots", exist_ok=True)
     for build in ("players", *BUILDS):
@@ -168,9 +171,5 @@ def learn(folder):
 if __name__ == "__main__":
     if sys.argv[1] == "learn":
         learn(sys.argv[2])
-    elif sys.argv[1] == "names":
-        parts, times = int(sys.argv[2]), known()
-        whole = share(ours(listed()), times, parts)
-        print(json.dumps([name(t) for one in sys.argv[3:] for t in whole[int(one) - 1]] if parts == many(times) else []))
     else:
         run(int(sys.argv[2]), int(sys.argv[3]), os.environ.get("ONLY", "").split(), os.environ.get("MATCH", ""), json.loads(os.environ.get("ALSO") or "[]"))

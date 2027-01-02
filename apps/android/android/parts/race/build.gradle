@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The voices of the race by ear, and the things that its words mean. They come while somebody is in the street of words.
+assetPack {
+    packName = "race"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

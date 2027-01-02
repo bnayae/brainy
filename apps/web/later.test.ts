@@ -1,6 +1,8 @@
-import { places, secrets, views } from "@brainy/world/town/places";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { inside, placeById, places, secrets, views } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { partOf } from "./later";
+import parts from "./later.json" with { type: "json" };
 
 const file = (name: string) => `../../packages/world/assets/${name}`;
 
@@ -29,11 +31,31 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");
   expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
+  // The room of potions comes to whoever is in the street of chemistry, where one sees it through its gate before.
+  expect(partOf([file("town/potions/base.avif")])).toBe("potions");
+  expect(partOf([file("town/views/potions.avif")])).toBeUndefined();
+  // The race by ear has its voices and its things in a part of its own. What one sees through its gate comes with the street.
+  expect(partOf([file("race/voices.mp3")])).toBe("race");
+  expect(partOf([file("race/things.bin")])).toBe("race");
+  expect(partOf([file("town/views/race.avif")])).toBe("languages");
   // Who lives in the sea comes with it, and so does the boat, also the one that waits in the square.
   expect(partOf([file("town/sea/beast.avif")])).toBe("sea");
+  // The recordings come once somebody stands by what they are about. What they say is written, and stays.
+  expect(partOf([file("explain/rust.mp3")])).toBe("talks");
+  expect(partOf([file("explain/rust.json")])).toBeUndefined();
   expect(partOf([file("town/sea/boat.bin")])).toBe("sea");
   // Through a closed gate one sees only light, so what one sees behind it comes with the sea too.
   expect(partOf([file("ways/to/sea.avif")])).toBe("sea");
+  // The mine comes to whoever is in the forge, with its mouth there and the stones that tell of it. The forge itself doesn't.
+  for (const name of [
+    "town/mine/place.bin",
+    "town/forge/mouth.bin",
+    "town/forge/mouth-lamp.avif",
+    "ways/to/mine.avif",
+  ])
+    expect(partOf([file(name)]), name).toBe("mine");
+  for (const name of readdirSync("packages/world/assets/town/forge"))
+    expect(partOf([file(`town/forge/${name}`)]), name).toBe(/^(mouth|stones)/.test(name) ? "mine" : "places");
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
@@ -57,7 +79,7 @@ test("a file with two names is in the install when one of them is", () => {
   expect(partOf([file("sketch-gate.avif"), file("city-gate.avif")])).toBeUndefined();
 });
 
-test("every place says which part brings it, and what one sees through its gate is in the install", () => {
+test("every place says which part brings it, and what one sees through a gate is there when the gate is", () => {
   const name = (url: string) => `${decodeURIComponent(new URL(url, "file:///").pathname)}`;
   for (const { id, part, file, pictures } of [...places, ...secrets]) {
     expect(partOf([name(file)]), id).toBe(part);
@@ -67,6 +89,21 @@ test("every place says which part brings it, and what one sees through its gate 
     for (const p of Object.values(pictures))
       expect([undefined, "places", part], p).toContain(partOf([name(p)]));
   }
-  for (const view of Object.values(views)) expect(partOf([name(view)]), view).toBeUndefined();
+  // In the install, or in the part that brings the street in which its gate stands.
+  for (const [to, view] of Object.entries(views))
+    expect([undefined, placeById(inside[to] ?? "")?.part], view).toContain(partOf([name(view)]));
   expect(places[0].part).toBeUndefined();
+});
+
+test("every part has its pack in the Android app, or the bundle can't be built", () => {
+  const android = "apps/android/android";
+  const settings = readFileSync(`${android}/settings.gradle`, "utf8");
+  const app = readFileSync(`${android}/app/build.gradle`, "utf8");
+  for (const part of Object.keys(parts)) {
+    const pack = `${android}/parts/${part}/build.gradle`;
+    expect(existsSync(pack), pack).toBe(true);
+    expect(readFileSync(pack, "utf8")).toContain(`packName = "${part}"`);
+    expect(settings, part).toContain(`'${part}'`);
+    expect(app, part).toContain(`":${part}"`);
+  }
 });

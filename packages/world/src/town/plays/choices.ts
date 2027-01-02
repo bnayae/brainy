@@ -4,6 +4,7 @@ import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
+import { halved } from "../halved";
 import { ON_GROUND } from "../reflected";
 import { sign } from "./paint";
 
@@ -24,14 +25,6 @@ const BIG = 1.3;
 
 /** Words that would be smaller than so much of their usual size go on in a second line. */
 const SMALL = 0.8;
-/** The same words in two lines that are about as long. */
-const halved = (text: string): string[] => {
-  const words = text.split(" ");
-  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
-  const long = (lines: string[]) => Math.max(...lines.map((l) => l.length));
-  return cuts.sort((a, b) => long(a) - long(b))[0] ?? [text];
-};
-
 /** A row of circles to choose from. There are always as many of them as the most that are ever shown, so nothing is built later. */
 export class Choices {
   readonly group = new T.Group();

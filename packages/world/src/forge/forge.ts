@@ -1,6 +1,8 @@
-import { type PerspectiveCamera, Quaternion, Vector3 } from "three";
+import type * as T from "three";
+import { type Object3D, type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
+import { pen } from "../electric/pen";
 import type { Part } from "../town/data";
 import { type Letters, NameSet } from "../town/lab/names";
 import type { Live, Stage } from "../town/live";
@@ -14,6 +16,7 @@ import {
   ANVIL,
   ahead,
   BARS,
+  BENCH,
   BLOWS,
   CASTS,
   type Cast,
@@ -22,15 +25,18 @@ import {
   LETTERS,
   type Making,
   type Metal,
+  ORES,
   onBench,
   PLATES,
   type Plate,
   POSTS,
   type Point,
   SMALL,
+  STONES,
   STRIKES,
   WORK,
 } from "./site";
+import { type Lies, Stones } from "./stones";
 import type { Hand, Says, Work } from "./things/work";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -72,6 +78,18 @@ const HIGH = 11.5;
 const LARGE = 15;
 const APART = 44;
 
+/** The green stone beside the bars, an old jug of copper beside it, the stone that holds tin, and what was brought. */
+const TELLS = {
+  bench: [
+    { what: "malachite", at: onBench(STONES.stone, 0.1), turn: 0.5, size: 0.84 },
+    { what: "jug", at: onBench(STONES.jug, 0.0), turn: -0.5, size: 1.1 },
+  ],
+  tin: [
+    { what: "tinstone", at: onBench(STONES.tin, 0.1), turn: 0.3, size: 0.95 },
+    { what: "malachite", at: onBench(STONES.jug, 0.1), turn: 0.5, size: 0.8 },
+  ],
+  ore: ORES.map((o) => ({ what: "malachite", ...o })),
+} satisfies Record<string, Lies[]> as Record<"bench" | "tin" | "ore", Lies[]>;
 /** Each thing is loaded only when somebody makes it, or has made it. */
 const BRINGS: Record<Making, () => Promise<{ make(): Promise<Work> }>> = {
   shield: () => import("./things/shield-work"),
@@ -96,6 +114,16 @@ interface Move {
   done(): void;
 }
 
+/**
+ * The top of the bench from a hand's breadth: what a painter would put there, and no painting holds. Fine cracks with a light edge, as
+ * ink, short strokes of a brush, and grains. From where one stands it isn't there.
+ */
+const SLATE = `{float by=smoothstep(1.9,1.0,distance(cameraPosition,vP))*step(${(BENCH.y - 0.05).toFixed(2)},vP.y)*step(vP.y,${(BENCH.y + 0.03).toFixed(2)})*(1.-step(.5,plain));
+if(by>.01){float cold=smoothstep(.02,-.02,max(t.r,t.b)-min(t.r,min(t.g,t.b))-.11);vec2 u=vP.xz*6.,w=u+.55*(vec2(vn(u*1.7),vn(u*1.7+9.))-.5)+.16*(vec2(vn(u*7.),vn(u*7.+5.))-.5);
+float aa=length(fwidth(u)),r=vn(w*.62+3.)-.5,line=aa*.9+.012,crack=(1.-smoothstep(line*.35,line,abs(r)*1.6))*smoothstep(.42,.60,vn(u*.8+21.)),lip=(1.-smoothstep(line*.5,line*1.3,abs(r*1.6+line*1.5)))*smoothstep(.42,.60,vn(u*.8+21.));
+vec2 h=mat2(.94,.34,-.34,.94)*u+.5*vec2(vn(u*1.1+4.),vn(u*1.1+8.));float stroke=vn(vec2(h.x*1.1,h.y*2.3))*.6+vn(vec2(h.x*2.7+7.,h.y*6.1))*.4;
+float grain=smoothstep(.83,.88,vn(u*17.))*smoothstep(.45,.7,vn(u*1.9+12.));
+t.rgb*=mix(vec3(1.),(vec3(.91,.90,.94)+.10*vec3(1.,.96,1.04)*smoothstep(.42,.47,stroke)+.09*vec3(1.,.97,1.03)*smoothstep(.56,.60,stroke))*(1.-.24*grain)*(1.-.62*crack)*(1.+.20*lip),by*cold);}}`;
 /**
  * What moves in the forge: the fire and the bellows, the bars on the bench and the scales, the molten metal, the plate
  * that is cast and tried with a hammer, and the giant. It knows nothing about right and wrong. The game says what to show.
@@ -147,12 +175,18 @@ export class Forge implements Live {
   constructor(o: Stage) {
     this.#o = o;
     const { scene, parts, tex } = o;
+    // One bends over the bench here, so near that its paintings would smear. Their edges are pulled together again, as ink.
+    const drawn = (m: T.ShaderMaterial) => {
+      m.fragmentShader = pen(m.fragmentShader).replace("vec3 n=normalize", `${SLATE}vec3 n=normalize`);
+      return m;
+    };
     const paint = (sheet: string, holes = false) =>
-      scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" });
+      drawn(scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" }));
+    for (const all of scene.houses.values()) for (const m of new Set(all.map((h) => h.material))) drawn(m);
     // In the light of a fire what is cold gets dark, and tin has to stay the bright one: whatever is bluish gets more light.
     const tint = "(1.+vec3(1.25,1.15,1.05)*smoothstep(.0,.05,t.b-t.r)*smoothstep(.35,.6,t.b))";
     const bar = parts.find((p) => p.name === BARS.tin);
-    this.#shop = new Heap(bar ? [...parts, ore(bar)] : parts, scene.painted(tex.shop, { tint }));
+    this.#shop = new Heap(bar ? [...parts, ore(bar)] : parts, drawn(scene.painted(tex.shop, { tint })));
     this.#hearth = new Heap(parts, paint("hearth"));
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));
@@ -542,6 +576,73 @@ export class Forge implements Live {
     this.burn(0.45);
     this.clear();
   }
+  /** What tells where metal comes from. It comes only once somebody is about to be asked. `adds`: into the place. */
+  async finds(adds: (o: Object3D) => Promise<void>) {
+    if (this.#asked || this.#dead) return;
+    this.#asked = true;
+    const stones = await Stones.load().catch((e) => {
+      // Without a net it may be asked for again.
+      this.#asked = false;
+      throw e;
+    });
+    if (this.#dead) return stones.dispose();
+    // All of them once, so that whatever they are painted with is ready.
+    stones.lay(TELLS.ore);
+    await adds(stones.group);
+    this.#stones = stones;
+    this.#tells();
+  }
+  #asked = false;
+  #stones: Stones | null = null;
+  /** What lies there: beside the bars on the bench, before the fire, or nothing. */
+  lies(what: keyof typeof TELLS | null) {
+    if (what === this.#lies) return;
+    this.#lies = what;
+    this.#tells();
+  }
+  #lies: keyof typeof TELLS | null = null;
+  #tells() {
+    this.#stones?.lay(this.#lies ? TELLS[this.#lies] : []);
+  }
+  /** What was brought goes into the fire, and out of it comes a bar of copper onto the bench. `onIn`: it is in there. */
+  async smelt(onIn: () => void) {
+    this.burn(1);
+    const all = TELLS.ore;
+    const door = ahead(1.7, 1.0);
+    await this.#move(1.7, (k) => {
+      this.#stones?.lay(
+        all.flatMap((o, i) => {
+          const mine = soft(Math.min(1, Math.max(0, k * 1.75 - 0.25 * i)));
+          if (mine >= 1) return [];
+          const turn = (o.turn ?? 0) + mine * 2.4;
+          return [
+            {
+              ...o,
+              at: between(o.at, door, mine, 0.9),
+              turn,
+              size: (o.size ?? 1) * (1 - 0.35 * mine),
+              flies: mine > 0,
+            },
+          ];
+        }),
+      );
+    });
+    this.#lies = null;
+    onIn();
+    this.#much.value = 0.9;
+    await this.#wait(1.1);
+    // Once it is out of the fire it is a bar, as all those on the bench.
+    const from = ahead(1.9, 1.05);
+    const to = onBench(STONES.copper, 0.05);
+    this.#bars = [{ metal: "copper", at: from, size: 1.25, turn: 0.06, here: 1 }];
+    await this.#move(1.6, (k) => {
+      const [bar] = this.#bars;
+      if (bar) bar.at = between(from, to, soft(k), 1.1);
+      this.#stale = true;
+    });
+    this.#much.value = 0.2;
+    this.burn(0.45);
+  }
   /** He waves, for so many seconds. */
   wave(long: number) {
     this.#waves = long;
@@ -760,6 +861,7 @@ export class Forge implements Live {
 
   dispose() {
     this.#dead = true;
+    this.#stones?.dispose();
     for (const work of this.#works.values()) void work.then((w) => w?.dispose());
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();

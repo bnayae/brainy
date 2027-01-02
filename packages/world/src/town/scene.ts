@@ -73,11 +73,13 @@ export interface Gap {
   z: number;
   turn: number;
   gap: readonly [x0: number, x1: number, z0: number, z1: number, high: number];
+  /** It is there only once what fills it has come. */
+  fills: boolean;
 }
-const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high] }: Gap) => {
+const holeOf = ({ x, z, turn, gap: [x0, x1, z0, z1, high], fills }: Gap) => {
   const f = (v: number) => v.toFixed(4);
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
-  return `{vec2 d=vP.xz-vec2(${f(x)},${f(z)}),q=vec2(d.x*${f(c)}-d.y*${f(s)},d.x*${f(s)}+d.y*${f(c)});if(vP.y>.012&&vP.y<${f(high)}&&q.x>${f(x0)}&&q.x<${f(x1)}&&q.y>${f(z0)}&&q.y<${f(z1)})discard;}`;
+  return `${fills ? "if(filled>.5)" : ""}{vec2 d=vP.xz-vec2(${f(x)},${f(z)}),q=vec2(d.x*${f(c)}-d.y*${f(s)},d.x*${f(s)}+d.y*${f(c)});if(vP.y>.012&&vP.y<${f(high)}&&q.x>${f(x0)}&&q.x<${f(x1)}&&q.y>${f(z0)}&&q.y<${f(z1)})discard;}`;
 };
 
 /**
@@ -91,6 +93,8 @@ export class PlaceScene {
   readonly #light: boolean;
   /** What leaves the holes out, in the code of everything that is painted. */
   readonly #gaps: string;
+  /** 1 once what waits at the ways through has come, and then the holes for it open (`Gap.fills`). */
+  readonly filled = { value: 0 };
   readonly #shared: Shared;
   readonly #mirror: T.WebGLRenderTarget;
   readonly #mirrorEye = new T.PerspectiveCamera();
@@ -245,10 +249,10 @@ export class PlaceScene {
       : VERT;
     const cut = `if(t.a<.5)discard;${leaf ? `if(t.g>t.r*.98)t.rgb*=${V(leaf)};` : ""}`;
     const m = new T.ShaderMaterial({
-      uniforms: { ...light, map: { value: map }, low, time },
+      uniforms: { ...light, map: { value: map }, low, time, filled: this.filled },
       vertexShader,
       side: single ? T.FrontSide : T.DoubleSide,
-      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}void main(){if(vP.y<low)discard;${this.#gaps}vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
+      fragmentShader: `${HEAD}${moves ? "varying vec3 vN;" : ""}uniform float filled;void main(){if(vP.y<low)discard;${this.#gaps}vec4 t=texture2D(map,vU);${holes ? cut : ""}${tint ? `t.rgb*=${tint};` : ""}vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));${moves ? "if(dot(vN,vN)>.01)n=normalize(vN);" : ""}gl_FragColor=vec4(mist(sunny(lamps(grade(t.rgb,vS),vP,n),vP,n),vP),1.);${this.#end}}`,
     });
     // What is cut out keeps the edge that it was cut along.
     const near = holes

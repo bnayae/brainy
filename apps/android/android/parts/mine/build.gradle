@@ -1,0 +1,10 @@
+apply plugin: 'com.android.asset-pack'
+
+// The mine under the forge: its halls, the canary, the opening behind the furnace and the stones that tell of it. It comes when
+// someone walks in the forge, where the lift is that leads down.
+assetPack {
+    packName = "mine"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

@@ -1,5 +1,5 @@
-/** A number, such as 7, 3⁄4 or 1 3⁄4, or what is asked for. */
-const NUMBER = "(?:(?:\\d+ )?\\d+⁄\\d+|\\d+|\\?)";
+/** A number, such as 7, 0.45, 30%, 3⁄4 or 1 3⁄4, or what is asked for. */
+const NUMBER = "(?:(?:\\d+ )?\\d+⁄\\d+|\\d+(?:\\.\\d+)?%?|\\?)";
 const SIGN = "[+−×:=<>÷]";
 /** Numbers with signs between them. */
 const SUM = new RegExp(`(${NUMBER}(?: ${SIGN} ${NUMBER})+)`);

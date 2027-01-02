@@ -62,3 +62,21 @@ it("says all of it short enough, about everybody", () => {
   }
   expect([...everybody].filter((x) => !met.has(x))).toEqual([]);
 });
+
+it("says that two are far apart only of the one that is further", () => {
+  const kin = new Kin(task);
+  let said = 0;
+  for (let round = 0; round < 600; round++) {
+    kin.guess(0);
+    for (const i of [0, 1]) {
+      kin.look(i);
+      const { three, two } = kin.state;
+      if (!/רחוקים/.test(kinWords(kin).text)) continue;
+      said++;
+      expect(two[i]).toBe(three.far);
+    }
+    kin.on();
+    kin.on();
+  }
+  expect(said).toBeGreaterThan(0);
+});

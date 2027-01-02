@@ -21,6 +21,19 @@ export function lineOf(
   const { base, extra, trial, tried: was, fit, done } = script.words;
   const fresh = here >= 0 && !session.choice?.wrong.includes(here);
   switch (step) {
+    case "where":
+      if (flat) return "לוחצים על הניחוש.";
+      return fresh ? "זה הניחוש? לוחצים על הווי." : "מציצים בצדדים, והולכים לעיגול של הניחוש.";
+    case "closer":
+      return "לוחצים על החץ ומסתכלים מקרוב.";
+    case "stone":
+      return "לוחצים על הווי, ומגלים מאיפה מביאים עוד.";
+    case "lift":
+      return "יורדים במעלית, או לוחצים על החץ וממשיכים לבנות.";
+    case "ore":
+      return "לוחצים על הלהבה.";
+    case "build":
+      return "לוחצים על החץ וממשיכים לבנות.";
     case "pick":
       if (flat) return know.wrong.length ? "לוחצים על מטיל אחר." : "לוחצים על המטיל הנכון.";
       if (fresh) return "זה המטיל? לוחצים על הווי.";
@@ -73,6 +86,8 @@ export function lineOf(
 
 /** For whoever walks around: first what was reached, and then what waits at the bench. */
 export function walkLine(waits: Waits, session: Session): [said: string, next: string] {
+  if (waits === "asks") return ["", "בשולחן מחכה אבן ירוקה. בואו לגלות מאיפה באה המתכת"];
+  if (waits === "ore") return ["הבאתם אבנים ירוקות!", "בשולחן מכניסים אותן לאש"];
   if (waits === "test") return ["המבחן מחכה.", "בשולחן ממשיכים אותו"];
   const { script, order } = session.state;
   const [said, next] = script.words.walk[waits];

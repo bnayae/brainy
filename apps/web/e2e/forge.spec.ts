@@ -260,6 +260,11 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Where the metals come from is asked in a test of its own (underground.spec.ts).
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":0,"found":3}');
+    });
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await fits(page);
@@ -486,7 +491,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const map = async () => {
@@ -500,9 +505,16 @@ test.describe("in the forge of Hephaestus", () => {
     const sign = page.locator(".b-signpost");
     const turns = async () => {
       const { width, height } = page.viewportSize() as { width: number; height: number };
-      await page.mouse.move(width * 0.5, height * 0.45);
+      // A sign to another subject comes up after a while, and when the phone lies down it is in the middle. Whoever looks
+      // around puts the finger beside it.
+      const from = await page.evaluate(
+        ([w, y]) =>
+          [0.5, 0.2, 0.6].find((x) => document.elementFromPoint(x * w, y)?.matches("canvas")) ?? 0.5,
+        [width, height * 0.45] as const,
+      );
+      await page.mouse.move(width * from, height * 0.45);
       await page.mouse.down();
-      await page.mouse.move(width * 0.5 + 170, height * 0.45, { steps: 4 });
+      await page.mouse.move(width * from + 170, height * 0.45, { steps: 4 });
       await page.mouse.up();
       await page.waitForTimeout(700);
     };
@@ -563,7 +575,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);

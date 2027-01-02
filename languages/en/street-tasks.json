@@ -583,7 +583,6 @@
     "איזו צורה סוגרת את הרצפה?": "Which shape tiles the floor?"
   },
   "games/street-tasks/src/view/doors.ts": {
-    "הבנתי, לשערים": "Got it, to the gates",
     "מכירים צורות": "Getting to know shapes"
   },
   "games/street-tasks/src/view/ferry-street.ts": {
@@ -706,14 +705,18 @@
     "שבר הוא מספר, עם מקום בין 0 ל-1": "A fraction is a number, with a place between 0 and 1",
     "אותו חלק, בחלקים קטנים יותר": "The same part, in smaller pieces",
     "שברים שווים, הרחבה וצמצום": "Equivalent fractions, scaling up and simplifying",
+    "עשרוני ואחוזים": "Decimals and percents",
     "השוואה בין שברים": "Comparing fractions",
+    "סדר וגודל על הקו מ-0 עד 1, ואחריו": "Order and size on the number line, from 0 to 1 and beyond",
     "חיבור וחיסור במכנה זהה": "Adding and subtracting with like denominators",
     "יותר משלם אחד": "More than one whole",
+    "חיבור וחיסור של מספרים מעורבים": "Adding and subtracting mixed numbers",
     "מכנה משותף": "Common denominator",
     "שיטת הפרפר": "The butterfly method",
     "חלק מתוך כמות": "A fraction of an amount",
     "כפל שברים": "Multiplying fractions",
     "חילוק שברים": "Dividing fractions",
+    "חילוק שלא יוצא שלם": "Division that doesn't come out even",
     "כמה חסר לשלם": "How much more makes a whole"
   },
   "games/street-tasks/src/view/fruit-street.ts": {
@@ -1149,10 +1152,10 @@
     "אין צורך לדעת. מנחשים, ואז סופרים": "You don't need to know. Guess, then count",
     "סופרים רק את המקומות שבהם החרוז אחר": "Count only the places where the bead is different",
     "משווים את שני המספרים: איפה יש פחות?": "Compare the two numbers: which one is smaller?",
-    "אפשר לעמוד שוב על כל אחד ולראות": "Remember the first number, then look at the second",
+    "זוכרים את המספר הראשון, ומסתכלים על השני": "Remember the first number, then look at the second",
     "קוראים מלמטה: כל פיצול הוא פרידה": "Read from the bottom up: at every fork, two parted ways",
     "פיצול נמוך היה מזמן, וגבוה היה אחריו": "A low fork was long ago, and a high one came after it",
-    "הצבע הזהוב הוא הדרך שהייתה משותפת": "The gold branch leads to the two closer relatives",
+    "הצבע הזהוב מוביל אל שני הקרובים": "The gold branch leads to the two closer relatives",
     "למה יש הבדלים?": "Why are there differences?",
     "עם הזמן נכנסות עוד ועוד אותיות חדשות": "Over time, more and more letters in the DNA change",
     "חלבון אחד הוא רק רמז": "One protein is only a hint",
@@ -1174,7 +1177,7 @@
     "חרוז מול חרוז. סופרים כמה מהם אחרים": "Compare bead by bead. How many are different?",
     "שוחים": "swim",
     "עפים": "fly",
-    "שניהם {0}, ועדיין רחוקים": "Both {0}, but many beads are different",
+    "שניהם {0}, ועדיין רחוקים": "Both {0}, but they are still distant relatives",
     "{0} ו{1}: {2} מתוך {3}": "{0} and {1}: {2} of {3} differ",
     "{0}. ומה עם ה{1}?": "{0}. What about the {1}?"
   },
@@ -1185,7 +1188,7 @@
     "בטוח?": "Sure?",
     "זמן": "Time",
     "חרוזים אחרים": "different beads",
-    "חרוזים בשרשרת": "beads compared"
+    "חרוזים שמשווים": "beads compared"
   },
   "games/street-tasks/src/view/lab-street.ts": {
     "מעבדת ה-DNA": "The DNA lab",
