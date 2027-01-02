@@ -36,6 +36,8 @@ export const LAMPS = Array.from({ length: 7 }, (_, k) => [-6.2 - k * 6.6, -4 - k
     { x: mid(right) + 3.95, z: right },
   ],
 );
+/** The puddle in front of the wall: its middle, and how far it goes across the street and along it. */
+export const PUDDLE = { x: -1.5, z: 6.4, wide: 1.75, deep: 1.5 } as const;
 /** How high the middle of its bulb is over the pavement. */
 export const BULB = 6.05;
 
@@ -62,15 +64,29 @@ export const onBridge = (x: number, y: number, z: number): [number, number, numb
  * the street where that bends. What is drawn here has no painting, so a line is never thinner than a pixel.
  */
 export const FLOOR = `${MID}float a=abs(dx),far=fwidth(u.y)*.9+.004,wide=fwidth(a)*.9+.004;vec2 q=vec2(dx,u.y*(1.+.00012*bz*bz));
- vec3 c=texture2D(map,q/2.05).rgb;c=mix(vec3(dot(c,vec3(.33))),c,.55)*vec3(.80,.76,.82)*(.86+.28*vn(q*.6));
+ vec3 ink=vec3(.13,.11,.15),c=ink;float kb=a-${KERB.toFixed(2)},own=.5,join=1.,seen2=1.-smoothstep(.10,.34,far);vec2 id=vec2(0.);kb=vP.y>.002?max(kb,0.):min(kb,-.005);
+ if(kb<0.){
+ // The setts of the road, one by one: a row of them goes across the street. Each has its own tone, a round back, and a dark joint.
+ float bow=.22*vn(q*1.3),row=floor(q.y/.27+bow),inrow=fract(q.y/.27+bow),col=dx/.42+.5*mod(row,2.)+.5*hash(vec2(row,3.))+.3*bow;id=vec2(floor(col),row);
+ vec2 in2=vec2(fract(col),inrow),gap=min(in2,1.-in2)*vec2(.42,.27),o=.05-min(gap,.05);float back=.05-length(o)+min(max(gap.x-.05,0.),max(gap.y-.05,0.));own=hash(id+7.);
+ join=mix(smoothstep(.002,.016+wide,gap.x),smoothstep(.002,.013+min(wide+far,.05)*.6,back),seen2);
+ c=texture2D(map,q/2.05,-.8).rgb;c=vec3(dot(c,vec3(.33)))*mix(vec3(.90,.82,.84),vec3(1.10,.94,.76),own)*(.56+.46*hash(id))*(.90+.6*bow);
+ c*=mix(.72,1.10,smoothstep(.0,.055,back))*mix(1.,1.22,smoothstep(.5,1.,1.-in2.y)*smoothstep(.02,.06,back)*seen2);c=mix(ink,c,join);
+ gloss=mix(.30,.62+.62*hash(id+3.),join);c*=mix(1.,.5,smoothstep(-.55,0.,kb));
+ // The puddle at the kerb, with the line of the pen around it and a light edge.
+ vec2 p=(u-vec2(${PUDDLE.x.toFixed(2)},${PUDDLE.z.toFixed(2)}))/vec2(${PUDDLE.wide.toFixed(2)},${PUDDLE.deep.toFixed(2)});float d=length(p)-1.;
+ if(d<.5){d+=.34*(vn(u*1.1+9.)-.5)+.16*(vn(u*3.1)-.5);float t=min(.2,(far+wide)*.7);pool=smoothstep(t,-t,d);c=mix(c,vec3(.10,.085,.13),smoothstep(.055+t*1.5,.02,abs(d-.02))*.95);
+ c*=1.+1.1*smoothstep(.07+t,.0,abs(d+.09));join=max(join,pool);own=mix(own,.5,pool);c=mix(c,vec3(.17,.15,.18),pool*smoothstep(-.05,-.16,d));}
+ }else if(kb>.3){
  vec2 w=vec2((a-${(KERB + 0.3).toFixed(2)})/1.24,q.y/1.5);w.y+=.5*mod(floor(w.x),2.);vec2 e=min(fract(w),1.-fract(w))*vec2(1.24,1.5);
- vec3 ink=vec3(.13,.11,.17),slab=vec3(.55,.52,.53)*(.86+.22*hash(floor(w)+step(0.,dx)*9.))*(.84+.3*vn(q*1.7)+.1*vn(q*19.));
- slab=mix(ink,slab,min(smoothstep(.006,.014+wide,e.x),mix(smoothstep(.006,.014+far,e.y),1.,smoothstep(.06,.30,far))));
- vec3 stone=vec3(.68,.64,.63)*(.84+.26*vn(q*2.4)+.1*vn(q*21.)*step(vP.y,.002)+.05);stone=mix(ink,stone,mix(smoothstep(.008,.02+far,.5*1.35-abs(fract(q.y/1.35)-.5)*1.35),1.,smoothstep(.06,.30,far)));
- float kb=a-${KERB.toFixed(2)};kb=vP.y>.002?max(kb,0.):min(kb,-.005);if(kb>.3){c=slab;on=.45;}else if(kb>-.004){c=stone;on=.3;}
- c=mix(ink,c,smoothstep(.008,.018+wide,abs(kb-.3)));c*=mix(1.,.5,smoothstep(-.55,0.,kb)*step(kb,0.));
- if(vP.y>.002)c*=mix(.55,1.,smoothstep(${(RISE - 0.02).toFixed(3)}-fwidth(vP.y)*1.5,${(RISE - 0.002).toFixed(3)},vP.y));
- // Wet stone: every lamp that is lit draws a long stripe on it, towards whoever looks, and the joints break it.
- {vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float gleam=dot(c,vec3(.45)),joint=.35+1.3*smoothstep(.10,.34,gleam);
- for(int i=0;i<5;i++){vec3 g=L[i]-vP;float far2=dot(g.xz,g.xz);vec2 h=normalize(g.xz);float off=(v.x*h.y-v.z*h.x)/max(.05,length(v.xz)),up=g.y/sqrt(far2)-v.y/max(.02,length(v.xz));
- beam+=LC[i]*exp(-off*off*(700.+900.*vn(u*2.3))-up*up*(up>0.?9.:5.))*joint*smoothstep(.22,.75,vn(vec2(u.x*2.6,u.y*6.)))*.30*smoothstep(-.1,.3,dot(h,normalize(v.xz)));}}`;
+ c=vec3(.40,.36,.35)*(.86+.22*hash(floor(w)+step(0.,dx)*9.))*(.84+.3*vn(q*1.7)+.1*vn(q*19.));on=.45;
+ c=mix(ink,c,min(smoothstep(.006,.014+wide,e.x),mix(smoothstep(.006,.014+far,e.y),1.,smoothstep(.06,.30,far))));
+ }else{
+ c=vec3(.52,.47,.45)*(.89+.26*vn(q*2.4));c=mix(ink,c,mix(smoothstep(.008,.02+far,.5*1.35-abs(fract(q.y/1.35)-.5)*1.35),1.,smoothstep(.06,.30,far)));on=.3;
+ }
+ if(vP.y>.002)c=mix(ink,c,smoothstep(.008,.018+wide,abs(kb-.3)))*mix(.55,1.,smoothstep(${(RISE - 0.02).toFixed(3)}-fwidth(vP.y)*1.5,${(RISE - 0.002).toFixed(3)},vP.y));
+ // Wet stone: every lamp that is lit draws a long stripe on it, towards whoever looks. Each stone takes its own part, and the joints none.
+ if(LC[0].r>.001){vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float glint=mix(.10,1.,join)*mix(.25+1.9*own*own,1.,clamp(pool+.35*smoothstep(.16,.5,far),0.,1.)),thin=620.+900.*vn(u*2.3),lean=(hash(id+1.)-.5)*.05*seen2;
+ glint*=smoothstep(.16,.62,vn(vec2(u.x*2.6,u.y*6.)))*.34;float flat2=length(v.xz);vec2 eye2=normalize(v.xz);
+ for(int i=0;i<5;i++){vec3 g=L[i]-vP;float far2=length(g.xz);vec2 h=g.xz/far2;float off=(v.x*h.y-v.z*h.x)/max(.05,flat2)+lean,up=g.y/far2-v.y/max(.02,flat2);
+ beam+=LC[i]*exp(-off*off*thin-up*up*(up>0.?9.:5.))*glint*smoothstep(-.1,.3,dot(h,eye2));}}`;

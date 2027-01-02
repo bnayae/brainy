@@ -232,18 +232,20 @@ const works = new Shape();
     works.face([P(-w, h, deepIn), P(w, h, deepIn), P(w, h, 0), P(-w, h, 0)], steel, 255);
     works.face([P(-w, -h, 0), P(w, -h, 0), P(w, -h, deepIn), P(-w, -h, deepIn)], steel, 60);
   };
+  /** So much nearer to the circuit than it was painted, so that one sees them together. */
+  const NEAR = 0.45;
   const box = [1418, 186, 1664, 490];
   const small = [1697, 497, 1813, 612];
   const left = Math.PI / 2;
-  plate([x, 1.92, 3.3], 0.86, 1.06, 0.24, left, box);
-  plate([x, 0.62, 2.45], 0.42, 0.46, 0.18, left, small);
+  plate([x, 1.92, 3.3 - NEAR], 0.86, 1.06, 0.24, left, box);
+  plate([x, 0.62, 2.45 - NEAR], 0.42, 0.46, 0.18, left, small);
   plate([x, 1.55, -3.55], 0.62, 0.78, 0.22, left, box);
   plate([HALF + 1.26, 1.55, -9.28], 0.6, 0.78, 0.22, -left, box);
   const copper = [meter(1330, 97), meter(1330, 126), meter(1400, 97)];
   const o = x + 0.1;
   const pipe = (points) =>
     works.pipe(
-      points.map(([y, z]) => [o, y, z]),
+      points.map(([y, z]) => [o, y, z === from ? z : z - NEAR]),
       0.05,
       copper,
     );
@@ -432,6 +434,45 @@ const shines = new Shape();
   }
 }
 
+// ---- Leaves that fell and stay on the wet stone, more of them along the kerbs
+{
+  let seed = 7;
+  const by = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const kinds = Object.values(atlas.leaves);
+  for (let i = 0; i < 32; i++) {
+    const z = 12 - by() ** 1.3 * 30;
+    const side = by() < 0.5 ? -1 : 1;
+    const up = by() < 0.4;
+    const off = up ? KERB + 0.35 + by() * 1.2 : KERB - 0.12 - by() ** 2.2 * 2.6;
+    const [cx, cz] = [mid(z) + side * off, z];
+    const [r, turn] = [0.085 + by() * 0.05, by() * 6.28];
+    const k = kinds[i % kinds.length];
+    // Six points of a leaf, as atlas.py draws it, a little wider than long or the other way round.
+    const wide = 1.5 + by() * 0.5;
+    const points = [
+      [0.5, 0],
+      [0.9, 0.34],
+      [0.74, 0.78],
+      [0.5, 1],
+      [0.26, 0.78],
+      [0.1, 0.34],
+    ];
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    works.face(
+      points.toReversed().map(([a, b]) => {
+        const [u, v] = [(a - 0.5) * r * wide, (b - 0.5) * r * 2];
+        return [cx + u * c + v * s, (up ? RISE : 0) + 0.012, cz - u * s + v * c];
+      }),
+      points
+        .toReversed()
+        .map(([a, b]) => [(k.x + a * k.side) / atlas.size[0], 1 - (k.y + b * k.side) / atlas.size[1]]),
+    );
+  }
+}
+
 // ---- The houses of the town, along both sides
 const times = town("times");
 const H = Math.PI / 2;
@@ -505,7 +546,14 @@ const place = {
   cards: [],
   numbers: [],
   cables: [],
-  mood: { ...times.place.mood, power: [-5.47, -2.1] },
+  mood: {
+    ...times.place.mood,
+    // Warmer and clearer than the town in the evening: the light here comes from the lamps.
+    shade: [1.04, 0.95, 0.95],
+    dark: [0.66, 0.6, 0.64],
+    mist: [0.25, 0.21, 0.31],
+    power: [-5.47, -2.1],
+  },
   start: [1.5, 7.4, 0.5],
   // Every lamp that lights the walls and the ground: the three that come first, two on, and the circuit itself.
   lamps: [],

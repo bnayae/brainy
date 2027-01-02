@@ -69,7 +69,7 @@ vU=vec2(${f(FOOT[0])}+dot(w.xz-o,vec2(d.y,-d.x))*${f((METRE / PICTURE[0]) * 0.98
       )
       .replace(
         /}$/,
-        "gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(pow(t.rgb,vec3(1.9))*vec3(1.05,.92,.80),vec3(1.,.98,.86),smoothstep(.50,.78,t.b)),vL*smoothstep(5.08,5.14,vH));}",
+        "gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(pow(t.rgb,vec3(1.5))*vec3(1.06,.98,.86),vec3(1.,.98,.86),smoothstep(.50,.78,t.b)),vL*smoothstep(5.08,5.14,vH));}",
       );
     this.mesh = new T.InstancedMesh(g, m, LAMPS.length);
     LAMPS.forEach(({ x, z }, i) => {

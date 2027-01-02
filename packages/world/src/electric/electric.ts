@@ -6,6 +6,7 @@ import type { Part } from "../town/data";
 import type { Live, Rings, Stage } from "../town/live";
 import { Lamps } from "./lamps";
 import { Night } from "./night";
+import { evening, pen } from "./pen";
 import { spots } from "./place";
 import { Strings } from "./strings";
 import { type Round, type Tube, Tubes } from "./tubes";
@@ -257,6 +258,27 @@ export interface Hears {
   onDone?(): void;
 }
 
+/** Bricks on the plaster of the house across the street, between its stone sills, each with its own tone and a line of ink. */
+const BRICKS = `if(vP.x>6.5&&vP.z>-9.&&vP.y>.5){float warm=smoothstep(.10,.24,t.r-t.b),l=dot(t.rgb,vec3(.3,.59,.11));vec2 b=vec2(vP.z/.30,vP.y/.105);
+b.x+=.5*mod(floor(b.y),2.);vec2 id=floor(b),in2=fract(b),far=fwidth(b);vec2 gap=min(in2,1.-in2)*vec2(.30,.105);float seen=1.-smoothstep(.25,.7,max(far.x,far.y));
+float one=hash(id+.5),line=min(smoothstep(.002,.008+far.x*.15,gap.x),smoothstep(.002,.008+far.y*.055,gap.y));
+float wall=step(5.05,vP.y)*(1.-warm)*smoothstep(.34,.44,l)*smoothstep(.86,.78,l);
+vec3 brick=mix(vec3(.50,.31,.27),vec3(.63,.41,.34),one)*(.80+.34*hash(id+4.))*(.35+.95*l);brick=mix(brick*.42,brick,line);
+t.rgb=mix(t.rgb*mix(vec3(.70,.61,.59),vec3(1.),warm),mix(vec3(.55,.35,.29)*(.35+.85*l),brick,seen),wall);solid=wall;}`;
+/** Behind these windows of the brick house somebody is at home: how far along the street, how high, and how bright. */
+const AT_HOME = [
+  [-4.7, 15.9, 1],
+  [-4.7, 12.9, 0.9],
+  [-1.6, 9.8, 1],
+  [-1.6, 15.7, 0.5],
+] as const;
+/** The dark panes there are painted as lit ones, with a curtain. Without power they are dark like all the others (town/light.ts). */
+const HOMES = `if(vP.x<-6.6&&vP.x>-7.7&&vP.z>-6.4){float home=0.;vec2 w=vec2(vP.z,vP.y);${AT_HOME.map(
+  ([z, y, much]) =>
+    `if(abs(w.x-(${z.toFixed(1)}))<1.3&&abs(w.y-${y.toFixed(1)})<1.35)home=${much.toFixed(1)};`,
+).join("")}float pane=smoothstep(0.,.05,t.b-t.r)*smoothstep(.13,.21,t.b)*smoothstep(.46,.38,t.b)*home;
+float fold=.86+.14*sin(w.x*16.+sin(w.y*2.)*.6);t.rgb=mix(t.rgb,vec3(1.,.78,.42)*(.50+1.1*t.b)*fold,pane);}`;
+
 /** The street where the power is out, and the circuit that brings it back. */
 export class Electric implements Live {
   readonly glows: T.Object3D[] = [];
@@ -297,12 +319,14 @@ export class Electric implements Live {
         "t.rgb*=vec3(.80,.755,.72);vec3 n=normalize",
       );
     }
-    // The pale house across the street is darker than it is in the town, so that the lamps are what one sees. Its windows stay.
+    // Every painting here is drawn with a fine pen: what is darker than what lies around it gets darker still.
+    scene.sky.material.fragmentShader = evening(scene.sky.material.fragmentShader);
+    // The pale house across the street is of brick, as in the drawing, so that the lamps are what one sees. Its windows stay.
     const walls = new Set([...scene.houses.values()].flat().map((o) => o.material));
     for (const m of walls)
-      m.fragmentShader = m.fragmentShader.replace(
+      m.fragmentShader = pen(m.fragmentShader).replace(
         "vec3 n=normalize",
-        "if(vP.x>6.5&&vP.z>-9.&&vP.y>.5)t.rgb*=mix(vec3(.70,.61,.59),vec3(1.),smoothstep(.10,.24,t.r-t.b));vec3 n=normalize",
+        `${BRICKS}${HOMES}vec3 n=normalize`,
       );
     const add = (o: T.Object3D) => {
       this.#made.push(o);

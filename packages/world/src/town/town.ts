@@ -485,7 +485,7 @@ export class Town {
     this.#at.y = height(data.walk, this.#at.x, this.#at.z);
     // Whoever comes out of a gate knows that it is there, and looks at the street.
     this.#crossings.step(this.#at.x, this.#at.z);
-    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
+    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels * (this.#o.place.fine ?? 1));
     this.#fit();
     this.#eye.back = (this.#o.place.back ?? FAR)[this.#camera.aspect < 1 ? "tall" : "wide"];
     // Every program of the graphics chip is built now, side by side, also of what is hidden: later each would stop the game.

@@ -68,6 +68,24 @@ SIGNS = {
     "cafe": ("קפה ניצוץ", 898, 1290, 312, 200, "#ffd25a", "#ff4f93", 50),
 }
 
+# Fallen leaves, each on a square whose corners aren't seen: x and y there, the colour, and how wide.
+LEAVES = {"oak": (1250, 1200, "#e07a33", 150), "ash": (1410, 1200, "#c75a28", 150)}
+
+
+def leaf(colour, side):
+    """A leaf from above, with its ribs, in ink and two tones."""
+    from PIL import ImageDraw
+    k = 4; n = side * k; im = Image.new("RGB", (n, n), "#1c1210"); d = ImageDraw.Draw(im); c = n / 2
+    edge = [(x * n, y * n) for x, y in ((.5, .0), (.90, .34), (.74, .78), (.5, 1.), (.26, .78), (.10, .34))]
+    small = [(c + (x - c) * .87, c + (y - c) * .87) for x, y in edge]
+    d.polygon(small, fill=colour)
+    half = Image.new("L", im.size); ImageDraw.Draw(half).polygon([p for p in small if p[0] >= c], fill=70)
+    im.paste("#ffcf8a", mask=half)
+    for a, b in (((c, .14 * n), (c, n)), ((c, .62 * n), (.72 * n, .40 * n)), ((c, .62 * n), (.28 * n, .40 * n)), ((c, .80 * n), (.64 * n, .68 * n)), ((c, .80 * n), (.36 * n, .68 * n))):
+        d.line((a, b), fill="#1c1210", width=4 * k)
+    return im.resize((side, side), Image.LANCZOS)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     sheets = {i: np.asarray(Image.open(f"{HERE}/parts-{i}.webp").convert("RGB")) for i in (1, 2)}
@@ -82,8 +100,10 @@ if __name__ == "__main__":
         page[to_y:to_y + H, to_x:to_x + W] = piece; used[to_y:to_y + H, to_x:to_x + W] = True
     for name, (text, x, y, w, h, letters, frame, size) in SIGNS.items():
         page[y:y + h, x:x + w] = np.asarray(sign(text, w, h, letters, frame, size)); used[y:y + h, x:x + w] = True
+    for name, (x, y, colour, side) in LEAVES.items():
+        page[y:y + side, x:x + side] = np.asarray(leaf(colour, side)); used[y:y + side, x:x + side] = True
     page = np.where(used[..., None], page, page[tuple(nd.distance_transform_edt(~used, return_indices=True)[1])])
     im = Image.fromarray(page)
     im.save(OUT + "/street.avif", quality=62, subsampling="4:2:0", speed=4); im.save("/tmp/atlas.png")
     print(im.size, os.path.getsize(OUT + "/street.avif") // 1000, "KB")
-    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent="\t")
+    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "leaves": {n: {"x": v[0], "y": v[1], "side": v[3]} for n, v in LEAVES.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent="\t")

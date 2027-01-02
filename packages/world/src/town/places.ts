@@ -49,6 +49,8 @@ export interface TownPlace {
   /** How far behind the player the camera stands, and how far down it looks, when one also has to read what lies at one's feet. */
   back?: { wide: number; tall: number };
   tilt?: { wide: number; tall: number };
+  /** It is drawn with more pixels than others, by so much: its lines are thin. A phone that finds it hard goes back by itself. */
+  fine?: number;
   /**
    * How much of the way to its sides the camera stays behind, from 0 to 1, up to so far from its front edge: what one
    * chooses from lies side by side there, and all of it has to stay in the picture.

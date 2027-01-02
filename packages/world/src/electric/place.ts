@@ -21,6 +21,7 @@ export const electric: TownPlace = {
     tower: new URL("../../assets/town/square/tower.avif", import.meta.url).href,
   },
   size: 1_050_000,
+  fine: 1.35,
   people: { sun: "#e6e4ff", shade: "#7f83bd", edge: "#ffb66e", bright: 0.96, from: [0.5, 0.62, 0.6] },
 };
 
@@ -37,7 +38,7 @@ export const views = {
   },
   street: {
     wide: { from: [1.3, 1.75, 8.6], to: [-2.1, 3.2, -14], fov: 58 },
-    tall: { from: [4.4, 1.8, 14.4], to: [-7.2, 5.4, -14], fov: 66 },
+    tall: { from: [4.4, 1.8, 14.4], to: [-7.6, 5.2, -14], fov: 72 },
     stand: { wide: [STAND.x, STAND.z, -1.15], tall: [STAND.x, STAND.z, -1.15] },
   },
 } satisfies Record<string, View>;

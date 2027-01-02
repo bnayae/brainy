@@ -40,10 +40,12 @@ ${m.sun.roofs.map(([a, b, h]) => ` if(z>=${f(a)}&&z<${f(b)})H=${f(h)};`).join("\
  * and only looks as if it did.
  */
 const noPower = (from: readonly number[]) => `uniform float power;
+// What is warm and gives no light, such as bricks: whoever paints them says so.
+float solid=0.;
 float reached(vec3 p){return smoothstep(0.,5.,power-length(p.xz-${V(from)})-.35*p.y);}
 vec3 dimmed(vec3 lit,vec3 c,float s){float on=reached(vP),l=dot(c,vec3(.3,.59,.11)),w=0.,ink=mix(.42,1.,smoothstep(.05,.30,l));lit*=ink;if(on>=1.)return lit;
 #ifndef STEADY
- w=smoothstep(.09,.22,c.r-c.b)*smoothstep(.02,.07,c.g-c.b)*smoothstep(.10,.24,l);
+ w=smoothstep(.09,.22,c.r-c.b)*smoothstep(.02,.07,c.g-c.b)*smoothstep(.10,.24,l)*(1.-solid);
 #endif
  c=mix(c,mix(vec3(.15,.20,.31)*(.45+.75*l),vec3(.52,.58,.70),smoothstep(.80,.96,l)*.8),w);l=dot(c,vec3(.3,.59,.11));
  return mix(mix(vec3(l),c,.72)*vec3(.60,.69,.98)*mix(.62,.92,s)*ink,lit,on);}`;
