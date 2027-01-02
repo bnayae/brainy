@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/project-thread-a472eq] } }
 permissions: { contents: read }
-concurrency: { group: try-run-2, cancel-in-progress: true }
+concurrency: { group: try-run-3, cancel-in-progress: true }
 jobs:
   try-run:
     runs-on: ubuntu-24.04
