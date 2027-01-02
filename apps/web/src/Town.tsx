@@ -14,6 +14,7 @@ import {
   Run,
   SaysContext,
   SettingsButton,
+  Signpost,
   Steps,
   Stick,
   signsOf,
@@ -35,6 +36,7 @@ import {
   carry,
   figuresOf,
   type GlobeSays,
+  type Guide,
   outside,
   pass,
   piecesOf,
@@ -216,6 +218,8 @@ export default function Town({
   const [menu, setMenu] = useState(false);
   /** Where the player runs to by itself. */
   const [trip, setTrip] = useState<string | null>(null);
+  /** Where one learns isn't in the picture: a sign leads there. */
+  const [guide, setGuide] = useState<Guide | null>(null);
   const [walked, setWalked] = useState(false);
   /** The closed gate that one stands at. */
   const [waits, setWaits] = useState<string | null>(null);
@@ -297,6 +301,7 @@ export default function Town({
         onTask: setTask,
         onCan: setCan,
         onClimb: setClimbs,
+        onGuide: setGuide,
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onSecond: () => dial.current?.give() ?? null,
@@ -571,6 +576,18 @@ export default function Town({
               <Suspense>
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
+            )}
+            {guide && !asked && !climbs && (
+              <Signpost
+                side={guide.side}
+                title={`אל ${guide.name}`}
+                calls={guide.calls}
+                onPress={() => street.toGoal(guide.id)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={guide.drawing} />
+                </svg>
+              </Signpost>
             )}
             {door && !shows && !climbs && (
               <Door

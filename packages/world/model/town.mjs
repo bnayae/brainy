@@ -416,7 +416,8 @@ function make(name) {
   const pictures = [...new Set([...list.pictures, ...all.map((p) => p.sheet)])];
   const first = (...options) => options.find((o) => pictures.includes(o));
   const floor = {
-    paint: floorOf(F),
+    // Circles that one could stand in are only where something happens (quiet-rings.mjs).
+    paint: floorOf(name === "geometry" ? { ...F, rings: F.rings.filter((r) => !r[3]), marks: [] } : F),
     map: first("paving", "bricks", "ground", "stones", "setts", "turf", "lanes", "climes", "hexes"),
     table: first("floor", "ring", "ladder", "ground"),
     dry: F.dry,
