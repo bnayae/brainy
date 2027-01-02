@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מה הטלפון שומע</title>
+<meta name="claude:search" content="A phone test page in Hebrew for six English words: three, tree, west, vest, pig, big. A person says each word three times into the microphone, and a small model in the browser says which word of the pair it heard. It shows a dark building whose 18 windows light up, and a summary of counts and times to copy. No sound is kept or sent.">
+<meta name="link" content="https://claude.ai/artifact/DeCimWTq1zLotKfg6qBB3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Rubik:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="home">
+    <h1>מה הטלפון שומע?</h1>
+    <p>אומרים שש מילים באנגלית, כל אחת שלוש פעמים. הטלפון אומר איזו מילה הוא שמע.</p>
+  </section>
+
+  <div id="house" aria-label="18 חלונות, אחד לכל מילה שנאמרת"></div>
+
+  <section id="start">
+    <p id="load" role="status">טוען את המודל</p>
+    <button id="link" hidden>להעתיק את הכתובת</button>
+    <div id="rounds" hidden>
+      <button class="go" data-round="quiet">סבב בשקט</button>
+      <button data-round="noise">סבב עם רעש</button>
+      <button data-round="child">סבב עם ילד</button>
+      <p class="small">לרעש: ברז פתוח או טלוויזיה. ילד מקליט רק ליד הורה, וההורה מסמן מה הוא שמע.</p>
+      <button id="see" class="plain" hidden>לתוצאות</button>
+    </div>
+    <p class="small">הקול נבדק בתוך הטלפון ונמחק מיד. הוא לא נשמר ולא נשלח. נשארים רק מספרים.</p>
+  </section>
+
+  <section id="say" hidden>
+    <p id="ask">תגיד את המילה</p>
+    <p id="word" dir="ltr" lang="en"></p>
+    <p id="told" role="status"></p>
+    <div id="heard" hidden>
+      <p>מה אתה שמעת?</p>
+      <div class="row" dir="ltr"></div>
+    </div>
+    <button id="talk" aria-label="לדבר"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 23a13 13 0 0 0 26 0M24 36v6M17 42h14"/></svg></button>
+    <p id="hint" class="small">לוחצים, ואז אומרים</p>
+    <div class="row">
+      <button id="again" class="plain" hidden>התבלבלתי, עוד פעם</button>
+      <button id="stop" class="plain">לצאת מהסבב</button>
+    </div>
+  </section>
+
+  <section id="end" hidden>
+    <h1 id="verdict"></h1>
+    <dl id="sum"></dl>
+    <div class="row">
+      <button id="copy" class="go">להעתיק את המספרים</button>
+      <button id="home2">סבב נוסף</button>
+    </div>
+    <p id="copied" class="small" role="status"></p>
+    <pre id="text" dir="ltr" tabindex="0"></pre>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

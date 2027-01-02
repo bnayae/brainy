@@ -1,0 +1,6 @@
+import {chromium} from 'playwright';
+const b=await chromium.launch({executablePath:'/tmp/chromium',args:['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture=/home/user/page/t/fake.wav','--disable-web-security=false']});
+for(const mic of [true,false]){const c=await b.newContext({viewport:{width:360,height:780}});if(mic)await c.grantPermissions(['microphone']);const p=await c.newPage();p.on('console',m=>['error','warning'].includes(m.type())&&console.log('CONSOLE',m.text().slice(0,200)));p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:4302/');const f=p.frames()[1]??await p.waitForEvent('frameattached');await f.waitForSelector('#rounds:not([hidden])',{timeout:60000});await f.click('[data-round=quiet]');
+if(await f.waitForSelector('#say:not([hidden])',{timeout:5000}).catch(()=>0)){const w=await f.textContent('#word');await f.click('#talk');await f.waitForFunction(()=>document.getElementById('told').textContent);console.log('in the frame, asked',w,'->',await f.textContent('#told'))}else{console.log('no mic:',await f.textContent('#load'),'| copy address shown:',await f.isVisible('#link'))}await c.close()}
+await b.close();

@@ -1,0 +1,6 @@
+// The page as claude.ai holds it, as far as its guide says: another origin, a sandboxed frame, a strict policy, .bin as downloads.
+import http from 'node:http';import fs from 'node:fs';
+const T={html:'text/html; charset=utf-8',js:'text/javascript',css:'text/css',wasm:'application/wasm',json:'application/json',txt:'text/plain'};
+const CSP="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src data: blob:; connect-src 'self'; worker-src 'self' blob:";
+http.createServer((q,r)=>{const p='app'+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(p)){r.writeHead(404);return r.end()}const e=p.split('.').pop();r.writeHead(200,{'content-type':T[e]??'application/octet-stream','content-security-policy':CSP,...(e==='bin'?{'content-disposition':'attachment'}:{})});fs.createReadStream(p).pipe(r)}).listen(4301);
+http.createServer((q,r)=>{r.writeHead(200,{'content-type':'text/html'});r.end('<body style="margin:0"><iframe src="http://127.0.0.1:4301/" allow="microphone; clipboard-write" sandbox="allow-scripts allow-same-origin" style="border:0;width:100%;height:100vh"></iframe>')}).listen(4302);
