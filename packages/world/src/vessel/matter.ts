@@ -1,4 +1,5 @@
 import { AdditiveBlending, BackSide, Color, DoubleSide, ShaderMaterial, type Texture, Vector3 } from "three";
+import { keenOf } from "../street/keen";
 
 /** What all of it shares, so that one change lights everything. Distances are in metres. */
 export const air = () => ({
@@ -78,15 +79,16 @@ void main() {
 uniform sampler2D map; uniform vec2 uTurns;
 varying vec2 vUv;
 varying float vOwn, vShade, vLight;
+${keenOf(String(!!o.easy), 4)}
 void main() {
   if (vOwn < -.015) discard;
 #ifdef GAP
   float hole = gap(vAt);
   if (hole < 1.) discard;
 #endif
-  vec3 t = texture2D(map, vUv).rgb;
+  vec3 t = keen(map, vUv).rgb;
 #ifdef TURNS
-  t = mix(texture2D(map, vec2(vUv.x * uTurns.y, vUv.y)).rgb, t, smoothstep(.05, .5, vUv.y - uTurns.x));
+  t = mix(keen(map, vec2(vUv.x * uTurns.y, vUv.y)).rgb, t, smoothstep(.05, .5, vUv.y - uTurns.x));
 #endif
   vec3 n = normalize(vOut), v = cameraPosition - vAt;
   float far = length(v); v /= far;

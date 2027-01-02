@@ -36,6 +36,8 @@ export const ours = [
   "packages/world/assets/town/bay/",
   "packages/world/assets/town/biology/",
   "packages/world/assets/town/chemistry/",
+  // The wall, the lamps, the bridge and the clock, painted after our own drawings. The houses are those of the town.
+  "packages/world/assets/town/electric/",
   "packages/world/assets/town/forge/",
   "packages/world/assets/town/fractions/",
   "packages/world/assets/town/geometry/",

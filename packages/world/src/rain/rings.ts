@@ -18,7 +18,7 @@ const SIZE = 256;
 const WORD = 256;
 const PLATE = 1.7;
 const INK = "#4a3115";
-const FONT = "Rubik, sans-serif";
+const FONT = '"Rubik Variable", "Rubik", sans-serif';
 
 function drawn(lines: string) {
   const c = document.createElement("canvas");

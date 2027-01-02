@@ -44,6 +44,7 @@ Every conversation or work session that decided or changed something ends with o
 
 1. `npm run check` passes: rules, lint, types, tests, build.
 2. A change that a player sees was played in a browser at Galaxy A16 size (360 x 780) and on desktop: `npm run e2e`, with a test for what's new. Before you send a link, open that exact link in both sizes.
+   A still or a film of the 3D world for an owner is taken with the phone's own pixels: `localStorage` `brainy.street.hold` = `3` before the page loads. Without it a computer with no graphics chip draws a quarter of them, and the picture is smeared.
 3. Go over the spec's definition of done line by line and tick only what you saw working.
 4. Report in Hebrew: the result first, then what wasn't checked and what waits for an owner.
 
@@ -119,6 +120,8 @@ Small details carry the subject: a sign, a window or a paving stone works the wa
 Whatever leads to another place opens from every side and is reached the same way (2027-01-01): a light on the ground, a door button, the arrow between those close by, a press from afar, and walking in. It comes from `packages/world/src/town/crossings.ts` and `Door`, so a new gate has it by itself and never brings a button, a circle or a light of its own. What is closed at first names its `tool`.
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
+
+**What runs in the game has the quality of the drawing that an owner approved** (2027-01-02), sharp and clear, and we get there before we show it, not in rounds of corrections. `docs/quality.md` says how: a drawing that is offered says how each thing in it is built; one corner is built in the game first; it passes `tools/quality/gate.py` beside the drawing; somebody who didn't build it compares the two; only then comes the rest, and only then an owner sees it, as a real picture of the game beside the drawing.
 
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
 
