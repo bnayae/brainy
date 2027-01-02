@@ -1,7 +1,7 @@
-export { blows, type Mine, WHOLE, type Wind } from "./air";
+export { blows, type Mine, other, type Wind } from "./air";
+export type { Plan, Seed } from "./plan";
 export {
   type Act,
-  acts,
   type Floor,
   floorOf,
   floors,
@@ -10,8 +10,19 @@ export {
   type Point,
   type Round,
   round,
+  type Script,
+  script,
   sideOf,
 } from "./round";
-export { type Begun, EARNS, type Options, type Result, Session, type State, soFar } from "./session";
-export { type Show, showOf, shows, solves } from "./shows";
-export { NOTES, notes, type Tunnel } from "./song";
+export {
+  type Begun,
+  EARNS,
+  type Kept,
+  type Options,
+  type Result,
+  Session,
+  type State,
+  soFar,
+} from "./session";
+export { type Show, shows, solves, windOf } from "./shows";
+export { tunnels } from "./song";

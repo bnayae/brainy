@@ -2,12 +2,16 @@ import type { ContentPack } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
-import type { Round } from "../logic";
+import type { Script } from "../logic";
 import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so it is played from the buttons, as on a phone that can't show the mine.
-const content = game.packs[0] as ContentPack<Round>;
+const content = game.packs[0] as ContentPack<Script>;
+/** A mine with twelve parts of wind, three for each crew, a song of 8, 4 and 2, and the gas in ●●●. */
+const seed = 775;
+const mine = { seed, level: 0 };
 beforeEach(() => {
+  vi.spyOn(Math, "random").mockReturnValue(seed / 2 ** 31);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
   localStorage.clear();
 });
@@ -15,6 +19,7 @@ afterEach(() => {
   cleanup();
   forget();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const title = (name: string | RegExp) => screen.findByRole("heading", { name });
@@ -54,7 +59,7 @@ test("one brings air to those who dig, with a surprise on the way", async () => 
 
 test("down with the canary, who gets tired and sings again, and whoever can lead the wind has a badge", async () => {
   const onFinish = vi.fn();
-  start({ onFinish, saved: { round: "moved", tried: [] } });
+  start({ onFinish, saved: { ...mine, round: "moved", tried: [] } });
   await press("תתהפך");
   await title("נכון, היא התהפכה");
   expect(screen.queryByText(/תג חדש/)).toBeNull();
@@ -70,7 +75,7 @@ test("down with the canary, who gets tired and sings again, and whoever can lead
   await press("●");
   await screen.findByText(/היא שרה 8 צלילים/);
   await press("●●");
-  await title("שם 8, וכאן רק 4");
+  await title("ליד ●● היא שרה פחות");
   await press("הלאה");
   await press("2");
   await title("נכון, 2");
@@ -90,7 +95,7 @@ test("down with the canary, who gets tired and sings again, and whoever can lead
 });
 
 test("help is always there, and doesn't say what the answer is", async () => {
-  start({ saved: { round: "crews", tried: [] } });
+  start({ saved: { ...mine, round: "crews", tried: [] } });
   await waitFor(() => expect(button("4").getAttribute("aria-disabled")).toBe("false"));
   fireEvent.click(button("עזרה"));
   fireEvent.click(button("רמז קטן"));

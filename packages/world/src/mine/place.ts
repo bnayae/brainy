@@ -100,18 +100,31 @@ export const ROOMS: Record<
   },
 };
 
-/** How many crews one can count in the wind, each with its three parts of it. */
-export const CREWS = 4;
-/** Where the 3 of each crew stands in the wind above those who dig, of `many` of them. All of them are seen at once (mine.test.ts). */
-export function threes(tall: boolean, many: number) {
-  const all = Math.min(many, CREWS);
-  const [mid, high, apart, far] = tall ? [3.44, 2.03, 0.28, -11.6] : [3.75, 1.84, 0.5, -12.2];
-  return Array.from(
-    { length: all },
-    (_, i) =>
-      [mid + (i - (all - 1) / 2) * apart, high + 0.03 * Math.sin(i * 2), far] as [number, number, number],
-  );
-}
+/** The middle of the place where they dig (model/mine/dig.py). */
+export const DIG = [3.9, 0, -13.2] as const;
+type At = readonly [x: number, y: number, z: number];
+const from = ([x, y, z]: At): At => [DIG[0] + x, DIG[1] + y, DIG[2] + z];
+/** How high the upper boards are. */
+const HIGH = 1.6;
+/**
+ * The four crews, in the order in which the wind gets to them: two below, and two on the boards above. What each of them
+ * strikes, and the lantern by which one sees whether it has air.
+ */
+export const CREWS = (
+  [
+    { side: -1, strikes: [-1.25, 0.66, 0.62], lamp: [-1.14, 1.13, -0.5] },
+    { side: 1, strikes: [1.2, 0.7, 0.4], lamp: [1.02, 1.13, -0.5] },
+    { side: -1, strikes: [-1.14, HIGH + 0.66, -0.86], lamp: [-1.14, HIGH + 0.98, -1.2] },
+    { side: 1, strikes: [1.2, HIGH + 0.66, -0.86], lamp: [1.1, HIGH + 0.84, -1.2] },
+  ] as const
+).map(({ side, strikes: [x, y, z], lamp }) => ({
+  side,
+  strikes: from([x, y, z]),
+  lamp: from(lamp),
+  // Whoever digs stands beside it, a step behind.
+  stands: from([x - side * 0.72, y > HIGH ? HIGH : 0, z - 0.52]),
+  turn: side * 0.95,
+}));
 
 /** Where one chooses: in the middle of a hall, at the lift, at the cage, and at the tunnels. */
 export const stages = ["air", "lift", "cage", "tunnels", "song"] as const;
@@ -129,7 +142,7 @@ export const STANDS: Record<StageName, Stand> = {
   air: { x: 0.28, z: 1.35, right: [1, 0], ...row },
   lift: { x: 4.5, z: 2.2, right: [1, 0], ...row },
   cage: { x: 0, z: 0.55, right: [1, 0], ...row },
-  // The circle of ●●● isn't there yet when one listens: two are.
+  // Before the two where one listens first (`listensAt`).
   tunnels: {
     x: -1.58,
     z: -4.5,
@@ -159,3 +172,10 @@ export function arrange(tall = upright, stage: string = here) {
   });
 }
 arrange();
+/** The circles stand before these two tunnels. Where the gas hides there is none yet. */
+export function listensAt(a: number, b: number) {
+  const [p, q] = [PLAN.tunnels[a]?.x ?? 0, PLAN.tunnels[b]?.x ?? 0];
+  const half = Math.abs(p - q) / 2;
+  Object.assign(STANDS.tunnels, { x: (p + q) / 2, apart: { wide: half, tall: half } });
+  arrange();
+}

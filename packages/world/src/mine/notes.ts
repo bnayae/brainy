@@ -115,37 +115,32 @@ void main(){int i=int(position.z+.5);float n=position.z,w=way[i];q=position.xy;a
   }
 }
 
-/** How long a broken note is seen, in seconds. */
-const BREAKS = 1.7;
+/** How long a note that fails is seen, in seconds. */
+const FAILS = 1.9;
 /**
- * A note that didn't come out: it rises a little, loses its gold, breaks in two and falls. It is smaller than those one
- * counts and never stays, so nobody counts it.
+ * A note that she has no breath for. It is whole, small and pale, comes only a little way, bows its head and sinks. It never
+ * stays, so nobody counts it.
  */
-export class Broken {
+export class Faint {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly #t = { value: 9 };
   readonly #from = { value: new T.Vector3() };
   readonly #size = { value: 0.1 };
   constructor(map: T.Texture) {
-    const g = new T.BufferGeometry();
-    const k: number[] = [];
-    for (const half of [0, 1]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) k.push(u as number, v as number, half); // biome-ignore format: in a line
-    g.setAttribute("position", new T.Float32BufferAttribute(k, 3));
-    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     this.mesh = new T.Mesh(
-      g,
+      new T.PlaneGeometry(1, 1),
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         depthTest: false,
         uniforms: { map: { value: map }, t: this.#t, from: this.#from, size: this.#size },
-        vertexShader: `uniform vec3 from;uniform float t,size;varying vec2 q;varying float half_;
-void main(){q=position.xy;half_=position.z;float side=half_*2.-1.,up=1.-exp(-t*5.),apart=smoothstep(.34,.60,t),falls=max(t-.42,0.);
- vec2 p=(position.xy-.5)*size*1.25;float a=side*(.5*apart+1.5*falls);p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));
- vec4 v=viewMatrix*vec4(from,1.);v.xy+=p+vec2(side*size*(.10*apart+.34*falls)+.012*sin(t*40.)*(1.-apart),size*.95*up-1.6*size*falls*falls*1.9);v.z+=.26;gl_Position=projectionMatrix*v;}`,
-        fragmentShader: `precision highp float;varying vec2 q;varying float half_;uniform sampler2D map;uniform float t;
-void main(){vec4 c=texture2D(map,q);float cut=.50+.07*sin(q.x*26.)+.16*(q.x-.5);if((q.y>cut)!=(half_>.5))discard;
- float g=dot(c.rgb,vec3(.33)),pale=smoothstep(.15,.50,t);vec3 k=mix(c.rgb,vec3(.74,.70,.98)*(.34+.85*g),pale);gl_FragColor=vec4(k,c.a*smoothstep(0.,.08,t)*smoothstep(${BREAKS.toFixed(2)},${(BREAKS - 0.5).toFixed(2)},t));}`,
+        vertexShader: `uniform vec3 from;uniform float t,size;varying vec2 q;
+void main(){q=uv;float up=1.-exp(-t*3.2),bows=smoothstep(.45,1.6,t),s=size*(.55+.45*up);
+ vec2 p=(uv-vec2(.39,.30))*s;float a=-.95*bows+.08*sin(t*8.)*(1.-bows);p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));
+ vec4 v=viewMatrix*vec4(from,1.);v.xy+=p+size*vec2(-.95*up-.25*bows,.35*up-1.05*bows*bows);v.z+=.26;gl_Position=projectionMatrix*v;}`,
+        fragmentShader: `precision highp float;varying vec2 q;uniform sampler2D map;uniform float t;
+void main(){vec4 c=texture2D(map,q);float g=dot(c.rgb,vec3(.33));
+ gl_FragColor=vec4(vec3(.86,.83,1.)*(.25+.85*g),c.a*.92*smoothstep(0.,.12,t)*smoothstep(${FAILS.toFixed(2)},${(FAILS - 0.7).toFixed(2)},t));}`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -159,7 +154,7 @@ void main(){vec4 c=texture2D(map,q);float cut=.50+.07*sin(q.x*26.)+.16*(q.x-.5);
     if (this.#t.value === 0) this.#from.value.copy(from);
     this.#t.value += dt;
     this.#size.value = 0.1 * near;
-    this.mesh.visible = this.#t.value < BREAKS;
+    this.mesh.visible = this.#t.value < FAILS;
   }
   dispose() {
     this.mesh.geometry.dispose();

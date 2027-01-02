@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { HallName } from "./place";
+import { CREWS, type HallName } from "./place";
 
 type Three = readonly [number, number, number];
 /** Every kind of light in the mine, and how much of it there is. 1 is as it was painted. */
@@ -48,6 +48,8 @@ vec3 brush(vec3 l,float by){float x=log2(dot(l,vec3(.3,.59,.11))+1e-4)*1.05+by,k
 /** One light that shines on what moves: where it is, and what reaches one metre from it. */
 interface Lamp {
   kind: Kind;
+  /** How much of it there is, where each has its own. */
+  own?: { value: number };
   at: Three;
   much: number;
 }
@@ -70,6 +72,8 @@ export class Lights {
   readonly #lamps: Record<HallName, Lamp[]>;
   /** The four that matter most where somebody is. */
   hall: HallName = "air";
+  /** The lantern of each crew. What is painted has only all of them together (`is.crew`). */
+  readonly crews = CREWS.map(() => ({ value: 0.35 }));
 
   constructor(l: Lanterns) {
     const each = (kind: Kind, all: Three[]) => all.map((at): Lamp => ({ kind, at, much: 1.125 }));
@@ -77,7 +81,7 @@ export class Lights {
       air: [
         { kind: "cold", at: [-3, 12.6, -3.4], much: 135 },
         ...each("lamps", l.air),
-        ...each("crew", l.crew),
+        ...CREWS.map(({ lamp }, i): Lamp => ({ kind: "crew", at: lamp, much: 1.5, own: this.crews[i] })),
         { kind: "fire", at: [-0.2, 1.25, -15], much: 5.3 },
         { kind: "other", at: [-3, 1.25, -3.4], much: 5.3 },
       ],
@@ -133,8 +137,9 @@ export class Lights {
       const falls = l.kind === "cold" ? 0.1 + 0.9 * Math.max(0, 1 - Math.max(0, beside - 1.2) / 2.2) : 1;
       const wall = l.kind === "fire" && p.z > -7.4 ? 0.12 + 0.5 * this.open.value : 1;
       const far = Math.max(0.16, at.distanceToSquared(p));
+      const own = l.own ? l.own.value / Math.max(0.05, this.is.crew) : 1;
       const colour = this.#colour(this.hall, l.kind).multiplyScalar(
-        (l.much * falls * wall * this.all.value) / far,
+        (own * l.much * falls * wall * this.all.value) / far,
       );
       return { at, colour, far, power: colour.x + colour.y + colour.z };
     });

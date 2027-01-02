@@ -227,24 +227,22 @@ export class Dust {
   }
 }
 
-/** What hides in the third tunnel. It has no colour, and is painted here only so that one sees where it is. */
+/** What hides in one of the tunnels. It has no colour, and is painted here only so that one sees where it is. */
 export class Gas {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
   readonly much = { value: 0 };
   /** How far the wind has pushed it out, from 0 to 1. */
   readonly gone = { value: 0 };
-  constructor(x: number, z: number, bend: number, time: T.IUniform<number>) {
+  /** Before which tunnel: x, z, and how far it bends. */
+  readonly #at = { value: new T.Vector3() };
+  constructor(time: T.IUniform<number>) {
     const at: number[] = [];
     const k: number[] = [];
     const index: number[] = [];
     for (let i = 0; i < 13; i++) {
       const t = i / 12;
       const a = i * 2.4;
-      const p = [
-        x + bend * t * 1.1 + Math.cos(a) * 0.32,
-        0.55 + 0.45 * Math.sin(a * 1.3) + 0.45,
-        z + 0.4 - t * 6.5,
-      ];
+      const p = [Math.cos(a) * 0.32, 0.55 + 0.45 * Math.sin(a * 1.3) + 0.45, 0.4 - t * 6.5];
       for (const [u, v] of [
         [-1, -1],
         [1, -1],
@@ -267,8 +265,8 @@ export class Gas {
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { time, much: this.much, gone: this.gone },
-        vertexShader: `attribute vec4 k;uniform float time,gone;varying vec4 j;varying float f;void main(){j=k;vec3 p=position;float g=clamp(gone*1.7-(1.-k.w)*.7,0.,1.);p.z-=g*7.;p.y+=g*.5+.08*sin(time*.5+k.z);p.x+=.10*sin(time*.37+k.z*2.);f=1.-smoothstep(.2,1.,g);
+        uniforms: { time, much: this.much, gone: this.gone, at: this.#at },
+        vertexShader: `attribute vec4 k;uniform float time,gone;uniform vec3 at;varying vec4 j;varying float f;void main(){j=k;vec3 p=position+vec3(at.x+at.z*k.w*1.1,0.,at.y);float g=clamp(gone*1.7-(1.-k.w)*.7,0.,1.);p.z-=g*7.;p.y+=g*.5+.08*sin(time*.5+k.z);p.x+=.10*sin(time*.37+k.z*2.);f=1.-smoothstep(.2,1.,g);
  vec4 v=viewMatrix*vec4(p,1.);v.xy+=k.xy*(1.15+.15*sin(k.z*3.));gl_Position=projectionMatrix*v;}`,
         fragmentShader: `precision highp float;varying vec4 j;varying float f;uniform float time,much;${NOISE}${FILM}
 void main(){vec2 p=j.xy;float r=length(p);float n=fbm(p*1.7+vec2(j.z*5.1,-time*.10))*.65+fbm(p*3.6+vec2(-time*.07,j.z*2.))*.5;
@@ -278,6 +276,9 @@ void main(){vec2 p=j.xy;float r=length(p);float n=fbm(p*1.7+vec2(j.z*5.1,-time*.
     );
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 6;
+  }
+  hides({ x, z, bend }: { x: number; z: number; bend: number }) {
+    this.#at.value.set(x, z, bend);
   }
   dispose() {
     this.mesh.geometry.dispose();

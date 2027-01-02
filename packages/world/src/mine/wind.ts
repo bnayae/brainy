@@ -17,7 +17,7 @@ void main(){P=position;side=is.y;k=vec4(is.x,is.z,is.w,0.);
  P+=s*is.y*wide*(.82+.18*sin(is.x*9.+is.z*2.4))*(1.+far*.045);
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 /** k: how far along its way, which one, how warm. */
-const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts;uniform vec3 cool,hot,who[2];
+const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts;uniform vec3 cool,hot,who[4];
 float h1(float x){return fract(sin(x*91.7+2.3)*437.58);}
 // One fine streak: it has its own length, it thins out to both ends, and it runs with the wind.
 float streak(float at,float off,float thin,float seed){
@@ -29,16 +29,18 @@ void main(){float r=abs(side),edge=1.-smoothstep(.62,1.,r);
  // A quiet thread all along, so that one can count it, and three streaks that come and go in it.
  float m=(side-.20*sin(k.x*15.-time*.9+k.y*2.))/.17,core=exp(-m*m);
  float a=edge*(.055*exp(-r*r*3.)+.25*core+.85*streak(k.x,0.,.15,1.)+.50*streak(k.x,.40,.085,2.)+.42*streak(k.x,-.42,.07,3.));
+ // While it is shared out one sees the whole thread of each part that somebody already has.
+ a+=edge*core*.55*step(0.,counts)*step(k.y+.5,counts);
  a*=smoothstep(0.,.16,k.x)*smoothstep(1.,.80,k.x)*much*mix(.5,1.,face);
- float lit=counts<0.?1.:mix(.20,1.5,step(k.y+.5,counts));
+ float lit=counts<0.?1.:mix(.45,1.7,step(k.y+.5,counts));
  vec3 c=mix(cool,hot,smoothstep(0.,1.,k.z));
  c=mix(c,c*.55+.55,smoothstep(.35,1.1,a));
  float far=length(cameraPosition-P);
  // What blows right by the one who looks is only a breath.
  a*=ghost*exp(-max(far-7.,0.)*.03)*smoothstep(.5,3.2,far)*lit;
  // It blows past those who dig, and never over their faces.
- for(int i=0;i<2;i++){if(who[i].y<.5)continue;vec2 d=normalize(P.xz-cameraPosition.xz),o=who[i].xz-cameraPosition.xz;float t=dot(o,d);
-  float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(.30,.62,by),smoothstep(2.3,2.0,P.y));}
+ for(int i=0;i<4;i++){if(who[i].y<.5)continue;vec2 d=normalize(P.xz-cameraPosition.xz),o=who[i].xz-cameraPosition.xz;float t=dot(o,d);
+  float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(.30,.62,by),smoothstep(who[i].y+.24,who[i].y+.04,P.y)*smoothstep(who[i].y-1.9,who[i].y-1.6,P.y));}
  gl_FragColor=vec4(c*a,a*.35);}`;
 
 /** Where along a way its points are: close together where it bends, so that a bend is round, and few where it is straight. */
@@ -93,8 +95,8 @@ export class Wind {
   /** How many of them shine, while one counts. Less than zero: all. */
   readonly #counts = { value: -1 };
   #want = 0;
-  /** Those who stand in the wind: where, and 1 while they are there. */
-  readonly who = { value: [new T.Vector3(), new T.Vector3()] };
+  /** Those who stand in the wind: where, and how high their heads are while they are there. */
+  readonly who = { value: Array.from({ length: 4 }, () => new T.Vector3()) };
 
   constructor(time: T.IUniform<number>) {
     const n = MOST * STEPS * 2;
@@ -161,11 +163,11 @@ export class Wind {
         transparent: true,
         depthWrite: false,
         uniforms: { time, much: this.#much, high: this.high, who: this.who },
-        vertexShader: `attribute vec4 at;attribute float seed,kind;uniform float time,much,high;uniform vec3 who[2];varying float A,K,S,W;
+        vertexShader: `attribute vec4 at;attribute float seed,kind;uniform float time,much,high;uniform vec3 who[4];varying float A,K,S,W;
 void main(){vec4 v=viewMatrix*vec4(at.xyz,1.);gl_Position=projectionMatrix*v;K=kind;S=time*(1.1+seed)+seed*40.;W=at.w;
  float far=-v.z;A=much*smoothstep(.7,2.2,far)*(.55+.45*sin(S*1.7))*step(-50.,at.y);if(kind>.5)A=much*smoothstep(1.2,2.6,far)*step(-50.,at.y);
  // Never before somebody's face.
- for(int i=0;i<2;i++)if(who[i].y>.5){vec2 o=who[i].xz-cameraPosition.xz,d=at.xz-cameraPosition.xz;float l=length(d);d/=l;float t=dot(o,d);
+ for(int i=0;i<4;i++)if(who[i].y>.5){vec2 o=who[i].xz-cameraPosition.xz,d=at.xz-cameraPosition.xz;float l=length(d);d/=l;float t=dot(o,d);
   A*=mix(1.,smoothstep(.34,.62,length(o-d*t)),step(l,t+.3));}
  gl_PointSize=max(1.5,projectionMatrix[1][1]*high*.5*mix(.011+.014*seed,.085+.035*seed,kind)/max(far,.1));}`,
         fragmentShader: `precision mediump float;varying float A,K,S,W;
@@ -212,12 +214,12 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
     this.#motes.needsUpdate = true;
   }
   /** Each part's own place in the stream, so that they never lie on each other. */
-  #offset(i: number, t: number, out: T.Vector3) {
+  #offset(i: number, t: number, wide: number, out: T.Vector3) {
     const a = i * 2.39996;
-    const r = WIDE * (0.35 + 0.65 * Math.sqrt(((i % 12) + 0.5) / 12));
+    const r = wide * (0.35 + 0.65 * Math.sqrt(((i % 12) + 0.5) / 12));
     const high = ((((i % 12) * 5) % 12) / 11 - 0.5) * 2;
     const wave = 0.07 * Math.sin(t * 17 + i * 1.9);
-    return out.set(Math.cos(a) * r + wave, high * WIDE * 1.15 + wave * 0.6, Math.sin(a) * r);
+    return out.set(Math.cos(a) * r + wave, high * wide * 1.15 + wave * 0.6, Math.sin(a) * r);
   }
   #lay(ways: readonly { way: Way; parts: number }[]) {
     const out = new Float32Array(MOST * STEPS * EACH);
@@ -228,9 +230,10 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
       for (let n = 0; n < parts && i < MOST; n++, i++)
         for (let j = 0; j < STEPS; j++) {
           const t = all[j] as number;
-          way.curve.getPointAt(t, p).add(this.#offset(i, t, o));
+          way.curve.getPointAt(t, p).add(this.#offset(i, t, way.wide ?? WIDE, o));
           const warm = way.warm === null ? 0 : Math.min(1, Math.max(0, (t - way.warm) / 0.07));
-          out.set([p.x, p.y, p.z, warm, t], (i * STEPS + j) * EACH);
+          // One that ends at somebody is seen up to there, and only what goes on into a shaft fades before its end.
+          out.set([p.x, p.y, p.z, warm, way.ends ? t * 0.87 : t], (i * STEPS + j) * EACH);
         }
     }
     this.#parts = i;

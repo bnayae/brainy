@@ -50,10 +50,10 @@ export const views = {
   }),
   /** The door that one pushes. */
   door: both(shot([3.3, 2.0, -3.7], [0.3, 1.3, -7.2], 50), shot([2.9, 2.05, -2.9], [0.55, 1.5, -7.2], 58)),
-  /** Through the long arch, to those who dig. */
+  /** Through the long arch, to those who dig: all four places, two below and two above, and each with its lantern. */
   crew: both(
-    shot([3.05, 1.8, -9.2], [3.8, 1.42, -13.2], 46),
-    shot([3.0, 1.8, -8.5], [3.68, 1.5, -13.2], 56),
+    shot([3.3, 0.95, -7.2], [3.9, 2, -13.6], 39),
+    shot([3.15, 0.85, -7.1], [3.9, 1.14, -13.6], 50),
     {
       stand: { wide: [1.9, -5.7, Math.PI - 0.5], tall: [1.9, -5.7, Math.PI - 0.5] },
     },
@@ -116,6 +116,15 @@ export const views = {
       stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
     },
   ),
+  /** The same on the other side, where the gas hides in the left one, and both sides, where it is in the middle. */
+  right: both(shot([1.3, 2.4, 1.6], [1.45, 1.35, -5.6], 52), shot([1.8, 2.6, 4.5], [1.83, 1.72, -5.8], 58), {
+    free: true,
+    circles: true,
+  }),
+  sides: both(shot([0, 2.5, 3.6], [0, 1.5, -5.6], 54), shot([0.14, 2.75, 8.0], [0.16, 2.07, -5.6], 63), {
+    free: true,
+    circles: true,
+  }),
   /** The two tunnels where one listens, with a circle before each. */
   tunnels: both(
     shot([-1.3, 2.4, 1.6], [-1.45, 1.35, -5.6], 52),
@@ -136,5 +145,11 @@ export const views = {
   doors: both(shot([0, 2.5, 4.2], [0.4, 1.65, -6], 56), shot([0.1, 2.75, 7.9], [0.35, 2.05, -6], 62), {
     stand: { wide: [-1.9, 1.2, Math.PI - 0.35], tall: [-1.0, 3.1, Math.PI - 0.5] },
   }),
+  /** The same, where the gas hides in the left one. */
+  doorsLeft: both(shot([0, 2.5, 4.2], [-0.4, 1.65, -6], 56), shot([-0.1, 2.75, 7.9], [-0.35, 2.05, -6], 62), {
+    stand: { wide: [1.9, 1.2, Math.PI + 0.35], tall: [0.5, 2.7, Math.PI + 0.5] },
+  }),
 } satisfies Record<string, View>;
 export type ViewName = keyof typeof views;
+/** Before each tunnel, from left to right. */
+export const fronts = ["first", "second", "third"] as const;

@@ -1,5 +1,6 @@
 import {
   type Blows,
+  fronts,
   type Mine,
   type Scene as Seen,
   STANDS,
@@ -15,12 +16,12 @@ import {
   type Mine as Air,
   blows,
   type Id,
-  NOTES,
+  type Plan,
   type Session,
   type Show,
   type State,
-  showOf,
-  WHOLE,
+  tunnels,
+  windOf,
 } from "../logic";
 
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -38,12 +39,16 @@ const from: Record<keyof typeof STANDS, ViewName> = {
   tunnels: "tunnels",
   song: "song",
 };
+/** She is seen closer while it is hard for her, and of the tunnels one sees the two where one listens. */
+const sees = (id: Id, { at }: Plan): ViewName =>
+  id === "tired"
+    ? "poor"
+    : id !== "listen"
+      ? from[stageOf(id)]
+      : (["right", "sides", "tunnels"] as const)[at[2]];
 /** From right to left. One alone is in the middle, and two have the middle between them. */
-const places = ({ id, choices: [a, b, c] }: State["round"]) =>
-  // The tunnels stand from left to right, as their signs say.
-  (id === "listen" ? [b, null, a] : c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map(
-    (it) => it ?? null,
-  );
+const places = ({ choices: [a, b, c] }: State["round"]) =>
+  (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
 /** What is in this circle now, if anything. */
 export function choiceAt(state: State, spot: string | null) {
   const i = spots.findIndex((s) => s.id === spot);
@@ -51,16 +56,17 @@ export function choiceAt(state: State, spot: string | null) {
   if (!s || state.opens || state.done || s.stage !== stageOf(state.round.id)) return null;
   return places(state.round)[i % 3] ?? null;
 }
-const blowsOf = (m: Air): Blows => {
-  const { short, crews } = blows(m);
+const blowsOf = (m: Air, plan: Plan): Blows => {
+  const { short, crews } = blows(m, plan);
   return m.fire
     ? { fire: m.fire, big: (m.big ?? 1) > 1, shut: !!m.shut, short, crews }
     : { ...STILL, shut: !!m.shut };
 };
 /** What is seen when nothing moves. */
-function seen({ round: { id }, floor, done, show, point, opens }: State): Seen {
+function seen({ round: { id }, floor, done, show, point, opens, plan }: State): Seen {
   const over = done && !show;
-  const now = blowsOf(showOf(id, over).mine);
+  const [a, b, gas] = plan.at;
+  const now = blowsOf(windOf(plan, id, over), plan);
   // Where it goes is what one is asked, so the fire burns and the wind isn't seen yet.
   const air = {
     hall: "air",
@@ -68,7 +74,7 @@ function seen({ round: { id }, floor, done, show, point, opens }: State): Seen {
     idea: point,
   } as const;
   if (floor === "air") {
-    if (id === "down" && over) return { hall: "song", blows: STILL, cage: "table" };
+    if (id === "down" && over) return { hall: "song", blows: STILL, cage: "table", hides: gas };
     return { ...air, feather: id === "enters" ? !over : id === "feather" && over };
   }
   // She is carried from where one took her on. While it is hard for her she stands before one on the stone, so that nobody
@@ -80,7 +86,8 @@ function seen({ round: { id }, floor, done, show, point, opens }: State): Seen {
     cage: hand && !opens ? "hand" : "table",
     tired: id === "tired" ? !over : id === "half" && over,
     gas: id === "wash",
-    ...(id === "wash" && over ? { clean: true, doors: [0, 1], blowsIn: [2] } : {}),
+    hides: gas,
+    ...(id === "wash" && over ? { clean: true, doors: [a, b], blowsIn: [gas] } : {}),
     idea: point,
   };
 }
@@ -159,9 +166,9 @@ export class Scene {
   }
   /** The camera goes to where one chooses, or back to the player. */
   #back() {
-    const { round, opens, done } = this.#session.state;
+    const { round, opens, done, plan } = this.#session.state;
     this.#chooses = this.#close();
-    if (this.#chooses) this.#town?.look(round.id === "tired" ? views.poor : views[from[stageOf(round.id)]]);
+    if (this.#chooses) this.#town?.look(views[sees(round.id, plan)]);
     // What was solved is looked at as long as one wants to.
     else if (!done && !opens) this.#town?.look(null);
   }
@@ -224,6 +231,7 @@ export class Scene {
         await goes(views.take);
         if (on()) await mine.lifts();
       }
+      if (show.what === "crews") mine.comes(show.many);
       if (on()) await goes(this.#viewOf(show, mine));
       if (on()) await this.#shows(mine, show);
     } else await wait(300);
@@ -254,8 +262,9 @@ export class Scene {
       case "feather":
         return views.shaft;
       case "wind":
-        if (show.of.fire === "near") return views.hearth;
-        return this.#session.state.round.id === "enters" ? views.both : views.arches;
+        // Where a fire was lit just now one sees it catch, and then where the wind goes.
+        if (["turns", "door"].includes(this.#session.state.round.id)) return views.arches;
+        return show.of.fire === "near" ? views.hearth : views.both;
       case "door": {
         const at = mine.byDoor;
         return { ...views.door, stand: { wide: at, tall: at } };
@@ -271,40 +280,41 @@ export class Scene {
       case "sing":
         return views.helps;
       case "listen":
-        return [views.first, views.second, views.third][show.at] ?? views.third;
+        return views[fronts[show.at]];
       case "wash":
-        return views.doors;
+        return this.#session.state.plan.at[2] ? views.doors : views.doorsLeft;
       default:
         return views.near;
     }
   }
   #shows(mine: Mine, show: Show): Promise<void> {
+    const { plan } = this.#session.state;
     switch (show.what) {
       case "feather":
         return mine.feather();
       case "wind":
-        return mine.wind(blowsOf(show.of));
+        return mine.wind(blowsOf(show.of, plan));
       case "door":
         this.#sound.play("thud");
-        return mine.door(blowsOf({ fire: "far", shut: true }));
+        return mine.door(blowsOf(show.of, plan));
       case "crews":
-        return mine.crews(show.many, show.feeds, WHOLE / show.feeds);
+        return mine.crews(show.many, show.feeds, show.each);
       case "ride":
         return mine.ride();
       case "take":
-        return mine.take(NOTES);
+        return mine.take(show.notes);
       case "listen":
-        return mine.listen(show.at, show.notes);
+        return mine.listen(show.notes, show.gas ? "gas" : show.at === plan.at[0] ? "good" : "some");
       case "seeds":
         return mine.seeds();
       case "sing":
         return mine.sing();
       case "away":
-        return mine.away(NOTES);
+        return mine.away(show.notes);
       case "breath":
         return mine.breath();
       case "wash":
-        return mine.wash(show.shut, [0, 1, 2].filter((t) => !show.shut.includes(t as 0)), show.clean, NOTES); // biome-ignore format: in a line
+        return mine.wash(show.shut, tunnels.filter((t) => !show.shut.includes(t)), show.clean, show.notes); // biome-ignore format: in a line
     }
   }
 }

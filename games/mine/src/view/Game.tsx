@@ -21,7 +21,7 @@ import { type Mine, mine } from "@brainy/world/mine";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { EARNS, type Round, Session, soFar } from "../logic";
+import { EARNS, type Round, type Script, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { choiceAt, Scene } from "./scene";
@@ -57,7 +57,7 @@ for (const id of ["cage", "listen", "half", "tired", "first", "wash"] as const) 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
 const kept: {
   session?: Session;
-  now?: Pick<GameProps<Round>, "onSave" | "onFinish" | "onMoment">;
+  now?: Pick<GameProps<Script>, "onSave" | "onFinish" | "onMoment">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
@@ -71,20 +71,23 @@ export default function Game({
   onLeave,
   onMoment,
   onSave,
+  keep,
   link,
   topics,
   tips,
   onMap,
   covered,
   saved,
-}: GameProps<Round>) {
+}: GameProps<Script>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   kept.now = { onSave, onFinish, onMoment };
   const [session] = useState(() => {
     kept.session ??= new Session({
-      rounds: content.items,
+      scripts: content.items,
+      kept: keep?.read(),
+      onKeep: (k) => keep?.write(k),
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,

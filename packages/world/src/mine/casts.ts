@@ -88,7 +88,7 @@ export class Chips {
   readonly #t = { value: 9 };
   readonly #of = { value: 1 };
   readonly #high = { value: 800 };
-  constructor(at: T.Vector3) {
+  constructor(at: T.Vector3, side = -1) {
     const n = CHIPS + DUST;
     const g = new T.BufferGeometry();
     const seed = new Float32Array(n * 3);
@@ -100,10 +100,10 @@ export class Chips {
       new T.ShaderMaterial({
         transparent: true,
         depthWrite: false,
-        uniforms: { t: this.#t, of: this.#of, high: this.#high, at: { value: at } },
-        vertexShader: `attribute float dust;uniform float t,of,high;uniform vec3 at;varying float D,K;varying vec3 s;
+        uniforms: { t: this.#t, of: this.#of, high: this.#high, at: { value: at }, side: { value: side } },
+        vertexShader: `attribute float dust;uniform float t,of,high;uniform vec3 at;uniform float side;varying float D,K;varying vec3 s;
 void main(){s=fract(position+of*vec3(.37,.61,.83));D=dust;float a=(s.x-.35)*3.4,v=.5+1.5*s.y;
- vec3 go=vec3(sin(a)*.55+.55,0.,cos(a)*.9)*v*mix(1.,.28,dust);vec3 p=at+go*t*mix(1.,exp(-t),dust);
+ vec3 go=vec3(-side*(sin(a)*.55+.55),0.,cos(a)*.9)*v*mix(1.,.28,dust);vec3 p=at+go*t*mix(1.,exp(-t),dust);
  p.y+=mix((1.+2.1*s.z)*t-4.9*t*t,.20*t+(s.z-.4)*.2,dust);float low=.05+.03*s.x;if(dust<.5&&p.y<low)p.y=low;
  K=t/${FLY.toFixed(2)};vec4 w=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*w;
  gl_PointSize=projectionMatrix[1][1]*high*.5*mix(.055+.10*s.y*s.y,.30+.60*K,dust)/-w.z;}`,

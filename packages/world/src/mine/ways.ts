@@ -1,10 +1,14 @@
 import { CatmullRomCurve3, Vector3 } from "three";
-import { PLAN } from "./place";
+import { CREWS, DIG, PLAN } from "./place";
 
 /** The way that a part of the wind takes, and from where on it is warm, as a share of it. Null: it never is. */
 export interface Way {
   curve: CatmullRomCurve3;
   warm: number | null;
+  /** How far its parts are from each other, in metres, where it isn't as always. */
+  wide?: number;
+  /** It ends at somebody, and not in the sky. */
+  ends?: true;
 }
 const along = (points: readonly (readonly [number, number, number])[]) =>
   new CatmullRomCurve3(
@@ -42,8 +46,23 @@ const longWay = [
   [far.x, HIGH, far.z],
 ] as const;
 
-/** From the shaft of one fire to the other, the short way or past those who dig. `turned`: the fire is under the near shaft. */
-export function airWay(short: boolean, turned: boolean): Way {
+/** To one of the crews, from the shaft where fresh air comes down: over their shoulder and into their lantern. */
+function crewWay(i: number, turned: boolean) {
+  const { stands: [x, y, z], side, lamp } = CREWS[i] as (typeof CREWS)[number]; // biome-ignore format: in a line
+  return [
+    ...(turned ? longWay.slice(-4).reverse() : [...longWay.slice(0, 7), [3.55, 1.1, -9.8] as const]),
+    // Up between the two sides, over their heads, and down to the lantern.
+    [DIG[0] - side * 0.04, y + 0.8, z + 0.75],
+    [x - side * 0.3, y + 1.72, z + 0.62],
+    [x + side * 0.3, y + 1.96, z + 0.5],
+    [lamp[0] - side * 0.06, lamp[1] + 0.34, lamp[2] + 0.2],
+    [lamp[0] + side * 0.1, lamp[1] - 0.25, lamp[2] + 0.16],
+  ] as const;
+}
+
+/** From the shaft of one fire to the other, the short way or past those who dig, or past only one crew of them. `turned`: the fire is under the near shaft. */
+export function airWay(short: boolean, turned: boolean, crew?: number): Way {
+  if (crew !== undefined) return { curve: along(crewWay(crew, turned)), warm: null, wide: 0.15, ends: true };
   const all = [...(short ? shortWay : longWay)];
   if (turned) all.reverse();
   const curve = along(all);

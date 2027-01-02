@@ -1,7 +1,7 @@
 import { type BufferAttribute, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import { expect, test } from "vitest";
-import { arrange, CREWS, PLAN, ROOMS, STANDS, type StageName, spots, stages, threes } from "./place";
-import { thinner } from "./thinner";
+import { lighter } from "./lighter";
+import { arrange, CREWS, PLAN, ROOMS, STANDS, type StageName, spots, stages } from "./place";
 import { views } from "./views";
 import { airWay, songWay } from "./ways";
 
@@ -58,24 +58,24 @@ test("the wind comes down one shaft and goes up over the fire, and it is warm on
     expect(songWay(t).curve.getPointAt(1).z).toBeLessThan(PLAN.tunnels[t]?.z as number);
 });
 
-test("somebody far away has far fewer triangles, and is as large as before", () => {
+test("somebody far away has far fewer triangles, and is as large as before", async () => {
   const ball = new SphereGeometry(0.9, 64, 48);
-  const thin = thinner(ball, 0.09);
-  const [was, is] = [ball.getIndex() as BufferAttribute, thin.getIndex() as BufferAttribute];
-  expect(is.count).toBeLessThan(was.count * 0.75);
+  const light = await lighter(ball, 0.3);
+  const [was, is] = [ball.getIndex() as BufferAttribute, light.getIndex() as BufferAttribute];
+  expect(is.count).toBeLessThan(was.count * 0.45);
   expect(is.count).toBeGreaterThan(300);
-  const p = thin.getAttribute("position");
+  const p = light.getAttribute("position");
   let high = 0;
   for (let i = 0; i < is.count; i++) high = Math.max(high, p.getY(is.getX(i)));
   expect(high).toBeGreaterThan(0.85);
   // What is small already stays as it is.
   const small = new SphereGeometry(0.2, 8, 6);
-  expect(thinner(small, 0.05)).toBe(small);
+  expect(await lighter(small, 0.3)).toBe(small);
 });
 
-test("the threes in the wind are all seen at once, apart from each other, whatever the screen", () => {
-  // Twelve parts of wind, three for each crew: the child counts them.
-  expect(CREWS * 3).toBe(12);
+test("the four crews and their lanterns are all seen at once, whatever the screen", () => {
+  // Twelve parts of wind are the most, and then four crews get three each: the child sees each of them start.
+  expect(CREWS.length).toBe(4);
   for (const [w, h] of [
     [360, 780],
     [360, 640],
@@ -93,17 +93,22 @@ test("the threes in the wind are all seen at once, apart from each other, whatev
     camera.position.set(...from);
     camera.lookAt(...to);
     camera.updateMatrixWorld();
-    const seen = threes(w < h, CREWS).map((at) => new Vector3(...at).project(camera));
-    expect(seen.length).toBe(CREWS);
-    const on = seen.map((p) => ({ x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }));
-    for (const [i, p] of on.entries()) {
-      const name = `${w} x ${h}, the ${i + 1}. three`;
-      expect(p.x, name).toBeGreaterThan(18);
-      expect(p.x, name).toBeLessThan(w - 18);
-      // Under the words at the top, and over the controls.
-      expect(p.y, name).toBeGreaterThan(h * 0.22);
-      expect(p.y, name).toBeLessThan(h * 0.66);
-      for (const o of on.slice(i + 1)) expect(Math.hypot(p.x - o.x, p.y - o.y), name).toBeGreaterThan(26);
+    const on = (x: number, y: number, z: number) => {
+      const p = new Vector3(x, y, z).project(camera);
+      return { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h };
+    };
+    for (const [i, crew] of CREWS.entries()) {
+      const name = `${w} x ${h}, the ${i + 1}. crew`;
+      const [x, y, z] = crew.stands;
+      const face = on(x, y + 1.45, z);
+      const lamp = on(...crew.lamp);
+      for (const p of [face, lamp]) {
+        expect(p.x, name).toBeGreaterThan(12);
+        expect(p.x, name).toBeLessThan(w - 12);
+        // Under the words at the top, and over the controls.
+        expect(p.y, name).toBeGreaterThan(h * (w < h ? 0.17 : 0.24));
+        expect(p.y, name).toBeLessThan(h * (w < h ? 0.72 : 0.9));
+      }
     }
   }
 });

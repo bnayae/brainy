@@ -13,13 +13,12 @@ import { Hall } from "./hall";
 import { BACK } from "./hard";
 import { type Kind, type Lanterns, Lights } from "./light";
 import { Gate, Thing } from "./moving";
-import { Broken, Notes } from "./notes";
-import { arrange, CREWS, type HallName, mine, PLAN, ROOMS, STANDS, spots, threes } from "./place";
+import { Faint, Notes } from "./notes";
+import { arrange, CREWS, DIG, type HallName, listensAt, mine, PLAN, ROOMS, STANDS, spots } from "./place";
 import { Passing } from "./ride";
 import { Dust, Gas, Glows, Hearth, Shaft } from "./shine";
 import { Song } from "./song";
-import { thinner } from "./thinner";
-import { views } from "./views";
+import { fronts, views } from "./views";
 import { airWay, songWay } from "./ways";
 import { Wind } from "./wind";
 
@@ -46,6 +45,8 @@ export interface Scene {
   clean?: boolean;
   /** One sees the gas, though it has no colour. */
   gas?: boolean;
+  /** In which tunnel it hides, from left to right, and the other two, where one listens first. */
+  hides?: number;
   /** What a point at the side tells about. */
   idea?: string | null;
 }
@@ -59,9 +60,6 @@ const BIG = 1.3;
 /** From the floor of the cage to the top of its handle, and to where she sits. */
 const HANDLE = 0.655;
 const PERCH = 0.1075;
-/** Where they dig (model/mine/dig.py), and where the pick strikes the rock there. */
-const DIG = new T.Vector3(3.9, 0, -13.2);
-const STRIKES = new T.Vector3(2.9, 0.64, -12.32);
 /** The dark at the back of her cage, so that she stands out from across the hall, whatever is behind it. */
 function behind() {
   const m = new T.Mesh(
@@ -122,8 +120,9 @@ function straw() {
     }),
   );
 }
+const MIDDLE = new T.Vector3(...DIG);
 /** In the other hall nobody works. */
-const NOBODY = new Casts(DIG, 0, [0, 0, 0]);
+const NOBODY = new Casts(MIDDLE, 0, [0, 0, 0]);
 /** From how far one sees those who dig, in metres. */
 const SEES = 8.6;
 /** Where the feather comes to lie beside the ring of stones, flat on the floor. */
@@ -149,6 +148,8 @@ export class Mine implements Live {
   readonly #halls: Record<HallName, Hall>;
   readonly #all: Record<HallName, T.Group>;
   readonly #glows: Record<HallName, Glows>;
+  /** The lanterns of the crews. */
+  readonly #lanterns: Glows;
   readonly #kinds: Record<HallName, Kind[]>;
   readonly #shaft: Shaft;
   readonly #hatch: Shaft;
@@ -161,21 +162,21 @@ export class Mine implements Live {
   readonly #cage: Thing;
   /** Where they dig: the rock, the cart and the lantern, the shadows of whoever works there, and what flies at a blow. */
   readonly #dig: Thing;
-  readonly #casts = new Casts(DIG, 3.6, [4.95, 1.25, -12.6]);
-  readonly #chips = new Chips(STRIKES);
+  readonly #casts = new Casts(MIDDLE, 3.6, [4.95, 1.25, -12.6]);
   /** The thin bars of the cage. */
   readonly #bars: Thing;
   readonly bird: Bird;
   readonly #notes = new Notes();
-  readonly #broken = new Broken(this.#notes.map);
+  readonly #faint = new Faint(this.#notes.map);
   readonly #gas: Gas;
   readonly #passing: Passing;
   readonly #words = new Words();
   readonly #work: Work = atRest();
   readonly #me: LitOne;
   /** Those who dig. */
-  #crew: { who: Player; x: number; z: number; turn: number; blow: Blow; strike: Doing | null; lit: LitOne; pick: Thing; time: number; kind: "digs" | "rests"; make: Doer | null; well: boolean }[] = []; // biome-ignore format: in a line
-  readonly #weary = { value: 1 };
+  #crew: { who: Player; x: number; y: number; z: number; turn: number; strikes: T.Vector3; chips: Chips; weary: { value: number }; blow: Blow; strike: Doing | null; lit: LitOne; pick: Thing; time: number; make: Doer | null; well: boolean }[] = []; // biome-ignore format: in a line
+  /** How many crews there are now, and how much air each of them has. */
+  #there = 2;
   #gone = false;
   readonly #bin = new AbortController();
 
@@ -189,8 +190,10 @@ export class Mine implements Live {
   #was = new T.Vector3();
   #hung = false;
   #idea: string | null = null;
-  #fed = 0;
-  #counted: { many: number; n: number } | null = null;
+  /** While the wind is shared out: how much of it each crew has, from 0 to 1. */
+  #shared: number[] | null = null;
+  /** In which tunnel the gas hides. */
+  #hides = 2;
   #depth: number | null = null;
   #oxygen = 0;
   #valve = 0;
@@ -211,11 +214,17 @@ export class Mine implements Live {
       song: new Hall("song", parts, tex, this.lights, lift.song, NOBODY),
     };
     this.#glows = {
-      air: new Glows([...lanterns.air, ...lanterns.crew], 1.5, time),
+      // The first of the crews has its own lantern now (`CREWS`).
+      air: new Glows([...lanterns.air, ...lanterns.crew.slice(1)], 1.5, time),
       song: new Glows([...lanterns.song, ...lanterns.inner], 1.5, time),
     };
+    this.#lanterns = new Glows(
+      CREWS.map((c) => c.lamp),
+      1.5,
+      time,
+    );
     this.#kinds = {
-      air: [...lanterns.air.map((): Kind => "lamps"), ...lanterns.crew.map((): Kind => "crew")],
+      air: [...lanterns.air.map((): Kind => "lamps"), ...lanterns.crew.slice(1).map((): Kind => "crew")],
       song: [...lanterns.song.map((): Kind => "lamps"), "left", "middle", "right"],
     };
     this.#shaft = new Shaft(near.x, near.z, 1.42, 9, time, [0.34, 0.6, 1]);
@@ -236,9 +245,18 @@ export class Mine implements Live {
       middle: [0, 1, 0.3],
       soft: 0.3,
     });
-    this.#dig.group.position.copy(DIG);
-    this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, { middle: [0, 0.25, 0.05], line: 0.0032 });
-    this.#bars = new Thing(parts, ["bars"], tex, { middle: [0, 0.25, 0.05], line: 0.0026, fades: true });
+    this.#dig.group.position.set(...DIG);
+    this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, {
+      middle: [0, 0.25, 0.05],
+      line: 0.0032,
+      rim: 1,
+    });
+    this.#bars = new Thing(parts, ["bars"], tex, {
+      middle: [0, 0.25, 0.05],
+      line: 0.0026,
+      fades: true,
+      rim: 1,
+    });
     this.#cage.group.add(this.#bars.group);
     this.#cage.part("valve").position.set(0.222, 0.525, 0);
     this.#cage.part("gate").position.set(-0.146, 0.222, 0.172);
@@ -250,10 +268,10 @@ export class Mine implements Live {
     this.bird.happens = (what) => {
       if (what === "lands") this.song.thud();
       else this.song.crack(what === "cracks" ? 1 : what === "fails" ? 0.35 : 0.5);
-      if (what === "cracks" || what === "asks") this.#broken.burst();
+      if (what === "cracks" || what === "asks") this.#faint.burst();
     };
-    const third = tunnels[2];
-    this.#gas = new Gas(third.x, third.z, third.bend, time);
+    this.#gas = new Gas(time);
+    this.#gas.hides(tunnels[2]);
     this.#passing = new Passing(tex.stone);
 
     const group = (...all: T.Object3D[]) => new T.Group().add(...all);
@@ -261,6 +279,7 @@ export class Mine implements Live {
       air: group(
         this.#halls.air.group,
         this.#glows.air.mesh,
+        this.#lanterns.mesh,
         this.#shaft.mesh,
         this.#hearths.near.group,
         this.#hearths.far.group,
@@ -285,9 +304,8 @@ export class Mine implements Live {
       this.#wind.group,
       this.#cage.group,
       this.#dig.group,
-      this.#chips.mesh,
       this.#notes.mesh,
-      this.#broken.mesh,
+      this.#faint.mesh,
       this.#passing.mesh,
       this.#words.group,
     );
@@ -315,14 +333,11 @@ export class Mine implements Live {
     const me = this.plays?.() ?? "decoder";
     const { from, ...colours } = mine.people;
     const paint = { inked: false, light: new T.Vector3(...from), shadow: 0, ...colours };
-    const at = [
-      { x: 3.62, z: -12.84, turn: -0.95, kind: "digs" as const },
-      { x: 4.66, z: -13.3, turn: -0.62, kind: "rests" as const },
-    ];
-    const [, second, , first] = cast(me);
-    for (const [i, id] of [first, second].entries()) {
-      const a = at[i];
+    const [third, second, fourth, first] = cast(me);
+    for (const [i, id] of [first, second, third, fourth].entries()) {
+      const a = CREWS[i];
       if (this.#gone || !a || !id) return;
+      const [x, y, z] = a.stands;
       try {
         const is = characterById(id);
         const alone = {
@@ -333,16 +348,23 @@ export class Mine implements Live {
         const who = await summon(alone, paint, () => this.#o.calm, this.#bin.signal, undefined, true);
         if (this.#gone) return who.dispose();
         who.gather();
-        // The shadow on the ground is a soft one, as of everything here.
+        const { lighter } = await import("./lighter");
+        const bodies: T.SkinnedMesh[] = [];
         who.group.traverse((o) => {
+          // The shadow on the ground is a soft one, as of everything here.
           if ((o as T.Mesh).renderOrder === 2) o.layers.disableAll();
-          // All of them is drawn in full, and only the ink around them has fewer triangles.
-          else if (o instanceof T.SkinnedMesh && (o.material as T.ShaderMaterial).uniforms?.out_)
-            o.geometry = thinner(o.geometry, 0.042);
+          else if (o instanceof T.SkinnedMesh) bodies.push(o);
         });
+        // They are seen from across their chamber, so neither they nor the ink around them need all of their triangles.
+        for (const o of bodies) {
+          const ink = !!(o.material as T.ShaderMaterial).uniforms?.out_;
+          o.geometry = await lighter(o.geometry, ink ? 0.22 : 0.42);
+        }
+        if (this.#gone) return who.dispose();
         const blow: Blow = { at: new T.Vector3(), there: 0, swing: 0, up: 0, flash: 0 };
         const pick = new Thing(this.#o.parts, ["pick"], this.#o.tex);
-        const one = { who, ...a, blow, strike: null, lit: new LitOne(() => who.group, 300), pick, time: i * 2.3, make: null, well: true }; // biome-ignore format: in a line
+        const strikes = new T.Vector3(...a.strikes);
+        const one = { who, x, y, z, turn: a.turn, strikes, chips: new Chips(strikes, a.side), weary: { value: 1 }, blow, strike: null, lit: new LitOne(() => who.group, 300), pick, time: i * 2.3, make: null, well: true }; // biome-ignore format: in a line
         this.#crew.push(one);
         const under = new T.Mesh(
           new T.CircleGeometry(0.62, 24).rotateX(-Math.PI / 2),
@@ -355,11 +377,11 @@ export class Mine implements Live {
               "varying vec2 q;void main(){float r=length(q);gl_FragColor=vec4(.02,.015,.03,.62*pow(max(1.-r,0.),1.4));}",
           }),
         );
-        under.position.set(a.x, 0.035, a.z);
+        under.position.set(x, y + 0.035, z);
         who.group.add(under);
         who.group.visible = pick.group.visible = this.#hall === "air";
-        this.#o.scene.scene.add(who.group, pick.group);
-        this.glows.push(who.group, pick.group);
+        this.#o.scene.scene.add(who.group, pick.group, one.chips.mesh);
+        this.glows.push(who.group, pick.group, one.chips.mesh);
       } catch (e) {
         if (!this.#gone) console.warn("Those who dig can't come:", e);
       }
@@ -402,13 +424,21 @@ export class Mine implements Live {
 
   // ---- What the game asks for. Each of them is over when it was seen
 
+  /** Where the gas is in this mine. The circles stand before the other two tunnels. */
+  #hide(at = this.#hides) {
+    if (at === this.#hides) return;
+    this.#hides = at;
+    this.#gas.hides(PLAN.tunnels[at] ?? PLAN.tunnels[2]);
+    const [a = 0, b = 1] = [0, 1, 2].filter((t) => t !== at);
+    listensAt(a, b);
+  }
   /** At once, without any motion. */
   set(s: Scene) {
     this.#moves.halt();
+    this.#hide(s.hides);
     this.#enter(s.hall);
     this.#depth = null;
-    this.#counted = null;
-    this.#fed = 0;
+    this.#shared = null;
     this.#wind.count(null);
     this.#work.push = this.#work.up = 0;
     this.#blow(s.blows, false);
@@ -434,8 +464,9 @@ export class Mine implements Live {
     const same = s.hall === this.#hall;
     this.#moves.halt();
     if (!same) return this.set(s);
+    this.#hide(s.hides);
     this.#notes.clear();
-    this.#counted = null;
+    this.#shared = null;
     this.#wind.count(null);
     this.#blow(s.blows, true);
     this.#hold(s.cage ?? "table");
@@ -571,20 +602,38 @@ export class Mine implements Live {
     const { x, z } = PLAN.short;
     return [x + 1.155 - Math.cos(a) * 0.92 + Math.sin(a) * 0.52, z + 0.36 + Math.sin(a) * 0.92 + Math.cos(a) * 0.52, Math.atan2(-Math.sin(a), -Math.cos(a))]; // biome-ignore format: in a line
   }
-  /** So many crews come to work, one after the other, and each takes three parts of the wind. */
+  /** So many crews come to work. No wind was given to any of them yet, so their lanterns are low. */
+  comes(many: number) {
+    this.#there = Math.min(CREWS.length, many);
+    this.#shared = [0, 0, 0, 0];
+    this.#wind.count(0);
+  }
+  /**
+   * They share the wind. One after the other each gets its parts of the wind: they turn to it, its lantern lights up
+   * and it starts to dig. What nobody needs blows on past them, and where there isn't enough for all of them, all get tired.
+   */
   async crews(many: number, feeds: number, each: number) {
-    for (let n = 1; n <= Math.min(many, feeds); n++) {
-      this.#counted = { many, n };
+    if (!this.#shared) this.comes(many);
+    const all = feeds * each;
+    const turned = this.#blows.fire === "near";
+    const past = airWay(false, turned);
+    const reach = Math.min(many, feeds);
+    await this.#move(0.9, () => {});
+    for (let n = 1; n <= reach; n++) {
+      const ways = Array.from({ length: n }, (_, i) => ({ way: airWay(false, turned, i), parts: each }));
+      this.#wind.set([...ways, { way: past, parts: all - n * each }]);
       this.#wind.count(n * each);
-      this.#fed = n / feeds;
-      this.song.note(0.35 + n * 0.1);
-      await this.#move(0.85, () => {});
+      this.song.rush(1.9, 0.55);
+      // First the wind turns to them, and when it gets to their lantern it lights up.
+      await this.#move(1.9, (k) => {
+        (this.#shared as number[])[n - 1] = ease(Math.max(0, k * 2 - 1));
+      });
     }
-    if (many > feeds) {
-      this.#counted = { many, n: many };
-      this.#fed = 0.15;
-    }
-    await this.#move(1.5, () => {});
+    if (many > feeds)
+      await this.#move(1.2, (k) => {
+        this.#shared = this.#shared?.map((v, i) => (i < reach ? mix(1, 0.22, ease(k)) : v)) ?? null;
+      });
+    await this.#move(1.9, () => {});
   }
   /** Down in the lift, past one layer after the other. */
   async ride() {
@@ -680,13 +729,13 @@ export class Mine implements Live {
     await this.#move(0.9, () => {});
   }
   /** Before a tunnel: the cage is held up to it, and one listens. */
-  async listen(at: number, notes: number) {
+  async listen(notes: number, air: "good" | "some" | "gas") {
     const was = this.#work.lift;
     await this.#move(0.6, (k) => {
       this.#work.lift = mix(was, 1, ease(k));
     });
-    await this.sings(notes, [1, 0.62, 0.32][at] ?? 1);
-    if (at === 2) {
+    await this.sings(notes, { good: 1, some: 0.62, gas: 0.32 }[air]);
+    if (air === "gas") {
       // What happens to her goes on by itself from here, and one may act at any moment.
       this.bird.tired = true;
       await this.#move(1.9, () => {});
@@ -746,12 +795,12 @@ export class Mine implements Live {
     this.#into(into, true);
     this.song.rush(3.4, clean ? 1.2 : 0.6);
     await this.#move(3.4, (k) => {
-      this.#gas.gone.value = clean ? k : shut.includes(2) ? 0 : 0.16 * Math.sin(Math.PI * k);
+      this.#gas.gone.value = clean ? k : shut.includes(this.#hides) ? 0 : 0.16 * Math.sin(Math.PI * k);
     });
     if (!clean) return;
-    this.look?.(views.third);
+    this.look?.(views[fronts[this.#hides] ?? "third"]);
     await this.#move(1.6, () => {});
-    await this.listen(0, notes);
+    await this.listen(notes, "good");
     this.bird.hop();
   }
 
@@ -771,7 +820,7 @@ export class Mine implements Live {
       soon,
       b.big ? 1.5 : 1,
     );
-    this.#fed = 0;
+    this.#shared = null;
     const d = turned ? -1 : 1;
     this.#dust.air.blow(b.fire ? 0.55 * d : 0, 0, b.fire ? -0.65 * d : 0);
   }
@@ -805,8 +854,19 @@ export class Mine implements Live {
     const is = this.lights.is;
     const air = this.#hall === "air";
     // Lamps need the same air as people: where it stands they are low, and where the wind comes they are bright.
-    const fed = Math.max(this.#fed, Math.min(1, b.crews / 12)) ** 0.8;
-    const crews = b.fire ? 0.38 + 0.95 * (this.#counted ? this.#fed : fed) : 0.28;
+    const reaches = b.crews / ((b.short + b.crews) / (b.big ? 2 : 1) || 1);
+    const fed = Math.min(1, reaches) ** 0.8;
+    const lamp = (much: number) => (this.#shared ? 0.13 + 1.3 * much : b.fire ? 0.38 + 0.95 * much : 0.28);
+    let crews = 0;
+    for (const [i, own] of this.lights.crews.entries()) {
+      const there = i < this.#there;
+      const much = there ? (this.#shared?.[i] ?? fed) : 0;
+      own.value += ((there ? lamp(much) : 0) - own.value) * k;
+      crews += own.value / this.#there;
+      const c = this.#crew[i];
+      if (c) c.weary.value += (Math.max(0, 1 - much * 1.35) - c.weary.value) * k;
+      this.#lanterns.set(i, own.value);
+    }
     const want: Partial<Record<Kind, number>> = {
       crew: crews,
       fire: b.fire === "far" ? (b.big ? 1.55 : 1) : 0,
@@ -824,7 +884,6 @@ export class Mine implements Live {
     };
     hearth(this.#hearths.far, this.#levels.fire ?? want.fire ?? 0);
     hearth(this.#hearths.near, this.#levels.other ?? want.other ?? 0);
-    this.#weary.value += (Math.max(0, 1 - fed * 1.35) - this.#weary.value) * k;
     if (this.#moves.idle) this.#levels = {};
     this.lights.open.value = this.#gate.open;
     this.#shaft.much = is.cold * 0.95;
@@ -849,6 +908,7 @@ export class Mine implements Live {
       glows.set(i, this.lights.is[kind]);
     });
     glows.step(high);
+    this.#lanterns.step(high);
     this.#halls[hall].seen(camera);
     this.#dust[hall].step(calm ? 0 : dt, high);
     this.#hearths.near.step(high);
@@ -914,24 +974,22 @@ export class Mine implements Live {
     const far = eye.distanceTo(from);
     const large = Math.min(2.4, (far / 2.6) * (camera.aspect < 1 ? 1 : 1.1));
     this.#notes.step(dt, from, large);
-    this.#broken.step(dt, from, large);
+    this.#faint.step(dt, from, large);
   }
   /** Those who dig: with fresh air they swing their picks, and without it they have no strength. */
   #digs(dt: number, camera: T.PerspectiveCamera, high: number) {
-    const weary = this.#weary.value;
     this.#casts.clear();
     this.#dig.light(this.lights);
     for (const [i, c] of this.#crew.entries()) {
-      this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? 1 : 0, c.z);
+      const weary = c.weary.value;
+      this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? c.y + 1.6 : 0, c.z);
       c.time += dt * (1.15 - 0.75 * weary);
-      const work = c.kind === "digs" ? 1 : 0;
-      const wants = work && weary < 0.62;
+      const wants = weary < 0.62;
       if (wants && !(c.strike instanceof Strike)) c.who.over((o) => (c.strike = new Strike(o, c.blow, 1.55))); // biome-ignore format: in a line
-      if (!wants && !(c.strike instanceof Weary)) c.who.over((o) => (c.strike = new Weary(o, this.#weary))); // biome-ignore format: in a line
+      if (!wants && !(c.strike instanceof Weary)) c.who.over((o) => (c.strike = new Weary(o, c.weary))); // biome-ignore format: in a line
       // Fresh air gets here, and whoever rested is glad.
       const well = weary < 0.5;
       if (well && !c.well) c.who.glad();
-      if (c.kind === "rests" && well !== c.well) c.who.cheer(well);
       c.well = well;
       const t = (c.time % 2.1) / 2.1;
       const b = c.blow;
@@ -940,27 +998,33 @@ export class Mine implements Live {
       // Up slowly, and down fast.
       const was = b.up;
       b.up = t < 0.55 ? ease(t / 0.55) : t < 0.66 ? 1 : t < 0.78 ? 1 - ((t - 0.66) / 0.12) ** 2 : 0;
-      b.at.copy(STRIKES);
-      if (work && was > 0 && b.up === 0 && b.there > 0.6) this.#chips.burst();
-      c.who.move(dt, { x: c.x, y: 0.02, z: c.z, facing: c.turn, speed: 0, turn: 0 }, { upright: false });
+      b.at.copy(c.strikes);
+      if (was > 0 && b.up === 0 && b.there > 0.6) c.chips.burst();
+      c.who.move(
+        dt,
+        { x: c.x, y: c.y + 0.02, z: c.z, facing: c.turn, speed: 0, turn: 0 },
+        { upright: false },
+      );
       c.who.spare(camera, high);
       // They are seen from their own chamber. From the hall one sees only their lamps.
       const from = camera.position;
-      const near = Math.hypot(from.x - c.x, from.z - c.z) < (c.kind === "digs" || from.z < -7 ? SEES : 0);
+      const near = i < this.#there && Math.hypot(from.x - c.x, from.z - c.z) < (from.z < -5.5 ? SEES : 0);
       c.who.group.visible = near;
       c.lit.step(this.lights, c, camera.position);
       const p = c.pick.group;
-      p.visible = near && c.kind === "digs";
+      p.visible = near;
+      c.chips.step(dt, high, near);
       if (c.strike instanceof Strike) {
         p.position.copy(c.strike.head);
         p.quaternion.copy(c.strike.turn);
       } else {
         // It leans on the wall beside him.
-        p.position.set(c.x - 0.55, 0.98, c.z - 0.45);
+        p.position.set(c.x - 0.55, c.y + 0.98, c.z - 0.45);
         p.rotation.set(0.15, 0.5, Math.PI / 2 - 0.16);
       }
       c.pick.light(this.lights);
-      if (!near) continue;
+      // Only on the floor: nobody throws a shadow on the boards from there.
+      if (!near || c.y) continue;
       this.#casts.body(c.who.group);
       if (c.strike instanceof Strike) {
         const end = v1.set(-0.8, 0, 0).applyQuaternion(p.quaternion).add(p.position);
@@ -971,7 +1035,6 @@ export class Mine implements Live {
         if (a && z) this.#casts.limb(a, z, 0.035);
       }
     }
-    this.#chips.step(dt, high, this.#hall === "air");
   }
   /** What is written in the world: how deep one is, what the air is made of, and how the wind is shared. */
   #tells(words: Word[], camera: T.PerspectiveCamera) {
@@ -988,15 +1051,6 @@ export class Mine implements Live {
         size: tall ? 27 : 30,
       });
     }
-    if (this.#counted) {
-      const { n, many } = this.#counted;
-      const where = threes(tall, many);
-      // One after the other, in the wind above those who dig.
-      for (const [i, at] of where.slice(0, n).entries())
-        say("3", at, { key: `crew-${i}`, gold: true, size: tall ? 26 : 23 });
-      if (many < CREWS && n === many)
-        say(`נשארו ${12 - 3 * many}`, tall ? [3.44, 2.29, -11.6] : [5.25, 1.84, -12.2], { size: 18 });
-    }
     const idea = this.#idea;
     if (idea === "warm" || idea === "flame") {
       const f = this.#blows.fire === "near" ? near : far;
@@ -1010,8 +1064,9 @@ export class Mine implements Live {
       say("ארוכה", [PLAN.long.x, 3.55, PLAN.long.z + 0.5]);
     }
     if (idea === "gas" || (this.#gas.much.value > 0.6 && this.#gas.gone.value < 0.35)) {
-      const t = tunnels[2];
-      if (this.#hall === "song") say("CO", [t.x + 0.1, 1.75, t.z + 0.4], { colour: "#d9b8ff", size: 25 });
+      const t = tunnels[this.#hides] ?? tunnels[2];
+      if (this.#hall === "song")
+        say("CO", [t.x + (this.#hides ? 0.1 : 0.3), 1.75, t.z + 0.4], { colour: "#d9b8ff", size: 25 });
     }
     if (this.#oxygen > 0.3) {
       const p = this.#cage.group.position;
@@ -1025,6 +1080,7 @@ export class Mine implements Live {
     for (const c of this.#crew) {
       c.who.dispose();
       c.pick.dispose();
+      c.chips.dispose();
     }
     for (const x of [
       ...Object.values(this.#halls),
@@ -1033,7 +1089,7 @@ export class Mine implements Live {
       ...Object.values(this.#hearths),
       ...this.#doors,
       ...[this.#gate, this.#feather, this.#dig, this.#cage, this.#bars, this.#shaft, this.#hatch, this.#wind],
-      ...[this.bird, this.#notes, this.#broken, this.#chips, this.#gas, this.#passing, this.#words],
+      ...[this.bird, this.#notes, this.#faint, this.#lanterns, this.#gas, this.#passing, this.#words],
     ])
       x.dispose();
   }

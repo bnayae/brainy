@@ -37,13 +37,16 @@ export class Shone {
 
 const vertex = /* glsl */ `attribute float shade;varying vec3 P;varying vec2 q;varying float M;varying mat3 R;
 void main(){vec4 w=modelMatrix*vec4(position,1.);P=w.xyz;R=mat3(modelMatrix);q=vec2(uv.x,1.-uv.y);M=shade;gl_Position=projectionMatrix*viewMatrix*w;}`;
-const fragment = /* glsl */ `precision highp float;varying vec3 P;varying vec2 q;varying float M;varying mat3 R;uniform sampler2D paint,way;uniform float show,soft;${SHONE}${FILM}${MIST}
+const fragment = /* glsl */ `precision highp float;varying vec3 P;varying vec2 q;varying float M;varying mat3 R;uniform sampler2D paint,way;uniform float show,soft,rim;${SHONE}${FILM}${MIST}
 void main(){vec3 n=normalize(R*(texture2D(way,q).xyz*2.-1.)),V=cameraPosition-P;float far=length(V);V/=far;if(dot(n,V)<-.25)n=-n;
  vec3 c=texture2D(paint,q).rgb;c*=c;vec3 l=shone(P,n,soft);vec3 d=c*l;
  if(M>.1){vec3 r=reflect(-V,n);float up=r.y*.5+.5,band=smoothstep(.50,.60,up)*smoothstep(.84,.66,up)+.25*smoothstep(.12,.0,abs(up-.36));
   vec3 a=c*(l*(.28+1.5*band*band)+gleam(P,n,V,46.)*2.6+gleam(P,n,V,9.)*.55);d=mix(d,a,M);}
  else d+=gleam(P,n,V,14.)*.05;
- gl_FragColor=vec4(film(misty(d,far)),show);}`;
+ // What one looks for from across the hall has the light of the lanterns along its edges there, and less of the mist.
+ float away=rim*smoothstep(3.0,6.5,far),e=1.-max(dot(n,V),0.);
+ d=mix(d,c*.42,.35*away)+vec3(1.,.62,.26)*away*(.006+.11*e*e*e);
+ gl_FragColor=vec4(film(misty(d,far*(1.-.5*away))),show);}`;
 
 /** What has no map of its bumps: its own shape is enough. Somebody's shadow may fall on it. */
 const rough = fragment
@@ -71,6 +74,7 @@ export class Thing {
       middle = [0, 0, 0] as readonly [number, number, number],
       line = 0,
       fades = false,
+      rim = 0,
       paint = "moving",
       casts = undefined as Casts | undefined,
     } = {},
@@ -86,6 +90,7 @@ export class Thing {
         way: { value: tex["moving-way"] },
         show: { value: 1 },
         soft: { value: soft },
+        rim: { value: rim },
         ...this.shone.uniforms,
         ...casts?.uniforms,
       },
