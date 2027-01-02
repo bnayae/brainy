@@ -4,7 +4,7 @@ import { pick } from "../index";
 import * as made from "./index";
 import { chance } from "./seeds";
 
-type Task = { id: string; level: number; offers?: readonly number[] };
+type Task = { id: string; level: number; offers?: readonly (number | string)[] };
 const all: Readonly<
   Record<string, readonly [make: (random: () => number) => readonly Task[], least: number[]]>
 > = {
@@ -32,6 +32,12 @@ const all: Readonly<
   ),
   gates: [made.gates, [500, 300, 300, 200, 18]],
   ladders: [() => made.ladders(), [60, 180, 180, 200, 200]],
+  hours: [made.hours, [50, 14, 200, 500, 12]],
+  troves: [made.troves, [24, 24, 24, 24, 24]],
+  sizes: [made.sizes, [60, 36, 3, 9, 14]],
+  plates: [made.plates, [9, 9, 16, 120, 90]],
+  heights: [made.heights, [12, 18, 30, 18, 12]],
+  nights: [made.nights, [20, 6, 3, 3, 3]],
 };
 
 describe.each(Object.entries(all))("%s", (_, [make, least]) => {
@@ -49,9 +55,10 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
     const places = [0, 0, 0];
     for (let seed = 1; seed <= 100; seed++) {
       for (const { id, offers } of make(chance(seed))) {
-        if (!offers) return;
+        if (!offers) continue;
         expect(new Set(offers).size, id).toBe(3);
         const answer = id.split("=")[1];
+        // Lines of a map lie as they lie there, and what has only few answers doesn't tell them in its name.
         if (!answer) continue;
         const at = offers.indexOf(Number(answer));
         expect(at, `${id}: ${offers}`).toBeGreaterThanOrEqual(0);

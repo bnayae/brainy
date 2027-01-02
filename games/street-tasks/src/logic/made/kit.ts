@@ -27,3 +27,37 @@ export function offersOf(
   if (first === undefined || other === undefined) return null;
   return shuffled([right, first, other], random) as [number, number, number];
 }
+
+/** One of them, by chance. */
+export const one = <V>(all: readonly V[], random: () => number): V =>
+  all[Math.floor(random() * all.length)] as V;
+
+/** So many that are unlike each other, where there are too many to go over all of them. What doesn't fit isn't made. */
+export function several<Task extends { id: string }>(many: number, make: () => Task | null): Task[] {
+  const all = new Map<string, Task>();
+  for (let i = 0; i < many * 200 && all.size < many; i++) {
+    const task = make();
+    if (task) all.set(task.id, task);
+  }
+  return [...all.values()];
+}
+
+/**
+ * The right one and two others that lie well together, such as three lines on a map. `telling`: what comes out of a real
+ * mistake. One of them is there whenever it fits.
+ */
+export function together<V>(
+  right: V,
+  telling: readonly V[],
+  rest: readonly V[],
+  random: () => number,
+  fits: (three: readonly V[]) => boolean,
+): V[] | null {
+  const others = [...new Set([...telling, ...rest])].filter((v) => v !== right);
+  for (const a of shuffled([...new Set(telling)], random).concat(shuffled(others, random)))
+    for (const b of shuffled(others, random)) {
+      const three = [right, a, b];
+      if (new Set(three).size === 3 && fits(three)) return shuffled(three, random);
+    }
+  return null;
+}
