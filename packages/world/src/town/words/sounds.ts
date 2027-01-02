@@ -1,11 +1,13 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import { Goods, own, pictureOf } from "./goods";
+import { otherOf } from "./helps";
 import { Kit } from "./kit";
 import type { Change, Language, Pack, Thing } from "./pack";
 import { PRESS } from "./press";
-import { Known, mixed, Turns } from "./rounds";
+import { HARD, HINTS, Known, mixed, STEPS, Turns } from "./rounds";
 import { Choice, letters, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import { Stones } from "./stones";
@@ -22,6 +24,16 @@ const COMES = 0.9;
 const GOES = 1.2;
 const AGAIN = 2;
 
+/** In which part of the word it changed, and how one hears what it is. */
+export function soundsOf({ at, step }: Change, from: string): [where: string, hint: string] {
+  const where = at === 0 ? "בהתחלה" : at < from.length ? "באמצע" : "בסוף";
+  return [
+    where,
+    step === 2
+      ? "האות החדשה שותקת. היא משנה את הצליל שלפניה."
+      : `אומרים את שתי המילים לאט, ומקשיבים ${at === 0 ? "להתחלה" : "לאמצע"}.`,
+  ];
+}
 /**
  * The letter stones: a word lies there with its picture, and one hears it and another word after it. One letter makes the
  * other word of it. What changed is heard, seen on the stones and seen in the picture.
@@ -46,6 +58,11 @@ export class Sounds implements Stage {
   #at = -1;
   #wrong = "";
   #hints = 0;
+  /** Another word that one looks at step by step, while one's own waits. */
+  readonly #example = new Example<{ change: Change; step: number }>();
+  #looked = 0;
+  /** In which order the letters of one's own lie. */
+  #own: readonly string[] = [];
   #here = false;
   #new = true;
 
@@ -97,11 +114,17 @@ export class Sounds implements Stage {
   facing(x: number, z: number) {
     return Math.atan2(-x * 0.4, STONES - z);
   }
+  /** What lies there now: one's own, or the example. */
+  get #change(): Change | undefined {
+    return this.#example.now?.change ?? this.#round?.now;
+  }
   #lay() {
-    const now = this.#round?.now;
+    const now = this.#change;
     if (!now) return;
     const [from, to] = [this.#thing(now.from), this.#thing(now.to)];
-    this.#letters = mixed(now.letters, Math.random);
+    const back = now === this.#round?.now && now.letters.every((l) => this.#own.includes(l));
+    this.#letters = back ? this.#own : mixed(now.letters, Math.random);
+    if (!this.#example.on) this.#own = this.#letters;
     this.#map?.dispose();
     const { map, at } = letters(this.#letters.map((l) => l.toUpperCase()));
     this.#map = map;
@@ -128,8 +151,45 @@ export class Sounds implements Stage {
     else this.#lay();
   }
   leave() {
+    this.#example.close();
     this.#hands.say("");
     this.#stones.clear();
+  }
+  /** How one hears what changed in another word, step by step. */
+  example(way: Showing) {
+    const round = this.#round;
+    const was = this.#example.on;
+    if (!round || !this.#pack) return;
+    if (!was && (way !== "open" || this.#phase === "right" || this.#phase === "done")) return;
+    const { changes } = this.#pack;
+    show(this.#example, way, () => {
+      const change = otherOf.sounds(changes, round.now, this.#looked++);
+      return change ? STEPS.map((step) => ({ change, step })) : [];
+    });
+    const { now } = this.#example;
+    if (!now && !was) return;
+    const hints = this.#hints;
+    if (!now || !was) this.#lay();
+    this.#hints = hints;
+    this.#t = 0;
+    if (!now) {
+      this.#spots.forEach((s, i) => {
+        s.off = round.missed.includes(this.#letters[i] ?? "");
+      });
+      return;
+    }
+    const { from, to, at } = now.change;
+    const [a, b] = [this.#thing(from).word, this.#thing(to).word];
+    this.#stones.write(now.step === 2 ? b : a, at, b.length);
+    this.#said = true;
+    this.#hands.sound(now.step === 2 ? "right" : "tap");
+    this.#hear();
+  }
+  /** Another word instead, one that is easier to hear. */
+  easier() {
+    if (this.#example.on || !this.#round?.instead()) return;
+    this.#lay();
+    this.#hands.sound("tap");
   }
   #next() {
     const round = this.#round;
@@ -153,8 +213,24 @@ export class Sounds implements Stage {
   }
   says(): Task {
     const round = this.#round as Turns<Change>;
-    const { now } = round;
+    const now = this.#change as Change;
     const [from, to] = [this.#thing(now.from), this.#thing(now.to)];
+    const { page } = this.#example;
+    const [where, hint] = soundsOf(now, from.word);
+    if (page) {
+      const all = [
+        { name: own(`${from.word} → ?`), text: `איזו אות הופכת אותה ל${to.means}? מקשיבים.` },
+        { name: `השתנה משהו ${where} של המילה`, text: hint },
+        { name: own(`${from.word} → ${to.word}`), text: now.why },
+      ] as const;
+      return {
+        ...all[page.step as 0 | 1 | 2],
+        act: "next",
+        ready: true,
+        heard: `${from.word}, ${to.word}`,
+        example: page,
+      };
+    }
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
@@ -169,7 +245,14 @@ export class Sounds implements Stage {
       act: this.#at >= 0 ? ("pick" as const) : ("hear" as const),
       ready: true,
       heard: `${from.word}, ${to.word}`,
-      asks: { id: `${now.id}-${round.found.length}`, missed: round.missed.length > 0, hints: this.#hints },
+      asks: {
+        id: `${now.id}-${round.found.length}`,
+        missed: round.missed.length > 0,
+        hints: this.#hints,
+        more: this.#hints < HINTS,
+        example: true,
+        easier: round.misses >= HARD && !!round.easier,
+      },
     };
     if (this.#phase === "miss")
       return {
@@ -178,25 +261,25 @@ export class Sounds implements Stage {
         text: "זאת לא המילה ששמענו. מקשיבים שוב, ומנסים אות אחרת.",
         act: "hear",
       };
-    const where = now.at === 0 ? "בהתחלה" : now.at < from.word.length ? "באמצע" : "בסוף";
     return {
       ...task,
       name: own(`${from.word} → ?`),
       text:
         this.#hints > 1
-          ? `האות היא ${own(now.letters[0].toUpperCase())}, והעיגול שלה מאיר.`
+          ? hint
           : this.#hints
             ? `רק אות אחת משתנה, ${where} של המילה.`
             : `מקשיבים, והולכים אל האות שהופכת אותה ל${to.means}.`,
     };
   }
   #hear() {
-    const now = this.#round?.now;
+    const now = this.#change;
     if (now) this.#hands.say(`${now.from} ${now.to}`);
   }
   act() {
     const round = this.#round;
     if (!round) return;
+    if (this.#example.on) return this.example("on");
     if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...PRESS) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const spot = this.#spots[this.#at];
@@ -226,27 +309,32 @@ export class Sounds implements Stage {
   hint() {
     const round = this.#round;
     if (!round || this.#phase === "right" || this.#phase === "done") return;
+    if (this.#example.on || this.#hints >= HINTS) return;
     this.#phase = "ask";
     this.#hints++;
     this.#said = true;
     this.#hear();
   }
   circles() {
-    return this.#here && this.#phase !== "done" ? this.#spots.filter((s) => s.shown && !s.off) : [];
+    return this.#here && this.#phase !== "done" && !this.#example.on
+      ? this.#spots.filter((s) => s.shown && !s.off)
+      : [];
   }
   step({ dt, her, up, calm, here, cam, page, free }: Now) {
     this.#here = here;
     this.#t += dt;
     const round = this.#round;
     const near = !!this.#pack && her.z > 5;
+    const shown = this.#example.now;
     this.#at = -1;
     this.#spots.forEach((s, i) => {
-      const inside = here && this.#phase !== "done" && !s.off && s.has(her);
+      const inside = here && !shown && this.#phase !== "done" && !s.off && s.has(her);
       if (inside) this.#at = i;
       s.shown = near && (here ? this.#phase !== "done" : free);
       s.bare = !here;
+      // Only an example shows which one it is.
       s.calls = here
-        ? this.#hints > 1 && this.#phase === "ask" && this.#letters[i] === round?.now.letters[0]
+        ? shown?.step === 2 && this.#letters[i] === shown.change.letters[0]
         : this.#new && i === 1;
       s.step(dt, inside, calm);
     });
@@ -267,11 +355,12 @@ export class Sounds implements Stage {
         this.#hear();
       }
     }
-    const shown = here && this.#phase !== "done";
-    this.#was.step(dt, { shown, off: false, inside: false }, calm);
-    this.#will.step(dt, { shown, off: this.#phase !== "right", inside: false }, calm);
-    this.#name.write(round ? this.#thing(round.now.to).word : "");
-    this.#name.shown = shown && this.#phase === "right";
+    const open = here && this.#phase !== "done";
+    const found = shown ? shown.step === 2 : this.#phase === "right";
+    this.#was.step(dt, { shown: open, off: false, inside: false }, calm);
+    this.#will.step(dt, { shown: open, off: !found, inside: false }, calm);
+    this.#name.write(this.#change ? this.#thing(this.#change.to).word : "");
+    this.#name.shown = open && found;
     this.#name.step(dt, new T.Vector3(ASIDE, up ? 2.3 : 2.25, PICTURES), cam, page, calm);
     this.#stones.step(dt, calm);
   }

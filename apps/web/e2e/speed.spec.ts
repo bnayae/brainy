@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { through, toGate } from "./gate";
 import { byMap, choose } from "./menu";
-import { look, probe, type Seen, settled } from "./probe";
+import { filled, look, probe, type Seen, settled } from "./probe";
 import { walk } from "./walk";
 
 /** An ordinary mobile network, and a phone four times slower than this computer. docs/speed.md says why these. */
@@ -172,7 +172,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
     await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "אזור השברים" }).click();
     // The second time the player is in a hurry, and all of the glass goes at once.
     if (time === "second") {
-      const enter = page.getByRole("button", { name: "להיכנס אל אזור השברים" });
+      const enter = page.getByRole("button", { name: "לשבור את החלון" });
       await enter.click({ timeout: 200_000 });
       await enter.click();
     }
@@ -194,7 +194,7 @@ test("what it costs to open, and to go from place to place", async ({ page }) =>
         console.log(page.url(), await page.locator("body").innerText());
         throw e;
       });
-    await page.waitForTimeout(3000);
+    await filled(page);
     rounds.push([arrived, await m.step(`${time}: the square again`)]);
   }
   every(m.steps, budget.picture.world);
@@ -258,15 +258,31 @@ test("what it costs to play, and to go from game to game", async ({ page }) => {
  * activity that is added gets its line here. Two that lie far apart are gone to from the beginning, with a # more for each.
  */
 const streets: Record<string, readonly (readonly [what: string, x: number, z: number])[]> = {
-  square: [["the board", 5, 15]],
-  times: [["the house", -0.6, -4]],
-  harbour: [["the carts", 0, 16.3]],
+  square: [
+    ["the board", 5, 15],
+    ["the jets", 0, 8.9],
+  ],
+  // Behind the board: all four doors at once, and right before the nearest.
+  math: [
+    ["the four doors", 0, -1],
+    ["a door", -1.6, -4.45],
+  ],
+  times: [
+    ["the house", -0.6, -4],
+    ["the fruit stand", 4.98, 7.39],
+  ],
+  "times#": [["the apples", -2.52, 18.55]],
+  harbour: [
+    ["the carts", 0, 16.3],
+    ["the boats", -13, 16.9],
+  ],
   fractions: [["the fountain", 9.4, 11]],
   biology: [
     ["on the way to the laboratory", 10.7, 16.5],
     ["the laboratory", 12.8, 13.7],
   ],
   "biology#": [["the ladder", 0, -10.6]],
+  "biology##": [["the pots", -1.6, 11.3]],
   chemistry: [["the table", -6.6, 22.75]],
   countries: [
     ["the globe", 0, 14],
@@ -277,12 +293,28 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["far in", 0, -12.5],
     ["the treasure", 5.95, -13.4],
   ],
+  "countries###": [
+    ["on the way", 0, 1],
+    ["the island", -6, 1.1],
+    ["on the way back", 0, -4],
+    ["beside the plates", 0, -9.9],
+    ["the plates", 6, -9.9],
+  ],
+  geometry: [["the three doors", 0, 6.1]],
+  body: [["the skeleton", 0, -4]],
   languages: [["the friend who talks", 5.95, 13.8]],
   // Three friends show what happens now, and the week what happens every day.
   "languages#": [
     ["half way", 1, 8],
     ["what happens now", 0.9, -1],
     ["what happens every day", 1.55, -7.9],
+  ],
+  "languages##": [
+    ["half way", 1, 8],
+    ["before the friends", 0.9, -1],
+    ["the bell", 4.4, -9.5],
+    ["beyond it", 1.5, -12.6],
+    ["what is done already", -4.8, -20.4],
   ],
 };
 for (const [id, spots] of Object.entries(streets))
@@ -304,3 +336,32 @@ for (const [id, spots] of Object.entries(streets))
     }
     every(m.steps, budget.picture.world);
   });
+
+test("what it costs to stand before the two mirrors, and to come back to them", async ({ page }) => {
+  test.setTimeout(600_000);
+  const m = await measure(page, "mirrors");
+  await probe(page);
+  await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
+  await page.goto("/#/game/live-mistakes");
+  await ready(page);
+  await settled(page);
+  const rounds: Step[][] = [];
+  for (const time of ["first", "second"]) {
+    await page.waitForTimeout(3000);
+    const hall = await m.step(`${time}: the hall`);
+    // Close to a mouth there is the most to draw: the cheek is clear, and one sees all that is behind it.
+    await page.getByRole("button", { name: "להתקרב אל הפה" }).click();
+    await page.waitForTimeout(5000);
+    const near = await m.step(`${time}: close to a mouth`);
+    rounds.push([hall, near]);
+    await page.getByRole("button", { name: "לחזור לאולם" }).click();
+    if (time === "second") break;
+    await byMap(page, "רחוב המילים");
+    await expect(page).toHaveURL(/#\/place\/languages$/, slow);
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await page.goto("/#/game/live-mistakes");
+    await expect(page.locator(".lm-ask")).toBeVisible(slow);
+  }
+  every(m.steps, budget.picture.triangles);
+  returns(rounds as [Step[], Step[]]);
+});

@@ -267,7 +267,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         when: "לפני 3300 שנה",
         name: "שלום",
         title: "מלחמה, ואחריה שלום",
-        text: "מצרים והחיתים נלחמו בקדש, ואף אחד לא ניצח. אחר כך כתבו את אחד מהסכמי השלום הראשונים בעולם.",
+        text: "מצרים והחיתים נלחמו בקדש, ואף אחד לא ניצח. אחר כך כתבו הסכם שלום וחרתו אותו באבן.",
         source: "https://www.worldhistory.org/article/78/the-battle-of-kadesh--the-first-peace-treaty/",
       },
       {
@@ -311,9 +311,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         id: "giraffes",
         name: "ג'ירפות",
         title: "החיה הלאומית",
-        text: "בטנזניה חיות יותר ג'ירפות מאשר בכל ארץ אחרת באפריקה.",
-        source:
-          "https://giraffeconservation.org/wp-content/uploads/2024/11/Tanzania-Country-Profile-2020.pdf",
+        text: "לג'ירפות של טנזניה יש כתמים משוננים, כמו עלים של גפן.",
+        source: "https://giraffeconservation.org/giraffe-species/masai-giraffe/",
         up: [-112, 424],
         wide: [-236, 204, true],
       },
@@ -329,7 +328,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
     ],
     line: {
       on: "sheets",
-      text: "לבדים כאלה קוראים קנגה, ועל כל אחד כתובות מילים בסוואהילית. נוגעים בבד.",
+      text: "לבדים כאלה קוראים קנגה, ובדרך כלל כתובות עליהם מילים בסוואהילית. נוגעים בבד.",
       source: "https://www.aramcoworld.com/articles/2017/kangas-woven-voices",
     },
     history: [
@@ -448,8 +447,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
       at: [-21.94, 64.15],
       side: "left",
       title: "רייקיאוויק היא עיר הבירה",
-      text: "אין בעולם בירה צפונית ממנה.",
-      source: "https://www.ebsco.com/research-starters/geography-and-cartography/reykjavik-iceland",
+      text: "היא הבירה הכי צפונית בעולם של מדינה עצמאית.",
+      source: "https://guinnessworldrecords.com/world-records/65049-most-northerly-capital-city",
     },
     people: {
       millions: 0.3965,
@@ -462,8 +461,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         id: "puffins",
         name: "תוכי ים",
         title: "האי של תוכי הים",
-        text: "יותר מחצי מתוכי הים של האוקיינוס האטלנטי מקננים באיסלנד.",
-        source: "https://www.visiticeland.com/article/meet-the-peculiar-puffins-in-iceland",
+        text: "מיליוני תוכי ים באים לקנן באיסלנד מדי שנה.",
+        source: "https://fuglavernd.is/english/puffins/",
         up: [-118, 436],
         wide: [-292, 172, true],
       },

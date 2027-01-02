@@ -83,7 +83,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 | `.agents/skills/`    | Step by step guides. `.claude/skills/` only points to them                                        |
 | `TODO.md`            | What the owners want later, in their order. Not approved for building                             |
 | `specs/`, `log/`     | What we decided, and what happened                                                                |
-| `docs/`              | `design-guideline.md`, `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
+| `docs/`              | `design-guideline.md`, `game-patterns.md` (techniques that every game uses), `setup.md` (accounts, live settings), `release.md` (how a change goes out), `check-once.md`, `speed.md` |
 
 **Logic and looks stay apart, so two sessions can work on them at once.** Logic: `src/logic/` and `src/packs/` of a game, `packages/game-sdk/`. Looks: `src/view/` of a game, `packages/ui/`, `packages/world/`. The view uses the logic only through `logic/index.ts`, and the logic never imports looks. `tools/sides.mjs` checks it.
 
@@ -96,19 +96,25 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 3. Keep template and content apart. Content is data that the game's `item` schema checks, and every pack names who gets the credit.
 4. Report the end with `onFinish`. The shell shows the score, saves it and offers another round. A game doesn't save, sign in or talk to the database by itself.
 5. For several players use only the `room` the game is given, and send numbers, never text.
-6. Every game has the door to help beside the settings, `Help` from `packages/ui`: a hint, and guidance on the subject in steps that wait for the player.
+6. Every game has the door to help beside the settings, `Help` from `packages/ui`: a hint, and guidance on the subject in steps that wait for the player. **Help teaches how to solve and never solves** (2027-01-02), a fishing rod and not a fish: it never says, lights up or picks the answer, and a whole solution is shown only on another example. Whoever lingers or struggles is offered it gently, through the same question mark (`docs/game-patterns.md`).
 7. The player is never stuck. In every state, also after an answer, in guidance and in a celebration, the stick walks and every way out works. The map opens from every game (`onMap`), knows what waits there, and offers to go on with it. Leaving keeps what was reached, and no music plays on. A test goes over all the states.
 8. A game may ask a question and take the answer by voice, understood by Gemma, a free model. The voice stays on the player's device; only the text of the answer may go to a server. Other uses, such as understanding pictures, may need another model. Read `specs/2026-12-28-1642-voice-interaction.md` first: nothing is built until its open questions are settled, and "Children and privacy" holds for voice too. One exception, while only testers have the app: the search in the menu uses the recognizer of the phone, which may send the sound to its maker (`docs/release.md`).
 9. A right answer isn't enough: the game has the child show why and how it's so, and not just guess. Its spec says how.
 10. A link to another subject is a small hint that the child may tap, and never takes them there by itself. Whoever wants to stay focused stays, and whoever goes can come back to the same point.
 11. Whatever you work on, always look at how the web between subjects can grow, and add what you find to `ideas/2026-12-31-1249-web-of-subjects.md`.
+12. **Guess and discover** (2027-01-01). Guessing is an integral part of discovering, and the discovery is what solves the stage, never an extra beside it. The child guesses first, finds clues at points on the sides, tries, and sees why it came out that way. Every new spec says how its game does this, or why it doesn't fit there. Pressing a point that explains pauses what is running until the child has taken it in at ease, and one can always come back to it, also after it didn't work out. Read `docs/game-patterns.md` first: the steps, examples, and where it doesn't belong.
+13. **A badge for a significant ability** (2027-01-01). Whoever has gained a real ability gets a badge for it, not for every success. Names of badges and ranks are civilian, never military (`docs/game-patterns.md`).
+14. **A success happens inside the activity** (2027-01-02, a guideline). Its own characters do it and the child's own press makes it go on, with the numbers of the exercise where it can. It varies and is never the same twice in a row, sometimes only something small. No cut to a separate place (`docs/game-patterns.md`).
+15. **The goal first, then the steps** (2027-01-02). Every activity says what the player makes or finds out, and what it's good for, before it says what to do, like a flat-pack sheet that opens with the finished chair. Every real step says why it's done, in a few words. The end names what was made and why it worked. A goal never gives the answer away (`docs/game-patterns.md`).
 
 ## Design
 
 **Read `docs/design-guideline.md` before any visual work, and pass its one-minute checklist before you show an owner anything, a sketch, a picture or a video included.** What was agreed there isn't asked again. A new decision of an owner goes into it the same day, with its date. In short: colors, sizes and fonts only from `tokens.css`; every screen inside `Frame`, with the way back in the same place; touch targets of 48 px and up (56 is the default); right and wrong never by color alone; a mistake is met kindly; right to left; motion stops for people who asked for less.
 **One look everywhere.** When an owner changes how something looks, it changes in every place at once: in `tokens.css` and the shared parts of `packages/ui`, never in one screen. Words over the world have no box behind them, inside the 3D world too (`lettering` in `packages/world/src/street/marks.ts`). A game has no colours, corners, shadows or panel of its own: a message at the end is `Message`, a board is `.b-panel`, a choice or a line in a list is `.b-card`. `tools/looks.mjs` checks it.
 A skin changes the world between the games, never which games exist or how they play.
+What surrounds an activity belongs to its subject, never a house that happens to stand there (2027-01-01): plates open in a rift valley before a volcano, height lines are read before a mountain in the sea. The place answers what the player does.
 Small details carry the subject: a sign, a window or a paving stone works the way its subject does, and it is right for whoever checks (`docs/design-guideline.md`).
+Whatever leads to another place opens from every side and is reached the same way (2027-01-01): a light on the ground, a door button, the arrow between those close by, a press from afar, and walking in. It comes from `packages/world/src/town/crossings.ts` and `Door`, so a new gate has it by itself and never brings a button, a circle or a light of its own. What is closed at first names its `tool`.
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
@@ -121,6 +127,7 @@ The owners want the app to stay as fast as it is, however much is added. `docs/s
 - Load a thing only when it is chosen or gone to: a character with its powers, a song, a place. Nothing new joins the first load.
 - The next likely place comes quietly, through `ahead` in `@brainy/world/ahead`. Every place says what it is made of (`files`), loads through `bytes`, and wraps its loading in `build()`.
 - What isn't needed at first is named in `apps/web/later.json` and stays out of the Android install. A place gets it only through `@brainy/world/later`, so that another store changes only the side of the app.
+- A new place downloads by itself when one goes to it, up to 10 MB a place, and stays on the device. The app without such places stays under 48 MB.
 - Before the first picture build every program of the graphics chip, also of what is hidden (`compileAsync`). On the way out let go of everything, the canvas too.
 
 ## Children and privacy

@@ -47,6 +47,23 @@ export type Reason =
   | "beach"
   | "hot"
   | `=${string}`;
+/** What one finds out: how they move, which of the two, how much, or where. */
+function toldOf(t: PlatesTask): string | number {
+  if (t.ask === "make" || t.ask === "comes") return LANDS[t.land].moves;
+  return t.ask === "years" ? comesTo(t) : t.ask === "quakes" ? (t.spots[rightOf(t)] ?? "") : t.ask;
+}
+/**
+ * It is always the sea that sinks, and the fire always comes up near the shore. So whoever asks looks at other plates: two
+ * that are both light, and two that open a way for the rock from the deep.
+ */
+const land = (of: "himalaya" | "alps" | "iceland" | "africa"): PlatesTask => ({
+  id: `land-${of}`,
+  level: 1,
+  ask: "comes",
+  land: of,
+});
+const FOLDS = [land("himalaya"), land("alps")];
+const OPENS = [land("iceland"), land("africa")];
 const rules: PickRules<PlatesTask, number, Reason> = {
   levels: LEVELS,
   options: () => [0, 1, 2],
@@ -79,6 +96,14 @@ const rules: PickRules<PlatesTask, number, Reason> = {
       case "quakes":
         return mix("edge", "beach", "hot");
     }
+  },
+  example: {
+    among: (t) => (t.ask === "sinks" ? FOLDS : t.ask === "fire" ? OPENS : null),
+    kind: (t) => (t.ask === "years" ? `years ${t.years === undefined}` : t.ask),
+    answer: toldOf,
+    tells: (t) => [toldOf(t)],
+    size: (t) => (t.ask === "years" ? comesTo(t) : t.level),
+    steps: () => [false, false, true],
   },
 };
 export type State = PickState<PlatesTask, Reason>;

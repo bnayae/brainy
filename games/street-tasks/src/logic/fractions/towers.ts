@@ -90,6 +90,13 @@ const rules: PickRules<TowersTask, number, Reason> = {
     );
     return { all: offered, right: offered.indexOf(right) };
   },
+  example: {
+    kind: ({ does, c }) => `${does}-${c ? "three" : "two"}`,
+    answer: common,
+    tells: (task) => [common(task)],
+    size: (task) => common(task) + rows(task).reduce((sum, f) => sum + f.n, 0),
+    steps: () => [false, false, false, true, true],
+  },
 };
 export type State = PickState<TowersTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

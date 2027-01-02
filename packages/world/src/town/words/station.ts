@@ -1,11 +1,13 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Task } from "../lab/data";
 import type { Friend } from "./friends";
+import { another, type Extra, type Helps } from "./helps";
 import { STORIES } from "./library";
 import { opened } from "./open";
 import type { Language } from "./pack";
-import { Known, mixed, Turns } from "./rounds";
-import { Choice, plain, Words } from "./spots";
+import { HARD, HINTS, Known, mixed, STEPS, Turns } from "./rounds";
+import { Choice, plain, RADIUS, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import type { Tenses } from "./tenses";
 import { Trail } from "./trail";
@@ -30,9 +32,13 @@ export interface Said {
 export interface Asks {
   id: string;
   step: number;
+  kind: string;
+  /** What is missing, and whether it is missing in a question. Only the same shows the way. */
+  what?: string;
+  asked?: boolean;
 }
 /** Where one learns what: the name of its recording too. */
-export type Lesson = "now" | "days" | "before" | "soon" | "bell" | "done";
+export type Lesson = "now" | "days" | "thrice" | "bell" | "done";
 /** One moment of what is shown before one plays: a new sentence, or how one plays. */
 export interface Beat extends Said {
   /** The sentence that is there, and what is heard. */
@@ -62,8 +68,8 @@ export interface Next {
   opens?: Lesson;
 }
 const TALES: Next = { of: "הספרייה", text: "עכשיו אל הסיפורים שבספרייה.", at: STORIES };
-/** What is asked now. */
-export interface Question extends Said {
+/** What is asked now. `hints` never say which one is right, and `shown` is said only where one looks at an example. */
+export interface Question extends Said, Helps {
   /** The sentence over whoever it tells about, and what it is once it was found. */
   shows: string;
   whole: string;
@@ -74,7 +80,8 @@ export interface Question extends Said {
   choices: readonly (string | null)[];
   /** The circle that is right, or -1 where it isn't about circles. */
   right: number;
-  hints: readonly [string, string];
+  /** What one hears in a circle, for whoever was told to compare. */
+  each?(at: number): string;
   good: string;
   /** What is said about another choice, and what is heard with it. */
   bad(at: number): Said & { clip?: string };
@@ -99,6 +106,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   protected t = 0;
   #said = false;
   protected at = -1;
+  /** The circle that it is about: where somebody stands, whoever plays or whoever shows it. */
+  protected stands = -1;
   #bad: (Said & { clip?: string }) | null = null;
   #off = new Set<number>();
   /** What is shown before the question, and which of it is now. */
@@ -106,15 +115,30 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   #beat = 0;
   /** What is shown mends a wrong choice, and then it is right. */
   #mended = false;
+  #showed = false;
+  /** The circle in which one still stands from the question before. It counts again once one has left it, or waits there. */
+  #stale = -1;
+  #stood = -1;
   /** What was shown already since the street was entered. */
   readonly #seen = new Set<string>();
   readonly #trails: readonly Trail[] = [new Trail(), new Trail(), new Trail()];
-  /** Whoever came in to show how one plays. */
-  #guide: Friend | undefined;
   /** For how long nobody has moved. */
   #still = 0;
   readonly #was = new T.Vector3();
   protected hints = 0;
+  /** Another question of the same kind, which one looks at step by step while one's own waits. */
+  readonly #example = new Example<{ step: number }>();
+  /** What is asked there. Nothing where it is a sentence that isn't asked here. */
+  #alike: A | null = null;
+  #looked = 0;
+  /** What was wrong in one's own, and the chance by which it was laid out. */
+  #kept: readonly number[] = [];
+  #seed = 0;
+  #chance = 0;
+  /** In which circle one stood a moment ago. */
+  #in = -1;
+  /** Where whoever plays is. */
+  protected readonly her = new T.Vector3();
   protected here = false;
   protected friends: readonly Friend[] = [];
   /** The friends are here now, and not at another station. */
@@ -137,11 +161,23 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   /** All that it asks. */
   protected abstract all(tenses: Tenses): readonly A[];
+  /** All that one may look at as an example for this one. */
+  protected like(tenses: Tenses, _now: A): readonly A[] {
+    return this.all(tenses);
+  }
   /** Where the sentence stands. */
   protected abstract over(up: boolean): readonly [x: number, y: number, z: number];
   /** From where one sees it, and how far it is there to see. */
   abstract readonly middle: readonly [x: number, z: number];
   protected abstract ask(now: A): Question;
+  /** What is right there. An example where the same is right would give it away. */
+  protected abstract answer(now: A): string;
+  /** A sentence to look at where the same is right in all of its kind. */
+  protected extra(_now: A): Extra | null {
+    return null;
+  }
+  /** What one sees at each step of an example. */
+  protected turns(_step: number, _now: A | null): void {}
   /** How one knows it, for what was found just now. Nothing where there is nothing to compare. */
   protected abstract prove(now: A): Question | null;
   /** What one plays after this one. */
@@ -152,15 +188,15 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   /** What the friends do now. */
   protected abstract plays(): void;
-  /** What is shown before this question, because whoever plays hasn't met it yet. `again`: they asked to see it. */
-  protected teaches(_now: A, _again: boolean): readonly Beat[] {
+  /** What is shown before this question, because whoever plays hasn't met it yet. */
+  protected teaches(_now: A): readonly Beat[] {
     return [];
   }
   /** Others to stand beside what is asked: new ones only a few at a time, so that there is never much to learn at once. */
   protected mates<X extends string>(all: readonly X[], asked: X, id: (x: X) => string): X[] {
     const rest = mixed(
       all.filter((x) => x !== asked),
-      Math.random,
+      this.random,
     );
     const known = rest.filter((x) => this.met(id(x)));
     const news = rest.filter((x) => !this.met(id(x)));
@@ -168,25 +204,14 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     const list = this.met(id(asked))
       ? [...news.slice(0, 1), ...known, ...news.slice(1)]
       : [...known, ...news];
-    return mixed(list.slice(0, 2), Math.random);
+    return mixed(list.slice(0, 2), this.random);
   }
-  /** One of the friends who isn't part of it comes in to show it, and goes out again. `off`: outside of the picture. */
-  protected comes(off: readonly [x: number, z: number]) {
-    const friend = this.friends.find((f) => f.he) ?? this.friends[0];
-    this.#guide = friend;
-    return {
-      friend,
-      in: () => {
-        if (!friend) return;
-        if (!friend.shown) friend.put(...off);
-        friend.name = "";
-      },
-      out: () => friend?.goes(...off),
-    };
-  }
-  /** A friend shows how one plays: hears the sentence, runs to the right circle, and it was right. */
+  /**
+   * Whoever plays is the only one who solves anything, here too: their own figure runs there alone, and the stick takes
+   * it back at any moment. It hears the sentence, runs to the right circle, and it was right.
+   */
   protected demo(o: {
-    friend: Friend | undefined;
+    /** Where it listens, and where it waits afterwards. */
     from: readonly [x: number, z: number];
     /** The circle. */
     of: number;
@@ -198,11 +223,13 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     begins(): void;
     /** What comes of it, before one knows that it was right. */
     acts?: Beat;
+    /** How long one looks at what was right, in seconds, and what happens there. */
+    looks?: { lasts: number; begins(): void };
     ends(): void;
   }): Beat[] {
-    const { friend, of, shows, clip } = o;
+    const { from, of, shows, clip, looks } = o;
     const { x, z } = (this.spots[of] as { spot: Choice }).spot;
-    const there = () => !!friend && !friend.going && friend.at[0] === x && friend.at[1] === z;
+    const lit = () => (Math.hypot(this.her.x - x, this.her.z - z) < RADIUS ? of : -1);
     const text = "";
     return [
       {
@@ -213,7 +240,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         lasts: 3,
         begins: () => {
           o.begins();
-          friend?.goes(...o.from, Math.PI);
+          this.hands.run(...from);
         },
       },
       {
@@ -221,24 +248,34 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         text,
         shows,
         lasts: 2.6,
-        begins: () => friend?.goes(x, z, Math.PI),
-        way: [o.from, [x, z]],
-        lit: () => (there() ? of : -1),
+        begins: () => this.hands.run(x, z),
+        way: [from, [x, z]],
+        lit,
       },
-      ...(o.acts ? [{ ...o.acts, lit: () => of }] : []),
+      ...(o.acts ? [{ ...o.acts, lit }] : []),
       {
         name: `נכון! ${o.good}`,
         text,
         shows,
         clip,
-        lasts: 2.8,
+        lasts: looks?.lasts ?? 2.8,
         begins: () => {
           this.hands.sound("right");
-          friend?.who.glad();
+          this.hands.glad();
+          looks?.begins();
         },
-        lit: () => of,
+        lit,
       },
-      { name: "עכשיו תורך", text, shows: "", lasts: 1.5, begins: () => o.ends() },
+      {
+        name: "עכשיו תורך",
+        text,
+        shows: "",
+        lasts: 1.5,
+        begins: () => {
+          o.ends();
+          this.hands.run(...from);
+        },
+      },
     ];
   }
   /** What is done about a wrong choice instead of trying once more. After it the sentence is whole. */
@@ -248,6 +285,14 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   /** What one takes along from a round: in a few words, and under each circle a sentence. */
   protected sums(): { name: string; under: readonly (string | null)[] } | null {
     return null;
+  }
+  /** What is written at the circles isn't needed now. */
+  protected get closed() {
+    return false;
+  }
+  /** Nobody has shown here yet how one plays, or whoever plays went away in the middle of it. */
+  protected get fresh() {
+    return !this.#showed && !this.many;
   }
   /** Whether something was found or shown before. */
   protected met(id: string) {
@@ -288,12 +333,33 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   protected get question() {
     return this.#question;
   }
+  /** By chance, and the same once more when one comes back to a question. */
+  protected readonly random = () => {
+    this.#chance = (this.#chance + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.#chance ^ (this.#chance >>> 15), 1 | this.#chance);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+  #own(now: A) {
+    this.#chance = this.#seed;
+    return this.ask(now);
+  }
+  /** What the friends and the things show now: one's own question, or the example. */
+  protected get now(): A | undefined {
+    return this.#example.on ? (this.#alike ?? undefined) : this.round?.now;
+  }
+  /** One looks at an example. */
+  protected get shows() {
+    return this.#example.on;
+  }
   /** Asks what the round has now, as soon as the friends are here. */
   #lay() {
     if (!this.round || !this.friends.length || !this.tenses) return;
+    this.#example.close();
     const { now } = this.round;
-    const q = this.ask(now);
-    this.#shows(q, this.teaches(now, false));
+    this.#seed = Math.random() * 2 ** 32;
+    const q = this.#own(now);
+    this.#shows(q, this.teaches(now));
   }
   /** First what one hasn't met, and then the question. */
   #shows(q: Question, beats: readonly Beat[]) {
@@ -326,12 +392,13 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       if (this.#question) this.settle(this.#question.right);
       return;
     }
+    this.#showed = true;
     if (this.#question) this.#put(this.#question, false);
   }
   get #now() {
     return this.phase === "show" ? this.#beats[this.#beat] : undefined;
   }
-  #put(q: Question, proof: boolean) {
+  #put(q: Question, proof: boolean, hints = 0) {
     this.#question = q;
     this.proof = proof;
     this.spots.forEach(({ spot, under }, i) => {
@@ -345,7 +412,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.phase = "ask";
     this.t = 0;
     this.#said = false;
-    this.hints = 0;
+    this.hints = hints;
+    this.#stale = this.#stood;
     this.plays();
   }
   begin() {
@@ -370,6 +438,69 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   leave() {
     this.hands.say("");
+    this.example("close");
+  }
+  /** How one finds another one of the same kind, step by step. One's own is asked again after it. */
+  example(way: Showing) {
+    const now = this.round?.now;
+    const was = this.#example.on;
+    if (!now || !this.tenses || this.proof) return;
+    if (!was && (way !== "open" || (this.phase !== "ask" && this.phase !== "miss"))) return;
+    let q: Question | null = null;
+    if (!was) this.#kept = [...this.#off];
+    show(this.#example, way, () => {
+      const turn = this.#looked++;
+      this.#alike = another(this.like(this.tenses as Tenses, now), now, (a) => this.answer(a), turn);
+      const extra = this.#alike ? null : this.extra(now);
+      q = this.#alike ? this.ask(this.#alike) : extra && this.#sample(extra);
+      return q ? STEPS.map((step) => ({ step })) : [];
+    });
+    if (q) this.#put(q, false, this.hints);
+    else if (!this.#example.on) {
+      if (!was) return;
+      // One's own is as it was, with what was wrong in it.
+      const off = [...this.#kept];
+      this.#put(this.#own(now), false, this.hints);
+      for (const i of off) {
+        const spot = this.spots[i]?.spot;
+        if (spot) spot.off = true;
+        this.#off.add(i);
+      }
+      return;
+    }
+    const { step } = this.#example.now ?? { step: 0 };
+    const at = this.#question;
+    if (!at) return;
+    this.t = 0;
+    this.#said = step === 1;
+    this.sentence.write(step === 2 ? at.whole : at.shows);
+    this.turns(step, this.#alike);
+    this.hands.sound(step === 2 ? "right" : "tap");
+  }
+  #sample({ text, whole, of, choices: all, hints, shown, good }: Extra): Question {
+    this.hands.more(of);
+    const order = mixed(all, Math.random);
+    const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
+    return {
+      name: "מה חסר?",
+      text: "",
+      shows: text,
+      whole: whole.text,
+      asks: whole.clip,
+      told: whole.clip,
+      choices,
+      right: choices.indexOf(all[0] as string),
+      hints,
+      shown,
+      good,
+      bad: () => ({ name: "", text: "" }),
+    };
+  }
+  /** Another one is asked instead, one that is easier. Nothing is counted. */
+  easier() {
+    if (this.#example.on || this.proof || !this.round?.instead()) return;
+    this.#lay();
+    this.hands.sound("tap");
   }
   /** From what was found to how one knows it, and from there to the next one. */
   #on() {
@@ -431,6 +562,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   act() {
     const q = this.#question;
+    if (this.#example.on) return this.example("on");
     if (this.phase === "done") return this.t > GOES ? this.hands.run(...this.#then.at) : undefined;
     if (this.phase === "show") return this.#follows();
     if (!q || this.phase === "acts") return;
@@ -447,12 +579,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     this.plays();
   }
   hint() {
-    const now = this.round?.now;
-    // Whoever still doesn't see it after the hints is shown once more how one plays.
-    if (this.hints > 1 && !this.proof && now && this.#question) {
-      const beats = this.teaches(now, true);
-      if (beats.length) return this.#shows(this.#question, beats);
-    }
+    if (this.#example.on || this.hints >= HINTS) return;
     if (!this.#question || (this.phase !== "ask" && this.phase !== "miss")) return;
     if (this.phase === "miss") this.again();
     this.hints++;
@@ -486,6 +613,18 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         ready: true,
         heard: plain(beat.shows),
       };
+    const page = this.#example.page;
+    if (page) {
+      const good = q.good.replace(/^נכון[.,] /, "");
+      const [first, mid, last] = [{ name: q.name, text: q.hints[0] }, q.shown, { name: "נכון!", text: good }];
+      return {
+        ...([first, mid, last][page.step] ?? last),
+        act: "next",
+        ready: true,
+        heard: plain(page.step === 2 ? q.whole : q.shows),
+        example: page,
+      };
+    }
     if (this.phase === "right") {
       const good = q.good.replace(/^נכון[.,] /, "");
       const one = good.length < SHORT;
@@ -506,6 +645,9 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
         id: `${round.now.id}-${this.proof ? "why-" : ""}${round.found.length}`,
         missed: this.#off.size > 0 || round.missed.length > 0,
         hints: this.hints,
+        more: this.hints < HINTS,
+        example: !this.proof,
+        easier: !this.proof && round.misses >= HARD && !!round.easier,
       },
     };
     if (this.phase === "miss" && this.#bad) {
@@ -517,39 +659,49 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     return {
       ...task,
       name: q.name,
-      text: this.hints ? (q.hints[Math.min(this.hints, 2) - 1] ?? q.text) : q.text,
+      text: this.hints ? (q.hints[this.hints - 1] ?? q.text) : q.text,
     };
   }
   circles(): readonly { x: number; z: number }[] {
     const to = this.here ? this.#now?.mine?.to() : null;
     if (to) return [to];
-    return this.here && this.phase !== "done" && this.phase !== "show"
+    return this.here && this.phase !== "done" && this.phase !== "show" && !this.shows
       ? this.spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
       : [];
   }
   step({ dt, her, calm, here, cam, page, up, look }: Now) {
     this.here = here;
+    this.her.copy(her);
     this.t += dt;
     const q = this.#question;
     const open = here && !!q && this.phase !== "done" && this.mine;
     const beat = this.#now;
-    if (!beat && this.mine && this.#guide?.shown && !this.#guide.going) {
-      this.#guide.away();
-      this.#guide = undefined;
-    }
+    const turned = this.#example.page;
     const sums = here && this.phase === "done" && this.mine ? this.sums() : null;
     this.at = -1;
     this.spots.forEach(({ spot, under }, i) => {
       const there = open && q.choices[i] != null;
-      const inside = there && !beat && !spot.off && spot.has(her);
+      const stands = Math.hypot(her.x - spot.x, her.z - spot.z) < RADIUS + 0.12;
+      if (stands) this.#stood = i;
+      else if (this.#stood === i) this.#stood = -1;
+      if (this.#stale === i && (!stands || this.t > WAITS)) this.#stale = -1;
+      const inside = there && !beat && !turned && !spot.off && i !== this.#stale && spot.has(her);
       if (inside) this.at = i;
       spot.shown = there;
       const waits = this.phase === "ask" && this.at < 0 && this.#still > WAITS;
-      spot.calls = there && !beat && (this.hints > 1 ? this.phase === "ask" && i === q.right : waits);
+      // Only an example shows where it is.
+      spot.calls = there && !beat && (turned ? turned.step === 2 && i === q.right : waits);
       spot.step(dt, inside || beat?.lit?.() === i, calm);
-      under.shown = (there && !beat && !!q.choices[i]) || !!sums?.under[i];
+      under.shown = (there && !beat && !this.closed && !!q.choices[i]) || !!sums?.under[i];
       under.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.15), cam, page, calm);
     });
+    if (open && !beat && this.hints >= HINTS && this.phase === "ask" && this.at !== this.#in && this.at >= 0)
+      if (q.each) {
+        this.#said = true;
+        this.hands.say(q.each(this.at));
+      }
+    this.#in = this.at;
+    this.stands = !open ? -1 : beat ? (beat.lit?.() ?? -1) : this.#stood;
     this.sentence.shown = open && look > 0.5 && (beat ? !!beat.shows : !!q.shows || this.phase === "right");
     // To another place it floats, so that whoever reads it doesn't lose it.
     const over = seen.set(...(beat?.over ?? this.over(up)));
@@ -569,6 +721,7 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
       if (beat.mine ? beat.mine.done() : this.t > beat.lasts) this.#follows();
       return;
     }
+    if (turned) return this.#speak(q);
     // Whoever walks out of the circle goes on without the button.
     if (this.phase === "right" && this.t > GOES && this.at < 0 && q.right >= 0) this.#on();
     if (this.phase === "miss" && this.t > GOES && (this.at >= 0 || (q.right >= 0 && this.t > 6)))
@@ -582,7 +735,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
     const now = open ? this.#now : undefined;
     const goal = now?.mine?.to();
     const way = now?.way;
-    const waits = open && this.phase === "ask" && this.at < 0 && this.#still > WAITS && this.t > WAITS;
+    const waits =
+      open && !this.shows && this.phase === "ask" && this.at < 0 && this.#still > WAITS && this.t > WAITS;
     const ways = waits ? this.ways() : [];
     this.#trails.forEach((trail, i) => {
       const to = way
@@ -601,7 +755,8 @@ export abstract class Station<A extends Asks = Asks> implements Stage {
   }
   #speak(q: Question) {
     if (this.#said) return;
-    if (this.phase === "ask" && this.t > COMES) this.hands.say(q.asks);
+    if (this.phase === "ask" && this.t > COMES)
+      this.hands.say(this.#example.now?.step === 2 ? q.told : q.asks);
     else if (this.phase === "right" && this.t > 0.45) this.hands.say(q.told);
     else if (this.phase === "miss" && this.t > 0.3) this.hands.say(this.#bad?.clip ?? q.asks);
     else return;

@@ -64,14 +64,17 @@ function plain(
   const n = from.getAttribute("position").count;
   const turn = new Matrix3().getNormalMatrix(way);
   const v = new Vector3();
-  const put = (name: string, move: (v: Vector3) => Vector3) => {
-    const was = from.getAttribute(name);
+  const put = (name: string, move: (v: Vector3) => Vector3, source = name) => {
+    const was = from.getAttribute(source);
     const now = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) move(v.fromBufferAttribute(was, i)).toArray(now, i * 3);
     g.setAttribute(name, new BufferAttribute(now, 3));
   };
   put("position", (p) => p.applyMatrix4(way));
-  put("normal", (p) => p.applyMatrix3(turn).normalize());
+  // A drawn face is lit like a ball and not as it is shaped. Its line still goes by its shape.
+  const light = keeps.includes("lit") && from.hasAttribute("lit") ? "lit" : "normal";
+  put("normal", (p) => p.applyMatrix3(turn).normalize(), light);
+  g.deleteAttribute("lit");
   const at = m.skeleton.bones.map((b) => bones.findIndex((x) => x.bone === b));
   const index = from.getAttribute("skinIndex");
   const which = new Uint8Array(n * 4);
@@ -121,7 +124,7 @@ export function gather(meshes: readonly SkinnedMesh[]): SkinnedMesh[] {
     if (!first || parts.length < 2 || bones.length > 255) continue;
     const old = first.material as ShaderMaterial;
     const line = !!old.uniforms.wide;
-    const keeps = line ? [] : old.uniforms.map?.value ? ["paint", "uv"] : ["paint"];
+    const keeps = line ? ["paint"] : old.uniforms.map?.value ? ["paint", "lit", "uv"] : ["paint", "lit"];
     const geometry = mergeGeometries(
       parts.map((m) => {
         const { uniforms: u } = m.material as ShaderMaterial;
@@ -135,6 +138,7 @@ export function gather(meshes: readonly SkinnedMesh[]): SkinnedMesh[] {
     // What changes while it lives is still shared with the other parts.
     for (const [name, u] of Object.entries(old.uniforms)) material.uniforms[name] = u;
     material.defines = { ...old.defines, PARTS: 1 };
+    delete material.defines.LIT;
     material.polygonOffset = false;
     const one = new SkinnedMesh(geometry, material);
     one.name = line ? "lines" : "parts";

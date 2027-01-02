@@ -7,6 +7,8 @@ import { type PickRules, type PickState, Picks } from "./picks";
 export const LEVELS = 4;
 /** How many boards it takes. It always comes out whole. */
 export const answer = ({ way, board }: BoardsTask) => (way.n * board.of) / (way.of * board.n);
+/** So many parts of the size that the boards are cut in are as long as the way. */
+export const inBoards = ({ way, board }: BoardsTask) => (way.n * board.of) / way.of;
 const say = ({ n, of }: { n: number; of: number }) => (of === 1 ? `${n}` : `${n}/${of}`);
 export const wayOf = ({ way }: BoardsTask) => say(way);
 
@@ -23,6 +25,13 @@ const rules: PickRules<BoardsTask, number, Reason> = {
     const right = `${say(way)} × ${over}`;
     const all = shuffled([right, `${say(way)} × ${say(board)}`, turned], random);
     return { all, right: all.indexOf(right) };
+  },
+  example: {
+    kind: ({ way, board }) => `${way.of === 1 ? "whole" : "part"}-${board.n === 1 ? "one" : "more"}`,
+    answer,
+    tells: (task) => [answer(task)],
+    size: (task) => answer(task) + inBoards(task),
+    steps: () => [false, false, false, true, true],
   },
 };
 export type State = PickState<BoardsTask, Reason>;

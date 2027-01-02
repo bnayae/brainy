@@ -118,6 +118,15 @@ export type Reason =
   | "broad"
   | "paper"
   | `=${string}`;
+/** What one finds out. Every island has a map of its own, and nobody knows one from the map of another. */
+function toldOf(task: HeightsTask): string | number {
+  const right = rightOf(task);
+  return task.ask === "climb"
+    ? (task.offers[right] ?? 0)
+    : task.ask === "shape" || task.ask === "side"
+      ? task.id
+      : right;
+}
 const rules: PickRules<HeightsTask, number, Reason> = {
   levels: LEVELS,
   options: () => [0, 1, 2],
@@ -145,6 +154,14 @@ const rules: PickRules<HeightsTask, number, Reason> = {
       case "side":
         return mix("count", "broad", "paper");
     }
+  },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: toldOf,
+    tells: (t) => [toldOf(t)],
+    size: (t) => (t.ask === "climb" ? t.line : t.ask === "sea" ? t.up : t.tops.length),
+    // An island is seen first, then in its map, and then with the sea that comes up to a line of it.
+    steps: () => [false, false, true],
   },
 };
 export type State = PickState<HeightsTask, Reason>;

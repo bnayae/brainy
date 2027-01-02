@@ -22,6 +22,8 @@ export interface Live {
   step(dt: number, eye: Vector3, camera: PerspectiveCamera, page: readonly [number, number, number]): void;
   /** Who lives here has come, a while after the place itself. */
   meet?(host: Host): void;
+  /** The button at what leads on means this one now. */
+  means?(to: string | null): void;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
   /** The circles of this place, when they aren't like those of the streets. */
@@ -71,4 +73,6 @@ export interface View {
   stand?: { wide: [x: number, z: number, turn: number]; tall: [x: number, z: number, turn: number] };
   /** The player walks around in this picture, and the camera stays. */
   free?: true;
+  /** What one chooses from is in this picture, so its circles are there as well, and one walks into them. */
+  circles?: true;
 }

@@ -17,6 +17,7 @@ import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
 import { pacer } from "../pace";
+import { REACH } from "../town/crossings";
 import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
@@ -545,9 +546,12 @@ export class Street {
   get away(): boolean {
     return !!this.#gate && this.#spot === this.#o.scenery.gate?.part;
   }
-  /** Whether the explorer stands in front of the gate, where the action goes in. */
+  /** Whether the explorer is close to the gate, so that its door leads in: anywhere before it, as at every crossing. */
   get atGate(): boolean {
-    return this.away && !this.#through && this.#inside(this.#spot) === 0;
+    const door = this.#o.scenery.gate;
+    if (!door || !this.away || this.#through) return false;
+    const { x, z } = this.#circle(door.part, 0);
+    return Math.abs(this.#where.x - x) < door.open + REACH && this.#where.z < z + REACH;
   }
   /** On which side of the screen the gate is, when one can't see it from here. */
   get gateSide(): "left" | "right" | null {
@@ -556,6 +560,22 @@ export class Street {
     const [x] = this.#project(p.x, 2, p.z);
     const seen = this.#zoom * 1.1;
     return x < seen ? "left" : x > this.#size.w - seen ? "right" : null;
+  }
+  /**
+   * The explorer walked away from the question, and it isn't before them any more: on which side it lies, and the other part
+   * where they are now. Null: they are at it, or on the way that was asked for.
+   */
+  get strays(): { side: "left" | "right"; at: string | null } | null {
+    const view = this.#view(this.#home);
+    if (!view || this.away || this.#through || this.#goal || this.#spot === "free") return null;
+    const { x } = this.#where;
+    const off = x - view.x;
+    if (Math.abs(off) < view.half + STRAYS) return null;
+    const at = Object.entries(this.#parts).find(
+      ([stand, part]) =>
+        stand !== this.#home && part !== this.#gatePart && Math.abs(x - part.view.x) < part.view.half,
+    );
+    return { side: off > 0 ? "left" : "right", at: at?.[0] ?? null };
   }
   /** Runs to stand in front of the gate. */
   async toGate(): Promise<void> {
@@ -573,12 +593,14 @@ export class Street {
     const p = this.#gatePart?.places[0];
     if (!this.#gate || !p || this.#through) return;
     this.#o.sound.quiet(false);
-    if (!this.atGate) await this.toGate();
+    // From the side one comes to its middle first, and not into its post.
+    if (!this.atGate || Math.abs(this.#where.x - p.x) > (this.#o.scenery.gate?.open ?? 0))
+      await this.toGate();
     // Who took the stick on the way there went somewhere else.
-    if (this.#dead || !this.atGate) return;
+    if (this.#dead || !this.atGate || Math.abs(this.#where.x - p.x) > 1.2) return;
     this.#through = true;
     this.#stick.set(0, 0);
-    this.#o.sound.play("throw");
+    this.#o.sound.play("enter");
     await this.#run(p.x, p.z - 0.9);
     if (!this.#dead) this.#o.onThrough?.();
   }
@@ -894,8 +916,11 @@ export class Street {
   #turned = Math.PI;
   /** What the explorer stands in, and what it is pushed against. */
   #feel(dt: number) {
-    for (const [stand, circles] of Object.entries(this.#circles))
-      circles.step(dt, this.#inside(stand), this.#o.calm);
+    // The light before the gate is there for whoever is close to it.
+    for (const [stand, circles] of Object.entries(this.#circles)) {
+      const gate = stand === this.#o.scenery.gate?.part && this.atGate;
+      circles.step(dt, gate ? 0 : this.#inside(stand), this.#o.calm);
+    }
     const inside = this.chosen;
     if (this.away) this.#push(dt);
     if (inside >= 0) this.#left = { index: inside, since: 0 };
@@ -952,7 +977,7 @@ export class Street {
   #look_(dt: number) {
     const to = this.#aim();
     // The last centimetre at once: the numbers over the street come to rest, and don't creep.
-    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * 3.2);
+    const k = this.#eye.distanceTo(to.eye) < 0.01 ? 1 : 1 - Math.exp(-dt * FOLLOWS);
     this.#eye.lerp(to.eye, k);
     this.#yaw += (to.yaw - this.#yaw) * k * 0.6;
     this.#zoom += (to.zoom - this.#zoom) * k;
@@ -978,7 +1003,12 @@ export class Street {
     const far = this.#goal && Math.abs(this.#goal.x - this.#where.x) > 11;
     // Whoever walks out of the picture takes it along.
     const off = this.#where.x - s.x;
-    const out = this.#gate && !far ? Math.sign(off) * Math.max(0, Math.abs(off) - s.half + 0.6) : 0;
+    const eyeZ = upright ? EYE_UP : EYE;
+    // Closer to us less of the street is in the picture than at the things.
+    const room = (s.half * (eyeZ - this.#where.z)) / (eyeZ + PLANE) - 0.6;
+    // The camera comes a moment after, so it goes to where whoever runs will be then.
+    const soon = off + this.#speed.x / FOLLOWS;
+    const out = !far ? Math.sign(soon) * Math.max(0, Math.abs(soon) - room) : 0;
     const slide =
       this.#o.calm || far ? 0 : (this.#where.x - s.x) * (upright ? 0.02 : this.#free.sides ? 0.04 : 0.1);
     eye.set(
@@ -1147,6 +1177,10 @@ const CORNER: Corner = { at: [0, 0], from: 0, sweep: 1, side: 1 };
 /** How near to the gate the camera turns to it, and how far away it turns back. */
 const COME = 2.6;
 const LEAVE = 4.2;
+/** How fast the camera comes after the explorer: in a third of a second it is most of the way. */
+const FOLLOWS = 3.2;
+/** So far past the edge of what is asked about one has walked away from it, in metres. */
+const STRAYS = 1.4;
 
 function disposeGroup(g: Group) {
   g.traverse((o) => {

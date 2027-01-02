@@ -56,6 +56,13 @@ const rules: PickRules<BarrelsTask, Fraction, Reason> = {
     );
     return { all, right: all.indexOf(right) };
   },
+  example: {
+    kind: (task) => `${task.does}-${task.c ? "three" : "two"}-${answer(task).n > task.of}`,
+    answer: (task) => answer(task).n,
+    tells: (task) => [answer(task).n],
+    size: ({ a, b, c = 0, of }) => a + b + c + of,
+    steps: () => [false, false, true, true],
+  },
 };
 export type State = PickState<BarrelsTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

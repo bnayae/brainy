@@ -45,8 +45,9 @@ export function usePart(part: Part, near?: boolean): Far {
         setFar({ here: true, share: 1 });
       } catch {
         if (!gone) setFar({ here: false, share: 0, failed: true });
+      } finally {
+        trying = false;
       }
-      trying = false;
     };
     addEventListener("online", get);
     void get();

@@ -11,7 +11,7 @@ import { PLACES, type SizesTask, sizes, TOWNS } from "../../logic";
 import { CHOOSE } from "../acts";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./sizes-drawings";
-import { km, latOf, REASONS, waysOf, words } from "./sizes-words";
+import { shown as example, km, latOf, REASONS, waysOf, words } from "./sizes-words";
 
 const AT = [-1.85, 0, 1.85];
 /** The country that lies far from the equator, and the other one. */
@@ -195,6 +195,7 @@ export const sizesStation =
       game,
       door: craft.spot(0, SIZES.line),
       name: craft.out([0, 3.4, 0.6]),
+      around: map.around,
       side: SIZES.ground[2],
       big: 0.86,
       holds: atSizes,
@@ -219,9 +220,10 @@ export const sizesStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, me, cam) {
+      example,
+      step(dt, me, cam, player) {
         show();
-        map.step(dt, cam, !!me);
+        map.step(dt, cam, !!me, player);
       },
       dispose: () => map.dispose(),
     };

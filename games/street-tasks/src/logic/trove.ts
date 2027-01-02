@@ -78,6 +78,16 @@ const rules: Rules<TroveTask, Did, Spot, Reason> = {
       }
     }
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: ({ hidden }) => hidden.join(),
+    tells: ({ hidden }) => [hidden.join()],
+    size: (task) => wayOf(task).reduce((all, { many }) => all + many, 0),
+    steps: ({ hidden }) => {
+      const nothing = { did: { dug: [], at: null } };
+      return [nothing, nothing, { did: { dug: [], at: hidden }, phase: "done" }];
+    },
+  },
 };
 export type State = StateOf<TroveTask, Did, Spot, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

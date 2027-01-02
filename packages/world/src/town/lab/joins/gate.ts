@@ -89,7 +89,7 @@ export class Gate implements Stage {
       ? "לוחצים, והם מתחברים לברזל."
       : this.#hints
         ? "השער עשוי ברזל. נעמדים על האבן שמאירה לפניו."
-        : "מביאים את החמצן ואת המים אל שער הברזל.";
+        : "מגלים למה ברזל מחליד. מביאים חמצן ומים אל השער.";
     return { name: NAME, text, act: "bring", ready: this.#on, asks };
   }
   /** Near the wall, where the water was built, one hears where to go with it. */
@@ -97,7 +97,7 @@ export class Gate implements Stage {
     if (!this.#mine || z > -16) return null;
     return {
       name: NAME,
-      text: "הולכים עם החמצן והמים אל שער הברזל, ליד הבריכה.",
+      text: "מגלים למה ברזל מחליד. הולכים עם החמצן והמים אל השער, ליד הבריכה.",
       act: "bring",
       ready: false,
     };

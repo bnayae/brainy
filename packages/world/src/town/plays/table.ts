@@ -7,15 +7,11 @@ import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
 import { Foam } from "./foam";
-import { fromGround, type Ground } from "./grounds";
 import { sign } from "./paint";
+import { TABLE } from "./stands";
 import { bright, drawn, flat, Many } from "./things";
 import { Bubbles, Grows, toon, Vessel } from "./vessels";
 
-/** The table stands along the brick house, and one looks at it from the middle of the street. */
-const TABLE: Ground = [-10.1, 22.75, Math.PI / 2];
-/** A point of the street as the table sees it: to its right, and how far before it. */
-export const fromTable = (x: number, z: number) => fromGround(TABLE, x, z);
 /** From which side the camera looks at it. */
 export const TABLE_SIDE = TABLE[2];
 /** How high its top is. */

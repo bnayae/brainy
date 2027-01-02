@@ -21,7 +21,15 @@ export interface Walk {
   ends?: [side: number, from: number, to: number][];
 }
 type Box = [x: number, z: number, turn: number, wide: number, deep: number];
-type Solid = [x: number, z: number, turn: number, wide: number, deep: number, from: number, to: number];
+export type Solid = [
+  x: number,
+  z: number,
+  turn: number,
+  wide: number,
+  deep: number,
+  from: number,
+  to: number,
+];
 type Point = [number, number, number];
 /** The camera behind the player: how far it is, the turn it is going to and the turn it has, to stay clear of walls. */
 export interface Eye {
