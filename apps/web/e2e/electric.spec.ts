@@ -4,6 +4,8 @@ import { walk } from "./walk";
 
 // The street waits for an owner (apps/web/src/games.ts), so nothing leads to it yet but its address.
 const slow = { timeout: 120_000 };
+// Eleven seconds go by until the clock is lit. With no graphics chip a full picture takes most of a second, so it is a small one.
+test.use({ deviceScaleFactor: 1 });
 const says = (page: Page, title: string) => expect(page.locator(".es-ask h2")).toHaveText(title, slow);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 

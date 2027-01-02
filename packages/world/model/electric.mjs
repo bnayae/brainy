@@ -18,10 +18,11 @@ const paint = (name) => {
   ];
 };
 const painted = { ...Object.fromEntries(Object.keys(atlas.rects).map((n) => [n, paint(n)])) };
-painted.sign = (x, y) => {
-  const r = atlas.signs.name;
+const signed = (name) => (x, y) => {
+  const r = atlas.signs[name];
   return [(r.x + x * r.wide) / atlas.size[0], 1 - (r.y + y * r.high) / atlas.size[1]];
 };
+painted.sign = signed("name");
 
 class Shape {
   P = [];
@@ -354,6 +355,13 @@ const works = new Shape();
   }
 }
 
+/** The signs of the shops: on which side of the street, where along it, how high, and how wide. */
+const SHOPS = [
+  ["lamps", 1, -5.9, 4.7, 1.75],
+  ["bakery", 1, -14, 4.9, 1.7],
+  ["cafe", -1, -7.9, 4.25, 1.9],
+];
+
 // ---- What gives light by itself: the clock, the windows of the lamp shop, and the sign on the bridge
 const shines = new Shape();
 {
@@ -406,6 +414,22 @@ const shines = new Shape();
     ].map(([a, b]) => onBridge(a, BRIDGE.sign + b, BRIDGE.deep + 0.15)),
     [sign(0, 1), sign(1, 1), sign(1, 0), sign(0, 0)],
   );
+  // The signs of the shops. Each hangs out over the pavement and is read from both sides.
+  for (const [name, side, z, y, w] of SHOPS) {
+    const at = signed(name);
+    const h = (w * atlas.signs[name].high) / atlas.signs[name].wide;
+    const x = mid(z) + side * (HALF + 1.12 - w / 2);
+    for (const way of [1, -1])
+      shines.face(
+        [
+          [-w / 2, -h / 2],
+          [w / 2, -h / 2],
+          [w / 2, h / 2],
+          [-w / 2, h / 2],
+        ].map(([a, b]) => [x + a * way, y + b, z + 0.05 * way]),
+        [at(0, 1), at(1, 1), at(1, 0), at(0, 0)],
+      );
+  }
 }
 
 // ---- The houses of the town, along both sides

@@ -61,7 +61,12 @@ def sign(text, wide, high, letters, frame, size):
 
 
 # Where the signs lie, which are drawn here and not painted: text, x, y, wide, high, colour of the letters and of the frame.
-SIGNS = {"name": ("רחוב החשמל", 330, 1040, 880, 220, "#ff7fb4", "#54dcf0", 128)}
+SIGNS = {
+    "name": ("רחוב החשמל", 330, 1040, 880, 220, "#ff7fb4", "#54dcf0", 128),
+    "lamps": ("פנסים", 330, 1290, 280, 200, "#ffd25a", "#62e84f", 78),
+    "bakery": ("מאפייה", 614, 1290, 280, 200, "#54dcf0", "#ffb52e", 60),
+    "cafe": ("קפה ניצוץ", 898, 1290, 312, 200, "#ffd25a", "#ff4f93", 50),
+}
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

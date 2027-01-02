@@ -69,7 +69,7 @@ vU=vec2(${f(FOOT[0])}+dot(w.xz-o,vec2(d.y,-d.x))*${f((METRE / PICTURE[0]) * 0.98
       )
       .replace(
         /}$/,
-        "gl_FragColor.rgb=mix(gl_FragColor.rgb,pow(t.rgb,vec3(1.25))*vec3(1.1,1.02,.94),vL*smoothstep(5.08,5.14,vH));}",
+        "gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(pow(t.rgb,vec3(1.9))*vec3(1.05,.92,.80),vec3(1.,.98,.86),smoothstep(.50,.78,t.b)),vL*smoothstep(5.08,5.14,vH));}",
       );
     this.mesh = new T.InstancedMesh(g, m, LAMPS.length);
     LAMPS.forEach(({ x, z }, i) => {
@@ -97,7 +97,7 @@ vU=vec2(${f(FOOT[0])}+dot(w.xz-o,vec2(d.y,-d.x))*${f((METRE / PICTURE[0]) * 0.98
         vertexShader:
           "uniform float h;attribute float much;varying float m;void main(){m=much;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=much>.001?min(h*projectionMatrix[1][1]*2.1/max(.1,-p.z),h):0.;p.z+=min(.7,-p.z*.1);gl_Position=projectionMatrix*p;}",
         fragmentShader:
-          "varying float m;void main(){float r=length(gl_PointCoord-.5)*2.,k=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.56,.22)*pow(k,2.)*.34*smoothstep(0.,.30,r+.06)*m,1.);}",
+          "varying float m;void main(){float r=length(gl_PointCoord-.5)*2.,k=max(0.,1.-r);gl_FragColor=vec4(vec3(1.,.56,.22)*pow(k,1.7)*.42*smoothstep(.16,.50,r)*m,1.);}",
       }),
     );
     this.halo.frustumCulled = false;

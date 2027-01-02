@@ -32,7 +32,7 @@ test("it says what is made and why, then that it was made and why it works", () 
   session.arrived();
   expect(session.state.lit).toBe(false);
   session.press();
-  expect(session.told.more).toBe("הזרם יוצא לדרך");
+  expect(session.told.more).toBe("המעגל נסגר, והזרם זורם בכולו בבת אחת");
   expect(onFinish).not.toHaveBeenCalled();
   wait(4000);
   session.arrived();

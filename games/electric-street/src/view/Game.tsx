@@ -134,6 +134,7 @@ export default function Game({
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
     help.set(false);
+    street.current?.lets();
     look(town, null);
   }, [help.set, town, look]);
   useKeys(town, walks, act, walk);

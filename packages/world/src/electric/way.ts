@@ -22,7 +22,7 @@ export const CIRCUIT = {
   x: WALL.x + 0.06,
   low: 1.15,
   high: 3.35,
-  battery: { z: 1.5, y: 2.25, gap: 0.09 },
+  battery: { z: 1.5, y: 2.25, gap: 0.13 },
   lamp: { z: -0.3, r: 0.34 },
   switch: { z: -2.1, low: 1.25, high: 1.95 },
 } as const;
@@ -66,7 +66,7 @@ export const FLOOR = `${MID}float a=abs(dx),far=fwidth(u.y)*.9+.004,wide=fwidth(
  vec2 w=vec2((a-${(KERB + 0.3).toFixed(2)})/1.24,q.y/1.5);w.y+=.5*mod(floor(w.x),2.);vec2 e=min(fract(w),1.-fract(w))*vec2(1.24,1.5);
  vec3 ink=vec3(.13,.11,.17),slab=vec3(.55,.52,.53)*(.86+.22*hash(floor(w)+step(0.,dx)*9.))*(.84+.3*vn(q*1.7)+.1*vn(q*19.));
  slab=mix(ink,slab,min(smoothstep(.006,.014+wide,e.x),mix(smoothstep(.006,.014+far,e.y),1.,smoothstep(.06,.30,far))));
- vec3 stone=vec3(.68,.64,.63)*(.84+.26*vn(q*2.4)+.1*vn(q*21.));stone=mix(ink,stone,mix(smoothstep(.008,.02+far,.5*1.35-abs(fract(q.y/1.35)-.5)*1.35),1.,smoothstep(.06,.30,far)));
+ vec3 stone=vec3(.68,.64,.63)*(.84+.26*vn(q*2.4)+.1*vn(q*21.)*step(vP.y,.002)+.05);stone=mix(ink,stone,mix(smoothstep(.008,.02+far,.5*1.35-abs(fract(q.y/1.35)-.5)*1.35),1.,smoothstep(.06,.30,far)));
  float kb=a-${KERB.toFixed(2)};kb=vP.y>.002?max(kb,0.):min(kb,-.005);if(kb>.3){c=slab;on=.45;}else if(kb>-.004){c=stone;on=.3;}
  c=mix(ink,c,smoothstep(.008,.018+wide,abs(kb-.3)));c*=mix(1.,.5,smoothstep(-.55,0.,kb)*step(kb,0.));
  if(vP.y>.002)c*=mix(.55,1.,smoothstep(${(RISE - 0.02).toFixed(3)}-fwidth(vP.y)*1.5,${(RISE - 0.002).toFixed(3)},vP.y));
