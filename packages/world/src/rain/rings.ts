@@ -107,6 +107,8 @@ export class Plates implements Rings {
         new T.ShaderMaterial({
           transparent: true,
           depthWrite: false,
+          // Over the shoes of whoever stands there, or they hide half of it just when it is read.
+          depthTest: false,
           uniforms: { map: { value: null as T.Texture | null }, show: { value: 0 } },
           vertexShader:
             "varying vec2 q;void main(){q=uv;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy*vec2(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz));gl_Position=projectionMatrix*p;}",
