@@ -952,6 +952,13 @@
     "subject": "science"
   },
   {
+    "id": "pull-height",
+    "name": "כבידה חלשה פי 6, קפיצה גבוהה פי 6",
+    "needs": ["fall-faster"],
+    "place": "physics",
+    "subject": "science"
+  },
+  {
     "id": "push-back",
     "name": "מי שדוחף נדחף בחזרה, באותו כוח",
     "needs": [],

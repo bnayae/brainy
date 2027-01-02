@@ -3,6 +3,10 @@ import { type WorldId, worlds } from "./leap";
 import { layers } from "./slope";
 
 const line = said(2, 110);
+/** Where it pulls less than here, and where it pulls more. */
+const ways = z.object({ weak: line, strong: line });
+/** One came higher than one said, or not so high. */
+const gap = z.object({ over: line, under: line });
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
 const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
 const CART = ["puff", "wall", "stones", "size"] as const;
@@ -98,7 +102,27 @@ export const round = z
     /** In another world: what one is asked before the jump, and what came out of it (leap.ts). */
     asks: line.optional(),
     ends: z
-      .object({ right: line, near: line, far: line, all: z.object({ title: line, more: line }) })
+      .object({ right: line, built: line, mended: line, all: z.object({ title: line, more: line }) })
+      .optional(),
+    /** How one works it out there before the jump, one step after the other, and sets it right after it. */
+    builds: z
+      .object({
+        guess: ways,
+        /** The guess was on the other side of a metre. */
+        way: line,
+        ways,
+        only: z.object({ title: line, more: line }),
+        one: z.object({
+          weak: z.object({ title: line, more: line }),
+          strong: z.object({ title: line, more: line }),
+        }),
+        count: line,
+        share: z.object({ title: line, more: line }),
+        test: z.object({ mark: line, tower: line }),
+        came: z.object({ mark: gap, tower: gap }),
+        mend: line,
+        hints: z.object({ guess: line, one: line, share: line }),
+      })
       .optional(),
     /** What to do once the mark is set. */
     turns: line.optional(),

@@ -19,6 +19,8 @@ import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import {
   type Act,
+  aimOf,
+  counts,
   heightOf,
   type Id,
   isWorld,
@@ -36,6 +38,7 @@ import {
   seenOf,
   slips,
   stops,
+  type Trip,
   type WorldId,
   written,
 } from "../logic";
@@ -170,27 +173,40 @@ function leapsOf({ trip, all, been, done, show, round, opens }: State): Leaps {
     const offers = opens ? [] : round.choices.flatMap(({ act, word }) => (isWorld(act) ? [{ world: act, name: word, pull: written(...PULLS[act]) }] : [])); // biome-ignore format: in a line
     return { world: null, tall: 4, parts: 10, levels: [], offers };
   }
-  const { world, mark } = trip;
+  const { world, step, n } = trip;
   const parts = partsOf(world);
   const came = heightOf(world);
-  const over = done && !show;
+  const over = (done || trip.came) && !show;
+  const aim = aimOf(trip);
+  const [all_, under] = PULLS[world];
+  const place = `הכבידה ב${NAMES[world]}`;
+  const guess = aim > 1 ? "יותר ממטר" : aim < 1 ? "פחות ממטר" : "";
   return {
     world,
-    tall: Math.max(seenOf(world, mark), over ? Math.min(16, Math.ceil(came) + 1) : 0),
+    tall: Math.max(seenOf(trip), over ? Math.min(16, Math.ceil(came) + 1) : 0),
     // A whole metre is cut as on any ruler.
     parts: parts === 1 ? 10 : parts,
     levels: [
       metre,
       // Where both are the same there is only one of them.
-      ...(over && mark / parts === came
+      ...(over && Math.abs(aim - came) < 1e-6
         ? []
-        : [{ kind: "mine", at: mark / parts, name: over ? "הסימן" : written(mark, parts) } as const]),
+        : [{ kind: "mine", at: aim, name: step === "guess" ? guess : over ? (step === "alone" ? "הסימן" : "") : writtenOf(aim, trip) } as const]), // biome-ignore format: in a line
       ...(over ? [{ kind: "came", at: came, name: high(world) } as const] : []),
     ],
     trail: over ? came : 0,
-    pull: [...PULLS[world], `ב${NAMES[world]}`],
+    pull: [all_, under],
+    // First as if only one of its parts were there.
+    shares: step === "one" && all_ > 1 ? [1, under, "רק חלק אחד"] : [all_, under, place],
+    stack: step === "one" ? { metres: n, by: 1 } : step === "share" ? { metres: under, by: n } : undefined,
   };
 }
+/** So many metres, as they stand there, or one share of them. */
+const writtenOf = (aim: number, { world, step, n, mark }: Trip) =>
+  step === "one" ? `${aim}` : step === "share" ? written(PULLS[world][1], n) : written(mark, partsOf(world));
+/** What is shown in the air: what a point at the side is about, or the parts of the pull while one works it out. */
+const thoughtOf = ({ point, trip, show, done }: State): Thinks | null =>
+  point === "arrows" || point === "share" ? point : trip && counts(trip) && !show && !done ? "share" : null;
 const high = (world: WorldId) => written(PULLS[world][1], PULLS[world][0]);
 /** From the side to which the air has room. */
 const viewsOf = (ride?: Ride) => (ride?.mouth === "left" ? { ...views, ...mirrored } : views);
@@ -322,9 +338,10 @@ export class Scene {
     else if (away(now) !== away(was)) this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id), true);
     else if (now.point !== was.point) this.#think(now);
     else if (now.angle !== was.angle) this.#turns(now, was);
-    else if (now.trip && now.trip.world === was.trip?.world && now.trip !== was.trip)
+    else if (now.trip && now.trip.world === was.trip?.world && now.trip !== was.trip) {
       this.#orchard?.ruler.mark(leapsOf(now));
-    else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens)
+      if (now.trip.step !== was.trip?.step || now.trip.came !== was.trip?.came || now.done) this.#think(now);
+    } else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens)
       this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id));
     this.#signs();
   }
@@ -336,8 +353,7 @@ export class Scene {
   }
   #think({ round, point }: State) {
     const stage = stageOf(round.id);
-    if (stage === "leap")
-      this.#orchard?.ruler.think(point === "arrows" || point === "share" ? (point as Thinks) : null);
+    if (stage === "leap") this.#orchard?.ruler.think(thoughtOf(this.#session.state));
     else if (stage === "slope") this.#orchard?.slope.think(point as Thought | null);
     else if (stage === "cart") this.#orchard?.cart.think(point as Push | null);
     else this.#orchard?.water.think(point as InWater | null);
@@ -366,8 +382,7 @@ export class Scene {
     void this.#orchard.to(seen(now)).then(() => {
       if (this.#gone || turn !== this.#turn) return;
       this.#changes = false;
-      // Whoever is helped sees at once what the fraction means.
-      if (now.trip && this.#session.state.point) this.#think(this.#session.state);
+      if (now.trip) this.#think(this.#session.state);
       this.#signs();
     });
   }
@@ -473,7 +488,12 @@ export class Scene {
         this.#sound.play("throw");
         // Up there, where one stops for a moment, one sees how high it is.
         await Promise.race([over, wait(show.lasts * 500)]);
-        orchard.ruler.mark(leapsOf({ ...this.#session.state, show: null }));
+        {
+          const { state } = this.#session;
+          orchard.ruler.mark(
+            leapsOf({ ...state, show: null, trip: state.trip && { ...state.trip, came: true } }),
+          );
+        }
         await over;
         this.#sound.play("thud");
         return;

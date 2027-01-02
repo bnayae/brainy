@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import texts from "../packs/worlds.json" with { type: "json" };
 import { example } from "./example";
 import { PULLS, sumOf, worlds } from "./leap";
 
@@ -6,7 +7,7 @@ describe("the example beside the ruler", () => {
   it("is never the world that one is asked about, and never says its answer", () => {
     for (const w of worlds)
       for (let c = 0; c < 1; c += 0.05) {
-        const { pages } = example(w, () => c);
+        const { pages } = example(texts, w, () => c);
         const shown = pages.find((p) => p.sum)?.sum;
         expect(shown).toBeDefined();
         expect(shown).not.toEqual(sumOf(PULLS[w]));
@@ -19,7 +20,7 @@ describe("the example beside the ruler", () => {
   });
   it("is as hard as what is asked, and changes", () => {
     const pulls = (w?: (typeof worlds)[number]) =>
-      new Set([0.1, 0.4, 0.6, 0.9].map((c) => example(w, () => c).pages[1]?.shares?.join("/")));
+      new Set([0.1, 0.4, 0.6, 0.9].map((c) => example(texts, w, () => c).pages[1]?.shares?.join("/")));
     expect(pulls()).toEqual(new Set(["1/2", "1/3", "1/4", "1/5"]));
     expect(pulls("mars").size).toBe(4);
     for (const p of pulls("jupiter")) {

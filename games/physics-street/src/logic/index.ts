@@ -2,7 +2,11 @@ export { type Load, type Roll, rolls } from "./cart";
 export { example, type Page } from "./example";
 export { DENSE, falls, flies, floats, landsFirst, type Show } from "./fall";
 export {
+  aimOf,
+  buildsOf,
+  counts,
   heightOf,
+  leaves,
   NAMES,
   type Piece,
   PULLS,

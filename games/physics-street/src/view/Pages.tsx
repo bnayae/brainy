@@ -3,6 +3,7 @@ import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { example, type Page, type WorldId } from "../logic";
 import guide from "../packs/guide.json";
+import worlds from "../packs/worlds.json";
 import { Say, Sum } from "./Say";
 import { Drawn, lines } from "./signs";
 
@@ -74,7 +75,7 @@ function Shares({ over, under }: { over: number; under: number }) {
   const row = (name: string, full: number, of: number) => (
     <div>
       <small>{name}</small>
-      <span>
+      <span className="ps-parts">
         {Array.from({ length: all }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: one is like the other
           <i key={i} data-full={i < full || undefined} data-gone={(i >= full && i < of) || undefined} />
@@ -99,7 +100,7 @@ const drawnOf = ({ shares, sum }: Page) =>
   );
 /** How a jump is worked out, in a world that is made up each time it opens. */
 export function Example({ world, onClose }: { world: WorldId | undefined; onClose(): void }) {
-  const [{ title, pages }] = useState(() => example(world, Math.random));
+  const [{ title, pages }] = useState(() => example(worlds, world, Math.random));
   return (
     <Turned name={title} pages={pages.map((p) => ({ say: p.say, drawn: drawnOf(p) }))} onClose={onClose} />
   );

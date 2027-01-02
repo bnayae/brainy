@@ -18,6 +18,8 @@ const inked: typeof painted = (now, code, { uniforms, head = "", glow = "", ...h
 /** Gold as one paints it: soft bands of light that follow which way it looks. `side`: how high on its side a point is. */
 const gold = (side: string) =>
   `float h_=vn(vO.xz*5.+vO.y*9.)*.6+vn(vO.xz*27.)*.4,y_=${side},k_=.62*clamp(dot(normalize(n.xz+1e-4),normalize(sun.xz)),-.4,1.)+.35*n.y+(h_-.5)*.30;c=mix(vec3(.24,.14,.07),vec3(.50,.33,.14),smoothstep(-.25,.45,k_)*smoothstep(-.1,.75,y_));c=mix(c,vec3(.92,.70,.34),.60*smoothstep(.30,.75,k_)*smoothstep(.30,.10,abs(y_-.62)));c+=vec3(.30,.25,.13)*smoothstep(.66,.95,k_)*smoothstep(.09,.02,abs(y_-.72));`;
+/** The rim of the floor goes all around, so it has no dark side of its own: what one sees of it is lit. */
+const SEEN = "n";
 /** How wide and deep it is. */
 const WIDE = 0.66;
 const DEEP = 0.24;
@@ -36,8 +38,12 @@ export interface Leaps {
   offers?: readonly Offer[];
   /** In the end: all of them beside the ruler. */
   reached?: readonly Reached[];
-  /** How strong it pulls here, next to the earth, and where that is. */
-  pull?: readonly [over: number, under: number, name: string];
+  /** How strong it pulls here, next to the earth. */
+  pull?: readonly [over: number, under: number];
+  /** So many of its parts one looks at, of how many that the pull of the earth has, and what they are called. */
+  shares?: readonly [over: number, under: number, name: string];
+  /** Metres that stand one on the other beside it, and by how many they are shared. */
+  stack?: { metres: number; by: number };
   /** Up to how many metres it goes, and into how many parts each of them is cut. */
   tall: number;
   parts: number;
@@ -91,6 +97,19 @@ const BAR = new T.ShaderMaterial({
   fragmentShader:
     "varying vec2 q;varying vec3 c;void main(){vec2 e=min(q,1.-q)/fwidth(q);float d=min(e.x,e.y),on=step(.9,c.r);vec3 v=mix(c*.82,c*1.12,q.y)+on*.16*smoothstep(.5,.0,abs(q.x-.5));gl_FragColor=vec4(mix(vec3(.16,.09,.05),v,smoothstep(1.5,2.6,d)),smoothstep(0.,1.,d));}",
 });
+/** A metre of glass. Of those that are shared only the lowest share shines. */
+const GLASS = new T.ShaderMaterial({
+  transparent: true,
+  vertexShader:
+    "varying vec2 q;varying vec3 c,n;void main(){q=uv;c=instanceColor;n=normal;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
+  fragmentShader:
+    "varying vec2 q;varying vec3 c,n;void main(){vec2 e=min(q,1.-q)/fwidth(q);float d=min(e.x,e.y),on=step(.5,c.r);vec3 v=c*(n.y>.5?1.18:n.x<-.5?mix(.78,1.1,q.y):.62);v+=on*.22*smoothstep(.06,.0,abs(q.x-.24-.12*q.y))*step(n.x,-.5);gl_FragColor=vec4(mix(vec3(.05,.10,.17),v,smoothstep(1.2,2.4,d)),mix(.72,.95,on));}",
+});
+const LIT = new T.Color().setRGB(0.56, 0.86, 1, T.LinearSRGBColorSpace);
+const DIM = new T.Color().setRGB(0.26, 0.52, 0.76, T.LinearSRGBColorSpace);
+/** How wide they are, and how long one takes to come down on the others, in seconds. */
+const METRE = 0.36;
+const COMES = 0.32;
 const BALL = new T.SphereGeometry(0.075, 16, 12);
 const light = (c: string) =>
   new T.MeshBasicMaterial({ color: new T.Color().setStyle(c, T.LinearSRGBColorSpace), toneMapped: false });
@@ -139,6 +158,9 @@ export class Ruler {
   dark = 0;
   readonly #arrows = [new Arrow(), new Arrow(), new Arrow()] as const;
   readonly #bars: T.InstancedMesh;
+  readonly #stack: T.InstancedMesh;
+  /** For how long each metre of it has been there. */
+  readonly #born: number[] = [];
   readonly #ties = [0, 1, 2, 3, 4, 5].map(() => new Line(HUES.came, 0.03, true));
   readonly #plate: T.Object3D;
   readonly #veil: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
@@ -177,8 +199,8 @@ export class Ruler {
     this.#post.add(outline(body, 0.011));
     this.#post.position.set(POST.x, 0, POST.z);
     const cap = gold("fract(vO.y*3.+.3)");
-    const mesh = (g: T.BufferGeometry, code: string, line: number) => {
-      const m = new T.Mesh(g, inked(all, code));
+    const mesh = (g: T.BufferGeometry, code: string, line: number, from?: string) => {
+      const m = new T.Mesh(g, inked(all, code, { from }));
       m.add(outline(g, line));
       return m;
     };
@@ -197,12 +219,16 @@ export class Ruler {
     this.#cap.position.set(POST.x, 4, POST.z);
     const foot = mesh(part(at(new T.CylinderGeometry(0.56, 0.62, 0.11, 30), POST.x, 0.055, POST.z)), metal(".10,.09,.15", ".30,.28,.38"), 0.016); // biome-ignore format: in a line
     this.#disc = new T.Group();
-    this.#disc.add(this.#floor(all, tex), mesh(part(at(new T.CylinderGeometry(DISC + 0.05, DISC - 0.02, 0.3, 72, 1, true), C.x, -0.17, C.z)), gold("(vO.y+.32)/.3"), 0.012), mesh(part(new T.TorusGeometry(DISC + 0.02, 0.045, 8, 96).rotateX(Math.PI / 2).translate(C.x, -0.01, C.z)), gold(".55+vO.y*4."), 0.009)); // biome-ignore format: in a line
+    this.#disc.add(this.#floor(all, tex), mesh(part(at(new T.CylinderGeometry(DISC + 0.05, DISC - 0.02, 0.3, 72, 1, true), C.x, -0.17, C.z)), gold("(vO.y+.32)/.3"), 0.012, SEEN), mesh(part(new T.TorusGeometry(DISC + 0.02, 0.045, 8, 96).rotateX(Math.PI / 2).translate(C.x, -0.01, C.z)), gold(".55+vO.y*4."), 0.009, SEEN)); // biome-ignore format: in a line
     this.group.add(this.#disc, this.#post, this.#cap, foot, this.#gate(all, view), this.worlds.group);
     for (const { line, soft, ball } of this.#levels) this.group.add(soft.mesh, line.mesh, ball);
     this.group.add(this.#trail);
     this.planets = new Planets(now, tex.globe, gold("vO.y*2.2"));
     this.group.add(this.planets.group, ...this.#ties.map((t) => t.mesh), ...this.#arrows.map((a) => a.mesh));
+    this.#stack = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), GLASS, 28);
+    this.#stack.frustumCulled = false;
+    this.#stack.setColorAt(0, LIT);
+    this.group.add(this.#stack);
     this.#bars = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateY(-Math.PI / 2), BAR, 40); // biome-ignore format: in a line
     this.#bars.frustumCulled = false;
     this.#bars.renderOrder = 6;
@@ -319,9 +345,15 @@ export class Ruler {
     this.pull(99);
   }
   /** What is marked there, while all the rest stays as it is. */
-  mark({ levels, tall, trail }: Pick<Leaps, "levels" | "tall" | "trail">) {
+  mark({
+    levels,
+    tall,
+    trail,
+    stack,
+    shares,
+  }: Pick<Leaps, "levels" | "tall" | "trail" | "stack" | "shares">) {
     if (!this.#is) return;
-    this.#is = { ...this.#is, levels, tall, trail };
+    this.#is = { ...this.#is, levels, tall, trail, stack, shares };
     this.#goal = tall;
   }
   /** The ruler is pulled out, or pushed together, and the camera goes along. */
@@ -334,6 +366,36 @@ export class Ruler {
     this.#idea = idea;
     this.#since = 0;
   }
+  /** The metres beside the ruler, as many as one set: each comes down on the others. Shared, they are cut into as many equal parts. */
+  #stacks(dt: number, calm: boolean) {
+    const it = this.#is?.stack;
+    this.#stack.visible = !!it;
+    if (!it) {
+      this.#born.length = 0;
+      return;
+    }
+    const { metres, by } = it;
+    const cut = by > 1;
+    const all = cut ? by : metres;
+    const each = cut ? metres / by : 1;
+    this.#born.length = Math.min(this.#born.length, all);
+    for (let i = 0; i < all; i++) {
+      // Those that were there when it is cut stay where they are.
+      const since = calm || cut ? COMES : (this.#born[i] ?? 0) + dt;
+      this.#born[i] = since;
+      const left = 1 - Math.min(1, since / COMES);
+      const at = POST.z + WIDE / 2 + 0.05 + METRE / 2;
+      o3.position.set(POST.x, i * each + 0.9 * left * left, at);
+      o3.rotation.set(0, 0, 0);
+      o3.scale.set(DEEP, each - 0.02, METRE * (1 - 0.3 * left));
+      o3.updateMatrix();
+      this.#stack.setMatrixAt(i, o3.matrix);
+      this.#stack.setColorAt(i, cut && i ? DIM : LIT);
+    }
+    this.#stack.count = all;
+    this.#stack.instanceMatrix.needsUpdate = true;
+    if (this.#stack.instanceColor) this.#stack.instanceColor.needsUpdate = true;
+  }
   /** What is shown for a point at the side: the forces, or how the pull is cut into parts. */
   #thinks(dt: number, big: number, metre: number, wide: boolean, words: Word[]) {
     const [gives, pulls, home] = this.#arrows;
@@ -342,7 +404,7 @@ export class Ruler {
     const is = this.#is;
     if (!is?.pull || !this.#idea) return;
     this.#since += dt;
-    const [over, under, name] = is.pull;
+    const [over, under] = is.pull;
     const k = Math.min(1, this.#since / 0.5);
     const say = (text: string, y: number, z: number, colour: string, size = 13) =>
       words.push({ key: "idea", text, at: new T.Vector3(3, y, z), size, colour, show: k });
@@ -364,12 +426,15 @@ export class Ruler {
       say("בארץ", top - long - 8 * metre, third, "#e6dfd0", 12);
       return;
     }
+    const [there, of, name] = is.shares ?? [over, under, ""];
     // All of the pull of the earth, and under it what is there of it: the parts that are too many fall out.
     this.#bars.visible = true;
-    const long = 2.5 * big * Math.min(1, under / over);
-    const each = long / under;
-    const [mid, high] = [LEAP.z - (wide ? 168 * metre : 0.75 * big), 0.34 * big];
-    const left = mid - (2.5 * big) / 2;
+    // As large in every step.
+    const all = (wide ? 2.5 : 2.16) * big;
+    const long = all * Math.min(1, under / over);
+    const each = long / of;
+    const [mid, high] = [LEAP.z - (wide ? 168 * metre : 0.61 * big), 0.34 * big];
+    const left = mid - all / 2;
     let n = 0;
     const put = (i: number, y: number, falls: number, lean: number, bright: number) => {
       o3.position.set(3, y - falls, left + (i + 0.5) * each);
@@ -380,11 +445,11 @@ export class Ruler {
       this.#bars.setColorAt(n++, bright ? GOLDEN : FALLEN); // biome-ignore format: in a line
     };
     const [top, low] = wide ? [1.75 * big, 0.6 * big] : [4.1 * big, 3.05 * big];
-    for (let i = 0; i < under; i++) put(i, top, 0, 0, 1);
+    for (let i = 0; i < of; i++) put(i, top, 0, 0, 1);
     const falls = Math.min(1, Math.max(0, this.#since - 0.9) / 0.7) ** 2;
-    for (let i = 0; i < Math.max(over, under); i++) {
+    for (let i = 0; i < Math.max(there, of); i++) {
       // Those on the left fall, so that what is left is counted from the ruler.
-      const stays = i >= under - over;
+      const stays = i >= of - there;
       const by = Math.abs(Math.sin(i * 12.9 + 1) * 43.7) % 1;
       put(i, low, stays ? 0 : falls * (0.16 + 0.24 * by) * big, stays ? 0 : falls * (by - 0.5) * 1.3, stays || !falls ? 1 : 0); // biome-ignore format: in a line
     }
@@ -392,7 +457,7 @@ export class Ruler {
     this.#bars.instanceMatrix.needsUpdate = true;
     if (this.#bars.instanceColor) this.#bars.instanceColor.needsUpdate = true;
     say("הכבידה של כדור הארץ", top + high * 0.95, mid, "#fff0c4");
-    say(`הכבידה ${name}`, low + high * 0.95, mid, "#fff0c4");
+    say(name, low + high * 0.95, mid, "#fff0c4");
   }
   step(dt: number, eye: T.PerspectiveCamera, show: number, words: Word[], calm: boolean) {
     const is = this.#is;
@@ -416,6 +481,9 @@ export class Ruler {
     const metre =
       (2 * (front - eye.position.x) * Math.tan((eye.fov * Math.PI) / 360)) / (eye.aspect < 1 ? 780 : 400);
     const big = Math.max(1, metre * (eye.aspect < 1 ? 62 : 40));
+    this.#stacks(dt, calm);
+    // What stands on its right side is between it and the names.
+    const beside = is.stack ? METRE + 0.05 : 0;
     this.#thinks(dt, big, metre, eye.aspect > 1, words);
     const side = 26 * metre;
     this.planets.step(this.#now.time.value, show, words, { x: front, z: POST.z, side: WIDE / 2 + side, big: 14 * metre }); // biome-ignore format: in a line
@@ -441,8 +509,9 @@ export class Ruler {
       if (!mine) continue;
       const { line, soft, ball } = mine;
       // Over all of the ruler, and out to its left, where its name is. Whoever stands there would hide a low one.
-      const way = level.at > 2.2 ? -1 : 1;
-      to.set(front, level.at, POST.z + way * (WIDE / 2 + (way < 0 ? 24 : 7) * metre));
+      // Beside the metres it is on their side.
+      const way = level.at > 2.2 && !(is.stack && level.kind === "mine") ? -1 : 1;
+      to.set(front, level.at, POST.z + way * (WIDE / 2 + (way < 0 ? 24 * metre : beside + 7 * metre)));
       const thick = Math.max(0.6, metre * 62);
       line.mesh.scale.x = line.mesh.scale.z = thick;
       line.put(from.set(front, level.at, POST.z - (way * WIDE) / 2), to);

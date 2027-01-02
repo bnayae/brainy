@@ -116,6 +116,40 @@
   }
 }
 
+/* The pull in equal parts: golden where it is, and only its outline where it is missing. */
+.ps-shares {
+  display: grid;
+  gap: 8px;
+  color: var(--ink);
+}
+.ps-shares > div {
+  display: grid;
+  grid-template-columns: 6em auto;
+  align-items: center;
+  gap: 8px;
+}
+.ps-shares small {
+  font: 500 1rem / 1.2 var(--font-text);
+  text-align: end;
+}
+.ps-parts {
+  display: flex;
+  gap: 4px;
+  direction: ltr;
+}
+.ps-parts > i {
+  width: 24px;
+  height: 24px;
+  border: 2px solid transparent;
+}
+.ps-parts > i[data-full] {
+  background: var(--link);
+}
+.ps-parts > i[data-gone] {
+  border: 2px dashed currentColor;
+  opacity: 0.6;
+}
+
 /* An amount with a fraction in it: one over the other, and a line between them. */
 .ps-frac {
   display: inline-flex;
@@ -167,6 +201,28 @@
 .ps-sum [data-tone="came"] {
   color: var(--right);
 }
+/* What one sets now, as an empty box that is being filled. */
+.ps-sum [data-tone="set"] {
+  min-width: 1.5em;
+  padding-inline: 0.2em;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+}
+.ps-sum[data-now] > span {
+  animation: none;
+}
+/* While the sum is there the points begin under it. */
+@media (orientation: portrait) {
+  .ps[data-sum] .tw-points {
+    inset-block-start: max(216px, 29dvh);
+    gap: 4px;
+  }
+}
+@media (orientation: landscape) {
+  .ps[data-sum] .tw-points[data-side="left"] {
+    inset-block-start: calc(env(safe-area-inset-top) + 128px);
+  }
+}
 
 /* Without the 3D: the same three, in a row. */
 .ps-choices {
@@ -205,40 +261,6 @@
   gap: 18px;
   font-size: 2.1rem;
   color: var(--link);
-}
-/* The pull in equal parts: golden where it is, and only its outline where it is missing. */
-.ps-shares {
-  display: grid;
-  gap: 8px;
-  color: var(--ink);
-}
-.ps-shares > div {
-  display: grid;
-  grid-template-columns: 6em auto;
-  align-items: center;
-  gap: 8px;
-}
-.ps-shares small {
-  font: 500 1rem / 1.2 var(--font-text);
-  text-align: end;
-}
-.ps-shares span {
-  display: flex;
-  gap: 4px;
-  direction: ltr;
-}
-.ps-shares span > i {
-  width: 24px;
-  height: 24px;
-  border: 2px solid transparent;
-  border-radius: 4px;
-}
-.ps-shares span > i[data-full] {
-  background: var(--link);
-}
-.ps-shares span > i[data-gone] {
-  border: 2px dashed currentColor;
-  opacity: 0.6;
 }
 .ps-turn {
   display: flex;

@@ -26,7 +26,10 @@ import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
+  buildsOf,
+  counts,
   isWorld,
+  leaves,
   NAMES,
   onBoard,
   onRails,
@@ -35,6 +38,7 @@ import {
   Session,
   soFar,
   sumOf,
+  type Trip,
   written,
 } from "../logic";
 import { useKeys } from "./keys";
@@ -228,7 +232,11 @@ export default function Game({
     ? "לוחצים על החץ כדי להמשיך."
     : turns
       ? marks
-        ? "מסובבים את הגלגל כדי להזיז את הסימן, ואז קופצים."
+        ? trip.step === "one"
+          ? "מסובבים את הגלגל כדי להוסיף מטרים."
+          : trip.step === "share"
+            ? "מסובבים את הגלגל כדי לחלק את המטרים."
+            : "מסובבים את הגלגל כדי להזיז את הסימן."
         : "מסובבים את הגלגל עם האצבע, כמו שעון."
       : choice
         ? `לוחצים על הכפתור מימין: ${choice.word}.`
@@ -272,6 +280,7 @@ export default function Game({
         <div
           className="ps"
           data-menu={menu || undefined}
+          data-sum={marks || undefined}
           data-high={onRails.includes(round.id) || onBoard.includes(round.id) || !!state.wet || undefined}
         >
           {flat ? (
@@ -295,10 +304,17 @@ export default function Game({
               <h2>
                 <Say text={title} />
               </h2>
-              {trip && done && !show && <Sum steps={sumOf(PULLS[trip.world])} />}
-              <p>
-                <Say text={more} />
-              </p>
+              {trip &&
+                (done && !show ? (
+                  <Sum steps={sumOf(PULLS[trip.world])} />
+                ) : (
+                  <Sum steps={buildsOf(trip)} now />
+                ))}
+              {more && (
+                <p>
+                  <Say text={more} />
+                </p>
+              )}
             </div>
           )}
           {flat && !over && (
@@ -338,8 +354,8 @@ export default function Game({
           {(town || flat) && marks && !over && (
             <Amount
               thumb
-              name={`איפה הסימן: ${written(trip.mark, PULLS[trip.world][0])} מטר`}
-              value={trip.mark}
+              name={setting(trip)}
+              value={counts(trip) ? trip.n : trip.mark}
               onTurn={(by) => session.mark(by)}
             />
           )}
@@ -371,9 +387,21 @@ export default function Game({
                   />
                 </Next>
               ) : trip ? (
-                <Action name={`לקפוץ ב${NAMES[trip.world]}`} ready={marks} onPress={act}>
-                  {jump}
-                </Action>
+                !trip.came && (
+                  <Action
+                    name={
+                      leaves(trip)
+                        ? `לקפוץ ב${NAMES[trip.world]}`
+                        : trip.step === "guess"
+                          ? "זה הניחוש"
+                          : "זה מה שיוצא"
+                    }
+                    ready={marks}
+                    onPress={act}
+                  >
+                    {leaves(trip) ? jump : choose}
+                  </Action>
+                )
               ) : (
                 choice && (
                   <Action name={choice.word} ready={!show} onPress={act}>
@@ -433,6 +461,10 @@ export default function Game({
     </div>
   );
 }
+
+/** What is set there now, for a screen reader. */
+const setting = ({ world, step, n, mark }: Trip) =>
+  step === "one" ? `כמה מטרים: ${n}` : step === "share" ? `לכמה חלקים: ${n}` : `איפה הסימן: ${written(mark, PULLS[world][0])} מטר`; // biome-ignore format: in a line
 
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
 function learnTopic(session: Session, close: () => void): MenuTopic {

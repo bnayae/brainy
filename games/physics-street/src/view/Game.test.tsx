@@ -66,23 +66,43 @@ test("one goes to other worlds, sets the mark, jumps, and sees the sum and then 
   // The way back leads home from there, and one chooses again.
   fireEvent.click(button(/חזרה/));
   await press("ירח 1/6");
-  const mark = (to: string) => screen.getByRole("group", { name: `איפה הסימן: ${to} מטר` });
-  mark("1");
-  for (let i = 0; i < 4; i++) fireEvent.click(button("עוד אחד"));
-  mark("5");
+  const sets = (name: string) => screen.getByRole("group", { name });
+  const more = (by: number) => {
+    for (let i = 0; i < Math.abs(by); i++) fireEvent.click(button(by > 0 ? "עוד אחד" : "פחות אחד"));
+  };
+  // First one guesses on which side of a metre it is, and then the sum is built out of metres.
+  sets("איפה הסימן: 1 מטר");
+  await press("זה הניחוש");
+  await title("רגע, יותר ממטר או פחות?");
+  more(4);
+  await press("זה הניחוש");
+  await title("פי כמה גבוה?");
+  expect(screen.getByRole("img", { name: "1 : 1/6 = 1 × 1" })).toBeTruthy();
+  more(3);
+  sets("כמה מטרים: 4");
   await press("לקפוץ בירח");
-  await title("כמעט! הגענו מטר אחד מעל הסימן");
+  // It came out otherwise, so one sets it right, and there is nothing to jump for any more.
+  await title("הגענו 2 מטר מעל מה שחישבנו");
+  expect(screen.queryByRole("button", { name: "לקפוץ בירח" })).toBeNull();
+  more(2);
+  await title("6 מטר. עכשיו זה מתאים");
   expect(screen.getByRole("img", { name: "1 : 1/6 = 1 × 6 = 6" })).toBeTruthy();
   await press("הלאה");
   await title("כמה גבוה נקפוץ בעולם אחר?");
-  for (const [name, world, up] of [
-    ["מאדים 3/8", "מאדים", 6],
-    ["צדק 2 1/2", "צדק", -2],
+  for (const [name, world, guess, one, share] of [
+    ["מאדים 3/8", "מאדים", 4, 7, 2],
+    ["צדק 2 1/2", "צדק", -2, 1, 4],
   ] as const) {
     await press(name);
-    for (let i = 0; i < Math.abs(up); i++) fireEvent.click(button(up > 0 ? "עוד אחד" : "פחות אחד"));
+    more(guess);
+    await press("זה הניחוש");
+    await title("קודם, רק חלק אחד");
+    more(one);
+    await press("זה מה שיוצא");
+    await title("עכשיו כל המשיכה");
+    more(share);
     await press(`לקפוץ ב${world}`);
-    await title(/בדיוק בסימן/);
+    await title(/בדיוק כמו בחישוב/);
     await press("הלאה");
   }
   await title("כבידה חלשה, קפיצה גבוהה");

@@ -25,11 +25,13 @@ export const Say = ({ text }: { text: string }) => (
     ))}
   </>
 );
-/** The sum, one step after the other. */
-export function Sum({ steps }: { steps: readonly Piece[][] }) {
+/** The sum, one step after the other. `now`: it is still worked out, and all of it is there at once. */
+export function Sum({ steps, now }: { steps: readonly Piece[][]; now?: boolean }) {
+  if (!steps.length) return null;
   return (
     <div
       className="ps-sum"
+      data-now={now || undefined}
       role="img"
       aria-label={steps
         .flat()

@@ -44,9 +44,15 @@ const jumps = (s: Session) => {
   for (let i = 0; i < 3; i++) {
     if (i) s.next();
     s.act(s.state.round.choices[0]?.act as Act);
-    const { world, mark } = s.state.trip as Trip;
-    s.mark(PULLS[world][1] - mark);
-    s.leap();
+    for (let k = 0; k < 3 && !s.state.show; k++) {
+      const { world, mark, step, n } = s.state.trip as Trip;
+      const [over, under] = PULLS[world];
+      s.mark(step === "share" ? over - n : step === "one" ? under - n : under - mark);
+      s.leap();
+    }
+    // Nothing stands over whoever jumps but what the jump is for.
+    expect(s.told.more).toBe("");
+    expect(s.told.title).toMatch(/^קופצים ובודקים/);
     s.shown();
   }
   s.next();
@@ -136,7 +142,7 @@ test("whoever knows everything gets to the moon without the twins", () => {
     if (a === "mid") up(s);
   }
   expect(onMoment.mock.calls.flat()).toEqual(
-    ["story", "first", "next", "float", "same", "leap", "leap", "leap", "layer", "grain", "tilt", "start", "load", "dare", "puff", "wall", "stones", "around"], // biome-ignore format: in a line
+    ["story", "first", "next", "float", "same", "leap", "layer", "grain", "tilt", "start", "load", "dare", "puff", "wall", "stones", "around"], // biome-ignore format: in a line
   );
   expect(onFinish).toHaveBeenCalledWith({ correct: 15, total: 15, durationMs: 0 });
   s.next();
