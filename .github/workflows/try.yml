@@ -27,7 +27,7 @@ concurrency:
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
       only: ${{ steps.plan.outputs.only }}
@@ -39,6 +39,28 @@ jobs:
         env:
           TESTS: ${{ inputs.tests }}
           MATCH: ${{ inputs.match }}
+      # The browser comes once, as in ci.yml.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+          lookup-only: true
+      - id: fetch
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm ci --ignore-scripts && sh ci/browser.sh fetch
+      - if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
 
   play:
     needs: plan
