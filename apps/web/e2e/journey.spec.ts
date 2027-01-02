@@ -52,11 +52,6 @@ const open = async (page: Page) => {
   page.on("pageerror", (e) => console.log(`PAGEERROR ${e.stack?.slice(0, 900)}`));
   page.on("response", (r) => r.status() >= 400 && console.log(`RESPONSE ${r.status()} ${r.url()}`));
   await page.goto("/#/game/world-journey");
-  for (let i = 0; i < 8; i++) {
-    await page.waitForTimeout(i ? 15000 : 1000);
-    console.log(`BODY ${i} ${(await page.locator("body").innerText()).replace(/\s+/g, " ").slice(0, 200)}`);
-  }
-  await shot(page, "0-first");
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await says(page, "מסביב לעולם ב-80 יום");
   return errors;
