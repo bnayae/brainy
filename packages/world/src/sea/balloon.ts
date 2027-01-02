@@ -8,7 +8,7 @@ const FLIES = 2.6;
 const FAR = 1;
 const PUFFS = 7;
 /** The balloon itself, from its round end to its open mouth, along x. */
-function shape() {
+export function shape() {
   const at: T.Vector2[] = [];
   for (let i = 0; i <= 26; i++) {
     const a = (i / 26) * Math.PI * 0.94;

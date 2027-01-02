@@ -501,7 +501,9 @@ export class Sailing {
 
   #over(at: T.Vector3) {
     const b = 4.2;
-    return at.set(this.stand.x + FAR + b * Math.sin(this.#yaw), 4.1, this.stand.z + b * Math.cos(this.#yaw));
+    // Wide, the words are right over it.
+    const high = this.#camera.aspect < 1 ? 4.1 : 3.72;
+    return at.set(this.stand.x + FAR + b * Math.sin(this.#yaw), high, this.stand.z + b * Math.cos(this.#yaw));
   }
   #wants(eye: T.Vector3, to: T.Vector3, up: T.Vector3): number {
     const tall = this.#camera.aspect < 1;
