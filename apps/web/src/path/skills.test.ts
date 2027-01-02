@@ -41,8 +41,8 @@ test("every task that has a name teaches something that is known here", async ()
   const known = new Set(all.map((s) => s.id));
   const taught = new Set<string>();
   const lost: string[] = [];
+  // A script of the forge holds the orders, and each of them is a task.
   for (const { place, packs } of await defined())
-    // A script of the forge holds the orders, and each of them is a task.
     for (const pack of packs)
       for (const item of (pack.items as (Task & { orders?: Task[] })[]).flatMap((i) => i.orders ?? [i])) {
         const at = item.id ?? item.use ?? item.stage ?? "";
