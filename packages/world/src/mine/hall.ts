@@ -20,8 +20,11 @@ export function shaped(parts: readonly Part[], name: string) {
   return g;
 }
 
-const vertex = /* glsl */ `attribute float shade;varying vec3 P,N;varying vec2 q;varying float M;
-void main(){vec4 w=modelMatrix*vec4(position,1.);P=w.xyz;N=normal;q=vec2(uv.x,1.-uv.y);M=shade;gl_Position=projectionMatrix*viewMatrix*w;}`;
+const vertex = /* glsl */ `attribute float shade;uniform vec4 lamps[8];varying vec3 P,N,to;varying vec2 q;varying float M;
+void main(){vec4 w=modelMatrix*vec4(position,1.);P=w.xyz;N=normal;q=vec2(uv.x,1.-uv.y);M=shade;to=vec3(0.,.01,0.);
+ // Which way most of the lamps' light comes from.
+ for(int i=0;i<8;i++){if(lamps[i].w<-.5)break;vec3 d=lamps[i].xyz-P;float f=dot(d,d)+.3;to+=d/(f*f);}
+ gl_Position=projectionMatrix*viewMatrix*w;}`;
 /** How much of every light reaches this point: written as c = sqrt(v / (v + 1)). */
 const LIT = /* glsl */ `
 uniform sampler2D la,lb,paint;uniform vec3 lights[6];uniform float open,door;
@@ -48,16 +51,54 @@ vec3 mirror(vec3 p,vec3 v){
   vec3 e=d-r*a;e.y*=.34;float q=dot(e,e);o+=lights[int(lamps[i].w)]*(1.7*exp(-q*26.)+.16*exp(-q*2.2));}
  return o*skin*2.1;}`;
 
-/** Masses of rock, many times larger than the stones in them: how far this one stands out, and how the lamps fall on it. */
-const MASSES = /* glsl */ `
-float mass(vec2 e){return dot(texture2D(stone,e*.30+.13,1.6).rgb,vec3(.3,.59,.11));}
-/** x: deep between them or out in front. y: towards the nearest lamp, or turned away from it. */
-vec2 masses(vec2 e,vec2 k,bool side,vec3 P){
- vec3 to=vec3(0.,1.,0.);float best=1e9;
- for(int i=0;i<8;i++){if(lamps[i].w<-.5)break;vec3 d=lamps[i].xyz-P;float f=dot(d,d);if(f<best){best=f;to=d;}}
- vec2 way=vec2(side?to.z:to.x,-to.y);way/=max(length(way),.3);
- float h=mass(e),lean=h-mass(e+way*k*.34);
- return vec2(smoothstep(.17,.34,h),clamp(lean*7.,-1.,1.));}`;
+/**
+ * Masses of rock, many times larger than the stones in them. Each is one broken side of the rock: it stands out by its own
+ * measure and is turned its own way, so a lamp lights one and leaves the next one in the shade. `cut`: a small map of them.
+ */
+const MASSES = /* glsl */ `uniform sampler2D cut;varying vec3 to;
+vec3 massive(vec2 p,bool side,vec3 n,float gl){
+ vec4 m=texture2D(cut,(p+(gl-.38)*.8+(side?5.3:0.))*vec2(.045,.0625));
+ vec3 turn=(side?vec3(0.,m.y-.5,m.x-.5):vec3(m.x-.5,m.y-.5,0.))*1.5,l=normalize(to);
+ float on=dot(normalize(n+turn),l)-dot(n,l);
+ vec3 c=mix(vec3(.62,.55,.80),vec3(1.42,1.28,1.12),.5+.5*clamp(on*1.9,-1.,1.))*(.86+.42*m.z);
+ c*=1.+max(on,0.)*vec3(1.25,.90,.50);
+ return c*mix(vec3(.36,.27,.42),vec3(1.),smoothstep(.03,.30,m.w));}`;
+const SIDE = 256;
+const CELLS = 8;
+let cut: T.DataTexture | undefined;
+/** Red and green: which way a mass is turned. Blue: how far it stands out. The last: how far the crack beside it is. */
+function masses() {
+  if (cut) return cut;
+  let seed = 7;
+  const any = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const cells = Array.from({ length: CELLS * CELLS }, () => [any(), any(), any(), any(), any()] as const);
+  const data = new Uint8Array(SIDE * SIDE * 4);
+  for (let i = 0; i < SIDE * SIDE; i++) {
+    const [x, y] = [((i % SIDE) * CELLS) / SIDE, (Math.floor(i / SIDE) * CELLS) / SIDE];
+    let [near, next, is] = [9, 9, cells[0]];
+    for (let b = -1; b <= 1; b++)
+      for (let a = -1; a <= 1; a++) {
+        const [cx, cy] = [Math.floor(x) + a, Math.floor(y) + b];
+        const c = cells[((cy + CELLS) % CELLS) * CELLS + ((cx + CELLS) % CELLS)];
+        if (!c) continue;
+        const d = Math.hypot(cx + 0.12 + 0.76 * c[0] - x, cy + 0.12 + 0.76 * c[1] - y);
+        if (d < near) [next, near, is] = [near, d, c];
+        else if (d < next) next = d;
+      }
+    data.set(
+      [is?.[2] ?? 0, is?.[3] ?? 0, is?.[4] ?? 0, Math.min(1, (next - near) * 1.5)].map((v) => v * 255),
+      i * 4,
+    );
+  }
+  cut = new T.DataTexture(data, SIDE, SIDE);
+  cut.wrapS = cut.wrapT = T.RepeatWrapping;
+  cut.minFilter = cut.magFilter = T.LinearFilter;
+  cut.needsUpdate = true;
+  return cut;
+}
 
 const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}${MASSES}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
@@ -67,7 +108,7 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  vec3 over=P.y<1.?textureGrad(ground,t,dx.xz*.22,dy.xz*.22).rgb*1.18:textureGrad(stone,t,dx.xz*.16,dy.xz*.16).rgb;
  vec3 g=mix(wallc,over,flat_);
  // Further off it is quieter, so that one looks at what matters.
- g=mix(g,mix(vec3(.385,.335,.35),vec3(.40,.37,.33),flat_),.42*smoothstep(5.,13.,far));
+ g=mix(g,mix(vec3(.385,.335,.35),vec3(.40,.37,.33),flat_),.14+.40*smoothstep(4.,12.,far));
  float gl=dot(g,vec3(.3,.59,.11));
  // The layers of the earth give it their colours, without their own edges.
  vec3 c=texture2D(paint,q,1.5).rgb;c*=c;float cl=dot(c,vec3(.3,.59,.11));
@@ -76,10 +117,7 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  // The wall is made of great masses: the cracks between them are deep and violet, and a lamp lights the side that is turned
  // to it. Towards the roof it gets dark.
  float wall=1.-flat_*step(P.y,1.5);
- if(wall>.01){vec2 m=masses(e,vec2(.16,.18),side,P);
-  vec3 big=mix(vec3(.34,.26,.44),vec3(1.28,1.20,1.10),m.x)*(1.+m.y*(m.y>0.?vec3(.95,.72,.46):vec3(.52,.50,.40)));
-  big*=mix(1.,.50,smoothstep(3.4,7.2,P.y));
-  c*=mix(vec3(1.),big,wall);}
+ if(wall>.01)c*=mix(vec3(1.),massive(vec2(side?P.z:P.x,-P.y),side,n,gl)*mix(1.,.55,smoothstep(3.6,7.4,P.y)),wall);
  c*=l;
  vec3 mid=normalize(vec3(0.,4.,-1.)-P),r=reflect(-V,n),to=normalize(shaft-P);
  c+=pow(max(dot(r,to),0.),18.)*a_.r*lights[0]*.05*gl;
@@ -132,6 +170,7 @@ export class Hall {
           lb: { value: tex[`${name}-${kind}-b`] },
           paint: { value: tex[`${name}-${kind}`] },
           stone: { value: painted },
+          cut: { value: masses() },
           ground: { value: floor },
           lights: lights.of(name),
           open: lights.open,
