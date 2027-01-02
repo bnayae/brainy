@@ -3,8 +3,10 @@ import { pace } from "./pace";
 
 // How one walks and presses in the streets where one learns by walking, in a real browser.
 export const slow = { timeout: 90_000 };
-export const shooter = (of: string) => (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-${of}-${name}.png` });
+export const shooter = (of: string) => async (page: Page, name: string) => {
+  const small = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" });
+  console.log(`PICTURE ${test.info().project.name}-${of}-${name} ${small.toString("base64")}`);
+};
 type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: number } };
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
