@@ -753,9 +753,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
       at: [-99.13, 19.43],
       side: "left",
       title: "מקסיקו סיטי היא עיר הבירה",
-      text: "היא נבנתה על קרקעית של אגם עתיק, והיא שוקעת קצת בכל שנה.",
-      source:
-        "https://www.opb.org/article/2026/05/01/mexico-city-is-sinking-so-quickly-it-can-be-seen-from-space/",
+      text: "היא נבנתה על קרקעית של אגם עתיק, ויש בה מקומות ששוקעים עד חצי מטר בשנה.",
+      source: "https://www.nature.com/articles/s41598-024-53525-y",
     },
     people: {
       millions: 130.9,
@@ -811,8 +810,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         id: "spain",
         when: "1521",
         name: "הספרדים",
-        title: "הספרדים באים, 1521",
-        text: "ספרדים ועמים שכנים, כמו אנשי טלשקלה, ניצחו את המשיקה. על העיר נבנתה מקסיקו סיטי.",
+        title: "העיר נכבשה, 1521",
+        text: "הספרדים הגיעו ב־1519. הם ניצחו יחד עם עמים שכנים, ועל העיר נבנתה מקסיקו סיטי.",
         source: "https://www.worldhistory.org/article/2028/the-fall-of-tenochtitlan/",
       },
       {
@@ -922,8 +921,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         id: "condor",
         name: "קונדור",
         title: "הקונדור חזר לשמיים",
-        text: "ב־1982 נשארו בטבע רק 22. גידלו גוזלים ושחררו אותם, ושוב רואים קונדורים בגרנד קניון.",
-        source: "https://www.azgfd.com/?p=3891",
+        text: "ב־1982 נשארו בכל העולם רק כ־22. גידלו גוזלים ושחררו אותם, והם חזרו לגרנד קניון.",
+        source: "https://www.nps.gov/grca/learn/nature/condor-reintroduction-and-recovery.htm",
         up: [63, 236, 40],
         wide: [186, 133, 40],
       },
