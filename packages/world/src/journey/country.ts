@@ -1,6 +1,9 @@
 import * as T from "three";
 import { Carry, type Load, newLoad } from "../characters/carry";
 import type { Doer, Doing } from "../characters/strike";
+import { type Around, Life } from "../people/life";
+import { Person } from "../people/person";
+import type { Who } from "../people/rigs";
 import { Pictures } from "../street/place/place";
 import { SIDE } from "../town/globe/eye";
 import type { Lit, Room, Ways } from "./inside";
@@ -58,13 +61,6 @@ export function texture(el: HTMLCanvasElement): T.CanvasTexture {
 }
 export type Sheet = T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
 
-// Who stands there breathes: from the hips up they go a little to the side and back, and their feet stay.
-const whoVertex =
-  "uniform float time;varying vec2 v;void main(){v=uv;vec3 p=position;float k=smoothstep(.32,1.,uv.y);p.x+=k*.012*sin(time*.9);p.y+=k*.007*sin(time*1.7);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}";
-const whoFragment = `uniform sampler2D map;uniform vec3 dim;varying vec2 v;void main(){gl_FragColor=texture2D(map,v);if(gl_FragColor.a<.01)discard;gl_FragColor.rgb*=dim;
- #include <colorspace_fragment>
-}`;
-
 /**
  * A stop in a country: its painting far away, what stands at its two sides, somebody who lives there, and a ground to walk
  * on. What one does there stands in the middle, and is built by each stop itself.
@@ -88,8 +84,14 @@ export abstract class Country<F extends Painted = Painted> implements Room {
   readonly #places: Places;
   readonly #pictures: Pictures;
   readonly #rest: { dispose(): void }[] = [];
-  readonly #stand = new Map<"far" | "left" | "right" | "who" | "under", T.Mesh>();
-  #who: T.ShaderMaterial | null = null;
+  readonly #stand = new Map<"far" | "left" | "right" | "under", T.Mesh>();
+  /** Who lives there, and what they do now. */
+  protected abstract readonly who: Who;
+  #life: Life | null = null;
+  /** What their work does to what stands before them. */
+  protected get work(): Life["work"] {
+    return this.#life?.work ?? { since: 99, round: 0 };
+  }
 
   constructor(signal: AbortSignal, calm: boolean, files: F, places: Places) {
     this.#pictures = new Pictures(signal);
@@ -105,6 +107,15 @@ export abstract class Country<F extends Painted = Painted> implements Room {
   /** Where the light comes from, in the street. */
   protected get sun(): T.Vector3 {
     return new T.Vector3(...this.light.from).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), SIDE);
+  }
+  /** What whoever lives there does now: their own work, or they look on. */
+  protected abstract around(): Omit<Around, "child">;
+  /** Where the child is, from whoever lives there. */
+  #child(): Around["child"] {
+    const { at } = this.#places.who[this.tall ? "tall" : "wide"];
+    if (!this.carry) return [1.2, 1.6];
+    const me = this.group.worldToLocal(this.carry.out([0, 0, 0]));
+    return [me.x - at[0], me.z - at[2]];
   }
   // ---- The hands of whoever plays do the work, and not a tool that hangs in the air
 
@@ -328,24 +339,15 @@ export abstract class Country<F extends Painted = Painted> implements Room {
       m.renderOrder = order;
       this.#stand.set(name, m);
     }
-    this.#who = this.own(
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        uniforms: { map: { value: t.who }, time: { value: 0 }, dim: { value: this.#dim } },
-        vertexShader: whoVertex,
-        fragmentShader: whoFragment,
-      }),
-    );
-    const who = new T.Mesh(this.own(new T.PlaneGeometry(1, 1, 1, 24)), this.#who);
+    const who = this.own(new Person(this.who, t.who, this.#dim));
+    this.#life = new Life(this.who, who);
     // They stand before all that hangs or swims there, and aren't solid, so they come after it.
-    who.renderOrder = 8;
-    this.#stand.set("who", who);
+    who.mesh.renderOrder = 8;
     this.#stand.set("under", this.shadow(0, 0, 1.25, 0.62));
-    this.group.add(earth, ...this.#stand.values());
+    this.group.add(earth, ...this.#stand.values(), who.mesh);
   }
   #builds(tall: boolean) {
-    if (!this.#who) {
+    if (!this.#life) {
       this.#paints();
       this.furnish();
     }
@@ -363,20 +365,22 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     for (const [name, { at, high }] of [
       ["left", left[now]],
       ["right", right[now]],
-      ["who", who[now]],
     ] as const) {
       const m = this.#stand.get(name) as T.Mesh;
       m.position.set(at[0], at[1] + high / 2, at[2]);
       m.scale.set((high * size(t[name]).width) / size(t[name]).height, high, 1);
     }
+    const person = (this.#life as unknown as Life).person.mesh;
+    person.position.set(...who[now].at);
+    person.scale.setScalar(who[now].high);
     this.#stand.get("under")?.position.set(who[now].at[0], 0.006, who[now].at[2] + 0.06);
     this.settle(tall);
   }
   step(dt: number, time: number, tall: boolean) {
     if (this.has(tall) && this.tall !== tall) this.#builds(tall);
     if (this.tall === null) return;
-    if (this.#who) this.#who.uniforms.time = { value: this.calm ? 0 : time };
     this.goes(dt, time);
+    this.#life?.step(dt, time, { ...this.around(), child: this.#child() }, this.calm);
   }
   dispose() {
     this.#glimpse?.material.map?.dispose();

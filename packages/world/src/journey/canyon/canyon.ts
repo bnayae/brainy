@@ -180,6 +180,14 @@ export class Canyon extends Country<typeof files> {
   constructor(signal: AbortSignal, calm: boolean) {
     super(signal, calm, files, places);
   }
+  protected readonly who = "ranger";
+  /** She tells of the canyon, and shows where to look. */
+  protected around() {
+    const near = this.#sight?.near ?? null;
+    const to =
+      near === "condor" || near === "cliffs" ? "sky" : near || this.#sight?.lens ? "beside" : "child";
+    return { works: to === "child", to } as const;
+  }
   static files = () => Object.values(files);
   override stand(tall: boolean): Stand | null {
     const s = this.#sight;

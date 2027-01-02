@@ -17,10 +17,10 @@ export interface Beat {
 
 // A mammal's tail lies (`lies`), and goes up and down. A fish goes through the water like a wave: it begins small at its
 // head, runs back along all of its body and is large at its tail, from side to side. Where it turns, all of it is bent
-// (`curve`), and the long fins at its sides follow a little later (`lift`).
+// (`curve`), and the long fins at its sides follow a little later (`lift`). Those of a mammal give way a little with each beat.
 const bend = `uniform float beat,phase,lies,curve,lift,wave;uniform vec2 from;
 void bends(inout vec3 p,inout vec3 n){float x=p.x,d,k;
- if(lies>.5){float t=max(0.,x-from.x),a=beat*from.y,q=phase-1.2*t;d=a*(t*t-.12*t)*sin(q);k=step(1e-5,t)*a*((2.*t-.12)*sin(q)-1.2*(t*t-.12*t)*cos(q));
+ if(lies>.5){float o=max(0.,abs(p.z)-.07)*smoothstep(.62,.48,x);p.y+=lift*o*(1.+4.*o);p.z-=sign(p.z)*abs(lift)*o*.35;float t=max(0.,x-from.x),a=beat*from.y,q=phase-1.2*t;d=a*(t*t-.12*t)*sin(q);k=step(1e-5,t)*a*((2.*t-.12)*sin(q)-1.2*(t*t-.12*t)*cos(q));
   float l=inversesqrt(1.+k*k);vec2 on=vec2(1.,k)*l;p.xy=vec2(x,d)+p.y*vec2(-on.y,on.x);n.xy=n.x*on+n.y*vec2(-on.y,on.x);
  }else{float a=beat*from.y,g=a*(.035+.42*pow(max(x,0.),2.3)),q=phase-wave*x,o=max(0.,abs(p.z)-.075);
   d=g*sin(q)+curve*(x-${MIDDLE})*(x-${MIDDLE});k=a*.966*pow(max(x,0.),1.3)*sin(q)-g*wave*cos(q)+2.*curve*(x-${MIDDLE});
@@ -186,7 +186,10 @@ export class Animal {
     u.beat.value = this.#beat.much;
     u.phase.value = calm ? 0.58 : this.#phase;
     u.curve.value = 0.3 * turns;
-    u.lift.value = calm ? 0 : Math.sin(this.#phase * 0.5 - 0.9) * 0.45 - 0.5 * turns * side;
+    const gives = flat
+      ? this.#beat.much * 0.9 * Math.sin(this.#phase - 1.1)
+      : Math.sin(this.#phase * 0.5 - 0.9) * 0.45 - 0.5 * turns * side;
+    u.lift.value = calm ? 0 : gives;
     u.time.value = time;
     this.#veil = mix(this.#veil, this.veil);
     u.veil.value = this.#veil;

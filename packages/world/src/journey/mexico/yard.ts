@@ -1,5 +1,6 @@
 import * as T from "three";
 import {
+  beam,
   Country,
   type Crop,
   cropped,
@@ -104,6 +105,10 @@ const PATH: Ways<readonly Flat[]> = {
   tall: [[-1.5, 0.15], [-0.6, 0.22], [0.1, -0.12], [0.55, -0.8], [0.95, -1.5], [1.15, -2.3]], // biome-ignore format: one after the other
   wide: [[-3.4, 0.1], [-1.2, 0.05], [0.9, -0.15], [2, -0.55], [2.7, -1.2], [3.1, -1.8]], // biome-ignore format: one after the other
 };
+/** His own block, beside him: how far from his middle, how high and how wide. */
+const BLOCK = { x: 0.338, top: 0.9, wide: 0.36 } as const;
+/** So many bits of paper jump up from under his chisel. */
+const CHIPS = 6;
 const PETALS = 190;
 /** One looks at the floor from far, so what lies on it is made longer. */
 const LONG = 1.7;
@@ -195,6 +200,10 @@ export class Yard extends Country<typeof files> {
   /** How far the board came from behind the man, and how dark it is: from 0 to 1. */
   #came = 1;
   #dusk = 0;
+  readonly #block = new T.Group();
+  /** His own pile, and what jumps out of it. */
+  readonly #own = new T.Group();
+  readonly #chips: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>[] = [];
   #petals: { mesh: T.InstancedMesh; at: { x: number; z: number; turn: number; size: number }[] } | null =
     null;
   /** For how long the petals come already, in seconds. */
@@ -207,6 +216,12 @@ export class Yard extends Country<typeof files> {
     super(signal, calm, files, places);
   }
   static files = () => Object.values(files);
+  protected readonly who = "craftsman";
+  /** He cuts at his own block. While somebody else strikes he looks on, and in the evening the work is done. */
+  protected around() {
+    const s = this.#sight;
+    return { works: !s?.blows && !s?.hang && !s?.goes, to: "child" } as const;
+  }
   /** Where one goes to now, and what one looks at there. Null: wherever one likes. */
   override stand(tall: boolean): Stand | null {
     const s = this.#sight;
@@ -235,12 +250,15 @@ export class Yard extends Country<typeof files> {
   }
 
   protected furnish() {
+    this.#bench();
     this.#papers();
     this.#tools();
     this.#feast();
   }
   protected settle(tall: boolean) {
     const now = tall ? "tall" : "wide";
+    const [x, , z] = places.who[now].at;
+    this.#block.position.set(x + BLOCK.x, 0, z);
     this.#board.scale.setScalar(BOARD[now].wide);
     this.#strings();
     this.#keys.hang = "";
@@ -253,6 +271,69 @@ export class Yard extends Country<typeof files> {
       m.position.set(at[0] + (x - 0.5) * wide, at[1] + (1 - y) * high, at[2] + 0.02);
     });
     this.#draws();
+  }
+  /** What he cuts on himself: a slab of wood on three legs, and on it his own pile, under his chisel. */
+  #bench() {
+    const wood = this.own((this.tex.planks as T.Texture).clone());
+    wood.wrapS = T.RepeatWrapping;
+    wood.wrapT = T.MirroredRepeatWrapping;
+    wood.needsUpdate = true;
+    const { top, wide } = BLOCK;
+    const add = (g: T.BufferGeometry, look: Look, at: readonly Spot[], thick = 0.009) =>
+      this.solids.add(this.#block, g, look, at, thick);
+    const slab = new T.CylinderGeometry(wide / 2, wide / 2 - 0.012, 0.09, 40);
+    add(slab, { color: "#c98f5e", shade: "#7c5a78", shine: 0, map: wood }, [[0, top - 0.045, 0]]);
+    for (const a of [0.5, 2.6, 4.7]) {
+      const leg = beam(0.045, top - 0.08, 0.045).translate(0, -(top - 0.08) / 2, 0);
+      leg
+        .rotateZ(0.13)
+        .rotateY(a)
+        .translate(Math.cos(a) * wide * 0.27, top - 0.085, -Math.sin(a) * wide * 0.27);
+      add(leg, { color: "#b98d6e", shade: "#8a78a4", shine: 0, map: wood }, [[0, 0, 0]]);
+    }
+    // No sheet lies quite as the one under it.
+    for (let i = 0; i < 5; i++) {
+      const sheet = new T.BoxGeometry(0.23, 0.0075, 0.19).rotateY(0.35 + Math.sin(i * 7.3) * 0.1);
+      const color = COLOURS[(i * 2 + 1) % COLOURS.length] as string;
+      this.solids.add(
+        this.#own,
+        sheet,
+        { color, shade: color, shine: 0.1 },
+        [[0, 0.004 + i * 0.0075, 0]],
+        0.0035,
+      );
+    }
+    this.#own.position.y = top;
+    this.#block.add(this.#own);
+    const chip = this.own(new T.PlaneGeometry(0.022, 0.03));
+    for (let i = 0; i < CHIPS; i++) {
+      const color = COLOURS[i % COLOURS.length] as string;
+      const paint = this.own(new T.MeshBasicMaterial({ color, side: T.DoubleSide }));
+      const m = new T.Mesh(chip, paint);
+      m.renderOrder = 9;
+      m.visible = false;
+      this.#chips.push(m);
+      this.#block.add(m);
+    }
+    const shade = this.shadow(0, 0.03, 0.62, 0.34);
+    this.#block.add(shade);
+    this.group.add(this.#block);
+  }
+  /** Each blow shakes his pile and lets bits of paper jump out. Between two rounds he turns it. */
+  #cuts() {
+    const { since, round } = this.work;
+    const t = Math.min(since, 9);
+    this.#own.rotation.y = round * 0.55;
+    this.#own.scale.y = 1 - 0.16 * Math.exp(-t * 22);
+    this.#chips.forEach((m, i) => {
+      const a = i * 2.4 + round * 1.7;
+      const far = (0.16 + 0.07 * Math.sin(i * 5.1)) * t;
+      const y = (0.75 + 0.3 * Math.sin(i * 3.7)) * t - 2.1 * t * t;
+      m.visible = t < 0.9 && BLOCK.top + y > 0.02;
+      m.position.set(Math.cos(a) * far, BLOCK.top + 0.045 + y, 0.06 + Math.abs(Math.sin(a)) * far);
+      m.rotation.set(t * 9 + i, t * 6 + i * 2, t * 4);
+      m.material.color.set(COLOURS[i % COLOURS.length] as string).multiply(this.solids.dim);
+    });
   }
   /** The petals, the light of the candles, and the picture of the table from near. */
   #feast() {
@@ -475,6 +556,7 @@ export class Yard extends Country<typeof files> {
   }
 
   protected goes(dt: number, time: number) {
+    this.#cuts();
     this.#comes(dt);
     this.#cards(dt);
     this.#strike(dt);

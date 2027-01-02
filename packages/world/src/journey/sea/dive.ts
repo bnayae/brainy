@@ -134,10 +134,16 @@ void main(){float r=length(v*vec2(1.,1.15)),s=soft(vec2(v.x*9.,v.y*3.5)+vec2(tim
  if(a<.01)discard;gl_FragColor=vec4(mix(vec3(.62,.8,.9),vec3(1.),smoothstep(.45,.65,s)),a*.95);
  #include <colorspace_fragment>
 }`;
-const dropVertex = `attribute vec3 at,speed;attribute vec2 size;varying vec2 v;varying float k;
-void main(){v=position.xy*2.;k=size.y;vec4 p=modelViewMatrix*vec4(at,1.);vec2 s=(modelViewMatrix*vec4(speed,0.)).xy;float l=length(s);vec2 on=l>.01?s/l:vec2(0.,1.),by=vec2(on.y,-on.x);
- p.xy+=(on*position.y*(1.+min(4.,l*.9))+by*position.x)*size.x;gl_Position=projectionMatrix*p;}`;
-const dropFragment = `varying vec2 v;varying float k;void main(){float r=length(v);if(r>1.||k<=0.)discard;gl_FragColor=vec4(mix(vec3(1.),vec3(.55,.78,.9),smoothstep(.45,.95,r)),min(1.,k*3.)*.95);
+// What falls: threads of water that get longer and thinner as they fall, and between them a veil, so fine that one sees
+// no drop in it. `size`: how wide, and how much of it is left. Below no size at all it is a piece of the veil.
+const dropVertex = `attribute vec3 at,speed;attribute vec2 size;varying vec2 v;varying float k,veil;
+void main(){v=position.xy*2.;k=size.y;veil=step(size.x,0.);float w=abs(size.x);vec4 p=modelViewMatrix*vec4(at,1.);vec2 s=(modelViewMatrix*vec4(speed,0.)).xy;float l=length(s);vec2 on=l>.01?s/l:vec2(0.,1.),by=vec2(on.y,-on.x);
+ vec2 far=mix(vec2(w,w*(2.5+min(16.,l*5.5))),vec2(w*(1.+1.3*(1.-k)),w*(1.5+min(1.6,l*.5))),veil);
+ p.xy+=on*position.y*far.y+by*position.x*far.x;gl_Position=projectionMatrix*p;}`;
+const dropFragment = `varying vec2 v;varying float k,veil;void main(){float r=length(v);if(r>1.||k<=0.)discard;
+ // The head of a thread is before, and its end melts away.
+ float thread=smoothstep(1.,.2,abs(v.x))*smoothstep(-1.,.55,v.y)*smoothstep(1.,.8,v.y)*min(1.,k*2.2)*.72,mist=(1.-r)*(1.-r)*k*.2;
+ gl_FragColor=vec4(mix(vec3(.9,.97,1.),vec3(.78,.9,.97),veil),mix(thread,mist,veil));
  #include <colorspace_fragment>
 }`;
 
@@ -322,7 +328,7 @@ export class Dive {
   #rains(dt: number, t: number, b: Bend, hole: T.Vector3, span: number) {
     const luck = (a: number, c: number) => a + Math.random() * (c - a);
     // The water that it brought up runs off the edge behind, and falls as it was thrown.
-    this.#owed += dt * b.runs * 330;
+    this.#owed += dt * b.runs * 210;
     for (; this.#owed >= 1; this.#owed--) {
       const side = (Math.random() < 0.5 ? -1 : 1) * 0.168 * Math.random() ** 0.7;
       const s = 0.985 + 0.03 * (Math.abs(side) / 0.168) - (Math.random() < 0.25 ? luck(0.05, 0.2) : 0);
@@ -335,16 +341,20 @@ export class Dive {
       this.#throws(
         at,
         v.add(new T.Vector3(luck(-0.25, 0.25), luck(-0.3, 0.1), luck(-0.2, 0.2))),
-        luck(0.035, 0.085),
+        Math.random() < 0.3 ? -luck(0.16, 0.34) : luck(0.011, 0.024),
       );
     }
     for (const k of [-10, -8, -6, -4, -2, 0, 2, 4, 6, 8, 10]) this.#before.set(k, this.#point(1, k / 60, 0));
     // It splashes where it comes up, and a little where it goes down.
     const bursts = along([[0.9, 0], [1.3, 1], [2.1, 0.2], [3, 0.7], [4, 0.1], [7, 0.1], [7.8, 0.7], [8.4, 0]], t); // biome-ignore format: seconds and values
-    this.#burst += bursts * dt * 110;
+    this.#burst += bursts * dt * 75;
     for (; this.#burst >= 1; this.#burst--) {
       const at = hole.clone().add(new T.Vector3(luck(-1.1, 1.1) * (1 + span * 0.3), 0, luck(-0.5, 0.9)));
-      this.#throws(at, new T.Vector3((at.x - hole.x) * luck(0.4, 1.2), luck(1.2, 3.4), 0), luck(0.035, 0.1));
+      this.#throws(
+        at,
+        new T.Vector3((at.x - hole.x) * luck(0.4, 1.2), luck(1.2, 3.2), 0),
+        Math.random() < 0.45 ? -luck(0.2, 0.45) : luck(0.012, 0.026),
+      );
     }
     this.#was = dt;
     const [at, speed, size] = ["at", "speed", "size"].map(
@@ -352,7 +362,11 @@ export class Dive {
     ) as [T.InstancedBufferAttribute, T.InstancedBufferAttribute, T.InstancedBufferAttribute];
     this.#drops.forEach((d, i) => {
       if (d.left > 0) {
-        d.v.y -= 7.5 * dt;
+        // The air holds the veil back, and it thins out. A thread falls freely.
+        const veil = d.size < 0;
+        d.v.y -= (veil ? 4.2 : 7.5) * dt;
+        if (veil) d.v.multiplyScalar(Math.exp(-dt * 1.4));
+        d.left -= dt * (veil ? 1.15 : 0.55);
         d.at.addScaledVector(d.v, dt);
         if (d.at.y < -0.05) d.left = 0;
       }
