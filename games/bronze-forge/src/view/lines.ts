@@ -1,7 +1,15 @@
-import type { Mix, Session, Step, Waits } from "../logic";
+import { fill, type Mix, type Session, type Step, type Waits } from "../logic";
+
+/** What the button shows: what is in the hands of whoever does it. */
+const presses = {
+  hammer: "לוחצים על הפטיש.",
+  cloth: "לוחצים על המטלית.",
+  turn: "לוחצים על החץ שמסתובב.",
+  balance: "לוחצים על המאזניים.",
+};
 
 /**
- * What to do now, in one short sentence. `chosen`: the metal that the circle sets now. `here`: the circle
+ * What to do now, in one short sentence. `chosen`: which of the two metals the circle sets now. `here`: the circle
  * of a question that one stands in, or -1; without the 3D (`flat`) there are buttons. What is only watched, and what has a page of its own, says nothing here.
  */
 export function lineOf(
@@ -9,7 +17,8 @@ export function lineOf(
   session: Session,
   { chosen, flat, here = -1 }: { chosen?: keyof Mix; flat?: boolean; here?: number } = {},
 ): string | null {
-  const { know, why, tried } = session.state;
+  const { know, why, tried, script } = session.state;
+  const { base, extra, trial, tried: was, fit, done } = script.words;
   const fresh = here >= 0 && !session.choice?.wrong.includes(here);
   switch (step) {
     case "where":
@@ -37,24 +46,27 @@ export function lineOf(
     case "peek":
       return "לוחצים על החץ ומציצים פנימה.";
     case "work":
-      return "לוחצים על החץ ויוצקים לוח חדש.";
-    case "copper":
-      return "בוחרים כמה נחושת.";
-    case "tin":
-      return chosen === "tin" ? "בוחרים כמה בדיל." : "לוחצים על הבדיל ובוחרים כמה.";
+      return trial?.work.line ?? null;
+    case "base":
+      return `בוחרים כמה ${base.name}.`;
+    case "extra":
+      return chosen === "extra" ? `בוחרים כמה ${extra.name}.` : `לוחצים על ${extra.the} ובוחרים כמה.`;
     case "change": {
       const { size, cast } = tried?.verdict ?? {};
-      const was = size ? (size === "less" ? "קטן מדי" : "גדול מדי") : cast === "soft" ? "רך מדי" : "שביר מדי";
-      return `הלוח היה ${was}. משנים את הכמות.`;
+      return `${was[size ?? (cast === "soft" ? "soft" : "brittle")]} משנים את הכמות.`;
     }
     case "pour":
       return session.given.length > 1 ? "לוחצים על הלהבה ויוצקים." : "הכמויות נכונות? לוחצים על הלהבה.";
     case "strike":
-      return "לוחצים על הפטיש.";
+      return presses[script.words.strike.tool ?? "hammer"];
     case "why":
-      return "לוחצים על החץ ומגלים למה.";
+      return script.thing ? "לוחצים על החץ ומגלים למה הוא טוב." : "לוחצים על החץ ומגלים למה.";
     case "again":
       return "לוחצים על החץ העגול ומנסים שוב.";
+    case "hit":
+      return presses[session.attempt?.act?.tool ?? "hammer"];
+    case "on":
+      return "לוחצים על החץ וממשיכים.";
     case "question":
       return "לוחצים על החץ לשאלה הבאה.";
     case "sum":
@@ -64,9 +76,9 @@ export function lineOf(
       if (fresh) return "זאת התשובה? לוחצים על הווי.";
       return why.picked === null ? "הולכים לעיגול של התשובה הנכונה." : "הולכים לעיגול אחר.";
     case "fly":
-      return "לוחצים על החץ, והלוח עף אל הענק.";
+      return fit.line;
     case "order":
-      return session.whole ? "לוחצים על החץ לעוד הזמנה." : "לוחצים על החץ ללוח הבא.";
+      return session.whole ? done.more : done.next;
     default:
       return null;
   }
@@ -74,24 +86,10 @@ export function lineOf(
 
 /** For whoever walks around: first what was reached, and then what waits at the bench. */
 export function walkLine(waits: Waits, session: Session): [said: string, next: string] {
-  switch (waits) {
-    case "asks":
-      return ["", "בשולחן מחכה אבן ירוקה. בואו לגלות מאיפה באה המתכת"];
-    case "ore":
-      return ["הבאתם אבנים ירוקות!", "בשולחן מכניסים אותן לאש"];
-    case "test":
-      return ["המבחן מחכה.", "בשולחן ממשיכים אותו"];
-    case "held":
-      return ["הלוח מחזיק!", "בשולחן מחברים אותו לענק"];
-    case "missed":
-      return ["הלוח לא החזיק.", "בשולחן מנסים שוב"];
-    case "begun":
-      return ["היציקה מחכה.", "בשולחן ממשיכים אותה"];
-    case "placed":
-      return ["הלוח במקום!", `עכשיו ${session.state.order.name}`];
-    case "whole":
-      return ["טאלוס שלם!", "בשולחן אפשר לצקת עוד"];
-    case "fresh":
-      return ["", "בונים ענק מברונזה. בואו לשולחן, יוצקים לו לוח"];
-  }
+  if (waits === "asks") return ["", "בשולחן מחכה אבן ירוקה. בואו לגלות מאיפה באה המתכת"];
+  if (waits === "ore") return ["הבאתם אבנים ירוקות!", "בשולחן מכניסים אותן לאש"];
+  if (waits === "test") return ["המבחן מחכה.", "בשולחן ממשיכים אותו"];
+  const { script, order } = session.state;
+  const [said, next] = script.words.walk[waits];
+  return [said, fill(next, { name: order.name })];
 }

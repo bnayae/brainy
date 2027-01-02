@@ -1,5 +1,5 @@
 import { type BarrelsTask, barrels, type Fraction } from "../../logic";
-import { fits, many, over, parts, SAYS } from "./say";
+import { fits, many, one, over, parts, SAYS } from "./say";
 import type { Words } from "./station";
 
 /** More than one whole is said as whole ones and what is over. */
@@ -82,7 +82,13 @@ export function shown(task: BarrelsTask): readonly Words[] {
     return [
       { name: `כמה חסר ל-${part(a)} עד חבית מלאה?`, text: `חבית מלאה היא ${part(of)}` },
       { name: `כבר יש ${a} מתוך ${of}`, text: "סופרים את המקומות הריקים" },
-      { name: `${of} − ${a} = ${sum.n}`, text: `${fits(of, "חסרים", "חסרות")} ${sum.n} ${many(of)}` },
+      {
+        name: `${of} − ${a} = ${sum.n}`,
+        text:
+          sum.n === 1
+            ? `${fits(of, "חסר", "חסרה")} ${one(of)}`
+            : `${fits(of, "חסרים", "חסרות")} ${sum.n} ${many(of)}`,
+      },
       { name: `${part(a)} + ${over(sum)} = 1`, text: "ביחד זו חבית מלאה" },
     ];
   if (does === "take")

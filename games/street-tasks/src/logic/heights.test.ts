@@ -2,8 +2,19 @@ import { expect, test } from "vitest";
 import pack from "../packs/geo-heights.json";
 import { Heights, heightOf, keptOf, LEVELS, leftOf, reaches, rightOf, steeper, threeOf } from "./heights";
 import { heightsTask } from "./heights-item";
+import { heights } from "./made/heights";
+import { range } from "./made/kit";
+import { chance } from "./made/seeds";
 
-const all = pack.items.map((t) => heightsTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => heights(chance(seed)))].map((t) => [
+      t.id,
+      heightsTask.parse(t),
+    ]),
+  ).values(),
+];
 
 test("each level has enough tasks, and the right one isn't always in the same place", () => {
   expect(new Set(all.map((t) => t.id)).size).toBe(all.length);

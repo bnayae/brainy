@@ -1,6 +1,7 @@
-import type { GameResult } from "@brainy/game-sdk";
+import { type GameResult, type Keep, Lately } from "@brainy/game-sdk";
 import { answerOf, type Item, item, nameOf, type Shape } from "./item";
 import { roofs, type Stood, stoodIn } from "./lesson";
+import { trianglesOf } from "./made";
 import {
   cameTo,
   choose,
@@ -8,6 +9,7 @@ import {
   goOn,
   LEARNED,
   moveOn,
+  namesIn,
   newRound,
   PER_ROUND,
   type Round,
@@ -87,7 +89,6 @@ export interface State {
 }
 
 export interface SessionOptions {
-  items: Item[];
   how: How;
   flat: boolean;
   onHow(how: How): void;
@@ -98,30 +99,36 @@ export interface SessionOptions {
   onLeave?(): void;
   /** What `saved` was the last time, perhaps long ago. What doesn't fit any more is left out. */
   saved?: unknown;
+  /** What is remembered on the device, so that the next visit brings other triangles. */
+  keep?: Keep;
   random?(): number;
   /** Waits this many seconds. */
   wait?(seconds: number): Promise<void>;
 }
 /** How long "saved" stays before the next task of a test. */
 const SAVED_SECONDS = 0.9;
+/** So many triangles are remembered: those of the last two rounds. */
+const LATELY = 30;
 
 /** The whole game without a screen: what happens, what is allowed, and what the player is told. */
 export class Session {
   state: State;
   #o: SessionOptions;
   #scene: Scene | null = null;
-  #used = new Set<Item>();
-  /** What was used before this round, for when it is left untouched. */
-  #before = new Set<Item>();
+  /** The triangles that were there. Those of a round that was left untouched are still new. */
+  readonly #lately: Lately;
+  /** The round whose triangles are remembered already. */
+  #known: readonly Item[] | null = null;
   #started = 0;
   #listeners = new Set<() => void>();
 
   constructor(options: SessionOptions) {
     this.#o = options;
+    this.#lately = new Lately(options.keep, LATELY);
     this.state = {
       // One lands right in the game, and nothing has to be chosen before it.
       screen: "play",
-      round: fitting(options.saved) ?? newRound(options.items, "practice", this.#used, options.random),
+      round: fitting(options.saved) ?? newRound("practice", this.#lately, options.random),
       how: options.how,
       menu: false,
       flat: options.flat,
@@ -191,15 +198,11 @@ export class Session {
     this.#show();
   }
   begin(stage: Stage) {
-    const { round } = this.state;
-    // Nothing was done with it, so its tasks are still new.
-    if (!round.index && !round.answers.length) this.#used = new Set(this.#before);
-    this.#before = new Set(this.#used);
     this.#started = Date.now();
     this.#set({
       screen: "play",
       menu: false,
-      round: newRound(this.#o.items, stage, this.#used, this.#o.random),
+      round: newRound(stage, this.#lately, this.#o.random),
       busy: false,
       saved: false,
       together: null,
@@ -422,11 +425,16 @@ export class Session {
   }
   #change(round: Round) {
     const before = this.state.round;
+    if (round.answers.length && !this.#known?.includes(round.items[0] as Item)) {
+      this.#known = round.items;
+      this.#lately.add(...namesIn(round.items));
+    }
     this.#set({
       round,
       busy: false,
       saved: false,
-      together: round.phase === "together" ? together(likeIt(this.#o.items, taskOf(round))) : null,
+      together:
+        round.phase === "together" ? together(likeIt(taskOf(round), this.#lately, this.#o.random)) : null,
       hint: before.index === round.index ? this.state.hint : 0,
       lost: false,
       page: 0,
@@ -502,13 +510,10 @@ const marksOf = (r: Round): Mark[] =>
     r.misses.includes(i) ? "wrong" : r.phase === "right" && r.chosen === i ? "right" : null,
   );
 /** Like the one that was asked for, and never the same one. */
-function likeIt(pool: Item[], task: Item): Angles {
-  const own = task.things[answerOf(task)] as Shape;
-  const other = pool
-    .filter((t) => t.stage === "practice")
-    .flatMap((t) => t.things)
-    .find((t) => kindOf(t.angles) === task.ask && nameOf(t.angles) !== nameOf(own.angles));
-  return (other ?? own).angles;
+function likeIt(task: Item, lately: Lately, random: () => number = Math.random): Angles {
+  const own = nameOf((task.things[answerOf(task)] as Shape).angles);
+  const others = trianglesOf("practice", task.ask).filter((a) => nameOf(a) !== own);
+  return lately.other(others, nameOf, random);
 }
 
 /** What the player sees of a task. The view only has to draw it. */

@@ -56,8 +56,9 @@ export interface Alike<Task> {
   /** The smaller ones are easier to see through. */
   size(task: Task): number;
 }
-/** How many of the easiest ones take turns, so that it isn't always the same one. */
+/** How many of the easiest ones take turns, so that it isn't always the same one: so many, and of very many a quarter. */
 const TURNS = 3;
+const SHARE = 0.25;
 /** Another one of the same kind and never the same one, as easy as there is. `turn`: how many were looked at before. */
 export function alike<Task extends { id: string }>(
   all: readonly Task[],
@@ -71,6 +72,9 @@ export function alike<Task extends { id: string }>(
     .sort((a, b) => size(a) - size(b));
   // One that is harder than the exercise itself is taken only when there is no other.
   const easier = others.filter((t) => size(t) <= size(task));
-  const from = (easier.length ? easier : others).slice(0, easier.length ? TURNS : 1);
+  const from = (easier.length ? easier : others).slice(
+    0,
+    easier.length ? Math.max(TURNS, Math.ceil(easier.length * SHARE)) : 1,
+  );
   return from[turn % from.length] ?? null;
 }

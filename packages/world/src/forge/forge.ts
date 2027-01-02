@@ -10,10 +10,12 @@ import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
 import { Ink } from "./ink";
+import { ore } from "./ore";
 import { Pair } from "./pair";
 import {
   ANVIL,
   ahead,
+  BARS,
   BENCH,
   BLOWS,
   CASTS,
@@ -21,6 +23,7 @@ import {
   ELBOW,
   GIANT,
   LETTERS,
+  type Making,
   type Metal,
   ORES,
   onBench,
@@ -34,6 +37,7 @@ import {
   WORK,
 } from "./site";
 import { type Lies, Stones } from "./stones";
+import type { Hand, Says, Work } from "./things/work";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -42,8 +46,17 @@ const between = (a: Point, b: Point, k: number, high = 0): Point => [
   mix(a[1], b[1], k) + high * 4 * k * (1 - k),
   mix(a[2], b[2], k),
 ];
-/** How much a bar of each metal weighs next to a bar of tin of the same size: 7.3, 9.0, 8.8 and 19.3 grams for each cubic centimetre. */
-const weighs: Record<Metal, number> = { tin: 7.3, copper: 9, bronze: 8.8, gold: 19.3 };
+/** How much a bar of each metal weighs next to a bar of tin of the same size, in grams for each cubic centimetre. */
+const weighs: Record<Metal, number> = {
+  tin: 7.3,
+  copper: 9,
+  bronze: 8.8,
+  gold: 19.3,
+  silver: 10.5,
+  electrum: 16,
+  zinc: 4,
+  brass: 8.6,
+};
 /** How big the hammer is in the hands, next to how it was made. */
 export const HAMMER = 0.82;
 /**
@@ -53,6 +66,10 @@ export const HAMMER = 0.82;
 const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
+/** A thing that is made stands there, so the hammer lies on the floor before it. */
+const BEFORE: typeof LIES = { at: [ANVIL.x + 0.2, 0.02, ANVIL.z + 0.66], turn: ANVIL.turn + 0.5 };
+/** While one answers on the floor there are words over the anvil, so the letters stand on its foot. */
+const FOOT: Point = [ANVIL.x + 0.1, 0.34, ANVIL.z + 0.42];
 const SCALE: Point = [-1.72, 0, -0.32];
 /** How far to the side a plate flies on its way to the giant: round whoever looks, never through the camera. */
 const ROUND = 4.2;
@@ -73,6 +90,13 @@ const TELLS = {
   ],
   ore: ORES.map((o) => ({ what: "malachite", ...o })),
 } satisfies Record<string, Lies[]> as Record<"bench" | "tin" | "ore", Lies[]>;
+/** Each thing is loaded only when somebody makes it, or has made it. */
+const BRINGS: Record<Making, () => Promise<{ make(): Promise<Work> }>> = {
+  shield: () => import("./things/shield-work"),
+  bell: () => import("./things/bell-work"),
+  mirror: () => import("./things/mirror-work"),
+  flower: () => import("./things/flower-work"),
+};
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -131,6 +155,8 @@ export class Forge implements Live {
   readonly #names = new NameSet(6);
   /** One looks into the plate through a glass, and it has the letters. */
   inside = false;
+  /** One answers on the floor now. */
+  asks = false;
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
@@ -159,7 +185,8 @@ export class Forge implements Live {
     for (const all of scene.houses.values()) for (const m of new Set(all.map((h) => h.material))) drawn(m);
     // In the light of a fire what is cold gets dark, and tin has to stay the bright one: whatever is bluish gets more light.
     const tint = "(1.+vec3(1.25,1.15,1.05)*smoothstep(.0,.05,t.b-t.r)*smoothstep(.35,.6,t.b))";
-    this.#shop = new Heap(parts, drawn(scene.painted(tex.shop, { tint })));
+    const bar = parts.find((p) => p.name === BARS.tin);
+    this.#shop = new Heap(bar ? [...parts, ore(bar)] : parts, drawn(scene.painted(tex.shop, { tint })));
     this.#hearth = new Heap(parts, paint("hearth"));
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));
@@ -306,11 +333,79 @@ export class Forge implements Live {
     });
   }
   #idle = false;
+  // ---- What is made beside the giant
+  readonly #works = new Map<Making, Promise<Work | null>>();
+  /** What is made now, once it is here. Without it a plate comes out of the mould, as for the giant. */
+  #work: Work | null = null;
+  #dead = false;
+  #bring(id: Making): Promise<Work | null> {
+    const was = this.#works.get(id);
+    if (was) return was;
+    const comes = BRINGS[id]().then(async ({ make }) => {
+      const work = await make();
+      if (this.#dead) {
+        work.dispose();
+        return null;
+      }
+      await this.#o.compile?.(work.group);
+      const { scene } = this.#o;
+      scene.scene.add(work.group);
+      if (work.paints) scene.paints.push((gl, eye) => work.paints?.(gl, scene.scene, eye) ?? false);
+      return work;
+    });
+    const safe = comes.catch((e) => {
+      console.warn("A thing of the forge can't come:", e);
+      this.#works.delete(id);
+      return null;
+    });
+    this.#works.set(id, safe);
+    return safe;
+  }
+  /** Now this is made, or plates for the giant. It is brought at once, so that it is here when the metal is poured. */
+  async makes(id: Making | null) {
+    if (!id) {
+      this.#work?.clear();
+      this.#work = null;
+      this.#stale = true;
+      return;
+    }
+    const work = await this.#bring(id);
+    if (this.#work !== work) this.#work?.clear();
+    this.#work = work;
+    this.#stale = true;
+  }
+  /** These were made already, and stand in the forge. */
+  async keeps(all: readonly Making[]) {
+    for (const [id, work] of this.#works) if (!all.includes(id)) void work.then((w) => w?.kept(false));
+    await Promise.all(all.map(async (id) => (await this.#bring(id))?.kept(true)));
+  }
+  readonly #hand: Hand = {
+    move: (long, each) => this.#move(long, each),
+    strike: (at, each, onHit) => this.#strikes(at, 0.75, each, onHit),
+  };
+  /** What was made stands there, to be looked at. `soon`: it was already there. */
+  async stands(soon = false) {
+    await this.#work?.stands(this.#hand, soon);
+  }
+  /** Shows what comes of a try. `onHit`: a blow landed, and how that sounds. */
+  async tries(id: string, onHit: (says: Says) => void) {
+    await this.#work?.tries(id, this.#hand, onHit);
+  }
+  /** How that looks when it is over. */
+  tried(id: string) {
+    this.#work?.tried(id);
+  }
+  /** The thing goes to its place beside the giant. */
+  async fits() {
+    await this.#work?.fits(this.#hand);
+    this.wave(1.6);
+  }
+
   /**
    * The bars go into the furnace, and the metal runs down the channel into the mould. `onOut`: the plate comes out.
-   * `of`: what it is made of, in letters.
+   * `of`: what it is made of, in letters. `much`: how far from right it is, from 0 to 1.
    */
-  async pour(cast: Cast, full = 1, onOut?: () => void, of = LETTERS.bronze) {
+  async pour(cast: Cast, full = 1, onOut?: () => void, of = LETTERS.bronze, much = 0) {
     this.#alloy = of;
     this.burn(1);
     this.#pours = true;
@@ -345,11 +440,16 @@ export class Forge implements Live {
     const mould = ahead(7.15, 0.62);
     const there = CASTS;
     const { mesh } = this.#casting;
-    this.#casting.fresh(cast);
-    mesh.visible = true;
+    const work = this.#work;
+    if (work) work.fresh(cast, much);
+    else {
+      this.#casting.fresh(cast);
+      mesh.visible = true;
+    }
     this.#metal.full.value = 0;
     this.#metal.run.value = 0;
     await this.#move(1.1, (k) => {
+      if (work) return work.comes(mould, k);
       mesh.position.set(...between(mould, there, soft(k), 1.3));
       mesh.rotation.y = mix(0.95, ANVIL.turn, soft(k));
       mesh.scale.setScalar(mix(1, SMALL, soft(k)));
@@ -361,7 +461,7 @@ export class Forge implements Live {
   async take(on: boolean) {
     const { blow } = this;
     const was = blow.there;
-    if (was === Number(on)) return;
+    if (was === Number(on) || (on && this.#work?.rubs)) return;
     await this.#move(0.55, (k) => {
       blow.there = mix(was, Number(on), soft(k));
       this.#stale = true;
@@ -372,15 +472,49 @@ export class Forge implements Live {
    * 0 to 1: a little too much tin rings, and doesn't crack yet. `onHit` is called at every blow, just when it lands.
    */
   async test(cast: Cast, much: number, onHit: () => void) {
+    const work = this.#work;
+    if (work?.rubs) {
+      for (const n of [0, 1, 2]) {
+        onHit();
+        await this.#move(1.25, (k) => work.struck(n, k));
+      }
+      return;
+    }
+    if (work) return this.#strikes(work.blows(), 0.75, (n, k) => work.struck(n, k), onHit);
+    const [c, s] = [Math.cos(ANVIL.turn) * SMALL, Math.sin(ANVIL.turn) * SMALL];
+    const lands = BLOWS.map(
+      ([x, z]) => new Vector3(STRIKES[0] + x * c + z * s, STRIKES[1], STRIKES[2] - x * s + z * c),
+    );
+    await this.#strikes(
+      lands,
+      cast === "brittle" ? 0.95 : 0.75,
+      (at, k) => {
+        const n = at + 1;
+        const before = at / 3;
+        const shake = Math.sin(k * 80) * (1 - k) ** 2;
+        this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
+        this.#casting.dent(at, 0.5 + 0.5 * Math.exp(-k * 5));
+        this.#casting.set("flat_", mix(before, n / 3, Math.min(1, k * 12)));
+        if (cast === "soft") this.#casting.set("bend", much * mix(before, n / 3, Math.min(1, k * 9)));
+        if (cast === "brittle" && n === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 7));
+        if (k >= 1) this.#casting.set("ring", 0);
+      },
+      onHit,
+    );
+  }
+  /** The hammer goes up, and lands at each of these points. `each`: what its blow does, while `k` goes from 0 to 1. */
+  async #strikes(
+    points: readonly Vector3[],
+    long: number,
+    each: (n: number, k: number) => void,
+    onHit: () => void,
+  ) {
     const { blow } = this;
     await this.#move(0.7, (k) => {
       blow.swing = soft(k);
       blow.up = soft(k);
     });
-    const [c, s] = [Math.cos(ANVIL.turn) * SMALL, Math.sin(ANVIL.turn) * SMALL];
-    for (let n = 1; n <= 3; n++) {
-      const [x, z] = BLOWS[n - 1] ?? [0, 0];
-      const land = new Vector3(STRIKES[0] + x * c + z * s, STRIKES[1], STRIKES[2] - x * s + z * c);
+    for (const [n, land] of points.entries()) {
       const from = blow.at.clone();
       await this.#move(0.2, (k) => {
         blow.up = 1 - k ** 2.2;
@@ -389,18 +523,11 @@ export class Forge implements Live {
       onHit();
       this.#burst.at.value.copy(blow.at);
       if (!this.#o.calm) this.#burst.born.value = this.#time.value;
-      const before = (n - 1) / 3;
-      await this.#move(cast === "brittle" ? 0.95 : 0.75, (k) => {
+      await this.#move(long, (k) => {
         // It stays on the metal for a moment, and is heavy on its way up.
-        blow.up = n < 3 ? soft(Math.min(1, Math.max(0, (k - 0.12) / 0.8))) : 0;
-        const shake = Math.sin(k * 80) * (1 - k) ** 2;
-        this.#casting.set("ring", shake * (cast === "brittle" ? 1 : cast === "good" ? 0.35 : 0.12));
-        this.#casting.dent(n - 1, 0.5 + 0.5 * Math.exp(-k * 5));
-        this.#casting.set("flat_", mix(before, n / 3, Math.min(1, k * 12)));
-        if (cast === "soft") this.#casting.set("bend", much * mix(before, n / 3, Math.min(1, k * 9)));
-        if (cast === "brittle" && n === 3 && much > 0.5) this.#casting.set("crack", Math.min(1, k * 7));
+        blow.up = n < points.length - 1 ? soft(Math.min(1, Math.max(0, (k - 0.12) / 0.8))) : 0;
+        each(n, k);
       });
-      this.#casting.set("ring", 0);
     }
     await this.#move(0.6, (k) => {
       blow.swing = 1 - soft(k);
@@ -429,6 +556,7 @@ export class Forge implements Live {
   /** What didn't work goes back into the fire. */
   clear() {
     this.#casting.mesh.visible = false;
+    this.#work?.clear();
     this.#bars = [];
     this.#pans = [null, null];
     this.#stale = true;
@@ -450,14 +578,14 @@ export class Forge implements Live {
   }
   /** What tells where metal comes from. It comes only once somebody is about to be asked. `adds`: into the place. */
   async finds(adds: (o: Object3D) => Promise<void>) {
-    if (this.#asked || this.#gone) return;
+    if (this.#asked || this.#dead) return;
     this.#asked = true;
     const stones = await Stones.load().catch((e) => {
       // Without a net it may be asked for again.
       this.#asked = false;
       throw e;
     });
-    if (this.#gone) return stones.dispose();
+    if (this.#dead) return stones.dispose();
     // All of them once, so that whatever they are painted with is ready.
     stones.lay(TELLS.ore);
     await adds(stones.group);
@@ -466,7 +594,6 @@ export class Forge implements Live {
   }
   #asked = false;
   #stones: Stones | null = null;
-  #gone = false;
   /** What lies there: beside the bars on the bench, before the fire, or nothing. */
   lies(what: keyof typeof TELLS | null) {
     if (what === this.#lies) return;
@@ -603,6 +730,11 @@ export class Forge implements Live {
     if (full.value > 0.25) tell("mould", this.#alloy, ahead(7.15, 0.62), 0.55, LARGE);
     if (mesh.visible && !this.inside && this.blow.swing < 0.3)
       tell("plate", this.#alloy, [mesh.position.x, mesh.position.y, mesh.position.z], 0.34, LARGE);
+    if (this.#work && !this.inside && this.blow.swing < 0.3)
+      for (const { key, name, at, over } of this.#work.letters()) {
+        tell(key, name, this.asks ? FOOT : at, this.asks ? 0 : over, LARGE);
+        if (this.asks) break;
+      }
     // Beside the giant, when he gets a part and waves.
     if (this.#flies || this.#waves > 0)
       tell("giant", LETTERS.bronze, [GIANT[0] - 4.3, 9.4, GIANT[2]], 0, LARGE);
@@ -650,14 +782,13 @@ export class Forge implements Live {
       const at = this.#pan(s);
       things.push({ part: "scale-pan", at, turn });
       const metal = this.#pans[i];
-      if (metal)
-        things.push({ part: `bar-${metal}`, at: [at[0], at[1] - 0.7, at[2]], turn: 0.5, size: 0.86 });
+      if (metal) things.push({ part: BARS[metal], at: [at[0], at[1] - 0.7, at[2]], turn: 0.5, size: 0.86 });
     });
     for (const b of this.#bars) {
       const k = soft(b.here);
       const [x, y, z] = b.at;
       things.push({
-        part: `bar-${b.metal}`,
+        part: BARS[b.metal],
         at: [
           mix(x + 1.6, x, k),
           y + 1.1 * (1 - k) * (1 - k) + Math.sin(k * Math.PI) * 0.2,
@@ -681,8 +812,9 @@ export class Forge implements Live {
   }
   /** On the anvil, in the hands, or on the way from one to the other. */
   #hammer(): Thing {
-    const [x, y, z] = LIES.at;
-    const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), LIES.turn);
+    const lies = this.#work ? BEFORE : LIES;
+    const [x, y, z] = lies.at;
+    const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), lies.turn);
     const head = new Vector3(...HEAD).applyQuaternion(free).add(new Vector3(x, y, z));
     const k = this.held ? this.blow.there : 0;
     if (this.held) {
@@ -728,8 +860,9 @@ export class Forge implements Live {
   }
 
   dispose() {
-    this.#gone = true;
+    this.#dead = true;
     this.#stones?.dispose();
+    for (const work of this.#works.values()) void work.then((w) => w?.dispose());
     for (const h of [this.#shop, this.#hearth, this.#giant, this.#frames]) h.dispose();
     this.#casting.dispose();
     this.#pair.dispose();

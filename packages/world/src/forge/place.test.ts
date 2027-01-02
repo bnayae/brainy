@@ -20,7 +20,7 @@ const all = Object.entries(PICKS).flatMap(([which, { at, ...how }]) =>
 test.each(all)(
   "one gets to every circle of a question, and stands in its middle: $which, $screen",
   ({ which, at, start }) => {
-    const [x, z] = which === "why" ? (shots.strike.stand?.tall ?? [0, 0]) : WORK;
+    const [x, z] = which === "why" || which === "guess" ? (shots.strike.stand?.tall ?? [0, 0]) : WORK;
     for (const [a, b] of [...at, start]) {
       const [u, v] = stand(walk, a, b);
       expect(Math.hypot(u - a, v - b)).toBeLessThan(0.05);
@@ -44,7 +44,7 @@ test.each(all)(
   },
 );
 
-test.each(["why", "bars", "scale", "trial"] as const)(
+test.each(["why", "guess", "bars", "scale", "trial", "coins"] as const)(
   "nothing stands in the way of the camera that shows them: %s",
   (which) => {
     const { wide, tall } = shots[which];

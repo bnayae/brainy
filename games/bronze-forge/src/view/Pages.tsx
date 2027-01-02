@@ -1,8 +1,7 @@
 import type { Link } from "@brainy/game-sdk";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import type { Story } from "../logic";
-import guide from "../packs/guide.json";
+import type { Script, Story } from "../logic";
 import origins from "../packs/origin.json";
 import { Bar } from "./icons";
 
@@ -47,8 +46,9 @@ function Turn({
   );
 }
 
-/** How the ratio works, in steps that wait for whoever learns: whole sets of nine and one. */
-export function Guide({ onClose }: { onClose(): void }) {
+/** How the ratio works, in steps that wait for whoever learns: whole sets of the one metal and the other. */
+export function Guide({ script, onClose }: { script: Script; onClose(): void }) {
+  const { guide, parts, of } = script;
   const [at, setAt] = useState(0);
   const step = guide[at];
   if (!step) return null;
@@ -61,9 +61,9 @@ export function Guide({ onClose }: { onClose(): void }) {
           {Array.from({ length: step.sets }, (_, set) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a set is only its place
             <span key={set}>
-              {Array.from({ length: 10 }, (_, i) => (
+              {Array.from({ length: parts + 1 }, (_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: and so is a bar in it
-                <Bar key={i} metal={i < 9 ? "copper" : "tin"} />
+                <Bar key={i} metal={i < parts ? of.base : of.extra} />
               ))}
             </span>
           ))}

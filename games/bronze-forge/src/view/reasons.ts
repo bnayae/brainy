@@ -16,6 +16,8 @@ interface Paints {
   tin: string;
   bronze: string;
   gold: string;
+  silver: string;
+  brass: string;
 }
 
 function lines(c: Pen, ...all: (readonly Dot[])[]) {
@@ -31,6 +33,103 @@ export function ball(c: Pen, x: number, y: number, r: number, fill: string) {
   c.beginPath();
   c.arc(x, y, r, 0, 7);
   c.fillStyle = fill;
+  c.fill();
+  c.stroke();
+}
+/** A round mirror on its foot. */
+function glass(c: Pen, fill: string) {
+  c.beginPath();
+  c.moveTo(50, 74);
+  c.lineTo(50, 90);
+  c.moveTo(34, 91);
+  c.lineTo(66, 91);
+  c.stroke();
+  ball(c, 50, 42, 32, fill);
+}
+/** A flower, from in front. */
+function blossom(c: Pen, x: number, y: number, r: number, fill: string) {
+  for (const [far, wide, off] of [
+    [0.62, 0.36, 0],
+    [0.34, 0.24, 0.4],
+  ] as const)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 2 * Math.PI + off;
+      c.save();
+      c.translate(x + Math.sin(a) * r * far, y - Math.cos(a) * r * far);
+      c.rotate(a);
+      c.beginPath();
+      c.ellipse(0, 0, r * wide * 0.72, r * wide, 0, 0, 7);
+      c.fillStyle = fill;
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+  ball(c, x, y, r * 0.16, fill);
+}
+/** Scales that lean so much, and a flower on each side. */
+function scales(c: Pen, leans: number, left: string, right: string) {
+  lines(
+    c,
+    [
+      [50, 18],
+      [50, 88],
+    ],
+    [
+      [34, 90],
+      [66, 90],
+    ],
+    [
+      [20, 22 - leans],
+      [80, 22 + leans],
+    ],
+    [
+      [20, 22 - leans],
+      [20, 38 - leans],
+    ],
+    [
+      [80, 22 + leans],
+      [80, 38 + leans],
+    ],
+  );
+  c.lineWidth = THIN;
+  blossom(c, 20, 54 - leans, 18, left);
+  blossom(c, 80, 54 + leans, 18, right);
+}
+/** A trumpet, in a square of 100. Also in the glass (things.ts). */
+export function horn(c: Pen, fill: string) {
+  const edge = c.strokeStyle;
+  // Its tube is bent: first the line around it, and then the metal.
+  for (const [colour, wide] of [
+    [edge, 13],
+    [fill, 6],
+  ] as const) {
+    c.strokeStyle = colour;
+    c.lineWidth = wide;
+    c.beginPath();
+    c.moveTo(10, 44);
+    c.lineTo(66, 44);
+    c.moveTo(60, 44);
+    c.lineTo(28, 44);
+    c.bezierCurveTo(14, 46, 14, 70, 28, 70);
+    c.lineTo(56, 70);
+    c.bezierCurveTo(68, 70, 68, 46, 56, 44);
+    c.stroke();
+    c.beginPath();
+    for (const x of [34, 44, 54]) {
+      c.moveTo(x, 30);
+      c.lineTo(x, 66);
+    }
+    c.stroke();
+  }
+  c.strokeStyle = edge;
+  c.lineWidth = THIN;
+  c.fillStyle = fill;
+  c.beginPath();
+  c.moveTo(64, 40.5);
+  c.quadraticCurveTo(82, 40, 92, 22);
+  c.lineTo(92, 66);
+  c.quadraticCurveTo(82, 48, 64, 47.5);
+  c.closePath();
   c.fill();
   c.stroke();
 }
@@ -132,6 +231,219 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     for (const x of ROW) ball(c, x, 82, 10.5, copper);
     ball(c, 51, 41, 24, tin);
     letters(c, LETTERS.tin, 51, 42, 22, true);
+  },
+  /** Atoms of two metals that are as big as each other: the upper row slides. */
+  alike(c, { gold, silver }) {
+    arrow(c, [24, 13], [78, 13], 11);
+    c.lineWidth = THIN;
+    ROW.forEach((x, i) => {
+      ball(c, x + 6, 36, 10.5, i === 1 ? silver : gold);
+      ball(c, x - 4, 60, 10.5, i === 2 ? silver : gold);
+      ball(c, x - 4, 82, 10.5, i === 0 ? silver : gold);
+    });
+  },
+  /** A shield that held. */
+  holds(c, { gold }) {
+    ball(c, 50, 50, 38, gold);
+    c.lineWidth = THIN;
+    ball(c, 50, 50, 25, gold);
+    ball(c, 50, 50, 8, gold);
+  },
+  /** One that gave way: where it was hit its edge and its rings went in. */
+  dented(c, { gold }) {
+    const ring = (far: number, deep: number) => {
+      c.beginPath();
+      for (let i = 0; i < 72; i++) {
+        const turn = (i * Math.PI) / 36;
+        const hit = (at: number, wide: number) =>
+          Math.exp(-((Math.atan2(Math.sin(turn - at), Math.cos(turn - at)) / wide) ** 2));
+        const r = far - deep * (hit(-0.75, 0.34) + 0.75 * hit(2.5, 0.3));
+        c.lineTo(50 + r * Math.cos(turn), 50 + r * Math.sin(turn));
+      }
+      c.closePath();
+      c.fillStyle = gold;
+      c.fill();
+      c.stroke();
+    };
+    ring(38, 15);
+    c.lineWidth = THIN;
+    ring(25, 8);
+    ball(c, 50, 50, 8, gold);
+  },
+  /** A bell that is whole, and its sound. */
+  rings(c, { bronze }) {
+    c.beginPath();
+    c.moveTo(24, 74);
+    c.bezierCurveTo(36, 62, 30, 24, 50, 22);
+    c.bezierCurveTo(70, 24, 64, 62, 76, 74);
+    c.closePath();
+    c.fillStyle = bronze;
+    c.fill();
+    c.stroke();
+    ball(c, 50, 82, 5, bronze);
+    for (const s of [-1, 1])
+      for (const far of [33, 43]) {
+        c.beginPath();
+        c.arc(50, 50, far, s < 0 ? 2.75 : -0.4, s < 0 ? 3.55 : 0.4);
+        c.stroke();
+      }
+  },
+  /** A bucket: it is hollow too. */
+  bucket(c, { tin }) {
+    c.beginPath();
+    c.arc(50, 34, 26, Math.PI, 0);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(22, 36);
+    c.lineTo(78, 36);
+    c.lineTo(69, 86);
+    c.lineTo(31, 86);
+    c.closePath();
+    c.fillStyle = tin;
+    c.fill();
+    c.stroke();
+  },
+  /** Oneself in a mirror. */
+  mirror(c, { tin, copper }) {
+    glass(c, tin);
+    c.save();
+    c.beginPath();
+    c.arc(50, 42, 27, 0, 7);
+    c.clip();
+    ball(c, 50, 74, 21, copper);
+    ball(c, 50, 39, 11.5, copper);
+    c.restore();
+  },
+  /** And one in which there is only a stain. */
+  blur(c, { tin, copper }) {
+    glass(c, tin);
+    c.save();
+    c.beginPath();
+    c.arc(50, 42, 25, 0, 7);
+    c.clip();
+    const g = c.createRadialGradient(50, 50, 2, 50, 50, 27);
+    g.addColorStop(0, copper);
+    g.addColorStop(1, tin);
+    c.fillStyle = g;
+    c.fillRect(20, 12, 60, 60);
+    c.restore();
+  },
+  /** One that broke. */
+  broken(c, { tin }) {
+    glass(c, tin);
+    c.lineWidth = THIN;
+    lines(
+      c,
+      [
+        [55, 46],
+        [42, 34],
+        [44, 15],
+      ],
+      [
+        [55, 46],
+        [68, 36],
+        [76, 34],
+      ],
+      [
+        [55, 46],
+        [52, 58],
+        [58, 68],
+      ],
+      [
+        [55, 46],
+        [36, 52],
+        [24, 48],
+      ],
+    );
+  },
+  /** One that gives no light back. */
+  dark(c) {
+    glass(c, "#151019");
+  },
+  /** Light that comes to a rough metal, and goes back from it to everywhere. */
+  scatter(c, { tin }) {
+    c.beginPath();
+    c.moveTo(8, 70);
+    for (let i = 0; i < 7; i++) c.lineTo(15 + i * 12, i % 2 ? 72 : 61);
+    c.lineTo(92, 70);
+    c.lineTo(92, 88);
+    c.lineTo(8, 88);
+    c.closePath();
+    c.fillStyle = tin;
+    c.fill();
+    c.stroke();
+    arrow(c, [34, 56], [12, 34], 9);
+    arrow(c, [44, 54], [36, 14], 9);
+    arrow(c, [58, 54], [66, 16], 9);
+    arrow(c, [68, 56], [90, 40], 9);
+  },
+  /** Both weigh the same. */
+  even(c, { brass, gold }) {
+    scales(c, 0, brass, gold);
+  },
+  /** The one of gold is heavier. */
+  heavy(c, { brass, gold }) {
+    scales(c, 12, brass, gold);
+  },
+  /** It shines as on the first day. */
+  shines(c, { brass }) {
+    c.lineWidth = THIN;
+    blossom(c, 46, 56, 38, brass);
+    arrow(c, [84, 10], [84, 30], 0);
+    arrow(c, [74, 20], [94, 20], 0);
+  },
+  /** It grew brown and green. */
+  dull(c) {
+    c.lineWidth = THIN;
+    blossom(c, 50, 50, 42, "#5f8a78");
+  },
+  /** Many atoms of gold, and few of brass. */
+  many(c, { gold }) {
+    c.lineWidth = THIN;
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) ball(c, 20 + x * 18 + (y % 2) * 6, 22 + y * 18, 8, gold);
+  },
+  /** One atom of gold is as heavy as three of copper. */
+  atom(c, { copper, gold }) {
+    lines(c, [
+      [8, 62],
+      [92, 62],
+    ]);
+    lines(c, [
+      [50, 62],
+      [38, 86],
+      [62, 86],
+      [50, 62],
+    ]);
+    c.lineWidth = THIN;
+    ball(c, 24, 42, 17, gold);
+    for (const [x, y] of [
+      [66, 50],
+      [86, 50],
+      [76, 32],
+    ] as const)
+      ball(c, x, y, 9.5, copper);
+  },
+  /** Only its colour. */
+  gold(c, { gold }) {
+    c.lineWidth = THIN;
+    blossom(c, 50, 50, 42, gold);
+  },
+  /** A trumpet. */
+  horn(c, { brass }) {
+    horn(c, brass);
+  },
+  /** A star: whoever is told about. */
+  star(c, { gold }) {
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const [far, turn] = [i % 2 ? 17 : 40, (i * Math.PI) / 5];
+      c.lineTo(50 + far * Math.sin(turn), 53 - far * Math.cos(turn));
+    }
+    c.closePath();
+    c.fillStyle = gold;
+    c.fill();
+    c.stroke();
   },
   /** A weight. */
   weight(c, { bronze }) {
@@ -245,7 +557,7 @@ const metal = (name: string) => token(`--metal-${name}`) || "gray";
 export const barDrawing = (of: Metal, named: boolean) => (c: Pen, wide: number) => {
   ready(c, wide);
   if (named) {
-    letters(c, LETTERS[of], 50, 19, of === "bronze" ? 20 : 26);
+    letters(c, LETTERS[of], 50, 19, LETTERS[of].length > 2 ? 20 : 26);
     c.translate(0, 8);
   }
   c.translate(2, 25);
@@ -332,6 +644,8 @@ export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
     tin: metal("tin"),
     bronze: metal("bronze"),
     gold: metal("gold"),
+    silver: metal("silver"),
+    brass: metal("brass"),
   };
   const paint = drawings[draw];
   if (paint) paint(c, paints);

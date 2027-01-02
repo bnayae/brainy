@@ -11,7 +11,7 @@ const begin = (
 ) => {
   const bag = { ore, asked: 0, kept: [] as Kept[], moments: [] as string[] };
   const s = new Session({
-    orders: game.packs[0]?.items ?? [],
+    scripts: game.packs[0]?.items ?? [],
     kept,
     saved,
     keep: (k) => bag.kept.push(k),
@@ -57,9 +57,9 @@ test("it is asked once there is bronze, between two plates, and the work waits b
   expect(s.state).toMatchObject({ phase: "mix", origin: null, order });
 });
 test("nobody in the middle of a plate is stopped", () => {
-  const saved = { order: "belly", mix: { copper: 27, tin: 2 }, hints: 0 };
+  const saved = { order: "belly", mix: { base: 27, extra: 2 }, hints: 0 };
   const { s } = begin({ made: 3 }, { saved });
-  expect(s.state).toMatchObject({ phase: "mix", mix: { tin: 2 } });
+  expect(s.state).toMatchObject({ phase: "mix", mix: { extra: 2 } });
   expect(s.asks).toBeNull();
 });
 test("whoever goes away in the middle finds the question, and an opening that was seen stays", () => {

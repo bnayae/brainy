@@ -22,7 +22,7 @@ export function caughtAt(beats: readonly Beat[], start: number, crossing: number
   let at = 0;
   // Two rounds are more than any way takes.
   for (const b of [...beats, ...beats]) {
-    if (b.does === "swallows" && at > s) return at - s < crossing ? at - s : null;
+    if (b.does === "swallows" && at >= s) return at - s < crossing ? at - s : null;
     at += b.long;
   }
   return null;

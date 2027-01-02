@@ -280,6 +280,10 @@ test.describe("before the two mirrors", () => {
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
     await shot(page, "30-way");
+    // The words come in another order every time. Here they come as they are written, and begin with beg.
+    await page.evaluate(() => {
+      Math.random = () => 0;
+    });
     await button(page, "מה זז בפה?").click();
     const here = page.getByRole("region", { name: "מה זז בפה?" });
     await expect(here).toBeVisible(slow);

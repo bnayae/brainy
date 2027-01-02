@@ -1,15 +1,16 @@
 import { expect, test } from "vitest";
-import { cluesOf, doors } from "../logic";
-import { geometryDoors } from "./doors-street";
+import { cluesOf, doors, made } from "../logic";
+import { chance } from "../logic/made/seeds";
 import { CLUES, NAMES, shown, words } from "./doors-words";
 import { unread } from "./sums";
 import { readable, teaches } from "./teaches";
 
-const tasks = geometryDoors.packs.flatMap((p) => p.items);
+const tasks = made.gates(chance(2));
 
 test("whatever one did at the doors, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();
-  for (const task of tasks)
+  // There are thousands of them, so some from all of them are looked at.
+  for (const task of tasks.filter((_, i) => i % 12 === 0))
     for (let seed = 1; seed < 6; seed++) {
       let n = seed * 7919;
       const random = () => {

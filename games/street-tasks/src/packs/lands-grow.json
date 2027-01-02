@@ -132,6 +132,55 @@
       "level": 4,
       "ask": "peak",
       "warm": 30
+    },
+    {
+      "id": "weather-steamy",
+      "level": 1,
+      "ask": "weather",
+      "says": "אין חורף, והאוויר חם ולח תמיד",
+      "at": [0]
+    },
+    {
+      "id": "weather-clouds",
+      "level": 1,
+      "ask": "weather",
+      "says": "כמעט אף פעם אין עננים, ויבש מאוד",
+      "at": [30]
+    },
+    {
+      "id": "weather-four",
+      "level": 1,
+      "ask": "weather",
+      "says": "ארבע עונות, וכל אחת אחרת",
+      "at": [45]
+    },
+    {
+      "id": "weather-frozen",
+      "level": 2,
+      "ask": "weather",
+      "says": "חורף ארוך וקפוא, וקיץ קצר",
+      "at": [60]
+    },
+    {
+      "id": "weather-ground",
+      "level": 2,
+      "ask": "weather",
+      "says": "מתחת לטחב האדמה תמיד קפואה",
+      "at": [75]
+    },
+    {
+      "id": "weather-even",
+      "level": 3,
+      "ask": "weather",
+      "says": "כל השנה היום ארוך כמו הלילה",
+      "at": [0]
+    },
+    {
+      "id": "weather-nights",
+      "level": 3,
+      "ask": "weather",
+      "says": "יום לוהט, ואחריו לילה קר מאוד",
+      "at": [30]
     }
   ]
 }

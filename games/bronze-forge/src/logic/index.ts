@@ -1,7 +1,6 @@
 export {
   answer,
   type Cast,
-  COPPER,
   judge,
   type Laid,
   lay,
@@ -10,9 +9,11 @@ export {
   metals,
   type Verdict,
 } from "./alloy";
-export { type Step, stepOf, type Waits, waitsOf } from "./next";
+export { type Made, made, plateOf, testOf } from "./made";
+export { type Step, stepOf, waitsOf } from "./next";
 export { type Order, order, type Plate, plates } from "./order";
 export { type Clue, cluesOf, type Origin, type Place } from "./origin";
+export { type Attempt, fill, type Script, script } from "./script";
 export {
   type Choice,
   type Kept,
@@ -25,5 +26,7 @@ export {
   soFar,
   type Told,
   type Trial,
+  type Trying,
 } from "./session";
 export { type Story, story } from "./story";
+export type { Waits } from "./waits";

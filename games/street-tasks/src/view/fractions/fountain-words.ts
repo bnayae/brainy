@@ -81,10 +81,11 @@ export function shown(task: FountainTask): readonly Words[] {
     return [
       { name: `להשאיר ${over(ask)} יבשים`, text: `כל המזרקה היא ${over({ n: PARTS, of: PARTS })}` },
       {
-        name: ask.n === 1 ? `חלק אחד מתוך ${PARTS} נשאר יבש` : `${ask.n} מתוך ${PARTS} נשארים יבשים`,
+        name:
+          PARTS - to === 1 ? `חלק אחד מתוך ${PARTS} נשאר יבש` : `${PARTS - to} מתוך ${PARTS} נשארים יבשים`,
         text: "כל שאר החלקים במים",
       },
-      { name: `${PARTS} − ${ask.n} = ${to}`, text: `אז מציפים ${to}` },
+      { name: `${PARTS} − ${PARTS - to} = ${to}`, text: `אז מציפים ${to}` },
       { name: `${wet} במים, ${over(ask)} יבשים`, text: "ביחד הם השלם" },
     ];
   if (each > 1) {

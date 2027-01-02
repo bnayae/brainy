@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { harbour } from "..";
-import { Share, type SharePhase, sharedNothing } from "../logic";
+import { made, Share, type SharePhase, sharedNothing } from "../logic";
 import { shareWords, shown } from "./harbour-words";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
@@ -15,7 +14,7 @@ test("whatever one did at the quay, it says what is asked and what one does next
         return n / 2147483647;
       };
       const any = (most: number) => Math.floor(random() * most);
-      const tasks = harbour.packs[0]?.items ?? [];
+      const tasks = made.shares();
       const game = new Share({ tasks, kept: { ...sharedNothing, at: level }, keep() {}, random });
       for (let i = 0; i < 160; i++) {
         if (game.state.phase === "done") game.next();
@@ -43,7 +42,7 @@ test("whatever one did at the quay, it says what is asked and what one does next
 });
 
 test("help shows the way with other crates, and never says what comes out", () => {
-  const tasks = harbour.packs[0]?.items ?? [];
+  const tasks = made.shares();
   teaches(tasks, (kept, random) => {
     const game = new Share({ tasks, kept, keep() {}, random });
     return { game, words: () => shareWords(game.state, false), example: shown };

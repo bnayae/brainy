@@ -32,27 +32,6 @@ export const atSizes = (x: number, z: number, on: boolean) => {
 /** What is reckoned fills its circle, as it is longer than one number. */
 const reckoned = (text: string) => (c: CanvasRenderingContext2D, w: number) =>
   figures(c, text, w / 2, w * 0.62, w * 0.5, { most: w * 0.78 });
-/** Where the middle of each country lies, so that the map is turned to both of them. */
-const LON: Readonly<Record<keyof typeof PLACES, number>> = {
-  greenland: -41,
-  africa: 17,
-  congo: 24,
-  algeria: 3,
-  sweden: 17,
-  madagascar: 47,
-  norway: 14,
-  kenya: 38,
-  finland: 26,
-  vietnam: 106,
-  russia: 100,
-  canada: -102,
-  brazil: -53,
-  india: 80,
-  kazakhstan: 67,
-  ecuador: -78,
-  britain: -2,
-  uganda: 32,
-};
 
 /** A flat map that lies: what is pushed over it is stretched, and shrinks to its real size at the equator. */
 export const sizesStation =
@@ -83,8 +62,8 @@ export const sizesStation =
         const moves = sizes.movesOf(t.two);
         const stays = t.two[0] === moves ? t.two[1] : t.two[0];
         // Both on the line of the one that stays, one on the other.
-        const to: [number, number] = [LON[stays], PLACES[stays].lat];
-        const mid = (LON[moves] + LON[stays]) / 2;
+        const to: [number, number] = [PLACES[stays].lon, PLACES[stays].lat];
+        const mid = (PLACES[moves].lon + PLACES[stays].lon) / 2;
         return {
           ...nothing,
           mid,
@@ -96,14 +75,14 @@ export const sizesStation =
           says: picked
             ? []
             : [
-                { text: PLACES[moves].name, at: [LON[moves], PLACES[moves].lat] },
+                { text: PLACES[moves].name, at: [PLACES[moves].lon, PLACES[moves].lat] },
                 { text: PLACES[stays].name, at: to },
               ],
         };
       }
       if (t.ask === "where") {
         const lat = t.offers[did.pick ?? -1];
-        const lon = LON[t.land];
+        const lon = PLACES[t.land].lon;
         return {
           ...nothing,
           mid: lon + MIDS.where,

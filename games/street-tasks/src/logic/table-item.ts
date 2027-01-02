@@ -23,7 +23,7 @@ export type Pair = keyof typeof PAIRS;
 export const WHYS = ["left", "gas", "foam", "helper", "silver", "blue"] as const;
 export type Why = (typeof WHYS)[number];
 
-const base = { id: z.string().min(1), level: z.number().int().min(0).max(6) };
+const base = { id: z.string().min(1), level: z.number().int().min(0).max(7) };
 const metal = z.enum(METALS);
 /** Parts of acid, or below 0 parts of base. */
 const bowl = (least: number, most: number) =>

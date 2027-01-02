@@ -123,7 +123,8 @@ test.describe("the signs", () => {
         await expect(menu(page).getByRole("group")).toHaveCount(1);
         // The bag of the fields has nothing to choose from, so it opens at once and isn't one of these.
         const bag = address.endsWith("-fields") ? 1 : 0;
-        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + bag);
+        // And one's own place opens a page.
+        await expect(menu(page).locator(".b-sign")).toHaveCount(topics.length + 1 + bag);
         await whole(page);
         await shot(page, `${at}-${i}`);
       }

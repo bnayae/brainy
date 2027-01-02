@@ -2,11 +2,14 @@ import { expect, test } from "vitest";
 import yards from "../../packs/yards.json";
 import { isOn } from "../floor";
 import { type Item, isShape, item, nameOf, type ShapeItem } from "../item";
+import { made } from "../made";
 import { tell } from "../together";
 import { demo, kinds, missOf, pour, together, why, words } from ".";
 import { area, both, type Dot, kindOf, laid, leaning, moved, reach, touched, twice, written } from "./shape";
 
-const items = (yards.items as Item[]).filter(isShape) as ShapeItem[];
+const listed = (yards.items as Item[]).filter(isShape) as ShapeItem[];
+/** Those in the pack, and everything that is made while one plays. */
+const items = [...listed, ...(made().filter(isShape) as ShapeItem[])];
 const slant = { w: 6, h: 4, top: 6, lean: 3 };
 const triangle = { w: 7, h: 6, top: 0, lean: 3 };
 const trapezoid = { w: 8, h: 3, top: 4, lean: 0 };
@@ -20,15 +23,15 @@ const measured = (dots: readonly Dot[]) =>
   );
 
 test("every shape of the pack fits its stage, and none of them is asked twice or told in a demonstration", () => {
-  const names = items.map((i) => nameOf(i));
-  for (const i of items) expect(item.safeParse(i).error?.issues).toBeUndefined();
+  const names = listed.map((i) => nameOf(i));
+  for (const i of listed) expect(item.safeParse(i).error?.issues).toBeUndefined();
   for (const kind of kinds) {
-    expect(items.filter((i) => i.use === kind)).toHaveLength(4);
+    expect(listed.filter((i) => i.use === kind)).toHaveLength(4);
     expect(names).not.toContain(nameOf(demo(kind).item));
   }
-  const tested = items.filter((i) => i.use === "test-shapes");
+  const tested = listed.filter((i) => i.use === "test-shapes");
   expect(new Set(tested.map(kindOf)).size).toBe(4);
-  expect(new Set(names).size).toBe(items.length);
+  expect(new Set(names).size).toBe(listed.length);
 });
 
 test("the corners hold as much as is calculated, and what moves makes a shape that one knows", () => {

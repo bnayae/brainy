@@ -15,7 +15,18 @@ import {
   THREE,
   Watch,
 } from "@brainy/world/town/plays";
-import { fitOf, GONE, Helix, type HelixState, helixKeptOf, KINDS, otherSide, sideOf, soFar } from "../logic";
+import {
+  fitOf,
+  GONE,
+  Helix,
+  type HelixState,
+  helixKeptOf,
+  KINDS,
+  made,
+  otherSide,
+  sideOf,
+  soFar,
+} from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { LADDER } from "./drawings";
 import { garden as street } from "./garden-street";
@@ -34,7 +45,7 @@ export const takes = gardenTakes;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
   const game = new Helix({
-    tasks: street.packs[0]?.items ?? [],
+    tasks: made.ladders(),
     kept: helixKeptOf(o.memory.read()),
     keep: (k) => o.memory.write(k),
   });

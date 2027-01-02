@@ -465,7 +465,14 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      this.#live = live({ scene: this.#place, data, parts, tex, calm });
+      this.#live = live({
+        scene: this.#place,
+        data,
+        parts,
+        tex,
+        calm,
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.scene),
+      });
       this.#place.glows.push(...(this.#live.glows ?? []));
     }
     const stage: Stage = { scene: this.#place, data, parts, tex, calm, bones: this.#body ?? undefined };
@@ -1539,6 +1546,8 @@ export class Town {
       cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
+    // To look somewhere turns the camera only for the next picture, and whoever follows now asks where things are in this one.
+    this.#camera.updateMatrixWorld();
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
     // While one chooses, only the circles of the question are there.
@@ -1614,7 +1623,7 @@ export class Town {
       const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;
       const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick, heads };
       const to = moves.step(dt, now);
-      if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
+      if (to.leads) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
       if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
     }
     const { climb, leap } = moves;

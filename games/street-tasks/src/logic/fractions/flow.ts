@@ -1,5 +1,5 @@
 import { type Alike, alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
-import { climb, ground, pick, type Rung, rungOf } from "../ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf } from "../ladder";
 
 /**
  * do: one works on it. off: it was sent, and isn't what was asked. why: it is right, and one shows how one knows. unsure: a
@@ -11,7 +11,8 @@ export const HINTS = 2;
 const WHYS = 1;
 /** After so many mistakes one is also offered an exercise that is easier. */
 const HARD = 2;
-const LATELY = 4;
+/** What so many of the last ones were about isn't asked again at once. */
+const ABOUT = 4;
 
 /** What is remembered between visits, for one station. */
 export interface Kept extends Rung {
@@ -89,7 +90,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   #state: State<Task, Did, Miss, Reason>;
   readonly #example = new Example<State<Task, Did, Miss, Reason>>();
   /** How many examples were looked at. */
-  #looked = 0;
+  #looked: number;
 
   constructor(rules: Rules<Task, Did, Miss, Reason>, o: Options<Task>) {
     this.#rules = rules;
@@ -97,6 +98,8 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
   /** What is seen now: one's own exercise, or the example. */
   get state(): State<Task, Did, Miss, Reason> {
@@ -115,7 +118,8 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     const { about } = this.#rules;
     const { at, lately } = this.#rung;
     if (!about) return tasks;
-    const asked = new Set(tasks.filter((t) => lately.includes(t.id)).map(about));
+    const last = lately.slice(-ABOUT);
+    const asked = new Set(tasks.filter((t) => last.includes(t.id)).map(about));
     const others = tasks.filter((t) => t.level === at && (about(t) === undefined || !asked.has(about(t))));
     return others.length ? others : tasks;
   }
