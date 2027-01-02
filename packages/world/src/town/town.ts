@@ -42,7 +42,7 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
+import { filesOf, type Greets, homeOf, placeById, type TownPlace, views } from "./places";
 import type { Held, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
@@ -535,7 +535,7 @@ export class Town {
     void this.#learn(this.#who);
     void this.#grows(stage);
     const greets = from ? place.greets?.[from] : undefined;
-    if (greets) this.#says(this.#place.lab?.greets(greets) ?? null);
+    if (greets && "text" in greets) this.#says(this.#place.lab?.greets(greets as Greets) ?? null);
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();

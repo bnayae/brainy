@@ -347,7 +347,7 @@ export class Arrow {
 }
 
 /** Small round lights: bubbles, and the rooms in an apple. */
-function dots(n: number, where: (i: number) => [x: number, y: number, z: number, size: number]) {
+export function dots(n: number, where: (i: number) => [x: number, y: number, z: number, size: number]) {
   const all = Array.from({ length: n }, (_, i) => where(i));
   const g = new T.BufferGeometry();
   g.setAttribute(

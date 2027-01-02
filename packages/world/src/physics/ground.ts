@@ -50,7 +50,7 @@ export function ground(part: Part, tex: Record<string, T.Texture>, now: Hour, or
 /** From where the panorama was painted. It goes along with whoever looks, as all that is so far away. */
 export function sky(tex: Record<string, T.Texture>, now: Hour) {
   const dome = new T.Mesh(
-    new T.SphereGeometry(360, 48, 24),
+    new T.SphereGeometry(360, 32, 18),
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,

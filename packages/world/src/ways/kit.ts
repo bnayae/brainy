@@ -419,6 +419,16 @@ export function block(w: number, h: number, d: number, r = 0.03) {
     curveSegments: 2,
   }).translate(0, 0, -(d - 2 * r) / 2);
 }
+/** A balloon full of air, one piece, from its round end to its open mouth along x. The mouth is .56 from its middle. */
+export function balloon() {
+  const at = Array.from({ length: 17 }, (_, i) => {
+    const a = (i / 16) * Math.PI * 0.94;
+    return new T.Vector2(Math.sin(a) * 0.36 * (1 - 0.12 * Math.cos(a)), -Math.cos(a) * 0.46);
+  });
+  at.push(new T.Vector2(0.06, 0.47), new T.Vector2(0.062, 0.53), new T.Vector2(0.095, 0.555));
+  at.push(new T.Vector2(0.085, 0.575), new T.Vector2(0.05, 0.56));
+  return new T.LatheGeometry(at, 26).rotateZ(-Math.PI / 2);
+}
 type Outline = readonly (readonly [number, number])[];
 /** A board that is cut out along an outline, and may have a hole in it. */
 export function framed(outline: Outline, hole: Outline | null, depth: number, bevel = 0) {

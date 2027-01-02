@@ -4,6 +4,9 @@ import { layers } from "./slope";
 const line = z.string().min(2).max(110);
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
 const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
+const CART = ["puff", "wall", "stones"] as const;
+/** The rounds of the cart, which one may also come to from another subject. */
+export const onRails: readonly string[] = CART;
 export const acts = [
   ...([
     "under",
@@ -21,6 +24,7 @@ export const acts = [
     "floats",
   ] as const),
   ...([...layers, "low", "mid", "high", "goes", "stays", "light", "heavy", "8", "12"] as const),
+  ...(["right", "still", "left", "walled", "equal", "open"] as const),
 ] as const;
 export type Act = (typeof acts)[number];
 const from = {
@@ -41,6 +45,10 @@ const from = {
   start: ["goes", "stays"],
   load: ["light", "together", "heavy"],
   dare: ["rubber", "rough", "ice"],
+  /** On the rails: which way the cart goes, whether it needs something to push against, and an empty one and a full one. */
+  puff: ["right", "still", "left"],
+  wall: ["walled", "equal", "open"],
+  stones: ["light", "together", "heavy"],
   around: ["12", "8", "5"],
 } as const;
 export type Id = keyof typeof from;
@@ -48,9 +56,10 @@ export type Id = keyof typeof from;
 /** What the points at the sides show. Those on the left are for understanding, and those on the right are hints. */
 const inWater = ["push", "air", "fall", "size", "weight", "shape"] as const;
 const onBoard = ["rub", "pulls", "begin", "layers", "angle", "loads"] as const;
-export const ideas = [...inWater, ...onBoard] as const;
+const atRails = ["pair", "gas", "moves", "aim", "brick", "mass"] as const;
+export const ideas = [...inWater, ...onBoard, ...atRails] as const;
 export type Idea = (typeof ideas)[number];
-/** In each of the two places the first three are to the left. */
+/** In each of the three places the first three are to the left. */
 export const sideOf = (id: Idea) => (ideas.indexOf(id) % 6 < 3 ? "left" : "right");
 const point = z.object({
   id: z.enum(ideas),
@@ -63,11 +72,13 @@ export type Point = z.infer<typeof point>;
 
 export const round = z
   .object({
-    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, "around"]),
+    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, ...CART, "around"]),
     title: line,
     more: line,
-    /** Before the first step: what the whole street asks. */
+    /** Before the first step: what the whole street asks, or a new place in it. */
     opens: z.object({ title: line, more: line }).optional(),
+    /** The same for whoever was brought here by what they saw in another subject. */
+    comes: z.object({ title: line, more: line }).optional(),
     /** From right to left. */
     choices: z.array(z.object({ act: z.enum(acts), word: z.string().min(1).max(14) })).min(1),
     /** What came out of a choice that wasn't it, and why. */

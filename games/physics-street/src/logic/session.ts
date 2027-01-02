@@ -1,5 +1,5 @@
 import { type Show, shows, solves } from "./fall";
-import { type Act, type Id, type Idea, ideas, type Point, type Round, sideOf } from "./round";
+import { type Act, type Id, type Idea, ideas, onRails, type Point, type Round, sideOf } from "./round";
 import { slips } from "./slope";
 
 export interface Result {
@@ -28,6 +28,8 @@ export interface State {
   /** The point at the side that is open, and those that were opened in this round and those like it. */
   point: Idea | null;
   seen: readonly Idea[];
+  /** Brought here by what one saw in another subject, and one's own place in the street waits. */
+  visits: boolean;
   /** How often it wasn't what one expected, and how often it was, in all of the rounds. */
   misses: number;
   hits: number;
@@ -60,10 +62,24 @@ const COUNT: readonly Id[] = [
   "start",
   "load",
   "dare",
+  "puff",
+  "wall",
+  "stones",
   "around",
 ];
 /** One sees what happens whatever one expected, so there is nothing to try again. */
-const ONCE: readonly Id[] = ["first", "twins", "float", "same", "tilt", "start", "load"];
+const ONCE: readonly Id[] = [
+  "first",
+  "twins",
+  "float",
+  "same",
+  "tilt",
+  "start",
+  "load",
+  "puff",
+  "wall",
+  "stones",
+];
 /** As far as the board goes up, in degrees. */
 const HIGHEST = 50;
 
@@ -75,6 +91,8 @@ export class Session {
   #since: number;
   #now: () => number;
   #first: Partial<Record<Id, boolean>> = {};
+  /** What waits for the end of a visit. */
+  #waits: Begun | null = null;
 
   constructor(o: Options) {
     this.#o = o;
@@ -97,9 +115,10 @@ export class Session {
     }
     this.#state = { ...s, opens: false };
   }
-  /** What is in the middle now and is worth coming back to, or null. */
+  /** What is in the middle now and is worth coming back to, or null. A visit isn't: what waits is what was there before it. */
   get begun(): Begun | null {
-    const { at, round, tried, done } = this.#state;
+    const { at, round, tried, done, visits } = this.#state;
+    if (visits) return this.#waits && { ...this.#waits, first: { ...this.#first } };
     const on = done ? this.#o.rounds[this.#after(at)] : round;
     if (!on || this.#o.rounds.indexOf(on) === 0) return null;
     return { round: on.id, tried: done ? [] : tried, first: { ...this.#first } };
@@ -124,7 +143,7 @@ export class Session {
   #start(at: number): State {
     const round = this.#o.rounds[at] as Round;
     const { misses = 0, hits = 0, seen = [] } = this.#state ?? {};
-    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, misses, hits }; // biome-ignore format: in a line
+    return { at, round, opens: !!round.opens, show: null, picked: null, missed: false, tried: [], hint: false, done: false, angle: null, point: null, seen, visits: false, misses, hits }; // biome-ignore format: in a line
   }
   /** The round after this one. The one with the twins is only for whoever didn't expect what came before it. */
   #after(at: number) {
@@ -187,8 +206,9 @@ export class Session {
   }
   /** What one reads now: what to do, or what came out of it. */
   get told(): { title: string; more: string } {
-    const { round, opens, show, picked, missed, hint, done } = this.#state;
-    if (opens && round.opens) return round.opens;
+    const { round, opens, show, picked, missed, hint, done, visits } = this.#state;
+    const first = (visits && round.comes) || round.opens;
+    if (opens && first) return first;
     // While it falls one looks, and nothing is given away.
     if (show) return { title: round.title, more: round.more };
     const open = round.points?.find((p) => p.id === this.#state.point);
@@ -201,9 +221,14 @@ export class Session {
   }
   /** On: from the question into the story, to the next round, and from the last one to the beginning. */
   next() {
-    const { done, show, at, opens } = this.#state;
+    const { done, show, at, opens, visits } = this.#state;
     if (opens) return this.#set({ opens: false });
-    if (done && !show) this.begin(this.last ? 0 : this.#after(at));
+    if (!done || show) return;
+    const to = this.last ? 0 : this.#after(at);
+    const on = visits && onRails.includes(this.#o.rounds[to]?.id as Id);
+    // A visit ends where the next place begins, and whoever was in the middle of the street goes on from there.
+    if (visits && !on && this.#waits) return this.leave();
+    this.begin(to, on);
   }
   /** The points at the sides, as long as nothing is being shown. `next`: the one that helps most now. */
   get points(): readonly (Point & { side: "left" | "right"; open: boolean; seen: boolean; next: boolean })[] {
@@ -232,13 +257,32 @@ export class Session {
     this.#set({ point: it.open ? null : it.id, seen: it.seen ? seen : [...seen, it.id] });
   }
   /** Any round, from its beginning. */
-  begin(at: number) {
+  begin(at: number, visits = false) {
     if (!this.#o.rounds[at]) return;
+    if (!visits) this.#waits = null;
     if (!at) {
       this.#since = this.#now();
       this.#first = {};
     }
-    this.#set(this.#start(at));
+    this.#set({ ...this.#start(at), visits });
+  }
+  /** Another subject leads to this round. One's own place in the street waits meanwhile. */
+  visit(id: string) {
+    const at = this.#o.rounds.findIndex((r) => r.id === id);
+    if (at < 0) return;
+    const waits = this.#state.visits ? this.#waits : this.begun;
+    this.begin(at, true);
+    this.#waits = waits;
+    this.#set({ opens: !!(this.#state.round.comes ?? this.#state.round.opens) });
+  }
+  /** The visit is over, also in the middle of it: back to where one was. */
+  leave() {
+    if (!this.#state.visits) return;
+    const waits = this.#waits && { ...this.#waits, first: { ...this.#waits.first, ...this.#first } };
+    this.#waits = null;
+    this.#state = this.#start(0);
+    this.#resume(waits);
+    this.#set({});
   }
   get hints() {
     const { hint, round } = this.#state;

@@ -125,6 +125,8 @@ function Screens() {
   const been = useRef<{ now?: string; before?: string; place?: string; origin: Record<string, string> }>({
     origin: {},
   });
+  /** The round of a game that a link of another subject leads to. It counts only for the way there. */
+  const visit = useRef<{ game: string; round: string }>(undefined);
   const [mapOpen, setMap] = useState<{ from: "near" | "wide"; here?: Here; mid?: Midway } | null>(null);
   // Who plays. Kept on this device, and it may change in the middle of a game, also from another window.
   const [character, setCharacter] = useState(() => characterById(localStorage.getItem(WHO)));
@@ -176,6 +178,9 @@ function Screens() {
     if (!closed(to)) go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
   };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
+  /** Some streets are games, and the web between the subjects leads there too. */
+  const leads = (to: string) =>
+    there(to) || (!!gameById(inGames[to] ?? "") && !closed(to) && !shut.includes(to));
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
@@ -195,6 +200,7 @@ function Screens() {
   const at = (now: string, place = been.current.place) => {
     const { now: before, origin } = been.current;
     if (before === now) return been.current;
+    if (visit.current?.game === before) visit.current = undefined;
     // Whoever goes back to where they came from hasn't come from anywhere new.
     if (before && origin[before] !== now) origin[now] = before;
     been.current = { now, before, place, origin };
@@ -266,16 +272,23 @@ function Screens() {
           topics={topics(game.id)}
           tips={tips}
           from={before}
+          visit={visit.current?.game === game.id ? visit.current.round : undefined}
           ways={ways}
           there={there}
           linkAfter={async (moment) => {
             // The web between the subjects grows, so it isn't in the first load.
             const { linkAfter } = await import("./links");
-            const link = linkAfter(game.id, moment, there);
+            const link = linkAfter(game.id, moment, leads);
             return (
               link && {
                 ...link,
-                go: on(link.to),
+                go: () => {
+                  // The map marks where one left, and leads back to the same point.
+                  keep(game.id, { left: true });
+                  const to = inGames[link.to];
+                  visit.current = to && link.round ? { game: to, round: link.round } : undefined;
+                  enter(link.to);
+                },
               }
             );
           }}

@@ -181,7 +181,7 @@ export const hanging = (orchard: Orchard) =>
     .flatMap((kind) =>
       stands(orchard, kind).flatMap((m) =>
         orchard.apples[kind]
-          .slice(0, kind === "hero" ? 26 : 8)
+          .slice(0, kind === "hero" ? 26 : 6)
           .map((a) => new T.Vector3(...a).applyMatrix4(m)),
       ),
     )

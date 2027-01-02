@@ -2,6 +2,7 @@ import * as T from "three";
 import type { Doer, Doing } from "../characters/strike";
 import type { Live, Stage, View } from "../town/live";
 import { AT, cleared } from "./basin";
+import { Cart, AT as RAILS, type Rails } from "./cart";
 import { Earth, MIDDLE } from "./earth";
 import { ground, moon, sky } from "./ground";
 import { type Hour, hour, type Orchard } from "./light";
@@ -22,6 +23,8 @@ export interface Scene {
   hour: "noon" | "dusk" | "night";
   /** What the board further up shows. */
   tilt?: Tilt | null;
+  /** The cart across from it. */
+  rails?: Rails | null;
   hangs: Hangs | null;
   /** How many moments of the fall stay in the air, from 0 to 4. */
   fell: number;
@@ -65,6 +68,17 @@ const board = {
   tall: { from: [BOARD.x - 7.9, 2.5, BOARD.z], to: [BOARD.x, 1.2, BOARD.z], fov: 57 },
 } satisfies View;
 
+/** The cart is seen from the board, which isn't drawn meanwhile. `aside`: to the left, where it goes. */
+const cart = (aside: number, fov: { wide: number; tall: number }) => {
+  const z = RAILS.z + aside;
+  return {
+    wide: { from: [RAILS.x + 6.8, 2.3, z], to: [RAILS.x, 1.02, z], fov: fov.wide },
+    tall: { from: [RAILS.x + 7.15, 2.4, z], to: [RAILS.x, 1.45, z], fov: fov.tall },
+  } satisfies View;
+};
+/** So close to one of the two across from one another the camera would stand in it. */
+const CLEAR = { x: 1.75, z: 2.4 };
+
 /** What the camera looks at. In a tall picture the words are over the upper fifth. */
 export const views = {
   /** All of the way, from the orchard up to the moon. It is in front of the gate that one came through, and not over it. */
@@ -95,6 +109,28 @@ export const views = {
   },
   /** The board, seen in the same way from the other side. */
   slope: { ...board, free: true, circles: true },
+  /** While one chooses, from a little higher, so that whoever stands in a circle doesn't hide it. */
+  cart: {
+    wide: { from: [RAILS.x + 7.3, 3.0, BOARD.z], to: [RAILS.x, 0.56, BOARD.z], fov: 36 },
+    tall: { from: [RAILS.x + 7.9, 3.4, BOARD.z], to: [RAILS.x, 1.05, BOARD.z], fov: 57 },
+    free: true,
+    circles: true,
+  },
+  /** Whoever plays stands at the edge of it. `apart`: and out of it, where something stands behind the mouth. */
+  rolls: {
+    ...cart(0.2, { wide: 33, tall: 56 }),
+    stand: {
+      wide: [-1.75, BOARD.z - 1.8, -0.5 - Math.PI / 2],
+      tall: [-1.75, BOARD.z - 0.84, -0.55 - Math.PI / 2],
+    },
+  },
+  apart: {
+    ...cart(0.04, { wide: 33, tall: 60 }),
+    stand: {
+      wide: [-1.75, BOARD.z - 1.9, -0.5 - Math.PI / 2],
+      tall: [-1.75, BOARD.z - 1.9, -0.55 - Math.PI / 2],
+    },
+  },
   slides: {
     wide: { from: [BOARD.x - 5.7, 2.8, BOARD.z], to: [BOARD.x, 1.85, BOARD.z], fov: 40 },
     tall: { from: [BOARD.x - 6.3, 2.9, BOARD.z - 0.12], to: [BOARD.x, 1.6, BOARD.z - 0.12], fov: 57 },
@@ -156,6 +192,7 @@ export class Physics implements Live {
   readonly earth: Earth;
   readonly water: Water;
   readonly slope: Slope;
+  readonly cart: Cart;
   readonly #moves = new Moves();
 
   // What is there now.
@@ -194,6 +231,7 @@ export class Physics implements Live {
     this.earth = new Earth(tex.globe, now, SPEEDS);
     this.water = new Water(now, dense, o.calm);
     this.slope = new Slope(now, o.calm);
+    this.cart = new Cart(now, o.calm);
     this.glows.push(
       this.#sky,
       this.#moon,
@@ -209,6 +247,7 @@ export class Physics implements Live {
       this.earth.group,
       this.water.group,
       this.slope.group,
+      this.cart.group,
       this.#words.group,
     );
     scene.scene.add(...this.glows);
@@ -221,6 +260,7 @@ export class Physics implements Live {
   set({
     hour,
     tilt = null,
+    rails = null,
     hangs,
     fell,
     water = null,
@@ -234,6 +274,7 @@ export class Physics implements Live {
     this.now.night.value = night ? 1 : 0;
     this.now.dusk.value = hour === "dusk" ? 1 : 0;
     this.slope.set(tilt);
+    this.cart.set(rails);
     this.#hangs = hangs;
     this.#t = fell;
     this.#shown = 1;
@@ -256,12 +297,14 @@ export class Physics implements Live {
     const was = { night: night.value, dusk: dusk.value, shown: this.#shown, grown: this.earth.grown };
     const dark = next.hour === "night" ? 1 : 0;
     const late = next.hour === "dusk" ? 1 : 0;
+    const back = this.cart.go(next.rails ?? { far: 0, full: 1 });
     await this.#move(dark === was.night && late === was.dusk ? 0.5 : 2.2, (k) => {
       night.value = mix(was.night, dark, ease(0, 1, k));
       dusk.value = mix(was.dusk, late, ease(0, 1, k));
       this.#shown = was.shown * (1 - ease(0, 0.45, k));
       this.earth.grown = mix(was.grown, dark, ease(dark ? 0.35 : 0, 1, k));
     });
+    await back;
     const { much } = this.#wonder;
     this.set(next);
     this.#wonder.much = much;
@@ -355,7 +398,15 @@ export class Physics implements Live {
     this.#falls(words);
     this.water.size(h * pixels);
     this.water.step(dt, this.#shown, words, camera.aspect < 1 ? 1 : 0.86);
-    this.slope.step(dt, this.#shown, words, camera.aspect < 1 ? 1 : 0.86);
+    const away = ({ x, z }: { x: number; z: number }) =>
+      Math.abs(camera.position.x - x) > CLEAR.x || Math.abs(camera.position.z - z) > CLEAR.z;
+    this.slope.group.visible = away(BOARD);
+    this.cart.group.visible = away(RAILS);
+    for (const [it, on] of [
+      [this.slope, this.slope.group.visible],
+      [this.cart, this.cart.group.visible],
+    ] as const)
+      it.step(dt, on ? this.#shown : 0, words, camera.aspect < 1 ? 1 : 0.86);
     this.earth.step(dt, h * pixels, calm);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);

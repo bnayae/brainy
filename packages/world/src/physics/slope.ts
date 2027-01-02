@@ -57,11 +57,16 @@ const SURFACE = `vec2 q=vO.xz;float e=.006;float h=0.,hx=0.,hz=0.;
   if(much>0.){h=vn(q*big)+.5*vn(q*big*2.3);hx=vn((q+vec2(e*3.,0.))*big)+.5*vn((q+vec2(e*3.,0.))*big*2.3);hz=vn((q+vec2(0.,e*3.))*big)+.5*vn((q+vec2(0.,e*3.))*big*2.3);n=normalize(n+vec3(h-hx,0.,h-hz)*much*(kind>4.5?3.2:3.8));c=mix(c,kind>4.5?mix(vec3(.38,.22,.15),vec3(1.,.72,.50),clamp(h*1.1-.25,0.,1.)):mix(vec3(.52,.32,.18),vec3(.95,.70,.44),clamp(h*.9-.15,0.,1.)),kind>4.5?.9:.55);c*=.62+.5*h;}
   else if(kind>2.5)c=mix(c,vec3(.98,.80,.55),.45);}
  open=vec2(1.);n=normalize(n+sun*.3);`;
-const CRATE = `vec3 o=vO,w=abs(n);float side=step(w.y,.6);vec2 q=w.x>.6?o.zy:w.z>.6?o.xy:o.xz;float y=(q.y+${(BOX.tall / 2).toFixed(2)})/.107;
+/** Boards with iron at their edges, open at the top. `bright`: how much light falls on it. */
+export const crate = (
+  wide: number,
+  tall: number,
+  bright: number,
+) => `vec3 o=vO,w=abs(n);float side=step(w.y,.6);vec2 q=w.x>.6?o.zy:w.z>.6?o.xy:o.xz;float y=(q.y+${(tall / 2).toFixed(2)})/.107;
  float line=side*(1.-smoothstep(.0,.09,min(fract(y),1.-fract(y)))),g=vn(vec2(q.x*4.+floor(y)*5.,q.y*60.));
  c=mix(vec3(.46,.28,.15),vec3(.88,.60,.34),clamp(g*.7+.2,0.,1.))*(1.-.6*line);
- float edge=max(step(${(BOX.wide / 2 - 0.045).toFixed(3)},abs(q.x)),0.);c=mix(c,vec3(.24,.25,.31)*(1.1+.5*n.y),edge*side*.85);
- if(side<.5){float rim=max(abs(o.x),abs(o.z));c=rim>${(BOX.wide / 2 - 0.04).toFixed(3)}?c*1.1:vec3(.16,.10,.07);}c*=1.45;n=normalize(n*.45+sun);`;
+ float edge=max(step(${(wide / 2 - 0.045).toFixed(3)},abs(q.x)),0.);c=mix(c,vec3(.24,.25,.31)*(1.1+.5*n.y),edge*side*.85);
+ if(side<.5){float rim=max(abs(o.x),abs(o.z));c=rim>${(wide / 2 - 0.04).toFixed(3)}?c*1.1:vec3(.16,.10,.07);}c*=${bright.toFixed(2)};n=normalize(n*.45+sun);`;
 /** What one would see through a strong lens: both sides have bumps, and they hold one another. */
 const LENS = `varying vec2 q;uniform float show,runs,time,kind;
 float n1(float x){return fract(sin(floor(x)*91.7)*4375.5);}float bump(float x){float f=fract(x);f=f*f*(3.-2.*f);return mix(n1(x),n1(x+1.),f);}
@@ -185,7 +190,7 @@ export class Slope {
       line: new Line(GOLD, 0.007, true),
     }));
     // The boxes, and what makes one of them heavy.
-    const crate = paint(now, CRATE, own);
+    const box = paint(now, crate(BOX.wide, BOX.tall, 1.45), own);
     const heap = new T.DodecahedronGeometry(1);
     const rocks = paint(
       now,
@@ -203,7 +208,7 @@ export class Slope {
     this.#load.frustumCulled = false;
     this.#boxes = [0, 1].map(() => {
       const g = new T.Group();
-      add(g, new T.BoxGeometry(BOX.wide, BOX.tall, BOX.wide), crate, 0, BOX.tall / 2, 0);
+      add(g, new T.BoxGeometry(BOX.wide, BOX.tall, BOX.wide), box, 0, BOX.tall / 2, 0);
       this.#board.add(g);
       return g;
     });

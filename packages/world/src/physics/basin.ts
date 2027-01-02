@@ -55,7 +55,12 @@ export const cleared = (o: Orchard): Orchard => ({
   trees: o.trees.map((t) =>
     Math.hypot((t[0] ?? 0) + 6.8, (t[2] ?? 0) + 3.2) < 0.1 ? [-8.1, ...t.slice(1)] : t,
   ),
-  grass: o.grass.filter(([x, , z]) => Math.abs(x - AT.x) > 0.85 || Math.abs(z - AT.z) > 1.75),
+  grass: o.grass.filter(
+    ([x, , z]) =>
+      (Math.abs(x - AT.x) > 0.85 || Math.abs(z - AT.z) > 1.75) &&
+      // Nor between the rails of the cart (cart.ts).
+      (Math.abs(x + 3.7) > 0.45 || Math.abs(z + 10.3) > 1.7),
+  ),
 });
 
 /** It turns its back to the sun, and the bright way lights it from before: so much of that light is on what stands here. */
