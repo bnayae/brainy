@@ -110,6 +110,28 @@ describe("the course of the race by ear", () => {
     expect(new Set(begin.map((f) => f?.pair)).size).toBe(pairs.length);
     expect(new Set(begin.map((f) => f?.who)).size).toBe(4);
   });
+  it("counts a right turn after one compared, and only at the end of a pair asks for it once more", () => {
+    for (let seed = 1; seed < 30; seed++) {
+      const course = new Course(pairs, 4, { random: dice(seed) });
+      const plain = [];
+      // Whoever compares every time still gets to the end, with one more turn for each pair and not more.
+      for (let f = course.next(); f; f = course.next()) {
+        plain.push(f);
+        course.compared();
+        course.picked(true);
+      }
+      expect(plain).toHaveLength(ROUND * 4);
+      const once = new Course(pairs, 4, { random: dice(seed) });
+      const all = [];
+      for (let f = once.next(); f; f = once.next()) {
+        // Early in a pair it changes nothing: the pair comes again anyway.
+        if (f.meets) once.compared();
+        all.push(f);
+        once.picked(true);
+      }
+      expect(all).toHaveLength(ROUND * 3);
+    }
+  });
   it("lets only those call a pair who say it clearly", () => {
     const can = (who: number, id: string) => id !== "pen-pan" || who === 2;
     for (let seed = 1; seed < 60; seed++)

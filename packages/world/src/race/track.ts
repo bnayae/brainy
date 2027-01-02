@@ -51,7 +51,8 @@ export const pace = (inRow: number) => Math.min(7.4, 5.4 + 0.25 * inRow);
 export function braked(speed: number, s: number, chosen: boolean): number {
   if (chosen) return speed;
   const left = AT.stands - inPiece(s);
-  if (left < -6) return speed;
+  // A little beyond the circles one may have stopped, and still has to choose.
+  if (left < AT.stands - AT.rings - 0.5) return speed;
   return Math.min(speed, Math.max(0, left * 0.95));
 }
 /** The side that a push of the stick means, or none. */

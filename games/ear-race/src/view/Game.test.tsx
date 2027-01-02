@@ -10,7 +10,7 @@ const race = vi.hoisted(() => ({
   o: null as unknown as RaceOptions,
   did: [] as string[],
   fork: null as Fork | null,
-  can: { go: true, again: false },
+  can: { go: true, again: false, learn: false },
 }));
 vi.mock("@brainy/world/race", () => ({
   raceFiles: () => [],
@@ -24,6 +24,17 @@ vi.mock("@brainy/world/race", () => ({
       race.o.onProgress?.(1);
     }
     steer() {}
+    spots = [
+      [0.25, 0.5],
+      [0.75, 0.5],
+    ];
+    learn = () => {
+      race.did.push("learn");
+      race.can.learn = false;
+      race.can.go = true;
+      race.o.onSays({ phase: "learns" });
+    };
+    hear = (i: number) => race.did.push(`hear ${race.fork?.words[i]}`);
     lean = (side: number) => race.did.push(`lean ${side}`);
     again = (slowly?: boolean) => race.did.push(slowly ? "slowly" : "again");
     rest = (on: boolean) => race.did.push(on ? "rests" : "goes on");
@@ -57,7 +68,8 @@ if (!pack) throw new Error("No pack");
 const content = { ...pack, items: pack.items.map((i) => game.item.parse(i)) };
 const says = (phase: string, word?: string) =>
   act(() => {
-    race.can.go = ["waits", "told", "ends"].includes(phase);
+    race.can.go = ["waits", "learns", "told", "ends"].includes(phase);
+    race.can.learn = ["runs", "meets", "asks", "stands"].includes(phase);
     race.o.onSays({ phase, word } as Parameters<RaceOptions["onSays"]>[0]);
   });
 const left = vi.fn();
@@ -66,6 +78,13 @@ const calls = () => [...document.querySelectorAll("[data-next]")].map((b) => b.g
 
 beforeEach(async () => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal("fetch", async () => ({ ok: false }));
   race.did = [];
   render(<Game content={content} look="" onFinish={finished} onLeave={left} />);
@@ -87,14 +106,25 @@ describe("the race by ear on the page", () => {
     }
   });
   it("has a way on, a way out and at most one thing that calls, in every state", () => {
-    for (const phase of ["waits", "runs", "meets", "asks", "stands", "right", "wrong", "told", "ends"]) {
+    for (const phase of [
+      "waits",
+      "runs",
+      "meets",
+      "asks",
+      "stands",
+      "learns",
+      "right",
+      "wrong",
+      "told",
+      "ends",
+    ]) {
       says(phase, ["meets", "right", "wrong"].includes(phase) ? "sheep" : undefined);
       expect(calls().length, phase).toBeLessThanOrEqual(1);
       screen.getByRole("button", { name: "חזרה" }).click();
       const button = document.querySelector<HTMLElement>(".b-action, .b-next button, .b-message button");
       expect(button, phase).not.toBeNull();
     }
-    expect(left).toHaveBeenCalledTimes(9);
+    expect(left).toHaveBeenCalledTimes(10);
   });
   it("calls for exactly what helps now: to begin, to hear again, to go on, and once more at the end", () => {
     const now = (phase: string) => {
@@ -106,6 +136,46 @@ describe("the race by ear on the page", () => {
     expect(now("stands")).toEqual(["לשמוע שוב"]);
     expect(now("told")).toEqual(["הלאה"]);
     expect(now("ends")).toEqual(["עוד סיבוב"]);
+  });
+  it("lets one stop until one turned, and shows both words with their meanings alike", () => {
+    const stop = () => screen.queryByRole("button", { name: "לעצור ולשמוע את שתיהן" });
+    for (const phase of ["waits", "right", "wrong", "told", "ends"]) {
+      says(phase);
+      expect(stop(), phase).toBeNull();
+    }
+    for (const phase of ["runs", "meets", "asks", "stands"]) {
+      says(phase);
+      expect(stop(), phase).not.toBeNull();
+    }
+    race.did = [];
+    act(() => stop()?.click());
+    expect(race.did).toEqual(["learn"]);
+    const two = [...document.querySelectorAll<HTMLElement>(".er-two")];
+    const words = content.items.find((p) => p.id === race.fork?.pair)?.words ?? [];
+    expect(two.map((b) => b.querySelector(".er-word")?.textContent)).toEqual(race.fork?.words);
+    for (const b of two) {
+      const word = words.find((w) => w.word === b.querySelector(".er-word")?.textContent);
+      expect(b.textContent).toContain(word?.means);
+      // Nothing about one of them is other than about the other one: the answer isn't told.
+      expect(b.hasAttribute("data-said")).toBe(false);
+    }
+    act(() => two[1]?.click());
+    act(() => two[1]?.click());
+    expect(race.did.slice(1)).toEqual([`hear ${race.fork?.words[1]}`, `hear ${race.fork?.words[1]}`]);
+    act(() => screen.getByRole("button", { name: "להמשיך לרוץ" }).click());
+    expect(race.did.at(-1)).toBe("go");
+  });
+  it("offers to stop gently: after the other way, or when one stands for long, and never by itself", () => {
+    vi.useFakeTimers();
+    says("stands");
+    expect(calls()).toEqual(["לשמוע שוב"]);
+    act(() => void vi.advanceTimersByTime(7000));
+    expect(calls()).toEqual(["לעצור ולשמוע את שתיהן"]);
+    act(() => race.o.onPicked(race.fork as Fork, false));
+    says("asks");
+    expect(calls()).toEqual(["לעצור ולשמוע את שתיהן"]);
+    expect(race.did).not.toContain("learn");
+    vi.useRealTimers();
   });
   it("lets one hear it again at any moment, once something was said", () => {
     says("runs");

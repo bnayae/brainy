@@ -33,7 +33,7 @@ export interface Fork {
   meets: boolean;
 }
 export type Phase =
-  "waits" | "runs" | "meets" | "asks" | "stands" | "shows" | "right" | "wrong" | "told" | "ends";
+  "waits" | "runs" | "meets" | "asks" | "stands" | "learns" | "shows" | "right" | "wrong" | "told" | "ends";
 /** One step of an example: two other words, and which of them is said now, or none. */
 export interface Shown {
   words: readonly [string, string];
@@ -69,6 +69,13 @@ const PAINT = { inked: false, line: "#d8fbff", fill: ["#123a5c"], wear: 0.25 };
 const SMALL = 9;
 /** Seconds between two words that one compares. */
 const PAUSE = 0.55;
+/** While she stopped to learn the two: how far before her they stand, how far from the middle, how high, and how big. */
+const NEAR = {
+  upright: { ahead: 4.6, side: 1.42, y: 2.75, word: 1.5, size: 0.8, halo: 0.72 },
+  wide: { ahead: 3.4, side: 2.5, y: 2.55, word: 1.2, size: 0.86, halo: 0.8 },
+};
+/** Where the two words stand in the picture, left and right, as shares of its width and height. */
+export type Spots = readonly [readonly [x: number, y: number], readonly [x: number, y: number]];
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (dt: number, k: number) => 1 - Math.exp(-dt * k);
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 1.7 * (t - 1) ** 3 + 0.7 * (t - 1) ** 2);
@@ -154,7 +161,7 @@ export class Race {
   #who!: Player;
   #lines: T.Object3D[] = [];
   readonly #shadow = disc();
-  readonly #callers: { is: Player; shadow: T.Mesh; at: T.Vector3; here: boolean }[] = [];
+  readonly #callers: { is: Player; shadow: T.Mesh; at: T.Vector3; out: number; here: boolean }[] = [];
   #things!: Things;
   #floats!: [Float, Float];
   readonly #meeting = new T.Group();
@@ -169,6 +176,11 @@ export class Race {
     null;
   /** The example that is looked at now. */
   #shown: Shown | null = null;
+  /** She stopped to learn the two. What was heard there last, and whether it was slowly. */
+  #learns = false;
+  #touched: { i: 0 | 1; slowly: boolean } | null = null;
+  /** From 0, over their circles far ahead, to 1, here before her. */
+  #here = 0;
   /** The list of help is open: she waits. */
   #rests = false;
   #metShow = 0;
@@ -391,7 +403,7 @@ export class Race {
     if (this.#dead) return is.dispose();
     const shadow = disc();
     is.group.visible = shadow.visible = false;
-    this.#callers[i] = { is, shadow, at: new T.Vector3(), here: false };
+    this.#callers[i] = { is, shadow, at: new T.Vector3(), out: 0, here: false };
     this.#place.scene.add(is.group, shadow);
     this.#stand();
   }
@@ -479,6 +491,7 @@ export class Race {
     }
     this.#both = null;
     this.#shown = null;
+    this.#learns = false;
     this.#small.mesh.visible = false;
     this.#metShow = this.#metWants = 0;
     if (!f) return;
@@ -525,7 +538,7 @@ export class Race {
     const c = this.#callers[f.who];
     if (c?.here) {
       c.is.cheer();
-      this.#waves.mesh.position.set(c.at.x, 1.95, c.at.z + 0.25);
+      this.#waves.mesh.position.set(c.at.x + c.out, 1.95, c.at.z + 0.25);
       this.#waves.speak(long);
     }
     this.#floor.voice.value.set(-(c?.at.z ?? 0) - 3, 1);
@@ -574,6 +587,10 @@ export class Race {
       return void this.#speaks(slowly ? `slow-${word}` : word);
     }
     if (this.#phase === "shows") return this.shows(this.#shown);
+    if (this.#phase === "learns") {
+      this.#quiet();
+      return this.#hearsBoth();
+    }
     if (this.#phase === "told" || this.#twice) {
       const twice = this.#twice;
       this.#quiet();
@@ -617,6 +634,83 @@ export class Race {
     this.#tell("shows", says === null ? undefined : words[says]);
     if (says !== null) this.#speaks(words[says] as string, (on) => this.#shines(says, on));
   }
+  /** Whether one may stop now and learn the two: until one turned. */
+  get #may() {
+    const now = this.#phase;
+    return !!this.#fork && (now === "runs" || now === "meets" || now === "asks" || now === "stands");
+  }
+  /**
+   * She stops, and both circles come to her with what is over them. Each of the two is heard, the left one first, so nothing
+   * tells which of them was asked.
+   */
+  learn() {
+    if (!this.#may) return;
+    this.#quiet();
+    this.#side = 0;
+    this.#learns = true;
+    this.#touched = null;
+    this.#reveals(true);
+    this.#hearsBoth();
+  }
+  #hearsBoth() {
+    this.#touched = null;
+    this.#compares(
+      0,
+      (i, on) => this.#shines(i, on),
+      "learns",
+      () => this.#tell("learns"),
+    );
+  }
+  /** One of the two is said again. The same one once more is said slowly. */
+  hear(i: 0 | 1) {
+    const f = this.#fork;
+    if (!f || this.#phase !== "learns") return;
+    this.#quiet();
+    this.#twice = null;
+    const slowly = this.#touched?.i === i && !this.#touched.slowly;
+    this.#touched = { i, slowly };
+    const word = f.words[i] as string;
+    this.#tell("learns", word);
+    const long = this.#speaks(slowly ? `slow-${word}` : word, (on) => this.#shines(i, on));
+    this.#after(long + 0.2, () => this.#tell("learns"));
+  }
+  /** Where only letters hang and there are things, they come instead of the letters, and go again. */
+  #reveals(on: boolean) {
+    const f = this.#fork;
+    if (!f || f.shows === "things" || !this.#things.shape(f.words[0])) return;
+    this.#floats.forEach((one, i) => {
+      one.show = 0;
+      this.#hang(one, on ? { ...f, shows: "things" } : f, i);
+    });
+  }
+  /** Back to the run: the circles go where they were, and the word that was asked is said again. */
+  #runsOn() {
+    const f = this.#fork;
+    if (!f) return;
+    this.#quiet();
+    this.#twice = null;
+    this.#learns = false;
+    this.#reveals(false);
+    // Where both are met first, they were just met.
+    if (this.#called || f.meets) return this.#call();
+    this.#tell("runs");
+  }
+  /** Where the two words stand in the picture while she learns them. */
+  get spots(): Spots {
+    const at = this.#upright ? NEAR.upright : NEAR.wide;
+    const eye = this.#camera.clone();
+    eye.fov = this.#upright ? 64 : 48;
+    const back = this.#upright ? 5.4 : 5.2;
+    eye.position.set(0, this.#upright ? 3.15 : 2.75, back);
+    eye.lookAt(0, this.#upright ? 1.75 : 1.95, -6);
+    eye.updateProjectionMatrix();
+    eye.updateMatrixWorld();
+    const spot = (side: number) => {
+      const q = new T.Vector3(side * at.side, at.word, -at.ahead).project(eye);
+      return [(q.x + 1) / 2, (1 - q.y) / 2] as const;
+    };
+    return [spot(-1), spot(1)];
+  }
   #shines(i: 0 | 1, on: boolean) {
     const f = this.#floats[i];
     if (f) f.lit = on ? 1 : 0;
@@ -645,13 +739,15 @@ export class Race {
   }
   get can() {
     return {
-      go: this.#phase === "waits" || this.#phase === "told" || this.#phase === "ends",
+      go: ["waits", "learns", "told", "ends"].includes(this.#phase),
+      learn: this.#may,
       again: this.#heard !== null,
     };
   }
   /** Goes on: from the beginning, and from what one met. */
   go() {
     if (this.#phase === "waits") return this.#tell("runs");
+    if (this.#phase === "learns") return this.#runsOn();
     if (this.#phase !== "told") return;
     this.#later = [];
     this.#twice = null;
@@ -670,10 +766,14 @@ export class Race {
     this.#tell("runs");
   }
   steer(x: number, y: number) {
+    // While she learns the two, a push to a side says what is there.
+    const [old, side] = [sideOf(this.#stick.x), sideOf(x)];
     this.#stick = { x, y };
+    if (side && side !== old && this.#phase === "learns") this.hear(side < 0 ? 0 : 1);
   }
   /** A finger on a side of the picture means that side. */
   lean(side: Side) {
+    if (this.#phase === "learns") return this.hear(side < 0 ? 0 : 1);
     if (!this.#picked && !this.#rests && this.#phase !== "shows") this.#side = side;
   }
 
@@ -732,7 +832,7 @@ export class Race {
     if (phase === "right" && p < AT.back) want *= 1.35;
     if (!this.#picked && f) {
       if (p > 3 && f.meets && !this.#called) want = Math.min(want, 1.75);
-      if (this.#rests || phase === "shows") want = 0;
+      if (this.#rests || phase === "shows" || phase === "learns") want = 0;
       want = braked(want, this.#s, chosen && this.#side !== 0);
       // Before the word was said nobody has to choose.
       if (!this.#called && p > AT.stands - 7) want = Math.min(want, 1);
@@ -744,6 +844,9 @@ export class Race {
     if (this.#speed < 0.02) this.#speed = 0;
     const old = { s: this.#s, x: this.#x };
     this.#s += this.#speed * dt;
+    // Nobody runs past the circles without a side.
+    if (f && !this.#picked && !this.#side)
+      this.#s = Math.min(this.#s, Math.max(old.s, this.#n * PIECE + AT.rings - 0.5));
     const now = this.#s - this.#n * PIECE;
     const round = this.#picked ? this.#side : now < 0 ? this.#came : 0;
     const to = round ? round * aside(this.#s) : this.#side * (now < AT.rings - 21 ? 1.1 : SIDE);
@@ -852,6 +955,12 @@ export class Race {
     const at = -(this.#ready * PIECE + AT.rings);
     const near = this.#ready * PIECE + AT.rings - this.#s;
     const f = this.#fork;
+    const learns = this.#upright ? NEAR.upright : NEAR.wide;
+    this.#here = calm ? Number(this.#learns) : this.#here + (Number(this.#learns) - this.#here) * ease(dt, 5);
+    if (Math.abs(this.#here - Number(this.#learns)) < 0.002) this.#here = Number(this.#learns);
+    const here = this.#here;
+    // The way she looks, also where the street bends.
+    const [sin, cos] = [Math.sin(this.#yaw), Math.cos(this.#yaw)];
     this.#floats.forEach((one, i) => {
       const side = i ? 1 : -1;
       if (one.taken) one.taken += dt;
@@ -861,10 +970,16 @@ export class Race {
       const size = (calm ? one.show : pop(one.show)) * (1 - gone);
       const word = one.name;
       const from = {
-        x: side * SIDE,
-        y: 3.05 + (calm ? 0 : 0.1 * Math.sin(this.#time * 2.1 + i * 2)),
-        z: at,
+        x: T.MathUtils.lerp(side * SIDE, this.#x + side * learns.side * cos - learns.ahead * sin, here),
+        y:
+          T.MathUtils.lerp(3.05, learns.y, here) +
+          (calm ? 0 : (0.1 - 0.05 * here) * Math.sin(this.#time * 2.1 + i * 2)),
+        z: T.MathUtils.lerp(at, -this.#s - side * learns.side * sin - learns.ahead * cos, here),
       };
+      this.#rings.place(i, from.x, from.z);
+      // Side by side there is less room, so a long thing such as a ship isn't longer than the others.
+      const long = Math.min(1, 2.5 / (floats[one.name]?.[0] ?? 2.5));
+      const close = T.MathUtils.lerp(1, learns.size * long, here);
       // A taken one comes along over her head, or does something of its own.
       const k = one.taken ? ease(one.taken, 9) : 0;
       const over = {
@@ -880,7 +995,7 @@ export class Race {
         : over;
       one.holder.visible = !!word && size * is.size > 0.01;
       one.holder.position.set(x, y, z);
-      one.holder.scale.setScalar(Math.max(0.001, size * (1 + 0.14 * one.lit) * is.size));
+      one.holder.scale.setScalar(Math.max(0.001, size * (1 + 0.14 * one.lit) * is.size * close));
       if (joy === "many") this.#bursts(one.taken, from);
       const thing = one.things.get(word);
       const spin = one.holder.children.find((o) => o.name === word);
@@ -893,10 +1008,10 @@ export class Race {
       letters.show = word || !f ? 0 : size;
       letters.lit = one.lit;
       letters.mesh.position.set(x, y, z);
-      letters.mesh.scale.setScalar(2.7 * Math.max(0.001, joy ? is.size * 1.25 : 1 - 0.3 * k));
+      letters.mesh.scale.setScalar(2.7 * close * Math.max(0.001, joy ? is.size * 1.25 : 1 - 0.3 * k));
       letters.step();
       one.halo.mesh.position.set(x, y, z);
-      one.halo.mesh.scale.setScalar(4.1);
+      one.halo.mesh.scale.setScalar(4.1 * T.MathUtils.lerp(1, learns.halo, here));
       one.halo.set(f || one.taken ? size * (1 - k) : 0, one.lit);
       this.#rings.wake(
         i,
@@ -905,7 +1020,8 @@ export class Race {
       );
     });
     // The circle of the side that she goes to lights up.
-    this.#rings.step(dt, this.#side && !this.#picked && near > -1 ? (this.#side > 0 ? 1 : 0) : -1, calm);
+    const lit = this.#learns ? this.#floats.findIndex((o) => o.lit > 0) : -1;
+    this.#rings.step(dt, this.#side && !this.#picked && near > -1 ? (this.#side > 0 ? 1 : 0) : lit, calm);
     this.#metShow = clamp(this.#metShow + (this.#metWants ? dt / 0.55 : -dt / 0.25), 0, 1);
     const met = calm ? this.#metShow : pop(this.#metShow);
     this.#meeting.visible = met > 0.01;
@@ -929,13 +1045,26 @@ export class Race {
     voice.value.y = Math.max(0, voice.value.y - dt / 1.5);
     for (const c of this.#callers) {
       if (!c?.here) continue;
-      const { x, z } = c.at;
+      // While the two words stand there, whoever calls goes a little aside, so that nobody is behind them.
+      const out = Math.sign(c.at.x) * (this.#upright ? 1.9 : 4) * Number(this.#learns);
+      const step = clamp(out - c.out, -3.4 * dt, 3.4 * dt);
+      c.out = calm ? out : c.out + step;
+      const walks = !calm && Math.abs(step) > 0.001 && dt > 0;
+      const { z } = c.at;
+      const x = c.at.x + c.out;
       // Whoever was passed isn't drawn any more.
       c.is.group.visible = c.shadow.visible = z < 7 - this.#s;
       if (!c.is.group.visible) continue;
       c.is.move(
         dt,
-        { x, y: 0, z, facing: Math.atan2(this.#x - x, -this.#s + 2 - z), speed: 0, turn: 0 },
+        {
+          x,
+          y: 0,
+          z,
+          facing: walks ? (Math.sign(step) * Math.PI) / 2 : Math.atan2(this.#x - x, -this.#s + 2 - z),
+          speed: walks ? Math.abs(step) / dt : 0,
+          turn: 0,
+        },
         { upright: this.#upright },
       );
       c.shadow.position.set(x, 0.02, z);

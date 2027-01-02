@@ -59,6 +59,9 @@ export class Course {
   #met = false;
   #last: Fork | null = null;
   #missed = false;
+  /** One stopped and heard both words before this turn, and whether the pair got one more turn for it already. */
+  #looked = false;
+  #more = false;
   #count = 0;
   #sides: number[] = [];
   #said: number[] = [];
@@ -140,16 +143,28 @@ export class Course {
     this.#last = fork;
     return fork;
   }
+  /** Both words of this turn were heard with their meanings, before one chose. It is asked for, and costs nothing. */
+  compared() {
+    this.#looked = true;
+  }
   picked(right: boolean) {
+    const looked = this.#looked;
+    this.#looked = false;
     this.#missed = !right;
     if (!right) {
       // One more by the things, and the sound by itself waits.
       this.#right = Math.min(this.#right, THINGS - 1);
       return;
     }
+    if (this.#right === THINGS && looked && !this.#more) {
+      // It counts as right, and the pair comes once more at once: this time the ear finds it alone.
+      this.#more = true;
+      return;
+    }
     if (++this.#right <= THINGS) return;
     this.#at++;
     this.#right = 0;
+    this.#more = false;
     this.#met = false;
     this.#said = [];
   }

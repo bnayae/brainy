@@ -86,6 +86,44 @@
   text-decoration-thickness: 0.07em;
   text-underline-offset: 0.12em;
 }
+/* One of the two words that one learns, under what it means. It is pressed to hear it. */
+.er-two {
+  position: absolute;
+  z-index: 1;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  min-width: 112px;
+  min-height: var(--touch);
+  padding: 0 6px 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-l);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.er-two .er-word {
+  font-size: clamp(2.3rem, 9cqmin, 3.2rem);
+}
+.er-two[data-said] span {
+  color: var(--link);
+}
+/* Small, over the one that hears it again. */
+.er-stop {
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 34px);
+  bottom: calc(env(safe-area-inset-bottom) + 130px);
+}
+@media (max-height: 480px) {
+  .er-stop {
+    right: calc(env(safe-area-inset-right) + 26px);
+    bottom: calc(env(safe-area-inset-bottom) + 108px);
+  }
+}
 .er-far {
   position: absolute;
   z-index: 1;

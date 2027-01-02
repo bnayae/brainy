@@ -23,6 +23,8 @@ export function taskOf({
   course,
   turns,
   hint = 0,
+  missed = false,
+  touched = false,
   shown,
 }: {
   says: Says;
@@ -31,6 +33,10 @@ export function taskOf({
   turns: number;
   /** How many hints were asked for. */
   hint?: number;
+  /** The last turn was the other way. */
+  missed?: boolean;
+  /** One knows already that a word one learns can be pressed. */
+  touched?: boolean;
   shown?: ExampleStep | null;
 }): Task {
   if (shown) {
@@ -38,10 +44,21 @@ export function taskOf({
     const mine = pair.words.find((w) => says !== null && w.word === words[says]);
     return mine ? { word: mine, text: mine.means } : { title: "וזה ההבדל ביניהן", text: pair.differs };
   }
+  const own = fork ? course?.pairOf(fork.pair) : undefined;
+  // Each word stands under what it means, so here it is only told what differs.
+  if (phase === "learns")
+    return {
+      title: "מה שונה ביניהן?",
+      text: own?.differs,
+      more: touched ? undefined : "נוגעים במילה כדי לשמוע אותה.",
+    };
   const mine = word && fork ? course?.wordOf(word, fork.pair) : undefined;
   if (mine) return { word: mine, text: mine.means };
-  const own = fork ? course?.pairOf(fork.pair) : undefined;
-  const hinted = hint ? own?.hints[Math.min(hint, 2) - 1] : undefined;
+  const hinted = hint
+    ? own?.hints[Math.min(hint, 2) - 1]
+    : missed
+      ? "אפשר לעצור, לשמוע את שתיהן, ואז לבחור."
+      : undefined;
   switch (phase) {
     case "waits":
       return {
@@ -50,7 +67,7 @@ export function taskOf({
         more: "שומעים מילה, ורצים לצד שלה.",
       };
     case "stands":
-      return { title: "לאן פונים?", text: hinted ?? "אין לחץ. אפשר לשמוע שוב, ואז לבחור." };
+      return { title: "לאן פונים?", text: hinted ?? "אין לחץ. אפשר לשמוע שוב, או לעצור ולהשוות בין שתיהן." };
     case "asks":
       return fork?.shows === "sounds"
         ? {

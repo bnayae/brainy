@@ -27,7 +27,7 @@ async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const seen =
-      "header .b-button, .b-help-sign, .b-settings, .er-ask, .er-far, .b-next button, .b-stick, .b-action, .b-message";
+      "header .b-button, .b-help-sign, .b-settings, .er-ask, .er-far, .b-next button, .b-stick, .b-action, .er-stop button, .er-two, .b-message";
     const all = [...document.querySelectorAll(seen)]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .map((e) => [e, e.getBoundingClientRect()] as const)
@@ -142,6 +142,22 @@ test.describe("the race by ear", () => {
     await button(page, "הגדרות").click();
     await expect(page.getByRole("region", { name: "הגדרות" })).toBeVisible();
     await page.keyboard.press("Escape");
+    // One stops, hears each of the two as often as one likes, and goes on to the very same question.
+    await button(page, "לעצור ולשמוע את שתיהן").click();
+    await until(page, ["learns"]);
+    const two = page.locator(".er-two");
+    await expect(two).toHaveCount(2);
+    await page.waitForTimeout(2500);
+    await fits(page);
+    await shot(page, "16-stops-to-learn");
+    await two.nth(0).click();
+    await two.nth(0).click();
+    await two.nth(1).click();
+    expect((await now(page))?.phase).toBe("learns");
+    const asked = (await now(page))?.says;
+    await button(page, "להמשיך לרוץ").click();
+    await until(page, ["asks", "stands"]);
+    expect((await now(page))?.says).toBe(asked);
     await turn(page, true);
     await byMap(page, "רחוב המילים");
     await expect(page).toHaveURL(/#\/place\/languages$/, slow);

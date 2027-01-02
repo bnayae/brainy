@@ -18,7 +18,7 @@ import {
   useHelp,
   useMenu,
 } from "@brainy/ui";
-import { Race, raceFiles, type Says } from "@brainy/world/race";
+import { Race, raceFiles, type Says, type Spots } from "@brainy/world/race";
 import { callsFile } from "@brainy/world/race/calls";
 import { has3D, Sound } from "@brainy/world/street";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,6 +42,8 @@ function Written({ word }: { word: Word }) {
     </span>
   );
 }
+/** So long one stands before the circles, in seconds, before the way to stop and learn lights up. */
+const LONG = 6;
 const ear = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <path
@@ -71,6 +73,11 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
   const [missed, setMissed] = useState(false);
   /** How many hints were asked for here. */
   const [hint, setHint] = useState(0);
+  /** Where the two words stand while one learns them. */
+  const [spots, setSpots] = useState<Spots | null>(null);
+  /** One stands before the circles for a while now. */
+  const [long, setLong] = useState(false);
+  const [touched, setTouched] = useState(false);
   const example = useRef(new Example<ExampleStep>());
   const lookOn = useRef(() => {});
   const [page, setPage] = useState<ExamplePage>();
@@ -195,8 +202,32 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
     race?.rest(help.open || menu);
   }, [race, help.open, menu]);
 
+  const learns = phase === "learns";
+  useEffect(() => {
+    const box = holder.current;
+    if (!race || !learns || !box) return setSpots(null);
+    // The words stay under their things, also when the phone is turned round.
+    const see = new ResizeObserver(() => setSpots(race.spots));
+    see.observe(box);
+    setSpots(race.spots);
+    return () => see.disconnect();
+  }, [race, learns]);
+  useEffect(() => {
+    setLong(false);
+    if (phase !== "stands") return;
+    const id = setTimeout(() => setLong(true), LONG * 1000);
+    return () => clearTimeout(id);
+  }, [phase]);
+  const learn = () => {
+    course.current?.compared();
+    race?.learn();
+  };
+  const both = learns && fork ? fork.words.map((w) => course.current?.wordOf(w, fork.pair)) : [];
+
   const asks = phase === "asks" || phase === "stands";
-  const task = taskOf({ says, fork, course: course.current, turns, hint, shown });
+  const task = taskOf({ says, fork, course: course.current, turns, hint, missed, touched, shown });
+  // Whoever turned the other way, or doesn't know which way, is offered to stop and learn the two. It never opens by itself.
+  const offers = asks && (missed || long);
   const end = endOf(course.current);
   const over = menu;
   const { right, all } = score.current;
@@ -261,6 +292,28 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
               {page && <Steps {...page} />}
             </div>
           )}
+          {plays &&
+            learns &&
+            spots &&
+            both.map(
+              (w, i) =>
+                w && (
+                  <button
+                    type="button"
+                    key={w.word}
+                    className="er-two b-over"
+                    style={{ left: `${(spots[i]?.[0] ?? 0) * 100}%`, top: `${(spots[i]?.[1] ?? 0) * 100}%` }}
+                    data-said={says.word === w.word || undefined}
+                    onClick={() => {
+                      setTouched(true);
+                      race.hear(i ? 1 : 0);
+                    }}
+                  >
+                    <Written word={w} />
+                    <span>{w.means}</span>
+                  </button>
+                ),
+            )}
           {race && !over && !ends && phase !== "waits" && !page && (
             <div className="er-far b-over">
               <Progress label="זוגות שכבר שומעים" value={done} max={course.current?.of ?? 1} steps />
@@ -287,22 +340,40 @@ export default function Game({ content, character, onFinish, onLeave, onMap, top
                 />
                 <Go to="again" look="quiet" name="לשמוע שוב" onClick={() => race.again()} />
               </Next>
-            ) : phase === "waits" || phase === "told" ? (
+            ) : phase === "waits" || phase === "told" || learns ? (
               <Next>
-                <Go to="next" name={phase === "waits" ? "להתחיל" : "הלאה"} data-next onClick={go} />
-                {phase === "told" && (
+                <Go
+                  to="next"
+                  name={phase === "waits" ? "להתחיל" : learns ? "להמשיך לרוץ" : "הלאה"}
+                  data-next
+                  onClick={go}
+                />
+                {phase !== "waits" && (
                   <Go to="again" look="quiet" name="לשמוע שוב את שתיהן" onClick={() => race.again()} />
                 )}
               </Next>
             ) : (
-              <Action
-                name="לשמוע שוב"
-                ready={race.can.again}
-                calls={phase === "stands"}
-                onPress={() => race.again()}
-              >
-                {ear}
-              </Action>
+              <>
+                <Action
+                  name="לשמוע שוב"
+                  ready={race.can.again}
+                  calls={phase === "stands" && !offers}
+                  onPress={() => race.again()}
+                >
+                  {ear}
+                </Action>
+                {race.can.learn && (
+                  <div className="er-stop b-over">
+                    <Go
+                      to="stop"
+                      look="quiet"
+                      name="לעצור ולשמוע את שתיהן"
+                      data-next={offers || undefined}
+                      onClick={learn}
+                    />
+                  </div>
+                )}
+              </>
             ))}
           {menu && (
             <Menu
