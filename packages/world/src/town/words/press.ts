@@ -12,6 +12,7 @@ import {
   type Asked,
   another,
   ask,
+  clipsOf,
   counted,
   type Form,
   first,
@@ -40,7 +41,8 @@ const SHEET_AT = 4.78;
 const ROW = 8.7;
 const NEXT = 1.72;
 /** The sheet: how wide and how high it is, and where its middle is. */
-const [WIDE, TALL, MIDDLE] = [3.3, 3, 2.42];
+const [WIDE, TALL, MIDDLE] = [4.18, 3.8, 2.72];
+const TOP = MIDDLE + TALL / 2 + 0.06;
 /** So far to the side of the press, and so far before it. */
 const from = (u: number, v: number) => [AT[0] + u * COS + v * SIN, AT[1] - u * SIN + v * COS] as const;
 /** Where somebody stops before the circles: between two of them, so that they hide no words. */
@@ -124,9 +126,9 @@ export class Press implements Stage {
     this.#sheet = hang(new T.PlaneGeometry(WIDE, TALL).translate(0, MIDDLE, SHEET_AT + 0.02), printed);
     const wood = this.#kit.flat("#6b4a30");
     for (const [w, h, x, y] of [
-      [3.7, 0.14, 0, 3.98],
-      [0.13, 4, -1.76, 2],
-      [0.13, 4, 1.76, 2],
+      [WIDE + 0.4, 0.14, 0, TOP],
+      [0.13, TOP, -WIDE / 2 - 0.11, TOP / 2],
+      [0.13, TOP, WIDE / 2 + 0.11, TOP / 2],
     ] as const)
       hang(new T.BoxGeometry(w, h, 0.13).translate(x, y, SHEET_AT - 0.06), wood);
     hang(
@@ -134,8 +136,8 @@ export class Press implements Stage {
       this.#kit.flat("#d9cba8"),
     );
     const [bx, bz] = from(0, SHEET_AT);
-    walk.boxes.push([bx, bz, TURN, 1.85, 0.12]);
-    walk.solids.push([bx, bz, TURN, 1.85, 0.12, 0, 4.05]);
+    walk.boxes.push([bx, bz, TURN, WIDE / 2 + 0.2, 0.12]);
+    walk.solids.push([bx, bz, TURN, WIDE / 2 + 0.2, 0.12, 0, TOP + 0.07]);
     this.#spots = [-1, 0, 1].map((i) => {
       const spot = new Choice(...from(i * NEXT, ROW), TURN);
       // Its words are under it, and there is nothing to be painted in it.
@@ -163,9 +165,9 @@ export class Press implements Stage {
   #shot(up: boolean): Shot {
     if (this.#near) {
       // Over the head of whoever plays, straight at the sheet.
-      const [x, z] = from(0, SHEET_AT + (up ? 11.4 : 7.6));
+      const [x, z] = from(0, SHEET_AT + (up ? 14.4 : 9.6));
       const [tx, tz] = from(0, SHEET_AT);
-      return { at: [x, up ? 4.5 : 3.6, z], to: [tx, up ? 2.1 : 2.5, tz], fov: up ? 40 : 32 };
+      return { at: [x, up ? 5.2 : 4.3, z], to: [tx, up ? 2.3 : 2.8, tz], fov: up ? 40 : 32 };
     }
     return up
       ? { at: [3.1, 3.8, 11.7], to: [-2.7, 2.05, -1.3], fov: 56 }
@@ -214,7 +216,8 @@ export class Press implements Stage {
     this.#spots.forEach(({ spot, name }, i) => {
       const form = choices[i] as Form;
       spot.off = this.#missed.has(form);
-      name.write(verb({ ...story, form }).replace("going to ", "going to\n"));
+      // In two lines, so that three of them stand beside each other.
+      name.write(verb({ ...story, form }).replace(/ (\w+)$/, "\n$1"));
     });
   }
   /** One tries, or tries once more. `close`: first one looks at the picture. */
@@ -246,8 +249,7 @@ export class Press implements Stage {
     this.#asked = null;
     this.#drops();
     this.#number = counted(language, this.#all[0]?.id ?? "");
-    for (const of of this.#all)
-      for (const form of this.#may) this.#hands.more(recordingOf(language, line({ ...of, form }).clip));
+    for (const clip of clipsOf(this.#all, this.#may)) this.#hands.more(recordingOf(language, clip));
     const mine = this.#all;
     const here = await this.#plates.bring([...new Set(mine.map((s) => s.turn))]);
     if (this.#gone || mine !== this.#all) return;
@@ -327,7 +329,10 @@ export class Press implements Stage {
   says(): Task {
     const story = this.#story;
     const { page } = this.#example;
-    const part = `מדפיסים את עיתון הרחוב: ${`תמונה ${this.#on + 1} מתוך ${PAGES}`.replaceAll(" ", "\u00a0")}`;
+    // It breaks only after the colon.
+    const part = `מדפיסים את עיתון הרחוב:|תמונה ${this.#on + 1} מתוך ${PAGES}`
+      .replaceAll(" ", "\u00a0")
+      .replace("|", " ");
     if (!story || this.#phase === "waits")
       return { name: "עיתון הרחוב", text: "המכונה מכינה את התמונות.", act: "hear", ready: false };
     if (page) {

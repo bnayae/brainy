@@ -118,6 +118,11 @@ const ready = (async () => {
     const s = new Scene();
     s.lay(shelf);
     s.group.visible = false;
+    s.group.traverse((o) => {
+      const { rim } = ((o as T.Mesh).material as T.ShaderMaterial | undefined)?.uniforms ?? {};
+      // A picture that fills its wall looks like a picture, and not like a wall.
+      if (rim) rim.value = 0.105;
+    });
     scene.add(s.group);
     all.set(turn, s);
   }

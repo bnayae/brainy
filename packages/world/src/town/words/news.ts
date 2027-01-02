@@ -131,8 +131,9 @@ export function line(of: Omit<Story, "id">): Line {
         : `midst-${turn}${midst.who(turn) === who ? "" : `-${who}`}`;
   return { text: `${NAMES[who]} ${marked(of)}${WHAT[turn]}${more}.`, clip };
 }
-/** In which recording a clip is. */
-export const recordings = ["thrice", "thrice-more", "bell", "done", "news"] as const;
+/** All that may be said about these pictures. */
+export const clipsOf = (all: readonly Story[], may: readonly Form[]): readonly string[] =>
+  all.flatMap((of) => may.filter((f) => told(of.turn, f)).map((form) => line({ ...of, form }).clip));
 
 /** In Hebrew, who does what and when. */
 export function means({ turn, who, form }: Omit<Story, "id">): string {

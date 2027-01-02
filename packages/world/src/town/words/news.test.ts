@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   another,
   ask,
+  clipsOf,
   counted,
   type Form,
   first,
@@ -77,6 +78,7 @@ describe("the newspaper of the street", () => {
       "They were eating the cake when the bell rang.",
       "They are going to eat the cake.",
     ]);
+    expect(new Set(clipsOf(stories(), forms)).size).toBe(6 * 3 * 6 + 5);
     expect(say("every", "she")).toBe("She eats the cake every day.");
     expect(say("has", "she")).toBe("She has eaten the cake.");
   });
