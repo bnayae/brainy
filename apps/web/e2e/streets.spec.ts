@@ -618,6 +618,14 @@ test.describe("the map, the compass and the treasure", () => {
     }
     await expect(told(page)).toContainText("✓ האוצר!", slow);
     await shot(page, "trove-3-found");
+    // The tent may stand right on the way to the circles, in another place each time, and a player walks around it.
+    const [, edge] = reasons[0] ?? [0, 0];
+    const from = (await where(page)) ?? { x: 0, z: 0 };
+    for (const aside of [0, 1.2, -1.2, 2.4, -2.4]) {
+      await walk(page, [from.x + aside, from.z], 0.3, true);
+      await walk(page, [from.x + aside, edge], 0.3, true);
+      if (((await where(page))?.z ?? 0) > edge - 0.5) break;
+    }
     await tries(page, reasons, /✓ הלכנו/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).not.toContainText("✓", slow);
@@ -1084,9 +1092,10 @@ test.describe("the laboratory of the living garden", () => {
     await press(page, "הלאה");
     // The same links are written in other letters each time, and the lights come in another order.
     let middle = "";
+    // A wrong order says which link it brings, and that may be the very next one. So its whole sentence is waited for.
     for (const [link, next] of [
-      ["סרין", "טירוזין"],
-      ["טירוזין", "גליצין"],
+      ["סרין", "החרוז הבא: טירוזין"],
+      ["טירוזין", "החרוז הבא: גליצין"],
       ["גליצין", "אור ירוק"],
     ] as const) {
       await expect(told(page)).toContainText(`החרוז הבא: ${link}`, slow);
