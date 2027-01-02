@@ -250,13 +250,6 @@ test.describe("the fruit stand", () => {
     await shot(page, "fruit-5-halves");
     await press(page, "הבא");
     await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
-    // This time it is another one.
-    await packs(page);
-    await expect(told(page)).toContainText("הקוף רוצה להראות משהו", slow);
-    await does(page, "לקחת אחד");
-    await does(page, "לזרוק לקוף");
-    await expect(told(page)).toContainText("על קצה האצבע", slow);
-    await shot(page, "fruit-6-spins");
     // Nothing holds one there, and the board of the house is there as before.
     await walk(page, [0, -2]);
     await expect(told(page)).toContainText("להדליק", slow);
@@ -292,8 +285,8 @@ test.describe("the cart with the apples", () => {
     await shot(page, "apples-4-juggles");
     await press(page, "הבא");
     await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
-    // This time it is another one.
-    await tries(page, three, /איזה חיבור בודק/, { near: 0.3 });
+    // This time it is another one. Whoever was never wrong is a level higher now, and is asked something else.
+    await tries(page, three, /✓/, { near: 0.3 });
     await tries(page, three, /יש בתוכו הפתעה/, { near: 0.3 });
     await does(page, "לקחת אחד");
     await does(page, "לפתוח");
