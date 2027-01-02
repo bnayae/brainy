@@ -102,6 +102,8 @@ export interface TownOptions {
   shut?: readonly string[];
   /** A gate that is closed for now, because the place behind it isn't on this device yet. */
   closed?(to: string): boolean;
+  /** Whether what grows here may wake now (hints/). Without it, whenever somebody is near. */
+  grows?(): boolean;
   /** The player came to a closed gate, or left it. */
   onClosed?(to: string | null): void;
   /** What a game behind a gate is made of. The places are known here. */
@@ -475,7 +477,9 @@ export class Town {
     } else {
       // Out of the cloud one comes down beside the pool, and looks at it. And so at what else shows a way.
       const pool = from && from === place.cloud && this.#place.lab?.pool;
-      const stands = from && from === place.hint?.to ? place.hint.stands : undefined;
+      const greets = from ? place.greets?.[from] : undefined;
+      const stands = greets?.stands ?? (from && from === place.hint?.to ? place.hint.stands : undefined);
+      if (greets) this.#pitch = greets.tilt;
       if (pool) [this.#at.x, this.#at.z] = stand(data.walk, pool[0], pool[2] + pool[3] + 1.6);
       else if (stands) [this.#at.x, this.#at.z] = stand(data.walk, stands[0], stands[1]);
       else this.#at.set(x, 0, z);
@@ -519,6 +523,8 @@ export class Town {
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     void this.#grows(stage);
+    const greets = from ? place.greets?.[from] : undefined;
+    if (greets) this.#says(this.#place.lab?.greets(greets) ?? null);
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();
@@ -948,6 +954,10 @@ export class Town {
     const { clientWidth: w, clientHeight: h } = this.#canvas;
     const tall = 2 * away * Math.tan((this.#camera.fov * Math.PI) / 360);
     return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, metre: h / tall };
+  }
+  #says(told: Told | null) {
+    this.#told = told;
+    if (told) this.#o.onSaid?.(told);
   }
   /** Its words go away. */
   hush() {
@@ -1448,7 +1458,8 @@ export class Town {
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     const hinted = this.#left ? null : this.#hinted;
-    hinted?.step(dt, at, clientHeight * this.#pixels, this.#ways.at() === this.#o.place.hint?.to);
+    const quiet = this.#ways.at() === this.#o.place.hint?.to || this.#o.grows?.() === false;
+    hinted?.step(dt, at, clientHeight * this.#pixels, quiet);
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
   }

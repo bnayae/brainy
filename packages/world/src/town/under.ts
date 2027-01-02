@@ -1,4 +1,5 @@
-import type { Town } from "@brainy/world/town";
+import { type RefObject, useEffect, useState } from "react";
+import type { Town } from "./town";
 
 /** How much at the top of the page belongs to the way out and to the map, and how high the words are, in pixels. */
 const HEAD = 72;
@@ -37,4 +38,29 @@ export function besides(
   if (at.end < who.y - HIGH * who.metre || at.top > who.y || !meets(left)) return left;
   const beside = inside(at.x < who.x ? from - words : to);
   return meets(beside) ? left : beside;
+}
+
+/** Keeps the words under what shows the way, in every picture. Answers where that leads, or null while nothing shows it. */
+export function useOnward(street: Town, sign: RefObject<HTMLButtonElement | null>): string | null {
+  const [to, setTo] = useState<string | null>(null);
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      setTo(street.onward?.to ?? null);
+      const { current: s } = sign;
+      const page = s?.offsetParent;
+      if (!s || !page) return;
+      const wide = page.clientWidth;
+      const at = underOnward(street, page.clientHeight);
+      const here = at && at.x > -at.wide && at.x < wide + at.wide;
+      s.style.visibility = here ? "visible" : "hidden";
+      if (!here) return;
+      const x = besides(at, s.offsetWidth, wide, street.feet);
+      s.style.transform = `translate(${x}px, ${at.top}px)`;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [street, sign]);
+  return to;
 }

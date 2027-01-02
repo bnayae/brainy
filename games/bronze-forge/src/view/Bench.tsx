@@ -2,7 +2,7 @@ import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/
 import { LETTERS } from "@brainy/world/forge";
 import { Formula } from "@brainy/world/formula";
 import { lazy, Suspense, useState } from "react";
-import { type Metal, type Mix, type Session, type State, stepOf } from "../logic";
+import { type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
 import inside from "../packs/inside.json";
 import { Glass } from "./Glass";
 import { Bar, flame, hammer, yes } from "./icons";
@@ -55,6 +55,32 @@ function outcome({ verdict, order, mix, test }: State): { title: string; text: s
 }
 
 const METALS = ["copper", "tin"] as const;
+const plateOf: Record<(typeof PAIR)[number], string> = {
+  cooled: "הלוח שרק התקרר",
+  hammered: "הלוח שגם הוכה",
+};
+/** What is said about the two plates. A guess is where one begins from, so none is a mistake. */
+function trialWords({ trial: { at, guess } }: State): { title: string; text: string } {
+  switch (at) {
+    case "guess":
+      return {
+        title: "מי יתכופף יותר?",
+        text: "בודקים מה נותנות המכות. שני לוחות מאותה ברונזה: הימני רק התקרר, והשמאלי גם הוכה.",
+      };
+    case "load":
+      return { title: "אותו משקל על שניהם", text: "מסתכלים מה קורה לכל לוח." };
+    case "seen":
+      return {
+        title: "הלוח שהוכה כמעט לא זז",
+        text: `${guess === "cooled" ? "בדיוק כמו שניחשתם" : "מפתיע"}: הלוח שרק התקרר התכופף. המכות הקשו את השני.`,
+      };
+    case "look":
+      return {
+        title: "ככה זה נראה בפנים",
+        text: "משקל כבד מזיז שורות ישרות גם בברונזה. המכות סיבכו את השורות, ולכן הן נתקעות.",
+      };
+  }
+}
 
 /** One of the two metals and how much of it there is. The circle sets the one that is chosen. */
 function Part({
@@ -123,7 +149,7 @@ export function Bench({
   onLook?(id: string | null): void;
 }) {
   const { state } = session;
-  const { phase, order, know, hints, why, test, mix, verdict } = state;
+  const { phase, order, know, hints, why, test, mix, verdict, trial } = state;
   const ask = order.know?.[know.at];
   const told = outcome(state);
   // Whoever stands in a circle reads what it says. Otherwise what was chosen last is still answered.
@@ -132,7 +158,12 @@ export function Bench({
   const asks = !!stands && !why.wrong.includes(here);
   // What can be chosen on the floor, in words.
   const choice = !flat && session.choice?.found === -1 ? session.choice : null;
-  const all = phase === "why" ? order.why?.reasons.map((r) => r.text) : ask?.of.map((m) => looks[m]);
+  const all =
+    phase === "why"
+      ? order.why?.reasons.map((r) => r.text)
+      : phase === "trial"
+        ? PAIR.map((p) => plateOf[p])
+        : ask?.of.map((m) => looks[m]);
   const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
@@ -147,6 +178,10 @@ export function Bench({
   }
   // Until the first answer it says what all of this is for.
   if (phase === "know" && !know.right && !know.wrong.length && !know.at) text = order.say;
+  if (phase === "trial") {
+    ({ title, text } = trialWords(state));
+    if (trial.at === "seen" && trial.guess === "cooled") mood = "right";
+  }
   if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. האש תתיך אותם לברונזה, ורק הפייסטוס נוגע בה.";
   if (phase === "pour") {
     title = mix.copper && mix.tin ? "יוצקים ברונזה" : "יוצקים";
@@ -243,6 +278,37 @@ export function Bench({
       {phase === "know" && know.right && (
         <Next>
           <Go autoFocus data-next to="next" name="הלאה" onClick={() => session.known()} />
+        </Next>
+      )}
+
+      {phase === "trial" && trial.at === "guess" && flat && (
+        <div className="bf-reasons b-over" data-next>
+          {PAIR.map((p) => (
+            <button type="button" className="b-card bf-reason" key={p} onClick={() => session.guess(p)}>
+              {plateOf[p]}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase === "trial" && trial.at === "look" && (
+        <div className="bf-both">
+          {PAIR.map((p) => (
+            <figure key={p}>
+              <Glass which={p === "cooled" ? "cool" : "hammer"} name={`האטומים של ${plateOf[p]}`} />
+              <figcaption className="b-over">{p === "cooled" ? "רק התקרר" : "גם הוכה"}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {phase === "trial" && (trial.at === "seen" || trial.at === "look") && (
+        <Next>
+          <Go
+            autoFocus
+            data-next
+            to="next"
+            name={trial.at === "seen" ? "להציץ פנימה" : "ליצוק לוח חדש"}
+            onClick={() => session.goOn()}
+          />
         </Next>
       )}
 

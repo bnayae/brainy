@@ -9,7 +9,19 @@ import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
 import { Here as Counted, tell } from "./count/tell";
-import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
+import {
+  comesIn,
+  filesOf,
+  gameById,
+  games,
+  gateTo,
+  home,
+  inGames,
+  leadsOn,
+  opening,
+  partOf,
+  shut,
+} from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
 import { useSkin } from "./skin";
@@ -226,6 +238,16 @@ function Screens() {
   // The place one came from is a way out too, so a game with its own gate back leads there.
   if (came)
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
+  // The map marks where one left, and leads back to the same point.
+  const on = (to: string) => () => {
+    keep(game.id, { left: true });
+    go(`place/${to}`);
+  };
+  for (const to of leadsOn[game.id] ?? []) {
+    const place = placeById(to);
+    if (place && place !== came && there(to))
+      ways.push({ id: to, title: place.title, summary: place.summary, go: on(to) });
+  }
   return (
     <MenuPageContext value={about}>
       {map(gateTo(game.id) ?? "geometry")}
@@ -250,11 +272,7 @@ function Screens() {
             return (
               link && {
                 ...link,
-                go: () => {
-                  // The map marks where one left, and leads back to the same point.
-                  keep(game.id, { left: true });
-                  go(`place/${link.to}`);
-                },
+                go: on(link.to),
               }
             );
           }}

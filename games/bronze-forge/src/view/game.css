@@ -301,8 +301,32 @@ button.bf-part[aria-pressed="true"] {
   height: 215px;
   pointer-events: none;
 }
+/* Two plates beside each other, as they lie on the bench. */
+.bf-both {
+  position: absolute;
+  top: calc(25.5dvh - 2px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  gap: 10px;
+  pointer-events: none;
+}
+.bf-both figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+}
+.bf-both .bf-glass {
+  width: min(190px, 44cqw);
+  height: auto;
+  aspect-ratio: 212 / 240;
+}
+.bf-both figcaption {
+  font: 600 1rem / 1.3 var(--font-text);
+}
 /* Upright the words lie above both, and they may take five lines. */
 @media (orientation: portrait) {
+  .bf-bench > .bf-both,
   .bf-bench > .bf-glass,
   .bf-bench > .tw-points {
     top: calc(env(safe-area-inset-top) + max(29dvh, 226px));
@@ -344,7 +368,7 @@ button.bf-part[aria-pressed="true"] {
 
 /* On its side, at the anvil: the words stand beside whoever strikes, and never over a face. */
 @container (max-height: 420px) {
-  .bf-bench:is([data-phase="strike"], [data-phase="told"], [data-phase="why"]) .bf-ask {
+  .bf-bench:is([data-phase="trial"], [data-phase="strike"], [data-phase="told"], [data-phase="why"]) .bf-ask {
     left: auto;
     right: calc(env(safe-area-inset-right) + 12px);
     translate: none;
@@ -357,6 +381,13 @@ button.bf-part[aria-pressed="true"] {
   .bf-bench > .bf-glass {
     top: calc(env(safe-area-inset-top) + 76px);
     left: 44%;
+  }
+  .bf-bench > .bf-both {
+    top: calc(env(safe-area-inset-top) + 76px);
+    left: 42%;
+  }
+  .bf-both .bf-glass {
+    width: min(165px, 22cqw);
   }
 }
 
