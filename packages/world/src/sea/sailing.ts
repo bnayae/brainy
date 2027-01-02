@@ -45,8 +45,8 @@ export interface Spot {
   x: number;
   z: number;
 }
-/** From behind the boat, from right above it, or all of the way from high up. */
-export type View = "behind" | "above" | "over";
+/** From behind the boat, and a little higher while one chooses under it, from right above it, or all of the way from high up. */
+export type View = "behind" | "tries" | "above" | "over";
 /** A way on the water. What can't be sailed is drawn broken, and not only in another colour. */
 export interface Way {
   way: readonly Spot[];
@@ -451,14 +451,21 @@ export class Sailing {
     }
     if (this.look === "above") {
       const [s, c] = [Math.sin(turn * RAD), Math.cos(turn * RAD)];
-      const far = tall ? 9.4 : 8.2;
-      eye.set(x, far, z);
-      to.set(x, 0, z);
+      const far = tall ? 10.4 : 8.2;
+      // Upright the words are longer, so the boat is a little lower.
+      const on = tall ? 0.55 : 0;
+      eye.set(x - s * on, far, z - c * on);
+      to.set(x - s * on, 0, z - c * on);
       up.set(-s, 0, -c);
       return tall ? 58 : 52;
     }
     const [s, c] = [Math.sin(this.#yaw), Math.cos(this.#yaw)];
     const from = (o: T.Vector3, h: number, b: number) => o.set(x + b * s, h, z + b * c);
+    if (tall && this.look === "tries") {
+      from(eye, 6.2, 10);
+      from(to, -1.3, -5);
+      return 62;
+    }
     from(eye, tall ? 5 : 4.5, tall ? 9.6 : 9.4);
     from(to, tall ? 1.5 : 1.9, tall ? -4.2 : -5);
     return tall ? 62 : 46;

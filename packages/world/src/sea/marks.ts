@@ -75,7 +75,6 @@ export class Trace {
     ink: { value: new T.Color() },
     broken: { value: 0 },
     time: { value: 0 },
-    much: { value: 1 },
   };
 
   constructor(
@@ -97,7 +96,7 @@ export class Trace {
         ...over,
         uniforms: { ...this.#u, boat },
         vertexShader: `attribute vec2 along;varying vec2 vL,vP;${ON}void main(){vL=along;vP=position.xz;gl_Position=on(position);}`,
-        fragmentShader: `uniform vec3 ink;uniform float broken,time,much;varying vec2 vL,vP;${OUT}void main(){if(inside(vP))discard;float e=smoothstep(1.,.55,abs(vL.y)),d=mix(.72+.28*smoothstep(.0,.25,abs(fract(vL.x*.35-time*.5)-.5)),step(.5,fract(vL.x*.8)),broken);gl_FragColor=vec4(ink,e*d*much);}`,
+        fragmentShader: `uniform vec3 ink;uniform float broken,time;varying vec2 vL,vP;${OUT}void main(){if(inside(vP))discard;float e=smoothstep(1.,.55,abs(vL.y)),d=mix(.72+.28*smoothstep(.0,.25,abs(fract(vL.x*.35-time*.5)-.5)),step(.5,fract(vL.x*.8)),broken);gl_FragColor=vec4(ink,e*d*smoothstep(3.,8.,length(cameraPosition.xz-vP)+max(0.,cameraPosition.y-8.)));}`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -136,7 +135,7 @@ export class Trace {
     for (const [i, p] of way.entries()) {
       const [a, b] = [way[Math.max(0, i - 1)], way[Math.min(way.length - 1, i + 1)]] as [typeof p, typeof p];
       const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      const wide = 0.05 + 0.0042 * Math.hypot(p.x - eye.x, p.z - eye.z, eye.y);
+      const wide = 0.03 + 0.004 * Math.hypot(p.x - eye.x, p.z - eye.z, eye.y);
       const [sx, sz] = [(-(b.z - a.z) / d) * wide, ((b.x - a.x) / d) * wide];
       const y = swell(p.x, p.z, t) + OVER;
       this.#pos.setXYZ(i * 2, p.x + sx, y, p.z + sz);

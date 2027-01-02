@@ -24,8 +24,8 @@ export function Forces({ session, wind }: { session: Session; wind: number }) {
   const comes = [-Math.sin(a), -Math.cos(a)] as const;
   const arrows: Arrow[] = [
     {
-      from: [comes[0] * 172, comes[1] * 172],
-      to: [comes[0] * 108, comes[1] * 108],
+      from: [comes[0] * 128, comes[1] * 128 + 50],
+      to: [comes[0] * 70, comes[1] * 70 + 50],
       look: "wind",
       name: "רוח",
       at: [-lee * 26, 4],

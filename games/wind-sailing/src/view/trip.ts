@@ -122,7 +122,13 @@ export class Trip {
     const { state } = this.#session;
     const { phase, round, mark, legs, shown, point, missed, done } = state;
     const turns = "turn" in (round.guess.choices[0] as object);
-    sea.look = point ? "above" : phase === "plans" ? "over" : "behind";
+    sea.look = point
+      ? "above"
+      : phase === "plans"
+        ? "over"
+        : phase === "guess" || phase === "shows"
+          ? "tries"
+          : "behind";
     sea.never =
       point === "never" ||
       phase === "plans" ||

@@ -107,11 +107,19 @@
 .ws-points {
   position: absolute;
   z-index: 2;
-  right: calc(env(safe-area-inset-right) + 6px);
-  top: 29cqh;
+  left: calc(env(safe-area-inset-left) + 6px);
+  top: 27cqh;
   display: grid;
-  gap: 12px;
+  gap: 6px;
   pointer-events: none;
+}
+/* While one plans the water is a map, from side to side. */
+.ws[data-phase="plans"] .ws-points {
+  inset-inline: 0;
+  top: 21cqh;
+  display: flex;
+  justify-content: center;
+  gap: 22px;
 }
 .ws-points > div {
   position: relative;
@@ -174,7 +182,8 @@
 }
 /* Wide: in a row on the left, over the rocks.  */
 @container (min-width: 641px) {
-  .ws-points {
+  .ws-points,
+  .ws[data-phase="plans"] .ws-points {
     right: auto;
     left: calc(env(safe-area-inset-left) + 14px);
     top: calc(env(safe-area-inset-top) + 104px);
@@ -237,7 +246,7 @@
   position: absolute;
   z-index: 1;
   inset-inline: 0;
-  bottom: calc(env(safe-area-inset-bottom) + 150px);
+  bottom: calc(env(safe-area-inset-bottom) + 128px);
   display: flex;
   justify-content: center;
   gap: 14px;
@@ -280,7 +289,7 @@
 }
 .ws-cloth {
   fill: none;
-  stroke: var(--primary);
+  stroke: var(--link);
   stroke-width: 4;
 }
 .ws-way {
@@ -434,10 +443,10 @@
   filter: drop-shadow(0 1px 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
 }
 .ws-forces [data-look="sail"] {
-  color: var(--primary);
+  color: var(--link);
 }
 .ws-forces [data-look="water"] {
-  color: var(--link);
+  color: var(--water);
 }
 .ws-forces [data-look="stays"] {
   color: var(--right);
@@ -460,6 +469,13 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-forces {
     animation: none;
+  }
+}
+
+/* Upright the boat is a little lower, under the words (packages/world/src/sea/sailing.ts). */
+@container (max-width: 640px) {
+  .ws-forces {
+    top: calc(50% + 4.8cqh);
   }
 }
 
@@ -486,14 +502,14 @@
   stroke-width: 0.8;
 }
 .ws-breeze {
-  stroke: var(--link);
+  stroke: var(--ink);
 }
 .ws-chart marker path {
-  fill: var(--link);
+  fill: var(--ink);
   stroke: none;
 }
 .ws-goal {
-  fill: var(--primary);
+  fill: var(--link);
 }
 .ws-leg[data-bad] {
   stroke: var(--wrong);
