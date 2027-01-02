@@ -1,0 +1,43 @@
+name: Try
+on: { push: { branches: [claude/project-thread-9iqr1r] } }
+permissions: { contents: read }
+concurrency: { group: try-goal-3, cancel-in-progress: true }
+jobs:
+  try-goal:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: forge, size: galaxy-a16 }
+          - { what: forge, size: galaxy-a16-sideways }
+          - { what: forge, size: desktop }
+          - { what: plates, size: galaxy-a16 }
+          - { what: plates, size: galaxy-a16-sideways }
+          - { what: plates, size: desktop }
+          - { what: chemistry, size: galaxy-a16 }
+          - { what: hints, size: galaxy-a16 }
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: ${{ matrix.what }} on ${{ matrix.size }}
+        run: |
+          npm run build
+          case "${{ matrix.what }}" in
+            forge) npm run e2e -- forge.spec --project=${{ matrix.size }} --grep-invert "two plates" ;;
+            plates) npm run e2e -- forge.spec --project=${{ matrix.size }} --grep "two plates" ;;
+            chemistry) npm run e2e -- town.spec --project=${{ matrix.size }} --grep "in the street of chemistry" ;;
+            hints) npm run e2e -- town.spec --project=${{ matrix.size }} --grep "a hint " ;;
+          esac
+      - name: Small pictures
+        if: always()
+        run: |
+          command -v convert || (sudo apt-get update -q && sudo apt-get install -yq imagemagick) > /dev/null
+          for f in $(find apps/web/shots -name '*.png' | grep -iE "trial|table|forge|anvil|inside|holds|mix|walk|fraction|garden|copy|stands" | sort | head -60); do
+            convert "$f" -resize '420x420>' -quality 55 /tmp/p.jpg
+            base64 -w 3000 /tmp/p.jpg | sed "s#^#PIC $(basename "$f" .png) #"
+          done
