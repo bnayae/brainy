@@ -167,6 +167,7 @@ const iceland = {
   sheets: new URL("../../../assets/town/globe-iceland/sheets.avif", import.meta.url).href,
 };
 const canada = {
+  soft: true as const,
   face: new URL("../../../assets/town/globe-canada/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-canada/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-canada/far-up.avif", import.meta.url).href,
@@ -179,6 +180,7 @@ const canada = {
   sheets: new URL("../../../assets/town/globe-canada/sheets.avif", import.meta.url).href,
 };
 const mexico = {
+  soft: true as const,
   face: new URL("../../../assets/town/globe-mexico/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-mexico/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-mexico/far-up.avif", import.meta.url).href,
@@ -191,6 +193,7 @@ const mexico = {
   sheets: new URL("../../../assets/town/globe-mexico/sheets.avif", import.meta.url).href,
 };
 const netherlands = {
+  soft: true as const,
   face: new URL("../../../assets/town/globe-netherlands/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-netherlands/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-netherlands/far-up.avif", import.meta.url).href,
@@ -202,6 +205,7 @@ const netherlands = {
   sheets: new URL("../../../assets/town/globe-netherlands/sheets.avif", import.meta.url).href,
 };
 const usa = {
+  soft: true as const,
   face: new URL("../../../assets/town/globe-usa/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-usa/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-usa/far-up.avif", import.meta.url).href,
@@ -215,6 +219,7 @@ const usa = {
   sheets: new URL("../../../assets/town/globe-usa/sheets.avif", import.meta.url).href,
 };
 const madagascar = {
+  soft: true as const,
   face: new URL("../../../assets/town/globe-madagascar/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-madagascar/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-madagascar/far-up.avif", import.meta.url).href,
@@ -227,14 +232,13 @@ const madagascar = {
 
 /** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
 const paintings = (
-  { far, farUp, near }: { far: string; farUp: string; near: string },
+  { far, farUp, near, ...more }: { far: string; farUp: string; near: string; soft?: true },
   /** How wide one side of what is near is, as a part of its height. */
   a: number,
   up: { far: Partial<Board>; high: number; left: Spot; right: Spot },
   wide: { far: Partial<Board>; high: number; left: Spot; right: Spot },
 ): Both<Board[]> => {
-  // The newer paintings were saved with a soft edge, as AVIF.
-  const soft = near.includes(".avif") ? { soft: true as const } : {};
+  const soft = more.soft ? { soft: more.soft } : {};
   const sides = ({ high, left, right }: typeof up): Board[] => [
     { picture: near, part: [0.5, 1], behind: 17, at: right, size: [high * a, high], ...soft },
     { picture: near, part: [0, 0.5], behind: 13, at: left, size: [high * a, high], ...soft },
@@ -580,7 +584,6 @@ export const lands: readonly Land[] = [
     fact: "השטח של כל האגמים שלה יחד גדול יותר מאשר בכל ארץ אחרת.",
     source: "https://www.canada.ca/en/environment-climate-change/services/water-overview/sources/lakes.html",
     face: { picture: canada.face, west: -141.5, south: 41, side: 90 },
-    waits: true,
     // An inlet of the Pacific in the morning: spruces, a beaver, and a cabin with a canoe.
     landscape: {
       boards: paintings(
@@ -613,7 +616,6 @@ export const lands: readonly Land[] = [
     fact: "באחד העמקים שלה צומח היער הצפוף בעולם של קקטוסים גבוהים.",
     source: "https://whc.unesco.org/en/list/1534",
     face: { picture: mexico.face, west: -118, south: 13, side: 32 },
-    waits: true,
     // The cactus forest of Tehuacán in the morning, and a table for the Day of the Dead.
     landscape: {
       boards: paintings(
@@ -635,7 +637,6 @@ export const lands: readonly Land[] = [
     fact: "בערך רבע מהשטח שלה נמוך מפני הים.",
     source: "https://www.pbl.nl/en/correction-wording-flood-risks-for-the-netherlands-in-ipcc-report",
     face: { picture: netherlands.face, west: 3.2, south: 50.6, side: 4.2 },
-    waits: true,
     // Windmills along a canal, and a brick house with a bicycle at its door.
     landscape: {
       boards: paintings(
@@ -667,7 +668,6 @@ export const lands: readonly Land[] = [
     fact: "נהר הקולורדו חפר בה קניון בעומק של כקילומטר וחצי.",
     source: "https://www.nps.gov/grca/learn/management/statistics.htm",
     face: { picture: usa.face, west: -171, south: 17, side: 105 },
-    waits: true,
     // The Grand Canyon towards evening, with a condor over it and a cabin on its edge.
     landscape: {
       boards: withMore(
@@ -707,7 +707,6 @@ export const lands: readonly Land[] = [
     fact: "יותר מ־100 מינים של למורים חיים בה, כמעט כל הלמורים שבטבע.",
     source: "https://lemur.duke.edu/discover/meet-the-lemurs/mongoose-lemur/",
     face: { picture: madagascar.face, west: 42.6, south: -26.2, side: 15 },
-    waits: true,
     // The road between the baobabs, a white lemur, and a house by the rice fields.
     landscape: {
       boards: paintings(
