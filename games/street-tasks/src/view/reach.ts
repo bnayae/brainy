@@ -51,7 +51,7 @@ export const reach = {
   /** Before the box at the fruit stand, beside the board of the times table. It begins in its circle. */
   fruit: (on: boolean, x: number, z: number) => {
     const [side, near] = fromGround(FRUIT.ground, x, z);
-    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9;
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.6;
     return (
       close([0, FRUIT.line], side, near) < 1.35 || (Math.abs(side) < 2.9 && Math.abs(near - FRUIT.pads) < 0.9)
     );

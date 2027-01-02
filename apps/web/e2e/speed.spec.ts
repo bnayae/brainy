@@ -269,7 +269,7 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
   ],
   times: [
     ["the house", -0.6, -4],
-    ["the fruit stand", 5.5, 6.65],
+    ["the fruit stand", 4.98, 7.39],
   ],
   harbour: [
     ["the carts", 0, 16.3],

@@ -213,7 +213,7 @@ test.describe("the fruit stand", () => {
     const errors = watch(page);
     await page.goto("/#/place/times");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
-    await walk(page, before(0, 6.7), 0.4);
+    await walk(page, before(0, 7.6), 0.4);
     await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
     await shot(page, "fruit-1-empty");
     await packs(page);
