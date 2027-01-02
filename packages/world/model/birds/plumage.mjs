@@ -113,33 +113,54 @@ function rows(p, [from, to], ends, next) {
   }
   for (const c of [p.light, p.which]) c.restore();
 }
-/** The body: short feathers that lie back from the neck, and long thin ones with light strokes at its collar. */
+/** The body: soft black down that lies back from the neck, in fine strokes like hair, and nowhere the edge of a feather. */
 function body(p, [from, to], next) {
   const high = to - from;
-  for (const c of [p.light, p.which]) {
-    c.save();
-    c.beginPath();
-    c.rect(0, from, WIDE, high);
-    c.clip();
-  }
-  p.light.fillStyle = grey(0.12);
-  p.light.fillRect(0, from, WIDE, high);
-  const many = 40;
-  for (let r = 0; r < many; r++) {
-    const x = (r / many) * WIDE * 1.02 - 8;
-    const wide = 20 + 6 * Math.sin((r / many) * Math.PI);
-    const round = Math.round(high / (wide * 0.74));
-    for (let i = 0; i < round; i++) {
-      const y = from + ((i + (r % 2) * 0.5) / round) * high;
-      const aside = (next() - 0.5) * 0.3;
-      // What goes over the edge above comes in again below: it goes round the body.
-      for (const q of [-high, 0, high]) {
-        if (y + q < from - wide || y + q > to + wide) continue;
-        feather(p, [x, y + q], 46, wide, Math.PI + aside, [x / WIDE, i / round], next, 0.35, true);
-      }
+  const c = p.light;
+  c.save();
+  c.beginPath();
+  c.rect(0, from, WIDE, high);
+  c.clip();
+  c.fillStyle = grey(0.4);
+  c.fillRect(0, from, WIDE, high);
+  // First large soft patches, so that it isn't the same everywhere, and then hair over hair, from thick to thin.
+  for (let i = 0; i < 90; i++) {
+    const x = next() * WIDE;
+    const y = from + next() * high;
+    const r = 30 + next() * 60;
+    for (const q of [-high, 0, high]) {
+      const g = c.createRadialGradient(x, y + q, 0, x, y + q, r);
+      const tone = next() < 0.5 ? 0.25 : 0.6;
+      g.addColorStop(0, grey(tone, 0.3));
+      g.addColorStop(1, grey(tone, 0));
+      c.fillStyle = g;
+      c.fillRect(x - r, y + q - r, r * 2, r * 2);
     }
   }
-  for (const c of [p.light, p.which]) c.restore();
+  for (const [many, long, wide, much] of [
+    [1500, 90, 5, 0.22],
+    [3200, 64, 2.6, 0.34],
+    [5200, 46, 1.3, 0.5],
+  ])
+    for (let i = 0; i < many; i++) {
+      const x = next() * (WIDE + 80);
+      const y = from + next() * high;
+      const l = long * (0.5 + next() * 0.8);
+      const aside = (next() - 0.5) * 0.34;
+      const luckily = next();
+      const tone = luckily < 0.52 ? 0.12 : luckily < 0.86 ? 0.52 : 0.84;
+      for (const q of [-high, 0, high]) {
+        if (y + q < from - 40 || y + q > to + 40) continue;
+        // It begins at the neck side and ends in a point.
+        c.fillStyle = grey(tone, much * (0.5 + next() * 0.5));
+        c.beginPath();
+        c.moveTo(x, y + q - wide / 2);
+        c.quadraticCurveTo(x - l * 0.5, y + q + aside * l * 0.3, x - l, y + q + aside * l);
+        c.quadraticCurveTo(x - l * 0.5, y + q + aside * l * 0.3 + wide, x, y + q + wide / 2);
+        c.fill();
+      }
+    }
+  c.restore();
 }
 /** One of the long feathers of a wing or the tail: from its base on the left to its tip, and its shaft in the middle. */
 function quill({ light: c }, [from, to], next) {
