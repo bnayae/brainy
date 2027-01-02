@@ -1512,6 +1512,8 @@ export class Town {
       cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
+    // To look somewhere turns the camera only for the next picture, and whoever follows now asks where things are in this one.
+    this.#camera.updateMatrixWorld();
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
     // While one chooses, only the circles of the question are there.
