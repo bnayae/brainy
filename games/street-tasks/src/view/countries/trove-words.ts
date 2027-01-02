@@ -56,7 +56,7 @@ const helps = (t: TroveTask): readonly string[] => {
     case "turned":
       return ["החץ האדום במפה הוא הצפון שלה", DOT];
     case "scale":
-      return ["כמה צעדים הולכים בשביל כל ס״מ?", DOT];
+      return ["כמה צעדים בכל ס״מ? קפיצה אחת כאן היא ס״מ", DOT];
     case "seen":
       return [`איפה עומדים, אם ${THE[t.from]} מ${AT[sideOf(t, t.from)]}?`, DOT];
   }

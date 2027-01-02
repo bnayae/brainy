@@ -200,6 +200,67 @@ describe("a climb", () => {
   });
 });
 
+describe("a jump that counts", () => {
+  const at = { x: 0, z: 0, turn: Math.PI / 2, floor: 0, speed: 0, stick: { x: 0, y: 0 } };
+  const lands = (moves: Moves, now: typeof at, ask: "tap" | "aside") => {
+    moves.step(DT, now);
+    moves.does(ask);
+    expect(moves.leads).toBe(true);
+    let did: string | null = null;
+    for (let t = 0; t < 2 && !did; t += DT) {
+      const to = moves.step(DT, now);
+      did = to.did;
+      Object.assign(now, { x: to.x, z: to.z, turn: to.turn });
+    }
+    expect(moves.leads).toBe(false);
+    return did;
+  };
+  it("comes down exactly where the place says, also out of a run, and never rolls on", () => {
+    for (const ask of ["tap", "aside"] as const)
+      for (const speed of [0, 7]) {
+        const moves = new Moves();
+        moves.aims = ({ x, z }) => [x + 2.41, z + 0.1];
+        const now = { ...at, speed };
+        expect(lands(moves, now, ask)).toBe("lands");
+        expect(now.x).toBeCloseTo(2.41);
+        expect(now.z).toBeCloseTo(0.1);
+        lands(moves, now, ask);
+        expect(now.x).toBeCloseTo(4.82);
+      }
+  });
+  it("goes on the way one walked, also after one has turned round to look at something", () => {
+    const moves = new Moves();
+    const ways: number[] = [];
+    moves.aims = (_, way) => {
+      ways.push(way);
+      return null;
+    };
+    for (let i = 0; i < 10; i++) moves.step(DT, { ...at, x: i * 0.05, speed: 3 });
+    for (let i = 0; i < 10; i++) moves.step(DT, { ...at, x: 0.45, turn: Math.PI, speed: 0 });
+    moves.does();
+    expect(ways[0]).toBeCloseTo(Math.PI / 2);
+    // The stick says it before the feet have turned.
+    const quick = new Moves();
+    quick.aims = moves.aims;
+    quick.step(DT, { ...at, turn: 3, stick: { x: 1, y: 0 }, heads: -1.2 });
+    quick.step(DT, { ...at, turn: 3, heads: null });
+    quick.does();
+    expect(ways[1]).toBe(-1.2);
+  });
+  it("is an ordinary one where the place says nothing, and a roll never counts", () => {
+    const moves = new Moves();
+    moves.aims = () => null;
+    moves.step(DT, at);
+    moves.does();
+    expect(moves.leads).toBe(false);
+    const other = new Moves();
+    other.aims = () => [9, 9];
+    other.step(DT, at);
+    other.does("down");
+    expect(other.leads).toBe(false);
+  });
+});
+
 describe("the button", () => {
   const at = { x: 1, z: -8.2, turn: Math.PI, floor: 0, speed: 0, stick: { x: 0, y: 0 } };
   const run = (moves: Moves, now: typeof at, seconds: number) => {

@@ -265,6 +265,34 @@ test("one climbs the table of the elements with the stick, chooses one there, an
   expect(errors).toEqual([]);
 });
 
+test("on the bridge of the quarters a jump comes down on the next mark, and never further than one", async ({
+  page,
+}) => {
+  const errors = watch(page);
+  await opens(page, "fractions", "רחוב השברים");
+  await walk(page, [-6.3, 5], 0.7);
+  await walk(page, [-1.5, 5], 0.6);
+  await pace(page, 2);
+  /** Where on the bridge one stands, from 0 to 1. Its length is the one of town/plays/bridge.ts. */
+  const along = async () => ((await where(page))?.x ?? 99) / 9.64 + 0.5;
+  const jumps = async () => {
+    await expect.poll(async () => (await seen(page)).phases.join(), slow).toBe("ground");
+    if (phone()) await name(page).tap();
+    else await page.keyboard.press("Space");
+    await did(page, /air.*ground/);
+    return along();
+  };
+  const [first, second] = [await jumps(), await jumps()];
+  await shot(page, "7-bridge");
+  const part = Math.abs(second - first);
+  // The first tasks have a bridge with marks at the quarters or the eighths.
+  expect([4, 8].some((of) => Math.abs(part - 1 / of) < 0.012)).toBe(true);
+  expect(Math.abs(first / part - Math.round(first / part))).toBeLessThan(0.1);
+  // It gets there, and the answer is still one's own press.
+  await expect(page.locator(".tw-told")).toContainText("לעמוד על");
+  expect(errors).toEqual([]);
+});
+
 test("on a computer Shift runs, the space bar jumps, C rolls and F is a somersault", async ({ page }) => {
   test.skip(phone(), "a phone has the button");
   await opens(page, "square", "כיכר המזרקה");

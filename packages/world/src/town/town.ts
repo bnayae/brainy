@@ -20,6 +20,7 @@ import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
 import { type Ask, Moves } from "../moves";
+import { RUNS } from "../moves/leap";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes, unpack } from "../street/load";
@@ -414,6 +415,7 @@ export class Town {
     });
     this.#gates = new Gates(data, (to) => this.#ways.has(to));
     this.#moves.walls = this.#place.lab?.climbs ?? [];
+    this.#moves.aims = ({ x, z, speed }, way) => this.#plays?.leaps?.([x, z], way, speed > RUNS) ?? null;
     this.#cross(ways);
     this.#signs = signsOf(parts, data.gates);
     this.#falls = falls.flatMap(
@@ -926,7 +928,7 @@ export class Town {
     // Into a pool that is open one jumps, as one walks into it.
     if (ask !== "down" && before && !moves.busy && this.#ways.leaps(before)) return this.#ways.enter(before);
     const did = moves.does(ask);
-    if (did === "climbs") this.stay();
+    if (did === "climbs" || moves.leads) this.stay();
     if (did) this.#o.sound.play(did === "off" ? "tap" : "throw");
   }
   /** Beside the head of whoever climbs, in the world: to the right (1) or to the left (-1). */
@@ -1543,15 +1545,16 @@ export class Town {
     if (this.#ways.going) this.#jumpsIn(dt);
     else {
       const stick = { x, y };
-      const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick };
+      const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;
+      const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick, heads };
       const to = moves.step(dt, now);
       if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
       if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
     }
     const { climb, leap } = moves;
     // Whoever wants less motion keeps a quiet picture, and on a wall they are still seen.
-    const lift = leap.high * (moves.leads ? 1 : this.#o.calm ? 0 : 0.34);
-    this.#lift += (lift - this.#lift) * (1 - Math.exp(-dt * (climb ? 7 : moves.leads ? 13 : 5)));
+    const lift = leap.high * (moves.onWall ? 1 : this.#o.calm ? 0 : 0.34);
+    this.#lift += (lift - this.#lift) * (1 - Math.exp(-dt * (climb ? 7 : moves.onWall ? 13 : 5)));
     // The camera stands before the wall, unless a finger turns it.
     if (climb && this.#looked > 0.8) this.#comes(climb.wall.turn, dt);
     this.#climbs = this.#place.lab?.climbed(climb) ?? null;

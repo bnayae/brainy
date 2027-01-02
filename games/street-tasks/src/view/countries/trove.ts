@@ -1,6 +1,6 @@
 import type { Act } from "@brainy/world/town";
 import { fromGround, type PlayOptions, TROVE, TroveField } from "@brainy/world/town/plays";
-import { type Spot, type TroveTask, trove } from "../../logic";
+import { type Spot, sideOfTurn, type TroveTask, trove } from "../../logic";
 import type { Point, Station } from "../fractions/station";
 import { drawingOf } from "./trove-drawings";
 import { shown as example, REASONS, words } from "./trove-words";
@@ -99,6 +99,19 @@ export const troveStation =
         here = cell ? [cell[0], cell[1]] : null;
         show();
         field.step(dt, cam, me ? [me[0], me[1]] : null);
+      },
+      // One jump is one centimetre of the map, and with a map that has none it is one step.
+      leaps([x, z], turn) {
+        const cell = game.free ? field.cell(x, z) : null;
+        if (!cell) return null;
+        const [a, b] = sideOfTurn(turn - TROVE.ground[2]);
+        const many = trove.scaleOf(game.state.task);
+        const to = [cell[0] + a * many, cell[1] + b * many] as const;
+        const [p, q] = field.spot(to);
+        // Nobody comes down on what stands there, or beside the field.
+        return field.cell(p, q) && !Object.values(game.state.task.stands).some((s) => trove.same(s, [...to]))
+          ? [p, q]
+          : null;
       },
       /** A finger on a step brings one to its middle. */
       tap: ([x, z]) => {
