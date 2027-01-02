@@ -171,3 +171,13 @@ export class Session {
     if (this.hints) this.#set({ hint: true });
   }
 }
+
+/** How far each part is on the way. A turn that was wrong is no way at all. */
+const way: Record<Part, number> = { trunk: 0, nearNot: 0, near: 1, smallNot: 1, small: 2, venule: 3 };
+/** How it goes, for whoever listens around the game. */
+export const soFar = ({ part, moment, journey }: State) => ({
+  wrong: Number(moment === "lost" || moment === "missed"),
+  right: way[part] + Number(moment === "out"),
+  over: moment === "out",
+  at: journey.id,
+});

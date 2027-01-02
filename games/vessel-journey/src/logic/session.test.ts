@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import game from "../index";
 import words from "../packs/words.json";
-import { type Event, moments, Session } from "./index";
+import { type Event, moments, Session, soFar } from "./index";
 
 const journeys = game.packs[0]?.items ?? [];
 const make = (more = {}) => {
@@ -98,4 +98,20 @@ test("a hint only where one chooses", () => {
   s.hint();
   expect(s.state.hint).toBe(true);
   expect(s.hints).toBe(false);
+});
+
+test("whoever listens hears how it goes: each part of the way, each wrong turn, and the end", () => {
+  const { s } = make();
+  const seen = way.map((e) => {
+    s.on(e);
+    return soFar(s.state);
+  });
+  expect(seen.map((x) => x.right)).toEqual([0, 0, 1, 1, 2, 3, 3, 3, 3, 3, 4]);
+  expect(seen.map((x) => x.over).indexOf(true)).toBe(way.length - 1);
+  const { s: lost } = make();
+  const wrong = (["nearNot", "trunk", "nearNot"] as const).map((id) => {
+    lost.on({ kind: "part", id });
+    return soFar(lost.state).wrong;
+  });
+  expect(wrong).toEqual([1, 0, 1]);
 });

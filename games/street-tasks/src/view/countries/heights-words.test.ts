@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { heights } from "../../logic";
 import { unread } from "../sums";
+import { teaches } from "../teaches";
 import { geoHeights } from "./heights-street";
-import { words } from "./heights-words";
+import { shown, words } from "./heights-words";
 
 const tasks = geoHeights.packs.flatMap((p) => p.items);
 
@@ -38,4 +39,11 @@ test("whatever one did at the island, it says what is asked and what one does ne
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new heights.Heights({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state), example: shown };
+  });
 });

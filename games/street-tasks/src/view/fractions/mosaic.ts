@@ -2,7 +2,7 @@ import type { Act } from "@brainy/world/town";
 import { type PlayOptions, Mosaic as Tiles } from "@brainy/world/town/plays";
 import { type FractionsTask, mosaic } from "../../logic";
 import { circles } from "./circles";
-import { words } from "./mosaic-words";
+import { shown as example, words } from "./mosaic-words";
 import { holds, LINES } from "./reach";
 import { plain } from "./say";
 import type { Station } from "./station";
@@ -31,11 +31,11 @@ export const mosaicStation =
     const drawOf = circles();
     let on: { row: number; column: number } | null = null;
     const show = () => {
-      const { task, did, phase } = game.state;
+      const { task, did, phase, shows } = game.state;
       const all = mosaic.size(task);
       tiles.cut(all.rows, all.columns);
       // Before it is said the tiles show what it would be from here.
-      const said = phase === "do" ? null : did;
+      const said = phase === "do" && !shows ? null : did;
       const lit = said ?? (on && game.open ? mosaic.litAt(task, on) : { rows: 0, columns: 0 });
       const name = (n: number, of: number) => plain({ n, of });
       tiles.show(
@@ -72,6 +72,7 @@ export const mosaicStation =
           return game.state.phase === "why" ? "right" : "place";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt, me, cam) {
         on = me ? tiles.tileAt(me[0], me[1]) : null;

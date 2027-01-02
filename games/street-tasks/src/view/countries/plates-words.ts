@@ -89,18 +89,8 @@ const COMES: Readonly<Record<Move, string>> = { apart: "בקע", together: "הר
 export const unders = { MOVED: { ...MOVED, together: "מתקרבים", aside: "מחליקים" }, COMES };
 const helps = (t: PlatesTask): readonly string[] => {
   switch (t.ask) {
-    case "make": {
-      const { moves } = LANDS[t.land];
-      return [
-        "אפשר לנסות. הקרקע חוזרת למקום",
-        moves === "together"
-          ? "מה קורה לשטיח כשדוחפים אותו משני הצדדים?"
-          : moves === "apart"
-            ? "כדי שייפתח רווח, צריך מקום באמצע"
-            : "חצי כביש זז לכאן, וחצי לשם",
-        `הלוחות ${MOVED[moves]}`,
-      ];
-    }
+    case "make":
+      return ["אפשר לנסות. הקרקע חוזרת למקום", "שמים שתי ידיים זו ליד זו, ומזיזים כמו הלוחות"];
     case "comes": {
       const { moves } = LANDS[t.land];
       return [
@@ -110,31 +100,21 @@ const helps = (t: PlatesTask): readonly string[] => {
           : moves === "apart"
             ? "מה נשאר באמצע כשהם מתרחקים?"
             : "מה קורה לכביש שעובר על שניהם?",
-        `נוצר ${COMES[moves]}`,
       ];
     }
     case "sinks":
-      return ["בשכבות רואים סלע כהה וסלע בהיר", "הסלע הכהה של הים כבד יותר", "לוח הים צולל"];
+      return ["בשכבות רואים סלע כהה וסלע בהיר", "מה שוקע בקלות, משהו קל או משהו כבד?"];
     case "fire":
-      return ["מסתכלים לאן הולך לוח הים", "עמוק מתחת ליבשה חם מאוד", "מעל הלוח הצולל, ליד החוף"];
+      return ["מסתכלים לאן הולך לוח הים", "עמוק מתחת ליבשה חם מאוד"];
     case "years":
-      return t.years === undefined
-        ? [
-            `אחרי שנה ${t.speed} ס״מ, אחרי שנתיים ${t.speed * 2}`,
-            `כמה פעמים ${t.speed} נכנס ב-${t.far}?`,
-            `מחלקים ${t.far} ל-${t.speed}`,
-          ]
-        : [
-            `אחרי שנה ${t.speed} ס״מ, אחרי שנתיים ${t.speed * 2}`,
-            `זה ${t.years} פעמים ${t.speed}`,
-            `כופלים ${t.speed} ב-${t.years}`,
-          ];
-    case "quakes":
       return [
-        "הרי הגעש מסתדרים בשורות",
-        "השורות עוברות על הקצוות של הלוחות",
-        `${SPOTS[t.spots[rightOf(t)] ?? "tokyo"].name} נמצאת על שורה כזאת`,
+        `כל שנה הוא זז עוד ${t.speed} ס״מ`,
+        t.years === undefined
+          ? `כמה פעמים ${t.speed} נכנס ב-${t.far}?`
+          : "זה אותו מספר שוב ושוב. איך סופרים מהר?",
       ];
+    case "quakes":
+      return ["הרי הגעש מסתדרים בשורות", "איזו עיר קרובה לשורה כזאת?"];
   }
 };
 function why(s: plates.State): Words {
@@ -158,7 +138,9 @@ function why(s: plates.State): Words {
       return {
         name: `✓ ${comesTo(t)}. איך מחשבים?`,
         text: help(
-          t.years === undefined ? `כמה פעמים ${t.speed} נכנס ב-${t.far}?` : `${t.years} פעמים ${t.speed}`,
+          t.years === undefined
+            ? `כמה פעמים ${t.speed} נכנס ב-${t.far}?`
+            : `כל שנה מוסיפה עוד ${t.speed} ס״מ`,
           "הולכים אל התרגיל שמראה את זה",
         ),
       };
@@ -243,7 +225,7 @@ function off(s: plates.State): Words {
     case "sinks":
       return pick === 1
         ? { name: "הם נדחפים, ואין מקום לשניהם", text: "אחד מהם חייב לרדת. הולכים אליו" }
-        : { name: "הסלע של היבשה קל, והוא נשאר", text: "מי נשאר? הולכים אליו" };
+        : { name: "הסלע של היבשה קל, והוא נשאר", text: "משווים בין הסלע הכהה לבהיר" };
     case "fire":
       return pick === 0
         ? { name: "שם הלוח רק מתחיל לצלול", text: "הסלע נמס רק כשעמוק וחם" }
@@ -262,6 +244,58 @@ function off(s: plates.State): Words {
         name: `ב${SPOTS[t.spots[pick] ?? "perth"].name} האדמה כמעט לא זזה`,
         text: "מחפשים מקום על שורה של הרי געש",
       };
+  }
+}
+/** What the plates do there, and what comes of it, as one sees it in an example. */
+const GOES: Readonly<Record<Move, Words>> = {
+  together: { name: "שתי היבשות נדחפות זו אל זו", text: "שתיהן קלות, ואף אחת לא צוללת" },
+  apart: { name: "כל לוח הולך לצד שלו", text: "באמצע נפתח רווח, עד הסלע הלוהט בעומק" },
+  aside: { name: "הם מחליקים זה ליד זה", text: "מה שעומד על שניהם נמשך לשני צדדים" },
+};
+const MADE: Readonly<Record<Move, string>> = {
+  together: "✓ הקרקע התקפלה, ונולד הר",
+  apart: "✓ נפתח בקע, וסלע לוהט עולה",
+  aside: "✓ הכביש נשבר לשניים",
+};
+/** Other plates, step by step. */
+export function shown(t: PlatesTask): readonly Words[] {
+  switch (t.ask) {
+    case "make":
+    case "comes": {
+      const { moves } = LANDS[t.land];
+      return [
+        { name: TOLD[t.land][t.ask === "make" ? 0 : 1], text: "חושבים מה קורה לקרקע שעל הלוחות" },
+        GOES[moves],
+        { name: MADE[moves], text: TOLD[t.land][2] },
+      ];
+    }
+    case "years": {
+      const n = comesTo(t);
+      const two = `אחרי שנה ${t.speed} ס״מ, אחרי שנתיים ${t.speed * 2}`;
+      return t.years === undefined
+        ? [
+            asks(t),
+            { name: two, text: `כמה פעמים ${t.speed} נכנס ב-${t.far}?` },
+            { name: `✓ ${ltr(`${t.far} : ${t.speed} = ${n}`)}`, text: `אז זה לוקח ${yearsOf(n)}` },
+          ]
+        : [
+            asks(t),
+            { name: two, text: `וכך ${t.years} פעמים` },
+            { name: `✓ ${ltr(`${t.years} × ${t.speed} = ${n}`)}`, text: `הוא זז ${n} ס״מ` },
+          ];
+    }
+    case "quakes":
+      return [
+        asks(t),
+        { name: "מחפשים שורות של הרי געש", text: "שם נפגשים הקצוות של הלוחות" },
+        {
+          name: `✓ ${SPOTS[t.spots[rightOf(t)] ?? "tokyo"].name} נמצאת על שורה כזאת`,
+          text: "הלוחות זזים שם, והאדמה רועדת",
+        },
+      ];
+    // These two are shown with other plates, as their own always come out the same (logic/plates.ts).
+    default:
+      return [];
   }
 }
 export function words(s: plates.State): Words {

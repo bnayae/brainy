@@ -5,26 +5,96 @@
     "by": "Multipainkiller Studio",
     "id": "a2056ccc0ed14427a42610e56fb7bd5f"
   },
-  { "word": "hat", "name": "ROTANG HAT", "by": "kokeko", "id": "5b32d39eef874ecaa0aeca5f186ebdae" },
-  { "word": "bat", "name": "simple Bat", "by": "Thunder", "id": "69af80a5a3eb438687fb2d699ba4fe2f" },
-  { "word": "pan", "name": "Old Frying Pan", "by": "GameDev Nick", "id": "dbac7c1a1a5f4b79a1cb8bdacdd42aff" },
-  { "word": "cap", "name": "Baseball hat", "by": "Tactical_Gamer", "id": "d2663d7899c04e73a43cc34ec3e14ee0" },
-  { "word": "cup", "name": "Cup & Saucer", "by": "Enshin", "id": "49d0b382def54ff1b544cc6293ea1b22" },
-  { "word": "ball", "name": "beach ball", "by": "HQ3DMOD", "id": "8ed7f688d9b4441e931c45545043cd6e" },
-  { "word": "bed", "name": "Lowpoly Bed", "by": "Mohamed199", "id": "6eb4212e70b941a3bd2db196a47828b9" },
-  { "word": "cat", "name": "Spooky Cat", "by": "PaigeyLeighWolf", "id": "1e1c77e3898f43b780fa240175b7183f" },
-  { "word": "dog", "name": "Doge", "by": "Kitsuneko", "id": "2beaf073b9de4d499d24f799865a59d0" },
+  {
+    "word": "hat",
+    "name": "ROTANG HAT",
+    "by": "kokeko",
+    "id": "5b32d39eef874ecaa0aeca5f186ebdae"
+  },
+  {
+    "word": "bat",
+    "name": "simple Bat",
+    "by": "Thunder",
+    "id": "69af80a5a3eb438687fb2d699ba4fe2f"
+  },
+  {
+    "word": "pan",
+    "name": "Old Frying Pan",
+    "by": "GameDev Nick",
+    "id": "dbac7c1a1a5f4b79a1cb8bdacdd42aff"
+  },
+  {
+    "word": "cap",
+    "name": "Baseball hat",
+    "by": "Tactical_Gamer",
+    "id": "d2663d7899c04e73a43cc34ec3e14ee0"
+  },
+  {
+    "word": "cup",
+    "name": "Cup & Saucer",
+    "by": "Enshin",
+    "id": "49d0b382def54ff1b544cc6293ea1b22"
+  },
+  {
+    "word": "ball",
+    "name": "beach ball",
+    "by": "HQ3DMOD",
+    "id": "8ed7f688d9b4441e931c45545043cd6e"
+  },
+  {
+    "word": "bed",
+    "name": "Lowpoly Bed",
+    "by": "Mohamed199",
+    "id": "6eb4212e70b941a3bd2db196a47828b9"
+  },
+  {
+    "word": "cat",
+    "name": "Spooky Cat",
+    "by": "PaigeyLeighWolf",
+    "id": "1e1c77e3898f43b780fa240175b7183f"
+  },
+  {
+    "word": "dog",
+    "name": "Doge",
+    "by": "Kitsuneko",
+    "id": "2beaf073b9de4d499d24f799865a59d0"
+  },
   {
     "word": "bread",
     "name": "Bread Low Poly",
     "by": "Veufx Studio",
     "id": "39755b394ed24719932ac54e3584ee92"
   },
-  { "word": "egg", "name": "An Egg", "by": "Rasmus.Landhall", "id": "a2f6fc013cb64b2b9151fa40f84616d1" },
-  { "word": "banana", "name": "Banana", "by": "Batuhan13", "id": "d48a903d948345e9904fba6e19345f85" },
-  { "word": "orange", "name": "orange fruit", "by": "polyplant3d", "id": "cbdf758f21924c168c1c3da1afed9754" },
-  { "word": "tomato", "name": "Tomato", "by": "Jiří Kuba", "id": "2cdcce5cff3d4aca9cb8d939137f0539" },
-  { "word": "cake", "name": "Birthday Cake", "by": "Sakthivel G", "id": "29eb6a4e7bf8403fb05cc2495bfc2dd9" },
+  {
+    "word": "egg",
+    "name": "An Egg",
+    "by": "Rasmus.Landhall",
+    "id": "a2f6fc013cb64b2b9151fa40f84616d1"
+  },
+  {
+    "word": "banana",
+    "name": "Banana",
+    "by": "Batuhan13",
+    "id": "d48a903d948345e9904fba6e19345f85"
+  },
+  {
+    "word": "orange",
+    "name": "orange fruit",
+    "by": "polyplant3d",
+    "id": "cbdf758f21924c168c1c3da1afed9754"
+  },
+  {
+    "word": "tomato",
+    "name": "Tomato",
+    "by": "Jiří Kuba",
+    "id": "2cdcce5cff3d4aca9cb8d939137f0539"
+  },
+  {
+    "word": "cake",
+    "name": "Birthday Cake",
+    "by": "Sakthivel G",
+    "id": "29eb6a4e7bf8403fb05cc2495bfc2dd9"
+  },
   {
     "word": "cookie",
     "name": "Cookie from Poly by Google",
@@ -43,19 +113,54 @@
     "by": "Pierre.Bourdon",
     "id": "03c190dcf15e4ee7b9398576313b4981"
   },
-  { "word": "soup", "name": "Green Curry Thai", "by": "Siriphat", "id": "121310a3fb834e0791a35c95d5b5ec30" },
-  { "word": "strawberry", "name": "Strawberry", "by": "Senbit", "id": "6e95a8cb47114f2285be08a70e8990b6" },
-  { "word": "lemon", "name": "Lemon", "by": "brashmagic2", "id": "7650a398a5f742309cfcb66b7235122d" },
-  { "word": "potato", "name": "potato", "by": "madman05", "id": "ada08ecce8184524b640e139050e1fd6" },
-  { "word": "onion", "name": "Cebulka", "by": "fasolo", "id": "b110a32f87714dbabc431410e47b9cab" },
-  { "word": "mushroom", "name": "mushroom", "by": "myochii", "id": "99cd3901e0f94cf7a621c89dfde9e86e" },
+  {
+    "word": "soup",
+    "name": "Green Curry Thai",
+    "by": "Siriphat",
+    "id": "121310a3fb834e0791a35c95d5b5ec30"
+  },
+  {
+    "word": "strawberry",
+    "name": "Strawberry",
+    "by": "Senbit",
+    "id": "6e95a8cb47114f2285be08a70e8990b6"
+  },
+  {
+    "word": "lemon",
+    "name": "Lemon",
+    "by": "brashmagic2",
+    "id": "7650a398a5f742309cfcb66b7235122d"
+  },
+  {
+    "word": "potato",
+    "name": "potato",
+    "by": "madman05",
+    "id": "ada08ecce8184524b640e139050e1fd6"
+  },
+  {
+    "word": "onion",
+    "name": "Cebulka",
+    "by": "fasolo",
+    "id": "b110a32f87714dbabc431410e47b9cab"
+  },
+  {
+    "word": "mushroom",
+    "name": "mushroom",
+    "by": "myochii",
+    "id": "99cd3901e0f94cf7a621c89dfde9e86e"
+  },
   {
     "word": "watermelon",
     "name": "Watermelon fruit",
     "by": "catafest",
     "id": "f120452f84bf4e979139b106bf9f096c"
   },
-  { "word": "bird", "name": "Pigeon", "by": "FourthGreen", "id": "5884a0f5200c44ceaa7d0399bea577f9" },
+  {
+    "word": "bird",
+    "name": "Pigeon",
+    "by": "FourthGreen",
+    "id": "5884a0f5200c44ceaa7d0399bea577f9"
+  },
   {
     "word": "fish",
     "name": "Goldfish",
@@ -68,12 +173,42 @@
     "by": "Ayan",
     "id": "b08743c2c4734fb98a4e0a2f5767c318"
   },
-  { "word": "cow", "name": "Cow", "by": "shakiller", "id": "1703672ed68f417698ea017af3066d61" },
-  { "word": "pig", "name": "Pig", "by": "Nicole Harris", "id": "83358848ab0b4b7c8cbbe9d6b0860468" },
-  { "word": "rabbit", "name": "Rabbit", "by": "Tiko", "id": "caba07ca532947858ab66b65879cc105" },
-  { "word": "duck", "name": "Duck", "by": "Chaitanya Krishnan", "id": "278d7637c0da43058ae6bc06b0b99bf2" },
-  { "word": "frog", "name": "Frog", "by": "Bogdan_Lapitsky", "id": "eb219212147f4d84b88f8e103af8ea10" },
-  { "word": "lion", "name": "Lilion", "by": "Lary", "id": "914d1dfc0d2b44c49103da81f230bfc5" },
+  {
+    "word": "cow",
+    "name": "Cow",
+    "by": "shakiller",
+    "id": "1703672ed68f417698ea017af3066d61"
+  },
+  {
+    "word": "pig",
+    "name": "Pig",
+    "by": "Nicole Harris",
+    "id": "83358848ab0b4b7c8cbbe9d6b0860468"
+  },
+  {
+    "word": "rabbit",
+    "name": "Rabbit",
+    "by": "Tiko",
+    "id": "caba07ca532947858ab66b65879cc105"
+  },
+  {
+    "word": "duck",
+    "name": "Duck",
+    "by": "Chaitanya Krishnan",
+    "id": "278d7637c0da43058ae6bc06b0b99bf2"
+  },
+  {
+    "word": "frog",
+    "name": "Frog",
+    "by": "Bogdan_Lapitsky",
+    "id": "eb219212147f4d84b88f8e103af8ea10"
+  },
+  {
+    "word": "lion",
+    "name": "Lilion",
+    "by": "Lary",
+    "id": "914d1dfc0d2b44c49103da81f230bfc5"
+  },
   {
     "word": "tiger",
     "name": "Running Tiger",
@@ -86,29 +221,83 @@
     "by": "Sandeep Kakani",
     "id": "160345df6cc544f2be85750ec2549708"
   },
-  { "word": "bear", "name": "bear animation", "by": "dinomaster", "id": "abf313e8ce6246389f9dc777da091c8c" },
-  { "word": "snake", "name": "Snake", "by": "Magnus_Furberg", "id": "c8ce54d20c8e4169b0a8f0975e90f254" },
+  {
+    "word": "bear",
+    "name": "bear animation",
+    "by": "dinomaster",
+    "id": "abf313e8ce6246389f9dc777da091c8c"
+  },
+  {
+    "word": "snake",
+    "name": "Snake",
+    "by": "Magnus_Furberg",
+    "id": "c8ce54d20c8e4169b0a8f0975e90f254"
+  },
   {
     "word": "turtle",
     "name": "Turtle from Poly by Google",
     "by": "IronEqual",
     "id": "720e855e1b7c480c897b39b600a45284"
   },
-  { "word": "mouse", "name": "Mouse", "by": "Christian Gentry", "id": "0af38fa8948a4df0ba7a7939c31eb204" },
-  { "word": "goat", "name": "Goat", "by": "hendrikReyneke", "id": "2624ac2ce2364930ba2d5f70eb7aa1ea" },
-  { "word": "chicken", "name": "chicken", "by": "polyplant3d", "id": "fef7c1969ee2420ea0e1481c3b4e6ec0" },
-  { "word": "giraffe", "name": "Girrafe", "by": "sambasivarao", "id": "9d3a26928bbe4c66ba834aad3428badf" },
-  { "word": "shoe", "name": "Boot", "by": "Ami-Via", "id": "a10d3269ea37452fba09d91e97b36367" },
-  { "word": "plate", "name": "Dish", "by": "bogdanzloy20280", "id": "ffbc1f59a2e94267a286d460f948632c" },
-  { "word": "umbrella", "name": "Umbrella", "by": "Diccbudd", "id": "cd12747a36c54cce8befd8faa2f2dee0" },
-  { "word": "spoon", "name": "Spoon", "by": "sylphynford", "id": "9043f465b9e34da5bb87fb45373cb5dd" },
-  { "word": "key", "name": "Key", "by": "owocean", "id": "3ebf41c7d1a54acfa901b6ba34ff7be4" },
-  { "word": "broom", "name": "Broom", "by": "neutralize", "id": "98641e1b07bc47b1b10d5ae79e562a79" },
+  {
+    "word": "mouse",
+    "name": "Mouse",
+    "by": "Christian Gentry",
+    "id": "0af38fa8948a4df0ba7a7939c31eb204"
+  },
+  {
+    "word": "goat",
+    "name": "Goat",
+    "by": "hendrikReyneke",
+    "id": "2624ac2ce2364930ba2d5f70eb7aa1ea"
+  },
+  {
+    "word": "chicken",
+    "name": "chicken",
+    "by": "polyplant3d",
+    "id": "fef7c1969ee2420ea0e1481c3b4e6ec0"
+  },
+  {
+    "word": "giraffe",
+    "name": "Girrafe",
+    "by": "sambasivarao",
+    "id": "9d3a26928bbe4c66ba834aad3428badf"
+  },
+  {
+    "word": "shoe",
+    "name": "Boot",
+    "by": "Ami-Via",
+    "id": "a10d3269ea37452fba09d91e97b36367"
+  },
+  {
+    "word": "butterfly",
+    "name": "Butterfly",
+    "by": "Tan",
+    "id": "35426d17345e4fd3b0532ed0fee951fa"
+  },
   {
     "word": "paintbrush",
     "name": "Escoba / Pincel",
     "by": "C_Dan_O",
     "id": "81e1c64fa7834f588bb03c3084ddf450"
+  },
+  {
+    "word": "bench",
+    "name": "Park Bench",
+    "by": "paraverun",
+    "id": "7a0c2a659e2441b6b568a9d2acf8419e"
+  },
+  {
+    "word": "teddybear",
+    "name": "Teddy bear",
+    "by": "Violet-Boom & NomnomKing",
+    "id": "0e6356a258d3439b8362644bc0dec88b"
+  },
+  {
+    "word": "umbrella",
+    "name": "Umbrella",
+    "by": "Diccbudd",
+    "id": "cd12747a36c54cce8befd8faa2f2dee0"
   },
   {
     "word": "bell",

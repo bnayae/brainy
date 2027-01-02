@@ -155,6 +155,11 @@ export default function Lay({
     if (held && step === "where" && state.lay.same) session.go();
   }, [held, step, state.lay, session]);
 
+  // Whoever asks for help where it moved sees it once more, slowly. The place is found alone.
+  useEffect(() => {
+    if (hint && step === "where") play("slow");
+  }, [hint, step, play]);
+
   const next = session.next;
   const tone = (id: string) => set.tones[set.words.indexOf(id)] ?? 0;
   const moves = goes || !held;
@@ -163,7 +168,14 @@ export default function Lay({
     lay: ["שתי מילים, שתי לשונות", goes ? word.stages[stage]?.say : "מניחים לשון אחת על השנייה."],
     where: missed
       ? ["כאן היא זזה רק קצת", "איפה הקווים הכי רחוקים?"]
-      : ["איפה הלשון זזה?", moves ? word.stages[stage]?.say : "נוגעים במקום שבו הקווים הכי רחוקים."],
+      : [
+          "איפה הלשון זזה?",
+          hint
+            ? "מסתכלים שוב, לאט: איפה הקווים מתרחקים?"
+            : moves
+              ? word.stages[stage]?.say
+              : "נוגעים במקום שבו הקווים הכי רחוקים.",
+        ],
     told: [
       session.what ? "זה ההבדל" : `‎${word.id}, ${over?.id ?? ""}`,
       session.what ?? word.stages[stage]?.say,
@@ -181,7 +193,7 @@ export default function Lay({
           <svg viewBox="-65.2 -65.2 130.4 130.4" aria-hidden="true">
             <path ref={other} data-tone={over ? tone(over.id) : undefined} />
             <path ref={own} data-tone={tone(word.id)} data-own="" />
-            <g ref={wide} data-on={(shows && (step === "told" || hint || missed)) || undefined}>
+            <g ref={wide} data-on={(shows && step === "told") || undefined}>
               <circle r="9" />
               <circle r="9" />
             </g>

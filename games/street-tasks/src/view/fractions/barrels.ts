@@ -1,7 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { type Barrel, JUICE, type PlayOptions, Barrels as Tubes } from "@brainy/world/town/plays";
 import { barrels, type FractionsTask } from "../../logic";
-import { words } from "./barrels-words";
+import { shown as example, words } from "./barrels-words";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
 import { many, plain } from "./say";
@@ -179,6 +179,7 @@ export const barrelsStation =
           return game.state.phase === "why" ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt, at, cam) {
         show();

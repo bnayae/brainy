@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { plates } from "../../logic";
 import { unread } from "../sums";
+import { teaches } from "../teaches";
 import { geoPlates } from "./plates-street";
-import { words } from "./plates-words";
+import { shown, words } from "./plates-words";
 
 const tasks = geoPlates.packs.flatMap((p) => p.items);
 
@@ -38,4 +39,11 @@ test("whatever one did with the ground, it says what is asked and what one does 
       }
     }
   expect(seen.size).toBe(30);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new plates.Plates({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state), example: shown };
+  });
 });

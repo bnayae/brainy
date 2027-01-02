@@ -30,7 +30,6 @@ const NOT: Readonly<Record<string, string>> = {
   broad: "גם גבעה נמוכה יכולה להיות רחבה",
   paper: "גם הר ענק נכנס בדף קטן",
 };
-const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const peaks = (n: number) => (n === 1 ? "פסגה אחת" : n === 2 ? "שתי פסגות" : `${n} פסגות`);
 
 const asks = (t: HeightsTask): Words => {
@@ -48,30 +47,17 @@ const asks = (t: HeightsTask): Words => {
   }
 };
 const helps = (t: HeightsTask): readonly string[] => {
-  const right = rightOf(t);
   switch (t.ask) {
     case "shape":
-      return ["כמה פסגות יש לאי?", "בצד תלול הקווים צפופים", `זה העיגול ${PLACE[right]}`];
+      return ["כמה פסגות יש לאי?", "ובאיזה צד הוא תלול? שם הקווים צפופים"];
     case "steep":
-      return [
-        "בשתי הדרכים חוצים אותם קווים",
-        "באיזו דרך הקווים קרובים זה לזה?",
-        right === 1 ? "הרווחים בשתיהן שווים" : `בדרך ${NAMES[right / 2]} הקווים צפופים יותר`,
-      ];
+      return ["בשתי הדרכים חוצים אותם קווים", "כמה הולכים בכל דרך מקו לקו?"];
     case "climb":
-      return [
-        "מתחילים מהחוף וסופרים קווים",
-        "המספרים שעל הדרך סופרים את הקווים",
-        `${t.line} פעמים ${t.metres} מטר`,
-      ];
+      return ["מתחילים מהחוף וסופרים קווים", `כל קו שעוברים הוא עוד ${t.metres} מטר`];
     case "sea":
-      return [
-        `הים יכסה את ${t.up} הקווים הנמוכים`,
-        `מחפשים טבעות מעל קו ${t.up}`,
-        right ? `יישארו ${right + 1} איים` : "יישאר אי אחד",
-      ];
+      return ["כמה קווים הים יכסה?", "מחפשים את הטבעות שהמים לא יגיעו אליהן"];
     case "side":
-      return ["כל קבוצה של טבעות היא פסגה", "יותר טבעות, יותר גבוה", `זה העיגול ${PLACE[right]}`];
+      return ["כמה קבוצות של טבעות יש במפה?", "ובאיזו קבוצה יש יותר טבעות?"];
   }
 };
 function why(s: heights.State): Words {
@@ -91,7 +77,7 @@ function why(s: heights.State): Words {
     case "climb":
       return {
         name: `✓ ${t.line * t.metres} מטר. איך מחשבים?`,
-        text: help(`${t.line} פעמים עולים ${t.metres} מטר`, sum),
+        text: help("כמה קווים עברנו? וכמה עולים בכל אחד?", sum),
       };
     case "sea":
       return {
@@ -177,6 +163,48 @@ function off(s: heights.State): Words {
       };
     case "sea":
       return { name: "הים עלה. סופרים מה נשאר", text: "הולכים אל המספר של האיים היבשים" };
+  }
+}
+/** Another island, step by step. */
+export function shown(t: HeightsTask): readonly Words[] {
+  const right = rightOf(t);
+  switch (t.ask) {
+    case "shape":
+      return [
+        { name: `לאי הזה יש ${peaks(t.tops.length)}`, text: "במפה, כל פסגה היא קבוצה של טבעות" },
+        { name: "האי שוקע אל תוך המפה", text: "בצד התלול הקווים קרובים זה לזה" },
+        { name: "✓ כל קו הוא גובה אחד", text: "הים עולה, והחוף עובר בדיוק על הקו" },
+      ];
+    case "steep":
+      return [
+        { name: "איזו דרך תלולה יותר, א או ב?", text: "שתיהן עולות לאותו דגל" },
+        {
+          name: "מודדים כמה הולכים מקו לקו",
+          text: right === 1 ? "בשתיהן הרווחים שווים" : `בדרך ${NAMES[right / 2]} הקווים צפופים יותר`,
+        },
+        done(t),
+      ];
+    case "climb":
+      return [
+        asks(t),
+        {
+          name: `סופרים קווים: ${Array.from({ length: t.line }, (_, i) => i + 1).join(", ")}`,
+          text: "מתחילים מהחוף, והוא עצמו 0",
+        },
+        done(t),
+      ];
+    case "sea":
+      return [
+        asks(t),
+        { name: ltr(`${t.up * t.metres} : ${t.metres} = ${t.up}`), text: `אז הים יעלה עד קו ${t.up}` },
+        { name: right ? `✓ נשארו ${right + 1} איים` : "✓ נשאר אי אחד", text: "מה שגבוה מהקו הזה נשאר יבש" },
+      ];
+    case "side":
+      return [
+        { name: "איך האי הזה נראה מהצד?", text: `סופרים קבוצות של טבעות: ${peaks(t.tops.length)}` },
+        { name: "איפה יש יותר טבעות?", text: "כל טבעת היא עוד מדרגה למעלה" },
+        { name: "✓ והנה הוא עומד", text: "יותר טבעות, יותר גבוה. צפופות, תלול" },
+      ];
   }
 }
 export function words(s: heights.State): Words {

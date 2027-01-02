@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import triangles from "../packs/triangles.json";
 import { answerOf, type Item, item, nameOf } from "./item";
 import { lesson } from "./lesson";
-import { choose, correct, goOn, mixedUp, newRound, PER_ROUND, type Round, taskOf } from "./round";
+import { choose, correct, goOn, mixedUp, newRound, PER_ROUND, type Round, soFar, taskOf } from "./round";
 import { summaryOf } from "./summary";
 import { ACUTE_TO, kindOf, measure, OBTUSE_FROM, onBase, turned } from "./triangle";
 
@@ -96,4 +96,27 @@ test("test: it goes on after a miss, and ends with what was mixed up", () => {
   expect(new Set(mixedUp(r))).toEqual(
     new Set([missed.ask, kindOf((missed.things[chosen] as Item["things"][0]).angles)]),
   );
+});
+
+test("whoever listens hears how it goes: each miss and each right one adds to it, until the round is over", () => {
+  let r = start("practice");
+  const seen = [soFar(r)];
+  const then = (next: Round) => {
+    r = next;
+    seen.push(soFar(r));
+  };
+  then(choose(r, wrong(r)));
+  then(goOn(r));
+  then(choose(r, wrong(r)));
+  expect(seen.map((s) => s.wrong)).toEqual([0, 2, 2, 3]);
+  // One like it is solved together, and then it is tried again.
+  then(goOn(r));
+  then(goOn(r));
+  then(choose(r, answerOf(taskOf(r))));
+  expect(soFar(r)).toMatchObject({ right: 1, over: false, at: "practice" });
+  while (r.phase !== "over") then(r.phase === "ask" ? choose(r, answerOf(taskOf(r))) : goOn(r));
+  expect(soFar(r)).toMatchObject({ right: PER_ROUND, over: true });
+  let t = start("test");
+  t = choose(choose(t, answerOf(taskOf(t))), wrong(t));
+  expect(soFar(t)).toMatchObject({ at: "test", over: false });
 });

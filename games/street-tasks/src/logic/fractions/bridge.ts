@@ -13,7 +13,7 @@ export interface Miss {
   /** Further on, or back. */
   more: boolean;
 }
-export const place = ({ ask }: BridgeTask) => ask.n / ask.of;
+export const place = ({ ask }: Pick<BridgeTask, "ask">) => ask.n / ask.of;
 /** What a place is called in the parts that are asked about. */
 export const near = ({ ask }: BridgeTask, at: number) => ({ n: Math.round(at * ask.of), of: ask.of });
 
@@ -29,6 +29,17 @@ const rules: Rules<BridgeTask, Here, Miss, Reason> = {
       : { at: at ?? 0, more: off > 0 };
   },
   reasons: () => ({ all: ["walk"], right: 0 }),
+  example: {
+    answer: ({ ask }) => ask.n / ask.of,
+    tells: ({ ask }) => [ask.n / ask.of],
+    size: ({ ask }) => ask.of + ask.n,
+    steps: ({ ask }) => [
+      { did: null },
+      { did: 0, phase: "done" },
+      { did: 1 / ask.of, phase: "done" },
+      { did: place({ ask }), phase: "done" },
+    ],
+  },
 };
 export type State = StateOf<BridgeTask, Here, Miss, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
@@ -39,6 +50,8 @@ export class Bridge extends Flow<BridgeTask, Here, Miss, Reason> {
     super(rules, o);
   }
   get jumps() {
+    const { shows, did, task } = this.state;
+    if (shows) return did === null ? null : Math.round(did * task.ask.of);
     return this.state.phase === "done" ? this.state.task.ask.n : this.#jumps;
   }
   /** Somebody is there, while it is shown why. Each part that is behind them is one jump. */
@@ -53,7 +66,7 @@ export class Bridge extends Flow<BridgeTask, Here, Miss, Reason> {
     if (this.#jumps === n) this.explain(0);
   }
   here(at: number) {
-    if (!this.open) return;
+    if (!this.free) return;
     const { marks } = this.state.task;
     this.#jumps = null;
     this.change(marks ? Math.round(at * marks) / marks : at);

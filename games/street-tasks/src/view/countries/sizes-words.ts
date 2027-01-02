@@ -72,33 +72,15 @@ const asks = (t: SizesTask): Words => {
 const helps = (t: SizesTask): readonly string[] => {
   switch (t.ask) {
     case "larger":
-      return [
-        "קו המשווה הוא הקו הכתום. שם הגודל נכון",
-        "ככל שמתרחקים ממנו, המפה מגדילה",
-        largerOf(t.two) === null ? "הן כמעט שוות" : `${PLACES[largerOf(t.two) ?? "africa"].name} גדולה יותר`,
-      ];
+      return ["קו המשווה הוא הקו הכתום. שם הגודל נכון", "מי מהן רחוקה ממנו? אותה המפה מתחה יותר"];
     case "where":
-      return [
-        "קו המשווה הוא הקו הכתום. שם הגודל נכון",
-        "הכי רחוק מקו המשווה, הכי מתוח",
-        `הולכים אל ${latOf(t.offers[rightOf(t)] ?? 0)}`,
-      ];
-    case "times": {
-      const k = timesAt(t.lat);
-      return ["האריח הקטן הוא בגודל האמיתי", `בשורה אחת נכנסים ${k}`, `יש ${k} שורות, ובכל שורה ${k}`];
-    }
-    case "real": {
-      const k = timesAt(t.lat) ** 2;
-      return [
-        `כל ${k} שרואים הם אריח אחד אמיתי`,
-        `מחלקים את ${looks(t)} לקבוצות של ${k}`,
-        `יש ${t.wide * t.high} קבוצות`,
-      ];
-    }
+      return ["קו המשווה הוא הקו הכתום. שם הגודל נכון", "מה קורה לגודל ככל שמתרחקים ממנו?"];
+    case "times":
+      return ["האריח הקטן הוא בגודל האמיתי", "כמה נכנסים בשורה אחת? וכמה שורות יש?"];
+    case "real":
+      return ["כמה אריחים רואים במקום כל אחד אמיתי?", "מחלקים את כל מה שרואים לקבוצות כאלה"];
     case "way":
-      return rightOf(t) === 1
-        ? ["שתי הערים כמעט על אותו קו אורך", "מסתכלים: שני הקווים נפרדים?", "הם נופלים זה על זה"]
-        : ["כדור הארץ עגול, והמפה שטוחה", "בצפון המפה מותחת, והקו הישר עובר דרך ארוכה", "הצהוב קצר יותר"];
+      return ["כדור הארץ עגול, והמפה שטוחה", "איפה היה עובר חוט מתוח על גלובוס?"];
   }
 };
 
@@ -123,16 +105,16 @@ function why(s: sizes.State): Words {
     case "times":
       return {
         name: `✓ ${looks(t)}. איך מחשבים?`,
-        text: help(`${timesAt(t.lat)} שורות, ובכל שורה ${timesAt(t.lat)}`, sum),
+        text: help("כמה שורות יש? וכמה אריחים בכל שורה?", sum),
       };
     case "real":
       return {
         name: `✓ ${t.wide * t.high}. איך מחשבים?`,
-        text: help(`כל ${timesAt(t.lat) ** 2} שרואים הם אחד`, sum),
+        text: help("איך יודעים כמה קבוצות שוות יש?", sum),
       };
     case "way":
       return rightOf(t) === 1
-        ? { name: "✓ זו אותה דרך. למה?", text: help("אחת בדיוק מדרום לשנייה", go) }
+        ? { name: "✓ זו אותה דרך. למה?", text: help("על איזה קו אורך נמצאת כל עיר?", go) }
         : { name: "✓ הקו הצהוב. איך זה יכול להיות?", text: help("מותחים חוט על גלובוס בין שתי הערים", go) };
   }
 }
@@ -213,7 +195,76 @@ function off(s: sizes.State): Words {
       const { round, straight } = waysOf(t);
       return rightOf(t) === 1
         ? { name: "שני הקווים נופלים זה על זה", text: `${km(round)} בשניהם` }
-        : { name: "הקו הצהוב קצר יותר", text: `${km(round)}, והישר ${km(straight)}` };
+        : { name: "מדדנו את שני הקווים", text: `הצהוב ${km(round)}, והישר ${km(straight)}` };
+    }
+  }
+}
+/** Another place on the map, step by step. */
+export function shown(t: SizesTask): readonly Words[] {
+  switch (t.ask) {
+    case "larger": {
+      const one = largerOf(t.two);
+      const moves = sizes.movesOf(t.two);
+      const stays = t.two[0] === moves ? t.two[1] : t.two[0];
+      const times = Math.round(ratioOf(t.two));
+      return [
+        {
+          name: `${PLACES[t.two[0]].name} או ${PLACES[t.two[1]].name}?`,
+          text: "המפה מותחת את מה שרחוק מקו המשווה",
+        },
+        {
+          name: `מזיזים את ${PLACES[moves].name}`,
+          text: `אל הקו של ${PLACES[stays].name}. עכשיו שתיהן באותה מתיחה`,
+        },
+        one
+          ? {
+              name: `✓ ${PLACES[one].name} גדולה יותר`,
+              text: times > 1 ? `בערך פי ${times}` : "ההפרש קטן, ורואים אותו רק כאן",
+            }
+          : { name: "✓ הן כמעט שוות", text: "המפה רק הראתה אותן אחרת" },
+      ];
+    }
+    case "where": {
+      const lat = t.offers[rightOf(t)] ?? 0;
+      return [
+        { name: asks(t).name, text: "משווים כמה כל קו רחוק מ-0°" },
+        { name: `שמים אותה על ${latOf(lat)}`, text: "זה הקו הכי רחוק מ-0° מבין השלושה" },
+        { name: "✓ כאן היא הכי מתוחה", text: "רק המרחק קובע, צפונה או דרומה" },
+      ];
+    }
+    case "times": {
+      const k = timesAt(t.lat);
+      return [
+        asks(t),
+        { name: `בשורה אחת נכנסים ${k}`, text: `ויש ${k} שורות` },
+        { name: `✓ ${ltr(`${k} × ${k} = ${k * k}`)}`, text: "כי הוא נמתח גם לרוחב וגם לגובה" },
+      ];
+    }
+    case "real": {
+      const k = timesAt(t.lat) ** 2;
+      return [
+        asks(t),
+        { name: `מחלקים לקבוצות של ${k}`, text: "כל קבוצה היא אריח אחד אמיתי" },
+        {
+          name: `✓ ${ltr(`${looks(t)} : ${k} = ${t.wide * t.high}`)}`,
+          text: "ועל קו המשווה רואים אותם באמת",
+        },
+      ];
+    }
+    case "way": {
+      const { round, straight } = waysOf(t);
+      const name = `מ${TOWNS[t.from].name} ל${TOWNS[t.to].name}`;
+      return rightOf(t) === 1
+        ? [
+            { name, text: "חושבים על חוט מתוח ביניהן על גלובוס" },
+            { name: "החוט עובר בדיוק על קו אורך", text: "גם במפה קו אורך הוא קו ישר" },
+            { name: "✓ שני הקווים הם אותה דרך", text: "בודקים איפה החוט עובר, ואז משווים" },
+          ]
+        : [
+            { name, text: "חושבים על חוט מתוח ביניהן על גלובוס" },
+            { name: "החוט עולה לכיוון הקוטב", text: `הצהוב ${km(round)}, והישר ${km(straight)}` },
+            { name: "✓ הקו הצהוב קצר יותר", text: "הוא ישר על הגלובוס, והמפה עיקמה אותו" },
+          ];
     }
   }
 }

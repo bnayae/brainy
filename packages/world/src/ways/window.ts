@@ -425,6 +425,12 @@ export const kind: WayKind = {
   // The blows themselves take their time.
   least: 0.3,
   stops: [[0, -0.02, 1.62, 0.22, 2.7]],
+  // The hammer that hangs beside it, and the glass that it breaks.
+  tool: {
+    name: "לשבור את החלון",
+    drawing:
+      "M11.700 3.100l7.400 7.400-3.600 3.600-7.400-7.400zM10.900 9.500l-7.300 7.300a1.900 1.900 0 0 0 2.700 2.700l7.300-7.300M19.500 14.700l2 1.200M17.400 16.800l.900 2.300",
+  },
   sign: [0, 0, 0.55],
   step: (k, [x, z]) => {
     const far = z + (-3.2 - z) * k;

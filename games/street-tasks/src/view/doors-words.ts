@@ -30,7 +30,6 @@ const NOT: Readonly<Record<string, string>> = {
   bent: "כל הצלעות שלו ישרות",
   open: "הוא סגור מכל הצדדים",
 };
-const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const one = (t: DoorsTask) => t.doors[rightOf(t)] as Door;
 
 const asks = (t: DoorsTask): Words => {
@@ -48,18 +47,17 @@ const asks = (t: DoorsTask): Words => {
   }
 };
 const helps = (t: DoorsTask): readonly string[] => {
-  const last = `זה השער ${PLACE[rightOf(t)]}`;
   switch (t.ask) {
     case "name":
-      return [`ל${name(t.n)} יש ${t.n} צלעות`, "גם צורה עקומה נחשבת. סופרים", last];
+      return [`ל${name(t.n)} יש ${t.n} צלעות`, "גם צורה עקומה נחשבת. סופרים"];
     case "sides":
-      return ["מתחילים בפינה אחת וסופרים מסביב", "גם הצלע שעל הרצפה נספרת", last];
+      return ["מתחילים בפינה אחת וסופרים מסביב", "גם הצלע שעל הרצפה נספרת"];
     case "not":
-      return ["לאיזה שער יש צלע עקומה או חסרה?", "הולכים מסביב ומחפשים איפה זה נשבר", last];
+      return ["לאיזה שער יש צלע עקומה או חסרה?", "הולכים מסביב ומחפשים איפה זה נשבר"];
     case "angles":
-      return ["חותכים מפינה אחת למשולשים", `${sumOf(t.n)}° הם ${trianglesOf(t.n)} משולשים של 180°`, last];
+      return ["חותכים מפינה אחת למשולשים", "כל משולש הוא 180°. כמה כאלה צריך?"];
     case "floor":
-      return ["סביב נקודה אחת יש 360°", "איזו זווית נכנסת ב-360 בלי שארית?", last];
+      return ["סביב נקודה אחת יש 360°", "איזו זווית נכנסת ב-360 בלי שארית?"];
   }
 };
 function why(s: doors.State): Words {
@@ -122,6 +120,54 @@ function done(t: DoorsTask): Words {
         name: `✓ ${ltr(`${around(n).many} × ${angleOf(n)}° = 360°`)}`,
         text: n === 6 ? "לכן הרצפה כאן עשויה ממשושים" : "לכן אפשר לרצף בהם בלי רווח",
       };
+  }
+}
+const trianglesSay = (n: number) => (n === 2 ? "שני משולשים" : `${n} משולשים`);
+/** Another door, found step by step. */
+export function shown(t: DoorsTask): readonly Words[] {
+  const door = one(t);
+  const n = sidesOf(door);
+  const count = Array.from({ length: n }, (_, i) => i + 1).join(", ");
+  switch (t.ask) {
+    case "name":
+      return [
+        { name: `איפה כאן ה${name(n)}?`, text: `${name(n)}, מהמילה ${WORD[n]}. לא משנה איך הוא נראה` },
+        { name: "סופרים צלעות מסביב", text: `${count}. גם את זו שעל הרצפה` },
+        { name: `✓ ${n} צלעות, זה ${name(n)}`, text: "סגור, וכל הצלעות ישרות" },
+      ];
+    case "sides":
+      return [
+        { name: `איפה השער של ${n} צלעות?`, text: "מתחילים בפינה אחת והולכים מסביב" },
+        { name: `סופרים: ${count}`, text: "עוצרים כשחוזרים לפינה הראשונה" },
+        { name: `✓ ${name(n)}, מהמילה ${WORD[n]}`, text: "השם מספר כמה צלעות יש" },
+      ];
+    case "not":
+      return [
+        { name: "איזה שער הוא לא מצולע?", text: "מצולע סגור כולו, וכל צלע בו ישרה" },
+        {
+          name: "הולכים מסביב, צלע אחרי צלע",
+          text: outlineOf(door).open === undefined ? "כאן צלע אחת עקומה" : "כאן צלע אחת חסרה",
+        },
+        done(t),
+      ];
+    case "angles":
+      return [
+        { name: `איפה השער של ${sumOf(n)}°?`, text: "בודקים כמה משולשים יש בכל שער" },
+        {
+          name: "חותכים מפינה אחת",
+          text:
+            n === 3
+              ? "אין מה לחתוך: זה משולש אחד, 180°"
+              : `יצאו ${trianglesSay(trianglesOf(n))}, וכל אחד 180°`,
+        },
+        done(t),
+      ];
+    case "floor":
+      return [
+        { name: "איזו צורה סוגרת רצפה?", text: "סביב נקודה אחת יש 360°" },
+        { name: `כל זווית כאן היא ${angleOf(n)}°`, text: `${around(n).many} כאלה נפגשות בנקודה אחת` },
+        done(t),
+      ];
   }
 }
 const WORD: Readonly<Record<number, string>> = {

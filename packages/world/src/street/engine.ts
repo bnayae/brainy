@@ -17,6 +17,7 @@ import { characterById, type Player, summon } from "../characters";
 import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
 import { pacer } from "../pace";
+import { REACH } from "../town/crossings";
 import { AFTER, Circles, RADIUS } from "./circles";
 import { gateFiles } from "./files";
 import { Gate } from "./gate";
@@ -545,9 +546,12 @@ export class Street {
   get away(): boolean {
     return !!this.#gate && this.#spot === this.#o.scenery.gate?.part;
   }
-  /** Whether the explorer stands in front of the gate, where the action goes in. */
+  /** Whether the explorer is close to the gate, so that its door leads in: anywhere before it, as at every crossing. */
   get atGate(): boolean {
-    return this.away && !this.#through && this.#inside(this.#spot) === 0;
+    const door = this.#o.scenery.gate;
+    if (!door || !this.away || this.#through) return false;
+    const { x, z } = this.#circle(door.part, 0);
+    return Math.abs(this.#where.x - x) < door.open + REACH && this.#where.z < z + REACH;
   }
   /** On which side of the screen the gate is, when one can't see it from here. */
   get gateSide(): "left" | "right" | null {
@@ -573,12 +577,14 @@ export class Street {
     const p = this.#gatePart?.places[0];
     if (!this.#gate || !p || this.#through) return;
     this.#o.sound.quiet(false);
-    if (!this.atGate) await this.toGate();
+    // From the side one comes to its middle first, and not into its post.
+    if (!this.atGate || Math.abs(this.#where.x - p.x) > (this.#o.scenery.gate?.open ?? 0))
+      await this.toGate();
     // Who took the stick on the way there went somewhere else.
-    if (this.#dead || !this.atGate) return;
+    if (this.#dead || !this.atGate || Math.abs(this.#where.x - p.x) > 1.2) return;
     this.#through = true;
     this.#stick.set(0, 0);
-    this.#o.sound.play("throw");
+    this.#o.sound.play("enter");
     await this.#run(p.x, p.z - 0.9);
     if (!this.#dead) this.#o.onThrough?.();
   }
@@ -894,8 +900,11 @@ export class Street {
   #turned = Math.PI;
   /** What the explorer stands in, and what it is pushed against. */
   #feel(dt: number) {
-    for (const [stand, circles] of Object.entries(this.#circles))
-      circles.step(dt, this.#inside(stand), this.#o.calm);
+    // The light before the gate is there for whoever is close to it.
+    for (const [stand, circles] of Object.entries(this.#circles)) {
+      const gate = stand === this.#o.scenery.gate?.part && this.atGate;
+      circles.step(dt, gate ? 0 : this.#inside(stand), this.#o.calm);
+    }
     const inside = this.chosen;
     if (this.away) this.#push(dt);
     if (inside >= 0) this.#left = { index: inside, since: 0 };

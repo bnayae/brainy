@@ -195,3 +195,11 @@ export class Session {
     if (this.#state.hint) this.#set({ hint: false });
   }
 }
+
+/** How it goes, for whoever listens around the game: each choice by its look, and then the one by ear. */
+export const soFar = ({ step, right, pair }: State) => ({
+  wrong: Number(step === "oops" || (step === "told" && !right)),
+  right: Number(step === "yes" || (step === "told" && right)),
+  over: step === "told" || step === "end",
+  at: pair.id,
+});

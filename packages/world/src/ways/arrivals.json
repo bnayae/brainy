@@ -63,6 +63,30 @@
     "wide": 1.28,
     "deep": 16
   },
+  "physics": {
+    "high": 2.0247,
+    "back": 5.9388,
+    "tilt": -0.0055,
+    "tall": 0.9,
+    "wide": 1.28,
+    "deep": 16
+  },
+  "math": {
+    "high": 2.0247,
+    "back": 5.9388,
+    "tilt": -0.0055,
+    "tall": 0.9,
+    "wide": 1.28,
+    "deep": 16
+  },
+  "square": {
+    "high": 2.0247,
+    "back": 5.9388,
+    "tilt": -0.0055,
+    "tall": 0.9,
+    "wide": 1.28,
+    "deep": 16
+  },
   "times": {
     "high": 2.0247,
     "back": 5.9388,

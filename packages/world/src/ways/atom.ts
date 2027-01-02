@@ -194,6 +194,7 @@ export const kind: WayKind = {
   beyond: 3.4,
   least: 4.2,
   stops: [[0, 0, 0.95, 0.95, 3.2]],
+  round: 1.1,
   sign: [0, -0.55, -0.85],
   step: (k, [x, z]) => {
     const far = z + (-3.4 - z) * k;
