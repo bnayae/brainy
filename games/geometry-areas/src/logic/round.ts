@@ -1,4 +1,4 @@
-import type { GameResult } from "@brainy/game-sdk";
+import type { GameResult, Keep } from "@brainy/game-sdk";
 import type { Cell } from "./floor";
 import { type Course, type How, helped, LEARNED, missed, needsHelp } from "./ladder";
 import { comesTo, drawnOf, type Token, type Trace, tokensOf } from "./marks";
@@ -160,6 +160,8 @@ export interface Options<K extends Kind> {
   seen?: Seen;
   /** What `saved` was the last time, perhaps long ago. What doesn't fit any more is left out. */
   saved?: unknown;
+  /** What was there lately is remembered on the device, so that the next visit brings something else. */
+  keep?: Keep;
   /** Waits this many seconds. */
   wait?(seconds: number): Promise<void>;
 }
@@ -239,6 +241,8 @@ export interface Words<K extends Kind> {
 }
 
 const KEPT_SECONDS = 0.9;
+/** So many names of what was there are remembered on the device. */
+const LATELY = 60;
 const REVIEW_SECONDS = 1.6;
 /** In a test one tells how after some of the tasks, and not after each. */
 const TOLD_IN_TEST = [1, 3];
@@ -253,7 +257,8 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   readonly lesson: Lesson<K>;
   #o: Options<K>;
   protected scene: SceneOf<K, G> | null = null;
-  #used = new Set<string>();
+  /** What was there, the longest ago first. */
+  readonly #used: Set<string>;
   #started = 0;
   /** The wrong numbers that were sent to this task, and the kinds of tasks where a hint was needed the last time. */
   #wrong: { item: K["item"] | null; sent: Set<number> } = { item: null, sent: new Set() };
@@ -265,6 +270,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   constructor(options: Options<K>, lesson: Lesson<K>) {
     this.#o = options;
     this.lesson = lesson;
+    this.#used = new Set(usedIn(options.keep));
     const saved = fitting(options.saved, lesson, options.items);
     const course = saved?.course ?? lesson.first;
     const state: Both<K> = {
@@ -283,6 +289,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       note: null,
     };
     this.state = { ...state, ...lesson.fresh } as StateOf<K>;
+    this.#remember();
     if (options.flat) queueMicrotask(() => this.#meet());
   }
   readonly subscribe = (listener: () => void) => {
@@ -424,6 +431,7 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
     this.#round++;
     this.#started = Date.now();
     const items = this.lesson.pickTest(this.#o.items, subject, this.#used, this.#o.random);
+    this.#remember();
     this.set({
       ...this.#clean,
       screen: "play",
@@ -937,8 +945,10 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       else this.#task(after);
     } else if (phase === "missed" && needsHelp(course)) {
       const { area, together, alike } = this.lesson;
-      const others = this.#o.items.filter((i) => i.use === course.stage && i !== item);
-      const like = others.find((i) => area(i) < 40) ?? others[0] ?? item;
+      const others = this.#o.items.filter((i) => i.use === course.stage && area(i) !== area(item));
+      const small = others.filter((i) => area(i) < 40);
+      const from = small.length ? small : others;
+      const like = from[Math.floor((this.#o.random ?? Math.random)() * from.length)] ?? item;
       const { amount, flat, id } = this.state;
       const did = Object.fromEntries(
         Object.keys(this.lesson.fresh).map((k) => [k, this.state[k as keyof StateOf<K>]]),
@@ -987,8 +997,12 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
       item: this.lesson.pick(this.#o.items, course.stage, this.#used, this.#o.random, !course.solved),
       id: this.state.id + 1,
     } as Partial<Both<K>>);
+    this.#remember();
     this.scene?.quiet(true);
     this.#meet();
+  }
+  #remember() {
+    this.#o.keep?.write({ lately: [...this.#used].slice(-LATELY) });
   }
   /** An answer while solving together. */
   tell(answer: number) {
@@ -1001,6 +1015,10 @@ export abstract class Round<K extends Kind, G extends GroundOf<K> = GroundOf<K>>
   #wait(seconds: number) {
     return (this.#o.wait ?? wait)(seconds);
   }
+}
+function usedIn(keep: Keep | undefined): string[] {
+  const all = (keep?.read() as { lately?: unknown } | null | undefined)?.lately;
+  return Array.isArray(all) ? all.filter((x) => typeof x === "string").slice(-LATELY) : [];
 }
 /** What was kept, when all of it still fits this place. */
 function fitting<K extends Kind>(
@@ -1041,6 +1059,18 @@ const guided = (phase: Both<Kind>["phase"]) =>
   phase === "ask" || phase === "missed" || phase === "right" || phase === "why";
 const goodOf = <K extends Kind>({ area }: Lesson<K>, t: NonNullable<Both<K>["test"]>) =>
   t.items.filter((item, i) => area(item) === t.sent[i]).length;
+
+/** How it goes, for whoever listens around the game. In a test it is told only here: who plays hears it at the end. */
+export function soFar<K extends Kind>(s: StateOf<K>, lesson: Lesson<K>) {
+  const { phase, why, test, course, screen } = s as Both<K>;
+  const good = test ? goodOf(lesson, test) : 0;
+  return {
+    wrong: Number(phase === "missed") + (why?.wrong.length ?? 0) + (test ? test.sent.length - good : 0),
+    right: good + Number(!test && (phase === "right" || phase === "why")),
+    over: screen === "over",
+    at: test ? "test" : course.stage,
+  };
+}
 
 /** What the player reads about the task. The view only has to draw it. */
 export interface TaskView {

@@ -36,11 +36,29 @@ const rules: Rules<PiesTask, Plates, Miss, Reason> = {
         ? [
             `${w} ${rest}/${of}`,
             `${of} ${w}/${n}`,
-            rest * 2 === of ? `${w} ${of}/${n}` : `${w} ${of - rest}/${of}`,
+            // What is missing in the place of what is there, or the plate that isn't full as if it were.
+            rest * 2 === of ? `${w + 1} ${rest}/${of}` : `${w} ${of - rest}/${of}`,
           ]
         : [`${n}/${of}`, `${w + rest}/${of}`, w + rest === w * of ? `${n}/${of * 2}` : `${w * of}/${of}`];
     const all = shuffled([right as string, ...others], random);
     return { all, right: all.indexOf(right as string) };
+  },
+  example: {
+    kind: ({ does }) => does,
+    answer: ({ n, of }) => `${n}/${of}`,
+    tells: ({ n, of }) => [`${n}/${of}`],
+    size: ({ n, of }) => n + of,
+    steps(task) {
+      const { whole: w, rest } = whole(task);
+      const full = (many: number, more: number) =>
+        Array.from({ length: plates(task) }, (_, i) => (i < many ? task.of : i === w ? more : 0));
+      return [
+        { did: full(0, 0) },
+        { did: full(1, 0) },
+        { did: full(w, rest) },
+        { did: full(w, rest), phase: "done" },
+      ];
+    },
   },
 };
 export type State = StateOf<PiesTask, Plates, Miss, Reason>;
@@ -52,7 +70,7 @@ export class Pies extends Flow<PiesTask, Plates, Miss, Reason> {
   /** One more slice fits onto this plate. */
   can(plate: number) {
     const { task, did } = this.state;
-    return this.open && plate >= 0 && plate < did.length && (did[plate] ?? 0) < task.of;
+    return this.free && plate >= 0 && plate < did.length && (did[plate] ?? 0) < task.of;
   }
   /** One slice goes onto a plate. When there are enough of them, it comes from another plate that isn't full. */
   put(plate: number) {
@@ -68,6 +86,6 @@ export class Pies extends Flow<PiesTask, Plates, Miss, Reason> {
   take() {
     const { did } = this.state;
     const from = did.findLastIndex((n) => n > 0);
-    if (this.open && from >= 0) this.change(did.map((n, i) => n - (i === from ? 1 : 0)));
+    if (this.free && from >= 0) this.change(did.map((n, i) => n - (i === from ? 1 : 0)));
   }
 }

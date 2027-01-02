@@ -14,7 +14,8 @@ import { learn } from "../characters/learn";
 import { Warm } from "../characters/warm";
 import { pacer } from "../pace";
 import { AFTER, Circles, RADIUS } from "../street/circles";
-import { Meter, struggles } from "../street/meter";
+import { type Fine, fineOf } from "../street/fine";
+import { Meter } from "../street/meter";
 import { qualities, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import type { View } from "./film";
@@ -89,6 +90,7 @@ export class Yard {
   #gl: WebGLRenderer;
   /** How much this device can draw, as it was found out in the street. */
   #level = savedLevel();
+  readonly #fine: Fine;
   #scene = new Scene();
   #camera = new PerspectiveCamera(34, 1, 0.5, 400);
   #site: Site;
@@ -165,6 +167,7 @@ export class Yard {
       powerPreference: "high-performance",
     });
     this.#gl.outputColorSpace = SRGBColorSpace;
+    this.#fine = fineOf(canvas, this.#gl.getContext(), { level: this.#level, adapt: true });
     const { line, fill } = this.#site.pad;
     const { inked } = this.#site.street.circles;
     this.#trace = new Trace(inked);
@@ -364,7 +367,7 @@ export class Yard {
   #lay() {
     const s = this.#state;
     if (!s) return;
-    this.#plan = this.#site.planOf(s.floor, this.#upright);
+    this.#plan = this.#site.planOf(s.floor, this.#upright, this.#size.w);
     pads.forEach((p, i) => {
       const [x, z] = this.#point(this.#plan.pads[p]);
       const there = this.#painted.includes(p);
@@ -794,6 +797,7 @@ export class Yard {
     if (!this.#raf || this.#dead) return;
     cancelAnimationFrame(this.#raf);
     this.meter.rest();
+    this.#fine.rest();
     this.#last = 0;
     if (!on) this.#raf = requestAnimationFrame(this.#tick);
   }
@@ -906,17 +910,14 @@ export class Yard {
     if (!this.#pouring && this.#speed.lengthSq() < 0.01) this.#warm.step(this.#gl, this.#camera);
     this.#gl.render(this.#scene, this.#camera);
     this.onFrame?.();
-    if (struggles(this.meter.times)) {
-      // Fewer pixels, and the same yard.
-      this.meter.reset();
-      const ratio = this.#gl.getPixelRatio();
-      if (ratio > 1) {
-        this.#gl.setPixelRatio(Math.max(1, ratio * 0.8));
-        this.#gl.setSize(this.#size.w, this.#size.h, false);
-        // Another size empties the picture, so it is drawn again at once.
-        this.#gl.render(this.#scene, this.#camera);
-      }
-    } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    // Other pixels, and the same yard. Another size empties the picture, so it is drawn again at once.
+    if (this.#fine.frame(now)) {
+      this.#gl.setPixelRatio(this.#fine.pixels);
+      this.#gl.setSize(this.#size.w, this.#size.h, false);
+      this.#site.tall = this.#size.h * this.#fine.pixels;
+      this.#gl.render(this.#scene, this.#camera);
+    }
+    if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
   #moves(dt: number) {
     this.#walk(dt);
@@ -1162,7 +1163,7 @@ export class Yard {
     if (!w || !h) return;
     const turned = this.#size.w < this.#size.h !== w < h;
     this.#size = { w, h };
-    this.#gl.setPixelRatio(Math.min(devicePixelRatio, qualities[this.#level].pixels));
+    this.#gl.setPixelRatio(this.#fine.pixels);
     this.#gl.setSize(w, h, false);
     this.#site.tall = h * this.#gl.getPixelRatio();
     if (turned) this.#lay();
@@ -1193,6 +1194,7 @@ export class Yard {
   #hide = () => {
     if (document.hidden) {
       this.meter.rest();
+      this.#fine.rest();
       this.#stick.set(0, 0);
       this.#o.sound.sleep();
     } else this.#o.sound.wake();

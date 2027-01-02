@@ -1,8 +1,8 @@
-import { type Forge, HAMMER, PICKS, Strike, shots } from "@brainy/world/forge";
+import { type Forge, HAMMER, LETTERS, PICKS, Strike, shots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { lay, type Session, type State } from "../logic";
-import { barDrawing, reasonDrawing } from "./reasons";
+import { lay, PAIR, type Session, type State } from "../logic";
+import { barDrawing, plateDrawing, reasonDrawing } from "./reasons";
 
 /** Bars lie to the right of the scales. */
 const ASIDE = 0.26;
@@ -42,6 +42,10 @@ export class Scene {
       });
     this.#follow();
   }
+  /** The player looks into the plate, through a glass that stands over it. */
+  inside(on: boolean) {
+    if (this.#forge) this.#forge.inside = on;
+  }
   dispose() {
     this.#gone = true;
     this.#stop();
@@ -54,7 +58,8 @@ export class Scene {
     const [town, forge] = [this.#town, this.#forge];
     if (was.open !== now.open) {
       // Which bar it is one answers on the floor, and for that the camera stands elsewhere.
-      if (!now.open || now.phase !== "know") town?.look(now.open ? shots.bench : null, "bench");
+      if (!now.open || (now.phase !== "know" && now.phase !== "trial"))
+        town?.look(now.open ? shots.bench : null, "bench");
       if (!now.open) {
         forge?.halt();
         forge?.build(this.#session.plates);
@@ -76,6 +81,8 @@ export class Scene {
       if (now.open) forge.guides("bench");
     }
     this.#asks(now);
+    if (now.open && now.phase === "trial" && now.trial.at === "load" && was.trial?.at !== "load")
+      void this.#load();
     if (was.phase === now.phase && was.open !== undefined) return;
     if (now.phase === "pour") void this.#pour(now);
     if (now.phase === "strike") void this.#strike(now, was.phase === "pour");
@@ -98,7 +105,7 @@ export class Scene {
       return;
     }
     const ask = order.know?.[know.at];
-    const which = phase === "why" ? "why" : ask?.scale ? "scale" : "bars";
+    const which = phase === "why" || phase === "trial" ? phase : ask?.scale ? "scale" : "bars";
     const id = `${order.id} ${which} ${know.at}`;
     const fresh = this.#asked?.id !== id;
     const was = fresh ? null : this.#asked;
@@ -108,12 +115,17 @@ export class Scene {
       town.look(shots[which]);
       const reasons = order.why?.reasons ?? [];
       const draw =
-        phase === "why" ? reasons.map((r) => reasonDrawing(r.draw)) : (ask?.of ?? []).map(barDrawing);
+        phase === "why"
+          ? reasons.map((r) => reasonDrawing(r.draw))
+          : phase === "trial"
+            ? PAIR.map(plateDrawing)
+            : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
       town.choose({ ...PICKS[which], draw });
     }
     for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
     if (choice.found < 0 || choice.found === was?.found) return;
     town.chose(choice.found, true);
+    if (which === "scale") this.#forge?.tells();
     // Whoever comes back to what was answered already only sees it.
     if (fresh) return;
     this.#sound.play("right");
@@ -124,7 +136,18 @@ export class Scene {
   #asked: { id: string; wrong: readonly number[]; found: number } | null = null;
 
   #bench(forge: Forge, now: State, was: Partial<State>) {
-    const { phase, mix, order, know, test } = now;
+    const { phase, mix, order, know, test, trial, script } = now;
+    if (phase === "trial") {
+      if (was.phase === phase && was.open) return;
+      // Whoever comes back to what was weighed already sees it as it lies.
+      forge.weigh(null, null);
+      forge.clear();
+      forge.pair(true, trial.at === "seen" || trial.at === "look");
+      forge.guides("pair");
+      this.#town?.look(shots.trial);
+      return;
+    }
+    forge.pair(false);
     if (phase === "know") {
       if (was.phase === "know" && was.know?.at === know.at && was.open) return;
       const ask = order.know?.[know.at];
@@ -153,15 +176,23 @@ export class Scene {
     // A second hint puts them in sets.
     const sets = !test && (order.sets || now.hints > 0);
     if (was.open && (was.hints ?? 0) < now.hints) forge.shows("bars");
-    forge.bars(lay(mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
+    forge.bars(lay(script, mix, sets).map((b) => ({ ...b, x: ASIDE - b.x })));
   }
 
+  /** The same weight comes down on both plates. */
+  async #load() {
+    if (this.#forge) await this.#forge.load(() => this.#sound.play("thud"));
+    else await wait(500);
+    if (!this.#still("trial")) return;
+    if (this.#session.state.trial.guess === "cooled") this.#sound.play("right");
+    this.#session.weighed();
+  }
   /** Whether what is being shown is still wanted: one may walk away in the middle of it. */
   #still(phase: State["phase"]) {
     const { state } = this.#session;
     return !this.#gone && state.open && state.phase === phase;
   }
-  async #pour({ verdict, order, mix }: State) {
+  async #pour({ verdict, order, mix, script }: State) {
     const forge = this.#forge;
     if (!verdict) return;
     if (forge) {
@@ -172,15 +203,17 @@ export class Scene {
       this.#town?.look(shots.runs);
       forge.guides("anvil");
       this.#sound.play("pour");
-      const all = mix.copper + mix.tin;
+      const all = mix.base + mix.extra;
       const want = order.ask.total ?? all;
       // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
-      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), () => {
+      const comes = () => {
         if (!this.#still("pour")) return;
         this.#town?.look(shots.strike);
         void forge.take(true);
         forge.shows("plate");
-      });
+      };
+      const of = mix.extra ? (mix.base ? script.made : script.of.extra) : script.of.base;
+      await forge.pour(verdict.cast, Math.min(1, Math.max(0.3, all / want)), comes, LETTERS[of]);
       for (let i = 0; i < 40 && this.#still("pour") && this.#town && !this.#town.stands; i++) await wait(50);
       if (this.#still("pour")) this.#session.poured();
       return;

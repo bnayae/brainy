@@ -2,10 +2,12 @@ import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
+  Door,
   Frame,
   Help,
   Menu,
   Progress,
+  Run,
   SettingsButton,
   Signpost,
   Stick,
@@ -20,17 +22,18 @@ import {
 import { Found } from "@brainy/ui/cards";
 import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
+import type { Door as At, Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { keptOf, type Order, Session, type Story, waitsOf } from "../logic";
+import { keptOf, type Script, Session, type Story, soFar, waitsOf } from "../logic";
 import tales from "../packs/stories.json";
 import { Bench, FACE } from "./Bench";
 import greece from "./cards";
-import { Bar, enter, Rings, read, work } from "./icons";
+import { Bar, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
 import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
+import TableSign, { TABLE } from "./TableSign";
 import { World } from "./World";
 import "./game.css";
 
@@ -45,6 +48,8 @@ export const files = () => [
 const BENCH = "bench";
 /** The square that the gate leads back to. */
 const HOME = "square";
+/** Where the table of sparks over the furnace leads: to the street with the house of the elements. */
+const ELEMENTS = "chemistry";
 /** How long the giant is seen before a card comes over him, and how long when he is whole and waves. */
 const LOOKS = 1300;
 const WAVES = 2200;
@@ -54,7 +59,7 @@ const kept: {
   session?: Session;
   /** How many plates there were when this visit began. */
   made?: number;
-  now?: Pick<GameProps<Order>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
+  now?: Pick<GameProps<Script>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
@@ -151,15 +156,15 @@ export default function Game({
   onMap,
   covered,
   saved,
-}: GameProps<Order>) {
+}: GameProps<Script>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   kept.now = { keep, onSave, onFinish, onMoment, cards };
   const [session] = useState(() => {
     kept.session ??= new Session({
-      orders: content.items,
-      kept: keptOf(keep?.read(), content.items.filter((o) => o.use === "build").length),
+      scripts: content.items,
+      kept: keptOf(keep?.read(), content.items[0]?.orders.filter((o) => o.use === "build").length ?? 0),
       keep: (all) => kept.now?.keep?.write(all),
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
@@ -175,7 +180,7 @@ export default function Game({
   const [town, setTown] = useState<Town | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
-  const [gate, setGate] = useState<string | null>(null);
+  const [door, setDoor] = useState<At | null>(null);
   /** On which side the circle of the bench is, while it isn't in the picture. */
   const [side, setSide] = useState<"left" | "right" | null>(null);
   /** The circle of a question that the player stands in, or -1. */
@@ -185,6 +190,8 @@ export default function Game({
   const [tale, setTale] = useState<Story | null>(null);
   const [taste, setTaste] = useState(false);
   const [guide, setGuide] = useState(false);
+  /** What one looks into at the anvil. */
+  const [look, setLook] = useState<string | null>(null);
   const help = useHelp();
   const [sky, setSky] = useState<{ card: string | null } | null>(null);
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
@@ -223,13 +230,23 @@ export default function Game({
 
   const tell = (id: string) => setTale(stories.find((s) => s.id === id) ?? null);
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
+  const elements = ways?.find((w) => w.id === ELEMENTS)?.go;
   const act = useCallback(() => {
-    if (gate) return town?.enter();
     if (session.state.open && session.choice) return session.choice.pick(pick);
+    if (look) return setLook(null);
     if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
-    if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
-  }, [gate, spot, pick, town, session]);
+    if (spot) return setTale(stories.find((s) => s.id === spot) ?? null);
+    town?.goIn();
+  }, [spot, pick, town, session, look]);
+  // It is there only while the plate waits for the hammer.
+  const waiting = state.open && state.phase === "strike" && !state.struck;
+  useEffect(() => {
+    if (!waiting) setLook(null);
+  }, [waiting]);
+  // A glass has the letters, so what lies under it has none.
+  const peeks = !!look || (state.phase === "trial" && state.trial.at === "look");
+  useEffect(() => scene.inside(peeks), [scene, peeks]);
   const onWalk = useCallback(() => {
     setWalked(true);
     // Between the circles of a question one walks, and only whoever goes further leaves it.
@@ -248,7 +265,7 @@ export default function Game({
   // Only while an amount is set its circle takes the place of the stick. Otherwise one can always just walk away.
   const sets = state.open && state.phase === "mix" && session.given.length < 2;
   const walks = !!town && !over && !covered && !sets;
-  useKeys(town, walks, act, onWalk);
+  useKeys(town, walks, act, onWalk, state.open);
   // Nothing moves behind a board that is read from, and the menu.
   const { busy } = session;
 
@@ -262,6 +279,7 @@ export default function Game({
     Number(!!card) +
     Number(!!sky) +
     Number(!!sky?.card) +
+    Number(!!look) +
     Number(state.open);
   const back = () => {
     if (menu) return signs.back();
@@ -271,6 +289,7 @@ export default function Game({
     if (tale) return setTale(null);
     if (card) return session.seen();
     if (sky) return setSky(sky.card ? { card: null } : null);
+    if (look) return setLook(null);
     if (state.open) return session.leave();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -278,25 +297,28 @@ export default function Game({
 
   const shown = tale || card || taste || sky ? null : spot;
   const story = stories.find((s) => s.id === spot);
-  const action = gate
-    ? { name: "חזרה לכיכר", drawing: enter }
-    : spot === BENCH
+  const action =
+    spot === BENCH
       ? { name: "לשולחן העבודה", drawing: work }
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
-  const say = gate
-    ? "כאן חוזרים לכיכר."
-    : spot === BENCH
-      ? "כאן יוצקים ברונזה. לוחצים על הסדן."
+  const { begin } = state.script.words;
+  const doorName = door?.to === ELEMENTS ? `אל ${TABLE}` : "חזרה לכיכר";
+  const say =
+    spot === BENCH
+      ? begin.here
       : story
         ? `כאן מחכה הסיפור על ${story.title}.`
-        : walked
-          ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
-          : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+        : door
+          ? door.to === ELEMENTS
+            ? "כאן ממשיכים אל הטבלה המחזורית."
+            : "כאן חוזרים לכיכר."
+          : walked
+            ? begin.walk
+            : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   // The one short line of what to do here, in every state. First what was reached, and then what comes next.
   const [said, next] = walkLine(waitsOf(session, kept.made ?? 0), session);
-  const task = gate
-    ? "לוחצים על הטבעת וחוזרים לכיכר"
-    : spot === BENCH
+  const task =
+    spot === BENCH
       ? said
         ? `${said} לוחצים על הסדן וממשיכים`
         : "לוחצים על הסדן ומתחילים"
@@ -313,7 +335,7 @@ export default function Game({
   const mid = begun &&
     phase !== "over" && {
       title: order.name,
-      drawing: <Bar metal="bronze" />,
+      drawing: <Bar metal={state.script.made} />,
       ...(!state.test && { help: () => setGuide(true) }),
     };
 
@@ -338,6 +360,7 @@ export default function Game({
               help={help}
               about={`${order.id} ${phase} ${state.know.at}`}
               missed={state.open && (state.missed || (phase === "know" && state.know.wrong.length > 0))}
+              so={soFar(state)}
               hint={
                 state.open &&
                 phase === "mix" &&
@@ -362,11 +385,13 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
-              onGate={setGate}
+              onDoor={setDoor}
               onPick={setPick}
               onAway={() => session.leave()}
               onAside={setSide}
-              onThrough={() => setLeaving({ go: () => out?.() })}
+              onThrough={(to) => setLeaving({ go: () => (to === ELEMENTS ? elements : out)?.() })}
+              // First one made bronze, and then one may go and see where its two metals belong.
+              grows={() => !!elements && !session.state.open && session.state.made > 0}
               onTrip={() => setWalked(true)}
               onOff={() => setFlat(true)}
             />
@@ -375,7 +400,8 @@ export default function Game({
             <section className="b-message bf-sheet" data-long>
               <div className="b-panel bf-board">
                 <h2>מה עושים בנפחייה?</h2>
-                <Button onClick={() => session.come()}>יוצקים ברונזה</Button>
+                <p>{begin.about}</p>
+                <Button onClick={() => session.come()}>{begin.go}</Button>
                 {stories.map((s) => (
                   <Button key={s.id} look="quiet" onClick={() => tell(s.id)}>
                     הסיפור על {s.title}
@@ -397,7 +423,9 @@ export default function Game({
           )}
           {town && !state.open && !over && (
             <>
-              {(gate || shown) && (
+              {walks && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
+              {door && <Door name={doorName} ready beside={!!shown} onPress={() => town.goIn()} />}
+              {shown && (
                 <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
                 </Action>
@@ -406,20 +434,31 @@ export default function Game({
                 <img src={FACE} alt="" width="72" height="72" />
                 <p>{task}</p>
               </div>
-              {side && !gate && !shown && (
+              <TableSign town={town} />
+              {side && !shown && (
                 <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
                   {work}
                 </Signpost>
               )}
               {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">
-                {gate || spot ? action.name : ""}
+                {spot ? action.name : door ? doorName : ""}
               </p>
             </>
           )}
           {state.open && (town || flat) && !over && (
             <div className="bf-bench" data-phase={state.phase}>
-              <Bench session={session} flat={flat} here={pick} onGo={(i) => town?.goToPick(i)} />
+              <Bench
+                session={session}
+                flat={flat}
+                here={pick}
+                onGo={(i) => town?.goToPick(i)}
+                look={look}
+                onLook={(id) => {
+                  sound.play("tap");
+                  setLook(id);
+                }}
+              />
             </div>
           )}
           {offer && (
@@ -438,7 +477,7 @@ export default function Game({
               onClose={() => setTaste(false)}
             />
           )}
-          {guide && <Guide onClose={() => setGuide(false)} />}
+          {guide && <Guide script={state.script} onClose={() => setGuide(false)} />}
           {tale && <Tale key={tale.id} story={tale} onClose={() => setTale(null)} />}
           {card && !busy && !menu && (
             <Found card={card} set={greece} held={cards?.held ?? []} onClose={() => session.seen()} />
@@ -471,7 +510,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>

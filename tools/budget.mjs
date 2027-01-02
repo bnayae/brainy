@@ -13,6 +13,12 @@ const walk = (dir) =>
     .filter((f) => f.isFile())
     .map((f) => join(f.parentPath, f.name));
 
+const later = JSON.parse(readFileSync(new URL("../apps/web/later.json", import.meta.url), "utf8"));
+/** The shelf of words that a file is of: each of them comes by itself, so nobody brings all of `words` at once. */
+const shelfOf = (folder, file) =>
+  folder === "words" &&
+  Object.keys(later).find((p) => p === `shelf_${file.split(".")[0].replace(/^voice-[a-z]+-/, "")}`);
+
 /** The parts that the files of packages/world/assets belong to: [kind, name, kilobytes]. */
 export function partsOf(files) {
   const parts = [];
@@ -32,8 +38,8 @@ export function partsOf(files) {
       if (!name.endsWith(".json")) parts.push(["clip", name, kb(bytes)]);
     } else {
       // Everything else is an area. Nobody loads two looks of it at once.
-      const area = [folder, ...rest.slice(0, -1)].join("/");
       const file = rest.at(-1);
+      const area = shelfOf(folder, file) || [folder, ...rest.slice(0, -1)].join("/");
       const looks = file.startsWith("sketch")
         ? ["sketch"]
         : /^(city|glow)/.test(file)
@@ -44,6 +50,17 @@ export function partsOf(files) {
   }
   for (const [name, bytes] of areas) parts.push(["area", name, kb(bytes)]);
   return parts;
+}
+/** What a part of the app that has a number of its own weighs, and what everything else does, in kilobytes. */
+export function weighs(files, parts, own) {
+  const of = Object.fromEntries(Object.keys(own).map((part) => [part, 0]));
+  let all = 0;
+  for (const { path, bytes } of files) {
+    const part = Object.keys(own).find((p) => parts[p]?.includes(path));
+    if (part) of[part] += bytes;
+    else all += bytes;
+  }
+  return { all: kb(all), parts: Object.entries(of).map(([part, bytes]) => ["part", part, kb(bytes)]) };
 }
 const mostOf = (kind, name, most) => Math.max(most[kind], BEFORE[name] ?? 0);
 export function tooHeavy(parts, most) {
@@ -106,8 +123,32 @@ function main() {
     if (!code.some(([k, , size]) => k === kind && size))
       problems.push(`The ${kind} code wasn't found in ${dist}`);
   problems.push(...tooHeavy(code, budget.code));
-  const all = kb(walk(dist).reduce((sum, f) => sum + statSync(f).size, 0));
-  if (all > budget.all) problems.push(`Everything together: ${all} KB, and ${budget.all} KB is the most`);
+  const whole = walk(dist).map((f) => ({
+    path: f
+      .slice(dist.length + 1)
+      .split(sep)
+      .join("/"),
+    bytes: statSync(f).size,
+  }));
+  const own = weighs(whole, JSON.parse(readFileSync(join(dist, "later.json"), "utf8")), budget.parts);
+  const { all } = own;
+  for (const [, part, size] of own.parts) {
+    if (!size) problems.push(`No file of the part ${part} was found in ${dist}`);
+    if (size > budget.parts[part])
+      problems.push(`The part ${part}: ${size} KB, and ${budget.parts[part]} KB is the most`);
+    console.log(`part ${part}: ${size} of ${budget.parts[part]} KB`);
+  }
+  // A street whose shelves come one by one is still one place, and an owner said how much a place may bring.
+  for (const [street, most] of Object.entries(budget.streets)) {
+    const all = own.parts
+      .filter(([, p]) => p === street || p.startsWith("shelf_"))
+      .reduce((a, [, , kb]) => a + kb, 0);
+    if (all > most)
+      problems.push(`The street ${street} with its shelves: ${all} KB, and ${most} KB is the most`);
+    console.log(`street ${street} with its shelves: ${Math.round(all)} of ${most} KB`);
+  }
+  if (all > budget.all)
+    problems.push(`Everything else together: ${all} KB, and ${budget.all} KB is the most`);
 
   for (const [list, most] of [
     [parts, budget.files],
@@ -117,7 +158,7 @@ function main() {
       const line = stands(list, kind, most);
       if (line) console.log(line);
     }
-  console.log(`everything together: ${all} of ${budget.all} KB`);
+  console.log(`everything else together: ${all} of ${budget.all} KB`);
   for (const p of problems) console.error(process.env.CI ? `::error::${p}` : `✗ ${p}`);
   if (problems.length) {
     console.error("Load it only when it is needed, or make it lighter: docs/speed.md.");

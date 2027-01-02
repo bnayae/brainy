@@ -117,6 +117,8 @@ export interface Moved {
   boxes: readonly (readonly [number, number, number, number, number])[];
   /** Where its sign hangs, seen from it. */
   sign?: readonly [number, number, number];
+  /** What the place has there otherwise: things of a name that stand closer than so many metres. */
+  clears?: { names: readonly string[]; near: number };
 }
 /** What stands in a place of the world: written by packages/world/model/town.mjs. */
 export interface PlaceData {
@@ -164,7 +166,7 @@ export interface PlaceData {
   hole: { middle: number; reach: number[] };
 }
 
-/** Some parts stand there larger than they were made, and so does what stops one there. */
+/** Some parts stand there larger than they were made, and so does what stops one there, in the middle of it or beside. */
 export function enlarge(
   { walk }: Pick<PlaceData, "walk">,
   parts: readonly Part[],
@@ -174,13 +176,29 @@ export function enlarge(
     const by = larger[part.name];
     if (!by) continue;
     for (let i = 0; i < part.xyz.length; i++) part.xyz[i] = (part.xyz[i] ?? 0) * by;
-    for (const [x = 0, , z = 0] of part.spots)
-      for (const box of [...walk.boxes, ...walk.solids]) {
-        if (Math.hypot(box[0] - x, box[1] - z) > 0.05) continue;
-        box[3] *= by;
-        box[4] *= by;
-        if (box.length > 6) (box as number[])[6] = ((box as number[])[6] ?? 0) * by;
+    const [low, high] = [0, 2].map((axis) => {
+      let [a, b] = [0, 0];
+      for (let i = axis; i < part.xyz.length; i += 3) {
+        a = Math.min(a, part.xyz[i] ?? 0);
+        b = Math.max(b, part.xyz[i] ?? 0);
       }
+      return [a / by, b / by] as const;
+    }) as [readonly [number, number], readonly [number, number]];
+    for (const [x = 0, , z = 0, turn = 0] of part.spots) {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      for (const box of [...walk.boxes, ...walk.solids] as number[][]) {
+        const [bx = 0, bz = 0, bt = 0, wide = 0, deep = 0] = box;
+        const [a, b] = [(bx - x) * c - (bz - z) * s, (bx - x) * s + (bz - z) * c];
+        const within = (v: number, [from, to]: readonly [number, number]) => v > from - 0.1 && v < to + 0.1;
+        // Whatever turns with it and lies inside of it belongs to it.
+        if (Math.abs(bt - turn) > 0.01 || !within(a, low) || !within(b, high)) continue;
+        box[0] = x + (a * c + b * s) * by;
+        box[1] = z + (b * c - a * s) * by;
+        box[3] = wide * by;
+        box[4] = deep * by;
+        for (const i of [5, 6]) if (box.length > 6) box[i] = (box[i] ?? 0) * by;
+      }
+    }
   }
 }
 
@@ -228,7 +246,10 @@ export async function readPlace(
       place.walk.solids.push([...there, 0, high]);
     }
     const gate = place.gates.find((g) => g.to === to);
-    if (gate && !sleeps) Object.assign(gate, { x, z, turn, stops: { boxes: [], solids: [] } });
+    const spot = { to, x, z, turn, stops: { boxes: [], solids: [] } };
+    if (gate && !sleeps) Object.assign(gate, spot);
+    // It stands where there never was a ring.
+    else if (!sleeps) place.gates.push(spot);
   }
   for (const { stops } of place.gates) {
     place.walk.boxes.push(...stops.boxes);
@@ -251,6 +272,8 @@ export async function readPlace(
         const [c, s] = [Math.cos(it.turn), Math.sin(it.turn)];
         return [[it.x + a * c + d * s, (at[1] ?? 0) + b, it.z - a * s + d * c, it.turn, ...at.slice(4)]];
       });
+  const cleared = (name: string, [x = 0, , z = 0]: number[]) =>
+    moved.some((w) => w.clears?.names.includes(name) && Math.hypot(x - w.x, z - w.z) < w.clears.near);
   const real = (v: Uint16Array, [lo, step]: [number[], number[]]) => {
     const n = lo.length;
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
@@ -268,7 +291,7 @@ export async function readPlace(
       apart,
       spots: gate
         ? spots.map((spot) => turned(spot, wide, gate, { x: startX, z: startZ }))
-        : spotsOf(name, spots),
+        : spotsOf(name, spots).filter((at) => !cleared(name, at)),
       xyz,
       uv: real(blob[`U${i}`] as Uint16Array, on),
       shade: blob[`S${i}`] as Uint8Array,
@@ -325,5 +348,6 @@ export function makeRoom({ cards, walk }: PlaceData, aside: TownPlace["aside"] =
   for (const [x, z, toX, toZ] of aside) {
     for (const c of cards) if (at(c[1], c[2], x, z)) [c[1], c[2]] = [toX, toZ];
     for (const p of walk.posts) if (at(p[0], p[1], x, z)) [p[0], p[1]] = [toX, toZ];
+    for (const b of walk.solids) if (at(b[0], b[1], x, z)) [b[0], b[1]] = [toX, toZ];
   }
 }

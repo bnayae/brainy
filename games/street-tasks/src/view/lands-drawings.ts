@@ -74,6 +74,15 @@ const all: Readonly<Record<string, Draw>> = {
     ] as const)
       drop(c, x, y, 46);
   }),
+  two: inside((c) => {
+    for (const [x, y] of [
+      [70, 210],
+      [150, 320],
+    ] as const)
+      drop(c, x, y, 46);
+    line(c, 14, WHITE, [240, 90], [240, 400]);
+    sun(c, 365, 245, 60);
+  }),
   dry: inside((c) => {
     sun(c, 240, 150, 78);
     line(c, 26, "#f0c98a", [20, 380], [130, 330], [250, 380], [360, 330], [460, 380]);

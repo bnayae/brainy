@@ -1,0 +1,20 @@
+{
+  "id": "inside",
+  "gameId": "garden-cell",
+  "title": "מהתא אל האותיות",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "cell",
+      "chromosomes": [
+        { "number": 5, "leads": "skin" },
+        { "number": 11, "leads": "skin" },
+        { "number": 19, "leads": "skin" },
+        { "number": 12, "leads": "hair" },
+        { "number": 15, "leads": "eyes" }
+      ],
+      "sources": ["genome.gov, Chromosomes Fact Sheet", "genome.gov, Deoxyribonucleic Acid Fact Sheet"]
+    }
+  ]
+}

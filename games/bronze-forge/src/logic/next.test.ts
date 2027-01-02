@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import game from "../index";
-import { Session, type Step, stepOf, waitsOf } from ".";
+import { PAIR, Session, type Step, stepOf, waitsOf } from ".";
 
 const begin = (made: number, random: () => number) =>
   new Session({
-    orders: game.packs[0]?.items ?? [],
+    scripts: game.packs[0]?.items ?? [],
     kept: { made },
     keep: () => {},
     onFinish: () => {},
@@ -28,10 +28,13 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
     if (ask) s.pick((wrong && other) || ask.right);
   },
   known: (s) => s.known(),
-  copper: (s) => s.add("copper", 9),
-  tin: (s, wrong) => s.add("tin", wrong ? 7 : 1),
+  guess: (s, wrong) => s.guess(PAIR[wrong ? 1 : 0]),
+  peek: (s) => s.goOn(),
+  work: (s) => s.goOn(),
+  base: (s) => s.add("base", 9),
+  extra: (s, wrong) => s.add("extra", wrong ? 7 : 1),
   change: (s) => {
-    const metal = s.given.includes("tin") ? "copper" : "tin";
+    const metal = s.given.includes("extra") ? "base" : "extra";
     if (!s.add(metal, 1)) s.add(metal, -1);
   },
   pour: (s) => s.pour(),
@@ -51,7 +54,8 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
   card: (s) => s.seen(),
   // What the place says when it has shown it.
   watch: (s) => {
-    if (s.state.phase === "pour") s.poured();
+    if (s.state.phase === "trial") s.weighed();
+    else if (s.state.phase === "pour") s.poured();
     else if (s.state.phase === "strike") s.cast();
     else s.fitted();
   },
@@ -91,15 +95,15 @@ describe("the next step", () => {
   test("the same again isn't the next step after a plate that didn't hold", () => {
     const s = begin(1, () => 0.4);
     s.come();
-    s.add("copper", 5);
-    s.add("tin", 5);
+    s.add("base", 5);
+    s.add("extra", 5);
     expect(stepOf(s)).toBe("pour");
     s.pour();
     s.cast();
     expect(stepOf(s)).toBe("again");
     s.goOn();
     expect(stepOf(s)).toBe("change");
-    s.add("tin", -4);
+    s.add("extra", -4);
     expect(stepOf(s)).toBe("pour");
   });
 
@@ -107,7 +111,7 @@ describe("the next step", () => {
     const s = begin(1, () => 0.4);
     expect(waitsOf(s, 1)).toBe("fresh");
     s.come();
-    s.add("copper", 9);
+    s.add("base", 9);
     s.leave();
     expect(waitsOf(s, 1)).toBe("begun");
     s.come();
@@ -119,7 +123,7 @@ describe("the next step", () => {
     s.leave();
     expect(waitsOf(s, 1)).toBe("missed");
     s.come();
-    s.add("tin", 1);
+    s.add("extra", 1);
     s.pour();
     s.leave();
     expect(waitsOf(s, 1)).toBe("held");

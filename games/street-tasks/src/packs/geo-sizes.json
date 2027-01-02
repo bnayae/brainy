@@ -1,0 +1,292 @@
+{
+  "gameId": "geo-sizes",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "geo-sizes",
+  "title": "המפה משקרת",
+  "items": [
+    {
+      "id": "sizes-greenland-africa",
+      "level": 0,
+      "ask": "larger",
+      "two": ["greenland", "africa"]
+    },
+    {
+      "id": "sizes-congo-greenland",
+      "level": 0,
+      "ask": "larger",
+      "two": ["congo", "greenland"]
+    },
+    {
+      "id": "sizes-sweden-madagascar",
+      "level": 0,
+      "ask": "larger",
+      "two": ["sweden", "madagascar"]
+    },
+    {
+      "id": "sizes-kenya-norway",
+      "level": 0,
+      "ask": "larger",
+      "two": ["kenya", "norway"]
+    },
+    {
+      "id": "sizes-finland-vietnam",
+      "level": 0,
+      "ask": "larger",
+      "two": ["finland", "vietnam"]
+    },
+    {
+      "id": "sizes-africa-russia",
+      "level": 0,
+      "ask": "larger",
+      "two": ["africa", "russia"]
+    },
+    {
+      "id": "sizes-canada-brazil",
+      "level": 0,
+      "ask": "larger",
+      "two": ["canada", "brazil"]
+    },
+    {
+      "id": "sizes-india-kazakhstan",
+      "level": 0,
+      "ask": "larger",
+      "two": ["india", "kazakhstan"]
+    },
+    {
+      "id": "sizes-sweden-ecuador",
+      "level": 0,
+      "ask": "larger",
+      "two": ["sweden", "ecuador"]
+    },
+    {
+      "id": "sizes-uganda-britain",
+      "level": 0,
+      "ask": "larger",
+      "two": ["uganda", "britain"]
+    },
+    {
+      "id": "sizes-greenland-algeria",
+      "level": 0,
+      "ask": "larger",
+      "two": ["greenland", "algeria"]
+    },
+    {
+      "id": "sizes-where-congo-0-30-60",
+      "level": 1,
+      "ask": "where",
+      "land": "congo",
+      "offers": [0, 30, 60]
+    },
+    {
+      "id": "sizes-where-madagascar-60-0-30",
+      "level": 1,
+      "ask": "where",
+      "land": "madagascar",
+      "offers": [60, 0, 30]
+    },
+    {
+      "id": "sizes-where-kenya-30-65-0",
+      "level": 1,
+      "ask": "where",
+      "land": "kenya",
+      "offers": [30, 65, 0]
+    },
+    {
+      "id": "sizes-where-ecuador--35-0-15",
+      "level": 1,
+      "ask": "where",
+      "land": "ecuador",
+      "offers": [-35, 0, 15]
+    },
+    {
+      "id": "sizes-where-india-0-60-20",
+      "level": 1,
+      "ask": "where",
+      "land": "india",
+      "offers": [0, 60, 20]
+    },
+    {
+      "id": "sizes-where-uganda-70-40-0",
+      "level": 1,
+      "ask": "where",
+      "land": "uganda",
+      "offers": [70, 40, 0]
+    },
+    {
+      "id": "sizes-where-vietnam-0-15--35",
+      "level": 1,
+      "ask": "where",
+      "land": "vietnam",
+      "offers": [0, 15, -35]
+    },
+    {
+      "id": "sizes-where-congo-45-0-65",
+      "level": 1,
+      "ask": "where",
+      "land": "congo",
+      "offers": [45, 0, 65]
+    },
+    {
+      "id": "sizes-times-60-4-2-8",
+      "level": 2,
+      "ask": "times",
+      "lat": 60,
+      "offers": [4, 2, 8]
+    },
+    {
+      "id": "sizes-times-60-3-4-6",
+      "level": 2,
+      "ask": "times",
+      "lat": 60,
+      "offers": [3, 4, 6]
+    },
+    {
+      "id": "sizes-times-70-3-6-9",
+      "level": 2,
+      "ask": "times",
+      "lat": 70,
+      "offers": [3, 6, 9]
+    },
+    {
+      "id": "sizes-times-70-6-9-12",
+      "level": 2,
+      "ask": "times",
+      "lat": 70,
+      "offers": [6, 9, 12]
+    },
+    {
+      "id": "sizes-times-75-4-8-16",
+      "level": 2,
+      "ask": "times",
+      "lat": 75,
+      "offers": [4, 8, 16]
+    },
+    {
+      "id": "sizes-times-75-8-12-16",
+      "level": 2,
+      "ask": "times",
+      "lat": 75,
+      "offers": [8, 12, 16]
+    },
+    {
+      "id": "sizes-real-60-3x1",
+      "level": 3,
+      "ask": "real",
+      "lat": 60,
+      "wide": 3,
+      "high": 1,
+      "offers": [12, 6, 3]
+    },
+    {
+      "id": "sizes-real-60-2x2",
+      "level": 3,
+      "ask": "real",
+      "lat": 60,
+      "wide": 2,
+      "high": 2,
+      "offers": [8, 4, 16]
+    },
+    {
+      "id": "sizes-real-60-2x1",
+      "level": 3,
+      "ask": "real",
+      "lat": 60,
+      "wide": 2,
+      "high": 1,
+      "offers": [2, 4, 8]
+    },
+    {
+      "id": "sizes-real-70-2x1",
+      "level": 3,
+      "ask": "real",
+      "lat": 70,
+      "wide": 2,
+      "high": 1,
+      "offers": [9, 6, 2]
+    },
+    {
+      "id": "sizes-real-70-3x1",
+      "level": 3,
+      "ask": "real",
+      "lat": 70,
+      "wide": 3,
+      "high": 1,
+      "offers": [3, 9, 27]
+    },
+    {
+      "id": "sizes-real-75-2x1",
+      "level": 3,
+      "ask": "real",
+      "lat": 75,
+      "wide": 2,
+      "high": 1,
+      "offers": [8, 2, 16]
+    },
+    {
+      "id": "sizes-real-60-3x2",
+      "level": 3,
+      "ask": "real",
+      "lat": 60,
+      "wide": 3,
+      "high": 2,
+      "offers": [12, 24, 6]
+    },
+    {
+      "id": "sizes-way-london-tokyo",
+      "level": 4,
+      "ask": "way",
+      "from": "london",
+      "to": "tokyo"
+    },
+    {
+      "id": "sizes-way-vancouver-paris",
+      "level": 4,
+      "ask": "way",
+      "from": "vancouver",
+      "to": "paris"
+    },
+    {
+      "id": "sizes-way-moscow-nairobi",
+      "level": 4,
+      "ask": "way",
+      "from": "moscow",
+      "to": "nairobi"
+    },
+    {
+      "id": "sizes-way-oslo-tokyo",
+      "level": 4,
+      "ask": "way",
+      "from": "oslo",
+      "to": "tokyo"
+    },
+    {
+      "id": "sizes-way-toronto-quito",
+      "level": 4,
+      "ask": "way",
+      "from": "toronto",
+      "to": "quito"
+    },
+    {
+      "id": "sizes-way-toronto-jerusalem",
+      "level": 4,
+      "ask": "way",
+      "from": "toronto",
+      "to": "jerusalem"
+    },
+    {
+      "id": "sizes-way-jerusalem-nairobi",
+      "level": 4,
+      "ask": "way",
+      "from": "jerusalem",
+      "to": "nairobi"
+    },
+    {
+      "id": "sizes-way-vancouver-london",
+      "level": 4,
+      "ask": "way",
+      "from": "vancouver",
+      "to": "london"
+    }
+  ]
+}

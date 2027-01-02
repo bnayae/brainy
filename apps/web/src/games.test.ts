@@ -14,9 +14,7 @@ test("the skills of all the games stand on each other, and nothing is missing", 
 });
 
 test("whatever is learned in a street comes with that street", async () => {
-  // What grows in the lands is being made again, and comes back with its line in sign.ts.
-  const ready = Object.values(streets).filter((s) => s !== streets.lands);
-  for (const { place, id } of ready) {
+  for (const { place, id } of Object.values(streets)) {
     expect(
       places.some((p) => p.id === place),
       id,
@@ -46,7 +44,7 @@ test("whatever shows a way in a street leads to a place or a game that is there,
   const ways = places.flatMap((p) =>
     [p.cloud, p.hint?.to].flatMap((to) => (to ? [[p.id, to] as const] : [])),
   );
-  expect(ways.length).toBe(6);
+  expect(ways.length).toBe(7);
   for (const [from, to] of ways) {
     expect(to).not.toBe(from);
     const there = places.some((p) => p.id === to) || games.some((g) => g.id === inGames[to]);

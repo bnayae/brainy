@@ -1,3 +1,4 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import { type Aim, Point } from "../../../characters/point";
 import type { Doer, Doing } from "../../../characters/strike";
@@ -5,9 +6,21 @@ import type { Made, Task, Three } from "../data";
 import { asGlass, type Form } from "../glass";
 import type { Tile } from "../table";
 import { carried } from "./carried";
-import { type Atom, atoms, formOf, type Goal, handsOf, type Ladder, type Tried, tryOut } from "./goals";
+import {
+  type Atom,
+  atoms,
+  formOf,
+  type Goal,
+  handsOf,
+  type Ladder,
+  readLike,
+  readSteps,
+  reads,
+  type Tried,
+  tryOut,
+} from "./goals";
 import { evening, Pointing } from "./pointing";
-import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
+import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View, WALL } from "./stage";
 import type { Waters } from "./waters";
 
 /** The stone on which the atoms take hold of each other. */
@@ -21,6 +34,8 @@ const FIRST = -23.2;
 const NEAR = -25.3;
 /** The most that one carries. */
 const MOST = 5;
+/** How one reads the formula. What it needs is never shown on the wall. */
+const HINTS = 2;
 /** Seconds: an element on its way to her, the atoms to each other, and how long it is told what didn't fit. */
 const COMES = 1.05;
 const MEETS = 1.2;
@@ -71,9 +86,14 @@ export class Gather implements Stage {
   #pop = 0;
   #took = 9;
   #hints = 0;
+  /** Another molecule that one reads step by step. What was taken waits. */
+  readonly #example = new Example<{ name: string; text: string }>();
+  #looked = 0;
   #missed = false;
   #tried: Tried | null = null;
   #onStone = false;
+  /** Somebody was here and knows what is asked. */
+  #asked = false;
   /** Where the eye stands. It follows softly. */
   readonly #eye = { x: 0, z: -19, yaw: 0, pitch: 12, back: 7.6 };
   #dark = 0;
@@ -109,6 +129,10 @@ export class Gather implements Stage {
   get pointsAt() {
     return this.#tile?.symbol;
   }
+  readonly goal = WALL;
+  get open() {
+    return this.#mine;
+  }
   get #mine() {
     return this.#ladder.now.from === "wall";
   }
@@ -135,9 +159,11 @@ export class Gather implements Stage {
     };
   }
   begin() {
+    this.#example.close();
     if (this.#phase === "made") this.#next();
     else if (this.#phase !== "take") this.#again();
     if (!this.#mine) return;
+    this.#asked = true;
     if (this.#goal !== this.#ladder.goal) this.#fresh();
     // What the molecule turns into comes while one looks for its atoms. Without it there is only the molecule.
     if (this.#becomes) void this.#waters.bring();
@@ -171,7 +197,15 @@ export class Gather implements Stage {
   }
   says(): Task {
     const goal = this.#goal;
-    const asks = { id: `wall-${goal.id}`, missed: this.#missed, hints: this.#hints };
+    const { now, page } = this.#example;
+    if (now && page) return { ...now, act: "next", ready: true, example: page };
+    const asks = {
+      id: `wall-${goal.id}`,
+      missed: this.#missed,
+      hints: this.#hints,
+      more: this.#hints < HINTS,
+      example: this.#phase === "take",
+    };
     if (this.#phase === "made") {
       const then = this.#t > FALLS + 1.2 && this.#waters.here ? this.#becomes : undefined;
       const text = then?.text ?? this.#ladder.now.keeps ?? goal.text;
@@ -190,25 +224,10 @@ export class Gather implements Stage {
     const text =
       some >= MOST
         ? "הידיים מלאות. מחברים על האבן שמאירה."
-        : this.#hints > 1
-          ? this.#leads()
-          : this.#hints
-            ? `ל${atoms[goal.middle].name} יש ${handsOf(atoms[goal.middle].hands)}, וכל יד צריכה אטום.`
-            : some
-              ? "לוקחים עוד, או מחברים על האבן שמאירה."
-              : "כל צעד מזיז את הקרן. לוחצים, ולוקחים יסוד.";
+        : (reads(goal)[this.#hints - 1] ??
+          (some ? "לוקחים עוד, או מחברים על האבן שמאירה." : "כל צעד מזיז את הקרן. לוחצים, ולוקחים יסוד."));
     const ready = some < MOST && this.#phase === "take";
     return { name: goal.ask, text, act: "take", of: this.#tile?.name, ready, asks };
-  }
-  /** The second hint: which atom is missing, and which way one walks to its light. Upright it can be beyond the edge. */
-  #leads() {
-    const need = this.#needs();
-    if (!need) return "כל האטומים כאן. מחברים על האבן שמאירה.";
-    const tile = this.#tile;
-    if (need === tile) return `זה ${need.name}. לוחצים, ולוקחים אותו.`;
-    const [side, row] = tile ? [need.column - tile.column, need.row - tile.row] : [0, 0];
-    const way = side > 0 ? "ימינה" : side < 0 ? "שמאלה" : row < 0 ? "קדימה" : "אחורה";
-    return `חסר ${need.name}. הוא מאיר בטבלה, והולכים אליו ${way}.`;
   }
   /** Why it isn't what was asked for yet, and what one does about it. */
   #tells(): { name: string; text: string } {
@@ -228,6 +247,7 @@ export class Gather implements Stage {
     };
   }
   act() {
+    if (this.#example.on) return this.example("on");
     if (this.#phase !== "take") return;
     if (this.#onStone) {
       if (!this.#taken.length) return;
@@ -248,9 +268,23 @@ export class Gather implements Stage {
     this.#took = 0;
     this.#sound("throw");
   }
+  /** Whoever climbs the wall takes an element there, once a molecule was asked for. It comes to them on the floor. */
+  takes(symbol: string): boolean {
+    const tile = this.#tiles.find((t) => t.symbol === symbol);
+    if (!tile || !this.#asked || !this.#mine || this.#phase !== "take" || this.#taken.length >= MOST)
+      return false;
+    if (!(symbol in atoms)) asGlass(symbol, evening(tile.colour));
+    this.#taken.push({ tile, from: tile.at.clone(), at: tile.at.clone(), t: 0, back: false });
+    return true;
+  }
   hint() {
-    if (this.#phase === "made") return;
+    if (this.#phase === "made" || this.#example.on || this.#hints >= HINTS) return;
     this.#hints++;
+    this.#sound("tap");
+  }
+  example(way: Showing) {
+    if (way === "open" && this.#phase !== "take") return;
+    show(this.#example, way, () => readSteps(readLike(this.#goal, this.#looked++)));
     this.#sound("tap");
   }
   made() {
@@ -258,7 +292,7 @@ export class Gather implements Stage {
   }
 
   step(now: Now, out: Drawn) {
-    const { dt, her, up, calm, on, here } = now;
+    const { dt, her, up, calm, on, here, near } = now;
     this.#clock += dt;
     this.#t += dt;
     this.#made = [];
@@ -267,7 +301,7 @@ export class Gather implements Stage {
     this.#point(taking, now);
     this.#follow(now);
     this.#seen += ((this.#mine ? 1 : 0) - this.#seen) * (1 - Math.exp(-dt * 3));
-    const calls = taking && this.#taken.length > 0;
+    const calls = near || (taking && this.#taken.length > 0);
     const beat = calm ? 0.6 : 0.6 + 0.4 * Math.sin(this.#clock * 3.2);
     this.#stone.set(
       this.#onStone && this.#phase !== "made" ? 1 : calls ? beat : 0,
@@ -343,18 +377,6 @@ export class Gather implements Stage {
       took,
       time: calm ? 0 : this.#clock,
     });
-    // From the second hint on one sees where the next one is.
-    const need = this.#hints > 1 && taking ? this.#needs() : null;
-    this.#pointing.hint(need?.at ?? null, on * (calm ? 0.9 : 0.65 + 0.35 * Math.sin(this.#clock * 4)));
-  }
-  /** The tile of an atom that is still missing. */
-  #needs(): Tile | null {
-    const { middle, parts } = tryOut(
-      this.#goal,
-      this.#taken.map((b) => b.tile.symbol),
-    );
-    const want = middle < 0 ? this.#goal.middle : this.#goal.parts[parts.indexOf(-1)]?.atom;
-    return this.#tiles.find((c) => c.symbol === want) ?? null;
   }
   /** The eye stands behind her, on the line to what she looks at. */
   #follow({ dt, her, up, on }: Now) {

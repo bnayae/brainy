@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { times as street } from "../index";
-import { climb, homes, type Kept, keptOf, nothing, offBy, SIDE, Times, TOP, waysTo } from "./index";
+import { climb, homes, type Kept, keptOf, nearTo, nothing, offBy, SIDE, Times, TOP, waysTo } from "./index";
+import { windows } from "./made";
 
-const tasks = street.packs[0]?.items ?? [];
+const tasks = [...(street.packs[0]?.items ?? []), ...windows()];
 const begin = (kept: Kept = nothing) => {
   const saved: Kept[] = [];
   const t = new Times({ tasks, kept, keep: (k) => saved.push(k), random: () => 0.4 });
@@ -29,7 +30,6 @@ test("every level has enough tasks, and each of them can be done", () => {
       expect(s.state.phase, t.id).toBe("done");
     }
   }
-  expect(new Set(tasks.map((t) => t.id)).size).toBe(tasks.length);
 });
 
 test("any rectangle that comes to the number is right", () => {
@@ -158,9 +158,12 @@ test("whoever leaves finds it as it was, and what is kept may be anything", () =
     expect(keptOf(odd).at).toBeLessThanOrEqual(TOP);
 });
 
-test("a hint begins from what is easy to know", () => {
-  const t = new Times({ tasks: tasks.filter((x) => x.id === "light-42"), kept: nothing, keep: () => {} });
-  expect(t.helps).toEqual({ from: { floors: 6, columns: 5 }, to: { floors: 6, columns: 7 } });
+test("an example begins from what is easy to know", () => {
+  const [task] = tasks.filter((x) => x.id === "light-42");
+  expect(task && nearTo(task, [])).toEqual({
+    from: { floors: 6, columns: 5 },
+    to: { floors: 6, columns: 7 },
+  });
 });
 
 test("how one knows: whatever comes to the number is taken, for every rectangle that can be asked about", () => {

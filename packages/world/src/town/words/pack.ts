@@ -1,3 +1,5 @@
+import shelves from "./en.json" with { type: "json" };
+import { type Tenses, tenses } from "./tenses";
 import type { PlaceId } from "./written";
 
 /** Something that has a word and a picture. */
@@ -11,14 +13,21 @@ export interface Thing {
 }
 /** So many pictures are beside each other there, and under each other. */
 export const GOODS = [4, 4] as const;
-/** A word that is learned at the stall: how somebody asks for it there. */
-export interface Word extends Thing {
+/** A word that is learned at the stall: how somebody asks for it there. Its thing is a model (`models.ts`). */
+export interface Word extends Omit<Thing, "at"> {
   /** What is said at the stall. The voice says the same (`voice.json`). */
   ask: string;
   /** Words that may not stand beside it: a pine is a tree too, and so nobody could tell which one is meant. */
   never?: readonly string[];
   /** Words that only sound alike. They meet when both are known. */
   close?: readonly string[];
+}
+/** Words that belong together. Their models come together, so a round stays with one shelf. */
+export interface Shelf {
+  id: string;
+  /** What is on it, in Hebrew. */
+  name: string;
+  words: readonly Word[];
 }
 /** One letter that makes another word, on the letter stones. */
 export interface Change {
@@ -70,19 +79,34 @@ export interface Story {
   start: Part;
   /** Its parts, by the thing that leads there. */
   parts: Readonly<Record<string, Part>>;
-  ask: { says: string; means: string; right: string; wrong: string; why: string };
+  ask: {
+    says: string;
+    means: string;
+    right: string;
+    wrong: string;
+    why: string;
+    /** The word that asks, and what it looks for. */
+    word: string;
+    seeks: string;
+    /** Another question with the same word, about something that is told in one sentence. Help shows it. */
+    like: { tells: string; says: string; right: string; wrong: string; why: string };
+  };
 }
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
   /** Greets whoever chose it, and how the page that is pressed in the street greets too. */
   hello: string;
-  words: readonly Word[];
+  words: readonly (Word & Thing)[];
   /** What the letter stones have beside those words. */
-  things: readonly Thing[];
+  things: readonly (Word & Thing)[];
+  /** What is asked for at the stall, shelf after shelf. The next one opens once one knows a little of the one before. */
+  shelves: readonly Shelf[];
   changes: readonly Change[];
   /** What the press prints. Its sentences are "she" with one of the forms. */
   deeds: readonly Deed[];
   scenes: readonly Scene[];
+  /** When something happens: what one sees now, and what returns on the days of the week. */
+  tenses: Tenses;
   /** What is told at the library. Everything one can go to there is one of the words or the things. */
   stories: readonly Story[];
   /** A thing as one would say where to go: "the tree". */
@@ -191,6 +215,15 @@ const stories: readonly Story[] = [
       right: "pine",
       wrong: "door",
       why: "הכובע היה באורן.",
+      word: "Where",
+      seeks: "בעברית: איפה. מחפשים מקום.",
+      like: {
+        tells: "The bat is by the door.",
+        says: "Where is the bat?",
+        right: "door",
+        wrong: "book",
+        why: "המחבט ליד הדלת.",
+      },
     },
   },
   {
@@ -257,41 +290,104 @@ const stories: readonly Story[] = [
       right: "milk",
       wrong: "apple",
       why: "בספל היה חלב.",
+      word: "What",
+      seeks: "בעברית: מה. מחפשים דבר, ולא מקום.",
+      like: {
+        tells: "I see a pin in the can.",
+        says: "What is in the can?",
+        right: "pin",
+        wrong: "map",
+        why: "בפחית יש נעץ.",
+      },
     },
   },
 ];
 const all = (name: string, texts: readonly string[]) =>
   Object.fromEntries(texts.map((t, i) => [`${name}-${i}`, t]));
 
+/** How somebody asks for something. `tools/words/say.py` says the same. */
+const asks = {
+  a: (w: string, a: string) => `${a === "a" ? "A" : "An"} ${w}, please!`,
+  some: (w: string) => `Some ${w}, please!`,
+  can: (w: string, a: string) => `Can I have ${a} ${w}?`,
+  see: (w: string, a: string) => `Can you see ${a} ${w}?`,
+  look: (w: string, a: string) => `Look! ${a === "a" ? "A" : "An"} ${w}!`,
+  where: (w: string) => `Where is the ${w}?`,
+};
+/** The words of a shelf, from `en.json`. */
+interface Row {
+  id: string;
+  word?: string;
+  means: string;
+  asks: string;
+  never?: string[];
+}
+const from = (list: readonly Row[]): Word[] =>
+  list.map(({ id, means, asks: how, ...more }) => {
+    const word = more.word ?? id;
+    const ask = asks[how as keyof typeof asks](word, /^[aeiou]/.test(word) ? "an" : "a");
+    return { id, word, means, ask, ...(more.never && { never: more.never }) };
+  });
+const words: Pack["words"] = [
+  { id: "apple", word: "apple", ask: "An apple, please!", means: "תפוח", at: [0, 0] },
+  { id: "milk", word: "milk", ask: "Some milk, please!", means: "חלב", at: [1, 0] },
+  { id: "book", word: "book", ask: "A book, please!", means: "ספר", at: [2, 0] },
+  { id: "hat", word: "hat", ask: "Where is my hat?", means: "כובע", at: [3, 0], never: ["cap"] },
+  { id: "door", word: "door", ask: "Where is the door?", means: "דלת", at: [0, 1] },
+  { id: "tree", word: "tree", ask: "Look! A tree!", means: "עץ", at: [1, 1], never: ["pine"] },
+  { id: "pin", word: "pin", ask: "A pin, please!", means: "נעץ", at: [2, 1], close: ["pine"] },
+  {
+    id: "pine",
+    word: "pine",
+    ask: "Can you see a pine?",
+    means: "עץ אורן",
+    at: [3, 1],
+    never: ["tree"],
+    close: ["pin"],
+  },
+];
+const things: Pack["things"] = [
+  { id: "bat", word: "bat", ask: "A bat, please!", means: "מחבט", at: [0, 2] },
+  { id: "map", word: "map", ask: "Where is the map?", means: "מפה", at: [1, 2] },
+  { id: "pan", word: "pan", ask: "Can I have a pan?", means: "מחבת", at: [2, 2] },
+  {
+    id: "cap",
+    word: "cap",
+    ask: "A cap, please!",
+    means: "כובע מצחייה",
+    at: [3, 2],
+    never: ["hat"],
+    close: ["cape"],
+  },
+  { id: "cup", word: "cup", ask: "Can I have a cup?", means: "ספל", at: [0, 3], never: ["can"] },
+  { id: "cape", word: "cape", ask: "Look! A cape!", means: "גלימה", at: [1, 3], close: ["cap"] },
+  {
+    id: "can",
+    word: "can",
+    ask: "Can you see a can?",
+    means: "פחית",
+    at: [2, 3],
+    never: ["cup"],
+    close: ["cane"],
+  },
+  { id: "cane", word: "cane", ask: "Where is the cane?", means: "מקל הליכה", at: [3, 3], close: ["can"] },
+];
+
 export const english: Pack = {
   hello: "Hello!",
-  words: [
-    { id: "apple", word: "apple", ask: "An apple, please!", means: "תפוח", at: [0, 0] },
-    { id: "milk", word: "milk", ask: "Some milk, please!", means: "חלב", at: [1, 0] },
-    { id: "book", word: "book", ask: "A book, please!", means: "ספר", at: [2, 0] },
-    { id: "hat", word: "hat", ask: "Where is my hat?", means: "כובע", at: [3, 0] },
-    { id: "door", word: "door", ask: "Where is the door?", means: "דלת", at: [0, 1] },
-    { id: "tree", word: "tree", ask: "Look! A tree!", means: "עץ", at: [1, 1], never: ["pine"] },
-    { id: "pin", word: "pin", ask: "A pin, please!", means: "נעץ", at: [2, 1], close: ["pine"] },
-    {
-      id: "pine",
-      word: "pine",
-      ask: "Can you see a pine?",
-      means: "עץ אורן",
-      at: [3, 1],
-      never: ["tree"],
-      close: ["pin"],
-    },
-  ],
-  things: [
-    { id: "bat", word: "bat", means: "מחבט", at: [0, 2] },
-    { id: "map", word: "map", means: "מפה", at: [1, 2] },
-    { id: "pan", word: "pan", means: "מחבת", at: [2, 2] },
-    { id: "cap", word: "cap", means: "כובע מצחייה", at: [3, 2] },
-    { id: "cup", word: "cup", means: "ספל", at: [0, 3] },
-    { id: "cape", word: "cape", means: "גלימה", at: [1, 3] },
-    { id: "can", word: "can", means: "פחית", at: [2, 3] },
-    { id: "cane", word: "cane", means: "מקל הליכה", at: [3, 3] },
+  words,
+  things,
+  shelves: [
+    { id: "first", name: "דברים מסביב", words: [...words, ...things, ...from(shelves.first)] },
+    { id: "food", name: "אוכל", words: from(shelves.food) },
+    { id: "animals", name: "חיות", words: from(shelves.animals) },
+    { id: "home", name: "בבית", words: from(shelves.home) },
+    { id: "clothes", name: "בגדים", words: from(shelves.clothes) },
+    { id: "school", name: "לימוד ומשחק", words: from(shelves.school) },
+    { id: "city", name: "בדרך", words: from(shelves.city) },
+    { id: "nature", name: "טבע", words: from(shelves.nature) },
+    { id: "tools", name: "כלים ומוזיקה", words: from(shelves.tools) },
+    { id: "adventure", name: "הרפתקה", words: from(shelves.adventure) },
   ],
   changes: [
     { id: "hat-bat", from: "hat", to: "bat", at: 0, step: 0, letters: ["b", "s", "f"], why: first },
@@ -304,6 +400,7 @@ export const english: Pack = {
   ],
   deeds,
   scenes: deeds.flatMap(({ id }) => times.map((time) => scene(id, time))),
+  tenses,
   stories,
   the: (word) => (word === "milk" ? word : `the ${word}`),
   sentence: ["She ", "."],

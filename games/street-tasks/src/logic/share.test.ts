@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { harbour } from "..";
+import { shares } from "./made";
 import { SHARE_TOP, Share, type ShareKept, sharedNothing, shareKeptOf, totalOf } from "./share";
 
-const tasks = harbour.packs[0]?.items ?? [];
+const tasks = [...(harbour.packs[0]?.items ?? []), ...shares()];
 const chance = (seed: number) => {
   let n = seed * 7919 + 1;
   return () => {
@@ -23,6 +24,10 @@ const only = (crates: number, carts: number, tens?: boolean) => {
   return { game, kept: () => kept };
 };
 
+/** The most that one can give now. */
+const bestOf = ({ state: { by, left, options, task } }: Share) =>
+  options.filter((n) => (by === "tens" ? n / 10 : n) * task.carts <= left[by]).at(-1) ?? options[0] ?? 1;
+
 test("every level has enough tasks, and each comes to its end by giving the most that fits", () => {
   for (let level = 0; level <= SHARE_TOP; level++)
     expect(tasks.filter((t) => t.level === level).length, `${level}`).toBeGreaterThan(4);
@@ -32,7 +37,7 @@ test("every level has enough tasks, and each comes to its end by giving the most
       const { each, left } = game.state;
       // No crate is ever lost on the way.
       expect(totalOf(each) * task.carts + totalOf(left)).toBe(task.crates);
-      game.give(game.state.options.indexOf(game.best as never));
+      game.give(game.state.options.indexOf(bestOf(game)));
     }
     const { phase, each, left, counts } = game.state;
     expect(phase, task.id).toBe("why");

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { firstOf, partsOf, stands, tooHeavy } from "./budget.mjs";
+import { firstOf, partsOf, stands, tooHeavy, weighs } from "./budget.mjs";
 
 const most = { character: 450, helper: 200, face: 8, clip: 400, area: 4000, picture: 1500 };
 const file = (path, kb) => ({ path, bytes: kb * 1000 });
@@ -18,6 +18,16 @@ test("one look of an area is counted at a time, with what both of them share", (
   expect(tooHeavy(parts, most)).toEqual([]);
 });
 
+test("a shelf of words that comes by itself is an area of its own", () => {
+  const parts = partsOf([
+    file("words/home.bin", 160),
+    file("words/voice-en-home.mp3", 170),
+    file("words/food.bin", 200),
+  ]);
+  expect(parts).toContainEqual(["area", "shelf_home, city", 330]);
+  expect(parts).toContainEqual(["area", "words, city", 200]);
+});
+
 test("what is too heavy is named, and the drawn street may stay as it was", () => {
   const heavy = (...files) => tooHeavy(partsOf(files), most);
   expect(heavy(file("characters/wizard.glb", 451))).toEqual([
@@ -33,6 +43,15 @@ test("what is too heavy is named, and the drawn street may stay as it was", () =
     "area: 4246 of 5400 KB (the drawn street)",
   );
   expect(stands([], "area", most)).toBeUndefined();
+});
+
+test("a part with a number of its own isn't counted with everything else", () => {
+  const files = [file("assets/far.avif", 300), file("assets/near.avif", 200), file("index.html", 7)];
+  const parts = { countries: ["assets/far.avif"], music: ["assets/near.avif"] };
+  expect(weighs(files, parts, { countries: 10000 })).toEqual({
+    all: 207,
+    parts: [["part", "countries", 300]],
+  });
 });
 
 test("the opening is what the page brings by itself, with what its code can't begin without", () => {

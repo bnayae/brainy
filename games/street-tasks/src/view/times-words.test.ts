@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
-import { times } from "..";
-import { homes, type Kept, nothing, type Phase, SIDE, Times } from "../logic";
+import { homes, type Kept, made, nothing, type Phase, SIDE, Times } from "../logic";
 import { unread } from "./sums";
-import { words } from "./times-words";
+import { teaches } from "./teaches";
+import { shown, words } from "./times-words";
 
 /** Like a player who walks around and presses, without knowing anything. */
 function lost(level: number, seed: number) {
@@ -12,7 +12,7 @@ function lost(level: number, seed: number) {
     return n / 2147483647;
   };
   const kept: Kept = { ...nothing, at: level };
-  const game = new Times({ tasks: times.packs[0]?.items ?? [], kept, keep() {}, random });
+  const game = new Times({ tasks: made.windows(), kept, keep() {}, random });
   return { game, any: (most: number) => Math.floor(random() * most) };
 }
 
@@ -31,7 +31,7 @@ test("whatever one did, it says what is asked and what one does next", () => {
         if (any(30) === 0) game.leave();
         const s = game.state;
         seen.add(s.phase);
-        const { name, text } = words(s, !!s.under, homes(s.task.windows).length, game.helps);
+        const { name, text } = words(s, !!s.under, homes(s.task.windows).length);
         expect(name).not.toMatch(/undefined|NaN/);
         expect(unread(name) + unread(text)).toBe("");
         expect(name.length).toBeGreaterThan(3);
@@ -46,4 +46,18 @@ test("whatever one did, it says what is asked and what one does next", () => {
       }
     }
   expect([...seen].sort()).toEqual(["done", "off", "unsure", "walk", "why"]);
+});
+
+test("help shows the way on another number, and never says what comes out", () => {
+  const tasks = made.windows();
+  const make = (kept: Kept, random: () => number) => {
+    const game = new Times({ tasks, kept, keep() {}, random });
+    return {
+      game,
+      words: () => words(game.state, true, homes(game.state.task.windows).length),
+      example: shown,
+    };
+  };
+  // Five and ten on every floor are where one begins, whatever is asked.
+  teaches(tasks, make, [5, 10]);
 });

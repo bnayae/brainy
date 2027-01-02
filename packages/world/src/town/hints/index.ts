@@ -9,6 +9,8 @@ const grows = {
   drop: () => import("./drop"),
   flake: () => import("./flake"),
   crates: () => import("./crates"),
+  strand: () => import("./strand"),
+  elements: () => import("./elements"),
 } as const satisfies Record<string, () => Promise<{ make: MakeHint }>>;
 export type Grows = keyof typeof grows;
 

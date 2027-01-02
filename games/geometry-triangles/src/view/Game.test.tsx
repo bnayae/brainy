@@ -1,4 +1,4 @@
-import type { ContentPack } from "@brainy/game-sdk";
+import { type ContentPack, Lately } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../index";
@@ -29,7 +29,7 @@ const start = (stage: Stage) => {
     press(/^לימוד/);
     press(/^מבחן/);
   }
-  return { onFinish, onLeave, tasks: newRound(content.items, stage, new Set()).items };
+  return { onFinish, onLeave, tasks: newRound(stage, new Lately(undefined, 0)).items };
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const card = (i: number) => press(new RegExp(`^${i + 1}`));
@@ -41,7 +41,7 @@ test("another place is one press away on paper too, and the round waits until on
   const play = (from?: string) =>
     render(<Game content={content} look="city" onFinish={vi.fn()} ways={ways} from={from} />);
   play();
-  const first = newRound(content.items, "practice", new Set()).items[0] as Item;
+  const first = newRound("practice", new Lately(undefined, 0)).items[0] as Item;
   card(answerOf(first));
   await screen.findByText(/^נכון!/);
   press("אל הבמה");
@@ -52,7 +52,7 @@ test("another place is one press away on paper too, and the round waits until on
   expect(screen.queryByText(/^נכון!/)).toBeNull();
   expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
   // Who leaves after the last one comes back to a new round.
-  for (const [i, t] of newRound(content.items, "practice", new Set()).items.entries()) {
+  for (const [i, t] of newRound("practice", new Lately(undefined, 0)).items.entries()) {
     if (!i) continue;
     card(answerOf(t));
     await screen.findByText(/^נכון!/);

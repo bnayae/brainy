@@ -8,13 +8,16 @@ import {
   butterfly,
   type flow,
   fountain,
+  made,
   mosaic,
   pies,
   towers,
   wall,
 } from "..";
+import { chance } from "../made/seeds";
 
-const all = fractions.packs.flatMap((p) => p.items);
+// What stands in the packs, and everything that is made while one plays.
+const all = [...fractions.packs.flatMap((p) => p.items), ...made.fractions(chance(3))];
 const kept: flow.Kept = { at: 0, run: 0, lately: [] };
 // biome-ignore lint/suspicious/noExplicitAny: each station has tasks of its own kind
 const make: Record<string, (tasks: any[]) => flow.Flow<any, any, any, any>> = {

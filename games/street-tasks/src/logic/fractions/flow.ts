@@ -1,13 +1,18 @@
-import { climb, ground, pick, type Rung, rungOf } from "../ladder";
+import { type Alike, alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
+import { climb, ground, LATELY, pick, type Rung, rungOf } from "../ladder";
 
 /**
  * do: one works on it. off: it was sent, and isn't what was asked. why: it is right, and one shows how one knows. unsure: a
  * reason was chosen that doesn't show it. done: before the next one. Every station in the street of fractions goes this way.
  */
 export type Phase = "do" | "off" | "why" | "unsure" | "done";
-/** The most hints that one question has. */
-export const HINTS = 3;
-const LATELY = 4;
+/** The most hints that one question has, and how many there are about why it is so. None of them says what comes out. */
+export const HINTS = 2;
+const WHYS = 1;
+/** After so many mistakes one is also offered an exercise that is easier. */
+const HARD = 2;
+/** What so many of the last ones were about isn't asked again at once. */
+const ABOUT = 4;
 
 /** What is remembered between visits, for one station. */
 export interface Kept extends Rung {
@@ -37,6 +42,17 @@ export interface Rules<Task, Did, Miss, Reason> {
   check(task: Task, did: Did): Miss | null;
   /** `random` puts them in another order each time. */
   reasons(task: Task, random: () => number): Reasons<Reason>;
+  /** At this level so many are solved before it goes on, because there are several things to get to know. */
+  least?(level: number): number;
+  /** What a task is about, in one word: the next one is about something that wasn't asked lately. */
+  about?(task: Task): string | number | undefined;
+  /** What is alike for whoever looks at an example, and how it is solved, one step after the other. */
+  example: Alike<Task> & { steps(task: Task): readonly Look<Did>[] };
+}
+/** How a step of an example looks: as what one is in the middle of, or as what is done. */
+export interface Look<Did> {
+  did: Did;
+  phase?: "do" | "done";
 }
 export interface State<Task, Did, Miss, Reason> {
   task: Task;
@@ -55,6 +71,8 @@ export interface State<Task, Did, Miss, Reason> {
   helped: number;
   /** How many were solved since one came. */
   solved: number;
+  /** This is an example that one looks at, and which step of it. */
+  shows?: ExamplePage;
 }
 export interface Options<Task> {
   tasks: readonly Task[];
@@ -70,6 +88,9 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   readonly #random: () => number;
   #rung: Kept;
   #state: State<Task, Did, Miss, Reason>;
+  readonly #example = new Example<State<Task, Did, Miss, Reason>>();
+  /** How many examples were looked at. */
+  #looked: number;
 
   constructor(rules: Rules<Task, Did, Miss, Reason>, o: Options<Task>) {
     this.#rules = rules;
@@ -77,15 +98,32 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#random = o.random ?? Math.random;
     this.#rung = o.kept;
     this.#state = this.#begin(0);
+    // Not every visit begins with the same example.
+    this.#looked = Math.floor(this.#random() * 100);
   }
-  get state() {
-    return this.#state;
+  /** What is seen now: one's own exercise, or the example. */
+  get state(): State<Task, Did, Miss, Reason> {
+    return this.#example.now ?? this.#state;
   }
   get level() {
     return this.#rung.at;
   }
   #begin(solved: number): State<Task, Did, Miss, Reason> {
-    const task = pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random);
+    const { at, lately } = this.#rung;
+    return this.#fresh(pick(this.#others(), at, lately, this.#random), solved);
+  }
+  /** Those about something else than the last ones, or all of them when there are none. */
+  #others(): readonly Task[] {
+    const { tasks } = this.#o;
+    const { about } = this.#rules;
+    const { at, lately } = this.#rung;
+    if (!about) return tasks;
+    const last = lately.slice(-ABOUT);
+    const asked = new Set(tasks.filter((t) => last.includes(t.id)).map(about));
+    const others = tasks.filter((t) => t.level === at && (about(t) === undefined || !asked.has(about(t))));
+    return others.length ? others : tasks;
+  }
+  #fresh(task: Task, solved: number): State<Task, Did, Miss, Reason> {
     return {
       task,
       phase: "do",
@@ -101,18 +139,23 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
       solved,
     };
   }
-  /** It is still worked on. */
+  /** It looks as if it is still worked on, also in the middle of an example. */
   get open() {
-    return this.#state.phase === "do" || this.#state.phase === "off";
+    const { phase } = this.state;
+    return phase === "do" || phase === "off";
+  }
+  /** One can do something with it now. */
+  get free() {
+    return this.open && !this.#example.on;
   }
   /** Something was done. What was wrong with it is over. */
   change(did: Did) {
-    if (!this.open) return;
+    if (!this.free) return;
     this.#state = { ...this.#state, did, touched: true, phase: "do", miss: null };
   }
   /** There is something new to look at. */
   get ready() {
-    return this.#state.phase === "do" && this.#state.touched;
+    return this.free && this.#state.phase === "do" && this.#state.touched;
   }
   send() {
     const s = this.#state;
@@ -126,6 +169,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   /** One of the reasons is chosen. */
   explain(i: number) {
     const s = this.#state;
+    if (this.#example.on) return;
     if ((s.phase !== "why" && s.phase !== "unsure") || !s.reasons?.all[i] || s.tried.includes(i)) return;
     if (i !== s.reasons.right) {
       this.#state = { ...s, phase: "unsure", chosen: i, tried: [...s.tried, i], missed: s.missed + 1 };
@@ -133,7 +177,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     }
     this.#state = { ...s, phase: "done", chosen: i, solved: s.solved + 1 };
     this.#rung = {
-      ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1),
+      ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1, this.#rules.least?.(this.#rung.at)),
       lately: [...this.#rung.lately, s.task.id].slice(-LATELY),
     };
     this.#o.keep(this.#rung);
@@ -143,11 +187,57 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
   }
   /** Goes away in the middle. What was solved is over, and anything else waits as it is. */
   leave() {
+    this.#example.close();
     this.next();
+  }
+  /** There is another hint about what is asked now. */
+  get more() {
+    const { phase, hints } = this.#state;
+    return phase !== "done" && hints < (phase === "why" || phase === "unsure" ? WHYS : HINTS);
   }
   hint() {
     const s = this.#state;
-    if (s.phase === "done" || s.hints >= HINTS) return;
+    if (!this.more || this.#example.on) return;
     this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
+  }
+  /** Another one of the same kind, solved step by step. What was done here waits. */
+  example(way: Showing) {
+    const s = this.#state;
+    const { example } = this.#rules;
+    if (way === "open" && s.phase === "done") return;
+    show(this.#example, way, () => {
+      const task = alike(this.#o.tasks, s.task, example, this.#looked++);
+      if (!task) return [];
+      this.#state = { ...s, helped: s.helped + 1 };
+      // It is known now, so it isn't what is asked next.
+      this.#rung = { ...this.#rung, lately: [...this.#rung.lately, task.id].slice(-LATELY) };
+      const fresh = this.#fresh(task, s.solved);
+      return example.steps(task).map(({ did, phase = "do" }, step, { length: of }) => ({
+        ...fresh,
+        did,
+        phase,
+        shows: { step, of },
+      }));
+    });
+  }
+  /** What comes out of what is seen now. Only for whoever checks that no help says it. */
+  get answer() {
+    return this.#rules.example.answer(this.state.task);
+  }
+  /** It went wrong more than once, so one may take another one. */
+  get hard() {
+    return this.#state.missed >= HARD && this.#state.phase !== "done";
+  }
+  /** Leaves this one and takes an easier one. Nothing is counted. */
+  easier() {
+    const { solved, task } = this.#state;
+    this.#example.close();
+    this.#rung = {
+      at: Math.max(0, this.#rung.at - 1),
+      run: 0,
+      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+    };
+    this.#o.keep(this.#rung);
+    this.#state = this.#begin(solved);
   }
 }

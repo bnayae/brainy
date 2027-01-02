@@ -156,9 +156,13 @@ export function scoreOf({ correct, total }: GameResult): number {
   return total > 0 ? Math.round((100 * Math.min(Math.max(correct, 0), total)) / total) : 0;
 }
 
+export * from "./arrive";
 export * from "./cards";
 export * from "./define";
+export * from "./example";
 export * from "./finds";
+export * from "./lately";
 export * from "./menu";
 export * from "./skill";
+export * from "./so";
 export * from "./street";

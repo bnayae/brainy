@@ -1,0 +1,20 @@
+{
+  "id": "halves",
+  "gameId": "garden-copy",
+  "title": "מעתיקים את הסליל",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "copy",
+      "long": 8,
+      "puts": 5,
+      "fresh": 70,
+      "sources": [
+        "genome.gov, DNA Replication",
+        "Pritchard, An Owner's Guide to the Human Genome",
+        "Eiberg 2008"
+      ]
+    }
+  ]
+}

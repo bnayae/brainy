@@ -1,4 +1,5 @@
-import type { Metal } from "../logic";
+import { LETTERS, pieces } from "@brainy/world/forge";
+import type { Metal, PAIR } from "../logic";
 
 /**
  * What is painted in the circle of a reason: a small drawing, or an exercise written there. Everything is in a square of
@@ -7,7 +8,8 @@ import type { Metal } from "../logic";
 type Pen = CanvasRenderingContext2D;
 type Dot = readonly [x: number, y: number];
 
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 interface Paints {
   line: string;
   copper: string;
@@ -25,7 +27,7 @@ function lines(c: Pen, ...all: (readonly Dot[])[]) {
     });
   c.stroke();
 }
-function ball(c: Pen, x: number, y: number, r: number, fill: string) {
+export function ball(c: Pen, x: number, y: number, r: number, fill: string) {
   c.beginPath();
   c.arc(x, y, r, 0, 7);
   c.fillStyle = fill;
@@ -46,7 +48,7 @@ function bar(c: Pen, x: number, y: number, wide: number, fill: string) {
   c.stroke();
 }
 /** An arrow from left to right, or down. */
-const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
+export const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
   const turn = Math.atan2(Y - y, X - x);
   const back = (by: number): Dot => [X - Math.cos(turn + by) * head, Y - Math.sin(turn + by) * head];
   lines(
@@ -58,6 +60,29 @@ const arrow = (c: Pen, [x, y]: Dot, [X, Y]: Dot, head = 9) => {
     [back(0.7), [X, Y], back(-0.7)],
   );
 };
+/**
+ * What something is made of, in letters, around a point. They stand before a soft shadow, as all letters over the
+ * world. `on`: on the metal itself, where only dark letters can be read.
+ */
+export function letters(c: Pen, formula: string, x: number, y: number, size: number, on = false) {
+  c.save();
+  const all = pieces(formula);
+  c.font = `700 ${size}px ${token("--font-text")}`;
+  c.textAlign = "left";
+  c.textBaseline = "middle";
+  c.direction = "ltr";
+  c.shadowColor = token("--shade") || "black";
+  c.shadowBlur = on ? 0 : size * 0.4;
+  let at = x - c.measureText(formula).width / 2;
+  for (const { text, colour } of all) {
+    c.fillStyle = on ? token("--metal-line") || "black" : (colour ?? "white");
+    c.fillText(text, at, y);
+    // The line of the metals is half dark, and letters have to be darker.
+    if (on) c.fillText(text, at, y);
+    at += c.measureText(text).width;
+  }
+  c.restore();
+}
 const ROW = [17, 39, 61, 83];
 /** The line around an atom. */
 const THIN = 2.2;
@@ -66,6 +91,7 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
   /** A bar of copper over a fire. */
   heated(c, { copper }) {
     bar(c, 18, 50, 64, copper);
+    letters(c, LETTERS.copper, 50, 37, 23, true);
     for (const x of [30, 50, 70]) {
       c.beginPath();
       c.moveTo(x, 88);
@@ -76,8 +102,10 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
   },
   /** Copper and tin that become one. */
   joined(c, { copper, tin, bronze }) {
-    bar(c, 8, 38, 36, copper);
-    bar(c, 56, 38, 36, tin);
+    bar(c, 6, 40, 42, copper);
+    bar(c, 52, 40, 42, tin);
+    letters(c, LETTERS.copper, 27, 31, 18, true);
+    letters(c, LETTERS.tin, 73, 31, 18, true);
     arrow(c, [50, 44], [50, 62], 8);
     bar(c, 27, 89, 46, bronze);
   },
@@ -85,19 +113,9 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
   coin(c, { gold }) {
     ball(c, 50, 50, 32, gold);
     c.beginPath();
-    c.arc(50, 50, 22, 0, 7);
+    c.arc(50, 50, 24, 0, 7);
     c.stroke();
-    lines(
-      c,
-      [
-        [43, 57],
-        [57, 43],
-      ],
-      [
-        [53, 59],
-        [59, 53],
-      ],
-    );
+    letters(c, LETTERS.gold, 50, 51, 25, true);
   },
   /** Rows of atoms: the upper one slides over the others. */
   slide(c, { copper }) {
@@ -113,6 +131,7 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     for (const x of [15, 88]) ball(c, x, 39, 10.5, copper);
     for (const x of ROW) ball(c, x, 82, 10.5, copper);
     ball(c, 51, 41, 24, tin);
+    letters(c, LETTERS.tin, 51, 42, 22, true);
   },
   /** A weight. */
   weight(c, { bronze }) {
@@ -222,9 +241,13 @@ function ready(c: Pen, wide: number): string {
 }
 const metal = (name: string) => token(`--metal-${name}`) || "gray";
 
-/** Paints a bar as it lies on the bench, large: one tells the metal by its colour. */
-export const barDrawing = (of: Metal) => (c: Pen, wide: number) => {
+/** Paints a bar as it lies on the bench, large: one tells the metal by its colour. `named`: with its letters over it. */
+export const barDrawing = (of: Metal, named: boolean) => (c: Pen, wide: number) => {
   ready(c, wide);
+  if (named) {
+    letters(c, LETTERS[of], 50, 19, of === "bronze" ? 20 : 26);
+    c.translate(0, 8);
+  }
   c.translate(2, 25);
   c.scale(1.5, 1.5);
   const shape = (fill: string, ...dots: readonly Dot[]) => {
@@ -268,6 +291,36 @@ export const barDrawing = (of: Metal) => (c: Pen, wide: number) => {
       [52, 16],
     ],
   );
+};
+
+/** A plate that was only left to cool, or one that was hammered too. */
+export const plateDrawing = (of: (typeof PAIR)[number]) => (c: Pen, wide: number) => {
+  ready(c, wide);
+  c.lineWidth = 4;
+  c.fillStyle = metal("bronze");
+  c.beginPath();
+  c.moveTo(14, 80);
+  c.lineTo(24, 62);
+  c.lineTo(76, 62);
+  c.lineTo(86, 80);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  if (of === "hammered") {
+    c.moveTo(38, 16);
+    c.lineTo(62, 28);
+    c.lineTo(56, 40);
+    c.lineTo(32, 28);
+    c.closePath();
+    c.moveTo(50, 34);
+    c.lineTo(80, 52);
+  } else
+    for (const x of [34, 50, 66]) {
+      c.moveTo(x, 50);
+      c.bezierCurveTo(x - 8, 42, x + 8, 32, x, 22);
+    }
+  c.stroke();
 };
 
 /** Paints what a reason shows into a square canvas. */

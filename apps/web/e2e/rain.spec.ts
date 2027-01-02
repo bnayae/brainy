@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { byMap, choose, help } from "./menu";
+import { showStick } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -57,7 +58,7 @@ async function walk(page: Page, to: "sea" | "middle" | "mountain", name: string)
 /** With the stick to a spot, as one does who sees where the feet go: big strides from afar, and small ones close by. */
 async function steer(page: Page, x: number, z: number) {
   // A computer gets the stick too, because keys go only straight.
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   if (!box) throw new Error("there is no stick");
   const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
@@ -99,7 +100,7 @@ test.describe("in the bay of the rain cycle", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );

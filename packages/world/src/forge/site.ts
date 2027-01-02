@@ -43,6 +43,8 @@ export const POSTS = {
   leads: [-0.5, 12.1, 0.62],
   home: [ahead(3.6, 0, -2.7)[0], ahead(3.6, 0, -2.7)[2], 0.75],
   bench: [BENCH.x - 0.4, BENCH.z - 1.9, 0.2],
+  /** Beside the scales, in front of the bench: from there he never walks over the circles of the two plates. */
+  pair: [BENCH.x - 2.3, BENCH.z + 1.9, 1.9],
   anvil: [ANVIL.x - 1.33, ANVIL.z - 0.88, 0.9],
 } as const satisfies Record<string, readonly [number, number, number]>;
 /** How big the plate is while one works on it, next to when it was made. */
@@ -61,5 +63,7 @@ export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "f
 export type Plate = (typeof PLATES)[number];
 export const METALS = ["copper", "tin", "bronze", "gold"] as const;
 export type Metal = (typeof METALS)[number];
+/** What each is made of, in letters. Bronze is a mixture, so it has the letters of both. */
+export const LETTERS: Record<Metal, string> = { copper: "Cu", tin: "Sn", bronze: "Cu + Sn", gold: "Au" };
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";

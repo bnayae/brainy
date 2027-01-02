@@ -1,3 +1,4 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Task } from "../lab/data";
@@ -5,10 +6,10 @@ import type { PlaceScene } from "../scene";
 import { Goods, held, own, pictureOf } from "./goods";
 import { Kit } from "./kit";
 import { GOODS, type Language, type Pack, type Story, type Thing } from "./pack";
-import { fresh } from "./rounds";
+import { fresh, HINTS, STEPS } from "./rounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
-import { clipOf, Telling } from "./story";
+import { askOf, clipOf, Telling } from "./story";
 
 /** The door of the library: its middle, and half of how wide it is. */
 const DOOR = [0, -28.6] as const;
@@ -27,6 +28,8 @@ const SPEAKS = 0.5;
 const GOES = 0.9;
 const COMES = 2.4;
 /** Which story was told first the last time. */
+/** How fast whoever tells comes back to the door, in metres a second. */
+const RUNS = 4.6;
 const KEY = "brainy.stories";
 
 const ease = (k: number) => T.MathUtils.smootherstep(k, 0, 1);
@@ -106,11 +109,16 @@ export class Library implements Stage {
   #said = false;
   #at = -1;
   #hints = 0;
+  /** Another question, which one looks at step by step while the one about the story waits. */
+  readonly #example = new Example<{ step: number }>();
   #here = false;
   /** From 0, the door is shut, to 1. */
   #open = 0;
   #drawn = "";
   #guest: Player | null = null;
+  /** Where whoever tells is, while they have something else to do. Then they run back. */
+  lent: readonly [x: number, z: number] | null = null;
+  #from: [x: number, z: number] = [...TELLS];
   #turn = 0;
 
   constructor(scene: PlaceScene, hands: Hands, goods: T.Texture, shade: T.Mesh) {
@@ -249,8 +257,9 @@ export class Library implements Stage {
   }
   #lay() {
     const telling = this.#telling as Telling;
+    const { right, wrong } = telling.story.ask.like;
     this.#spots.forEach((it, i) => {
-      const id = telling.ways[i];
+      const id = this.#example.on ? [right, wrong][i] : telling.ways[i];
       it.of = id ? this.#thing(id) : null;
       it.spot.off = false;
       if (!it.of) return;
@@ -297,12 +306,38 @@ export class Library implements Stage {
   }
   leave() {
     this.#hands.say("");
+    this.example("close");
   }
+  /** How one finds the answer to another question, step by step. */
+  example(way: Showing) {
+    const telling = this.#telling;
+    const was = this.#example.on;
+    if (!telling?.asks || (!was && (way !== "open" || (this.#phase !== "tell" && this.#phase !== "miss"))))
+      return;
+    if (!was) this.#off = this.#spots.map((s) => s.spot.off);
+    show(this.#example, way, () => STEPS.map((step) => ({ step })));
+    const { now } = this.#example;
+    if (!now || !was) {
+      const hints = this.#hints;
+      this.#lay();
+      this.#hints = hints;
+      this.#to("tell");
+      this.#said = !!now;
+    }
+    if (!now)
+      return this.#spots.forEach((s, i) => {
+        s.spot.off = !!this.#off[i];
+      });
+    this.#hands.sound(now.step === 2 ? "right" : "tap");
+    this.#hands.say(now.step === 2 ? telling.story.ask.like.right : "");
+  }
+  #off: readonly boolean[] = [];
   /** The sentence that stands there now, in the language and in Hebrew, and its clip. */
   get #sentence() {
     const { asks, story, part, at } = this.#telling as Telling;
+    if (this.#example.on) return { says: story.ask.like.says, means: "", clip: "" };
     return asks
-      ? { says: story.ask.says, means: story.ask.means, clip: clipOf(story, "ask") }
+      ? { says: story.ask.says, means: story.ask.means, clip: askOf(story) }
       : { says: part.says, means: part.means, clip: clipOf(story, at) };
   }
   says(): Task {
@@ -310,6 +345,22 @@ export class Library implements Stage {
     const { asks, over, story } = telling;
     const { says, means } = this.#sentence;
     const ready = this.#t > GOES;
+    const { page } = this.#example;
+    if (page) {
+      const { like, word, seeks } = story.ask;
+      const all = [
+        { name: own(like.tells), text: `ואז שואלים: ${own(like.says)}` },
+        { name: own(word), text: seeks },
+        { name: "נכון!", text: like.why },
+      ] as const;
+      return {
+        ...all[page.step as 0 | 1 | 2],
+        act: "next",
+        ready: true,
+        heard: `${like.tells} ${like.says}`,
+        example: page,
+      };
+    }
     if (this.#phase === "done")
       return this.#next < (this.#pack as Pack).stories.length
         ? { name: "הסיפור נגמר!", text: "יש כאן עוד סיפור אחד.", act: "next", ready }
@@ -329,7 +380,13 @@ export class Library implements Stage {
       act: inside && this.#phase === "tell" ? ("pick" as const) : ("hear" as const),
       ready: this.#phase !== "turn",
       heard: says,
-      asks: { id: `${story.id}-${asks}-${telling.at}`, missed: this.#phase === "miss", hints: this.#hints },
+      asks: {
+        id: `${story.id}-${asks}-${telling.at}`,
+        missed: this.#phase === "miss",
+        hints: this.#hints,
+        more: this.#hints < HINTS,
+        example: asks,
+      },
     };
     if (this.#phase === "miss")
       return { ...task, name: "עוד לא.", text: `${means} נזכרים מה קרה בסיפור.`, act: "hear" };
@@ -339,14 +396,14 @@ export class Library implements Stage {
       text:
         this.#hints > 1
           ? asks
-            ? `${story.ask.why} העיגול מאיר.`
+            ? `${story.ask.seeks} נזכרים בסוף הסיפור.`
             : means
           : this.#hints
             ? asks
               ? means
               : this.#spots
                   .filter((s) => s.of && way)
-                  .map(({ of }) => `${own(of?.word ?? "")} זה ${of?.means}`)
+                  .map(({ of }) => `${own(of?.word ?? "")}: ${of?.means}`)
                   .join(", ")
                   .concat(".")
             : asks
@@ -357,6 +414,7 @@ export class Library implements Stage {
   act() {
     const telling = this.#telling;
     if (!telling || this.#phase === "turn") return;
+    if (this.#example.on) return this.example("on");
     if (this.#phase === "done") {
       if (this.#t < GOES) return;
       return this.#next < (this.#pack as Pack).stories.length ? this.#starts() : this.#hands.run(4.35, 5.5);
@@ -394,13 +452,16 @@ export class Library implements Stage {
   }
   hint() {
     if (this.#phase !== "tell" && this.#phase !== "miss") return;
+    if (this.#example.on || this.#hints >= HINTS) return;
     this.#phase = "tell";
     this.#hints++;
     this.#said = true;
     this.#hands.say(this.#sentence.clip);
   }
   circles() {
-    return this.#here ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off) : [];
+    return this.#here && !this.#example.on
+      ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
+      : [];
   }
   /** Between two parts of the story the door shuts and opens again, as one turns a page. */
   #swings(dt: number, calm: boolean) {
@@ -426,16 +487,18 @@ export class Library implements Stage {
     this.#swings(dt, calm);
     const told = telling?.over && !telling.asks;
     const was = this.#at;
+    const shown = this.#example.now;
     this.#at = -1;
     const open = here && (this.#phase === "tell" || this.#phase === "miss") && !told;
     this.#spots.forEach(({ spot, name, thing, of }, i) => {
-      const inside = open && !!of && !spot.off && spot.has(her);
+      const inside = open && !shown && !!of && !spot.off && spot.has(her);
       if (inside) this.#at = i;
       const way = open && !!of;
       // From afar one sees only that there is something to do.
       spot.shown = way || (!here && free && near);
       spot.bare = !here;
-      spot.calls = this.#hints > 1 && !!telling?.asks && of?.id === telling.story.ask.right;
+      // Only an example shows which one it is.
+      spot.calls = shown?.step === 2 && of?.id === telling?.story.ask.like.right;
       spot.step(dt, inside, calm);
       thing.step(dt, { shown: way, off: spot.off, inside }, calm);
       name.shown = way;
@@ -460,14 +523,28 @@ export class Library implements Stage {
   #stands(dt: number, her: T.Vector3, up: boolean, near: boolean) {
     const guest = this.#guest;
     if (!guest) return;
+    this.#shade.visible = near && !this.lent;
+    if (this.lent) {
+      this.#from = [...this.lent];
+      return;
+    }
     guest.group.visible = near;
-    this.#shade.visible = near;
-    if (!near) return;
     const [x, z] = TELLS;
-    const to = Math.atan2(her.x - x, her.z - z);
-    const turn = Math.abs(to) < 1.2 ? to * 0.8 : 0;
-    this.#turn += (turn - this.#turn) * (1 - Math.exp(-dt * 3));
-    guest.move(dt, { x, y: 0, z, facing: this.#turn, speed: 0, turn: 0 }, { upright: up });
+    const way = Math.hypot(x - this.#from[0], z - this.#from[1]);
+    if (!near) this.#from = [x, z];
+    if (!near) return;
+    const runs = way > 0.05;
+    const to = runs
+      ? Math.atan2(x - this.#from[0], z - this.#from[1])
+      : Math.atan2(her.x - x, her.z - z) * 0.8;
+    const turn = runs || Math.abs(to) < 1 ? to : 0;
+    const off = Math.atan2(Math.sin(turn - this.#turn), Math.cos(turn - this.#turn));
+    this.#turn += off * (1 - Math.exp(-dt * (runs ? 9 : 3)));
+    const k = runs ? Math.min(1, (dt * RUNS) / way) : 1;
+    this.#from = [this.#from[0] + (x - this.#from[0]) * k, this.#from[1] + (z - this.#from[1]) * k];
+    this.#shade.position.set(this.#from[0], 0.02, this.#from[1]);
+    const at = { x: this.#from[0], y: 0, z: this.#from[1] };
+    guest.move(dt, { ...at, facing: this.#turn, speed: runs ? RUNS : 0, turn: 0 }, { upright: up });
   }
   dispose() {
     this.#kit.dispose();

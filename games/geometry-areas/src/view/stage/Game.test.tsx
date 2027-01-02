@@ -2,13 +2,15 @@ import type { ContentPack } from "@brainy/game-sdk";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import game from "../../index";
-import { area, type Item } from "../../logic";
+import { area, type Item, made } from "../../logic";
 import { pick, pickTest } from "../../logic/course";
 import { together } from "../../logic/together";
 import Game, { forget } from "./Game";
 
 // There is no 3D in this environment, so these rounds are played on paper, as on a phone that can't show the stage.
 const content = game.packs[0] as ContentPack<Item>;
+/** What is asked here is made while one plays. */
+const pool = made();
 beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -39,7 +41,7 @@ function send(n: number) {
 
 test("practice: a hint, too much, too little, and solving together, and no score", async () => {
   const { onFinish, onLeave } = start();
-  const first = pick(content.items, "count", new Set(), Math.random, true);
+  const first = pick(pool, "count", new Set(), Math.random, true);
   press("עזרה");
   press("רמז קטן");
   expect(screen.getByText(/עוד לא נספרו מהבהבים/)).toBeTruthy();
@@ -51,7 +53,8 @@ test("practice: a hint, too much, too little, and solving together, and no score
   send(area(first) - 1);
   await screen.findByText("אריח אחד עוד מחכה לאור.");
   press("פותרים יחד דומה");
-  const like = content.items.find((i) => i.use === "count" && i !== first && area(i) < 40) as Item;
+  const others = pool.filter((i) => i.use === "count" && area(i) !== area(first) && area(i) < 40);
+  const like = others[Math.floor(others.length / 2)] as Item;
   for (const step of together(like).steps) {
     expect(screen.getByRole("heading", { name: step.title })).toBeTruthy();
     press(`${step.answer}`);
@@ -67,7 +70,7 @@ test("practice: a hint, too much, too little, and solving together, and no score
 
 test("test: no hint and no word about an answer until the end, and then the score", async () => {
   const { onFinish } = start();
-  const items = pickTest(content.items, "corner", new Set(), Math.random);
+  const items = pickTest(pool, "corner", new Set(), Math.random);
   press("הגדרות");
   press(/^לימוד/);
   press(/^מבחן/);
@@ -92,7 +95,7 @@ test("test: no hint and no word about an answer until the end, and then the scor
 
 test("the door to help: the steps of every stage, and in a test only the way to a practice", async () => {
   start();
-  const first = pick(content.items, "count", new Set(), Math.random, true);
+  const first = pick(pool, "count", new Set(), Math.random, true);
   press("עוד אחד");
   press("עזרה");
   expect(screen.getAllByRole("button", { name: /רמז קטן|איך מחשבים/ })).toHaveLength(2);
@@ -138,7 +141,7 @@ test("the street is one press away on paper too, and whoever comes back finds th
       <Game content={content} look="city" onFinish={vi.fn()} onLeave={vi.fn()} ways={ways} from={from} />,
     );
   play();
-  const first = pick(content.items, "count", new Set(), Math.random, true);
+  const first = pick(pool, "count", new Set(), Math.random, true);
   send(area(first));
   await screen.findByText(new RegExp(`^בול! ${area(first)}`));
   press("חזרה");

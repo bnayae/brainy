@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useAside } from "../went";
 import { Drawing } from "./drawings";
 import { Heard, VoiceContext } from "./Heard";
 
@@ -20,8 +21,10 @@ interface Open {
   find?: string;
   /** The menu listens, or asks about what it heard. */
   heard?: true;
-  /** The page at the foot of the menu, or what is open inside it. */
-  page?: "page" | "inside";
+  /** The page at the foot of the menu, or the one that the sign of this name leads to. */
+  page?: true | MenuTopic["id"];
+  /** What is open inside that page, and inside that: "wishes/3". */
+  inside?: string;
 }
 /**
  * A page that every menu leads to with a small button at its foot, such as the one about the app. The app gives it once,
@@ -29,7 +32,18 @@ interface Open {
  */
 export interface MenuPage {
   name: string;
-  Page: ComponentType<{ inside: boolean; onInside(): void; onBack(): void }>;
+  Page: ComponentType<{
+    /** What is open inside it. It is kept here, so that the Back button of the phone closes one thing at a time. */
+    inside?: string;
+    onInside(what: string): void;
+    onBack(): void;
+    /** Out of it all at once, to the game. */
+    onClose(): void;
+  }>;
+  /** The pages that signs lead to, by the name of the sign. Such a sign has one thing on it, and nothing hangs from it. */
+  signs?: Partial<Record<MenuTopic["id"], MenuPage["Page"]>>;
+  /** The menu is about to open, and the screen is still as it was. */
+  before?(): void;
 }
 export const MenuPageContext = createContext<MenuPage | undefined>(undefined);
 export interface MenuState {
@@ -38,6 +52,7 @@ export interface MenuState {
   /** How many steps back there are until the menu is closed. */
   steps: number;
   back(): void;
+  close(): void;
 }
 
 /** What is open in the menu of a game. It is kept by the game, so that the Back button of the phone goes one step at a time. */
@@ -55,15 +70,18 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     if (!open && left.current && document.activeElement === document.body)
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
-  const deeper = at.find !== undefined || at.topic || at.heard || at.page === "inside";
-  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item ? 1 : 0) : 0;
+  const deeper = at.find !== undefined || at.topic || at.heard || at.inside;
+  const deepest = at.inside?.lastIndexOf("/") ?? -1;
+  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item || deepest > 0 ? 1 : 0) : 0;
   return {
     at,
     go,
     steps,
+    close,
     back() {
       if (at.item) go({ topic: at.topic });
-      else if (at.page === "inside") go({ page: "page" });
+      else if (deepest > 0) go({ page: at.page, inside: at.inside?.slice(0, deepest) });
+      else if (at.inside) go({ page: at.page });
       else if (steps > 1) go({});
       else {
         left.current = true;
@@ -93,6 +111,7 @@ export function Menu({
   children?: ReactNode;
 }) {
   const { at, go, back } = menu;
+  useAside();
   const page = useContext(MenuPageContext);
   // Without it there is no microphone, and everything else is the same.
   const voice = useContext(VoiceContext);
@@ -130,6 +149,7 @@ export function Menu({
   };
   const found = (hit: MenuHit) => {
     field.current?.blur();
+    if (page?.signs?.[hit.topic.id]) return go({ page: hit.topic.id });
     // If the menu stays open, one sees what was chosen in its own sign.
     go(hit.topic.hidden ? {} : { topic: hit.topic.id, item: hit.within?.id });
     hit.item.pick?.();
@@ -144,8 +164,16 @@ export function Menu({
     .slice(-3)
     .map((c) => c.item.name);
 
-  if (page && at.page)
-    return <page.Page inside={at.page === "inside"} onInside={() => go({ page: "inside" })} onBack={back} />;
+  const Page = at.page && (at.page === true ? page?.Page : page?.signs?.[at.page]);
+  if (Page)
+    return (
+      <Page
+        inside={at.inside}
+        onInside={(inside) => go({ page: at.page, inside })}
+        onBack={back}
+        onClose={menu.close}
+      />
+    );
   return (
     <section
       ref={box}
@@ -228,7 +256,8 @@ export function Menu({
               aria-expanded={onlyOf(t) ? undefined : t === topic}
               onClick={() => {
                 const only = onlyOf(t);
-                if (only) only.pick?.();
+                if (page?.signs?.[t.id]) go({ page: t.id });
+                else if (only) only.pick?.();
                 else go(t === topic ? {} : { topic: t.id });
               }}
             >
@@ -293,7 +322,7 @@ export function Menu({
         <div className="b-menu-foot">
           {children && <p>{children}</p>}
           {page && (
-            <button type="button" onClick={() => go({ page: "page" })}>
+            <button type="button" onClick={() => go({ page: true })}>
               {page.name}
             </button>
           )}

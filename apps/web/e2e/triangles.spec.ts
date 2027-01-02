@@ -1,16 +1,14 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
+import { Lately } from "../../../packages/game-sdk/src/lately";
 import { holdTip, through, toGate } from "./gate";
 import { byMap, choose, help, stand } from "./menu";
 import { pace } from "./pace";
 import { thumb } from "./yard";
 
-const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
-const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
 /** The same tasks that the page picks, because `Math.random` is held still there too. */
-const tasks = (stage: Stage) => newRound(pool, stage, new Set(), () => 0.5).items;
+const tasks = (stage: Stage) => newRound(stage, new Lately(undefined, 0), () => 0.5).items;
 const miss = (t: Item) => (answerOf(t) + 1) % 3;
 
 const shot = (page: Page, name: string) =>
@@ -73,7 +71,7 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
       localStorage.setItem("brainy.triangles.how", way as string);
       localStorage.setItem("brainy.skin", skin as string);
       // CI draws without a graphics chip, so it gets the light street.
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     },
@@ -456,7 +454,7 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
   test.skip(test.info().project.name === "desktop", "a stick belongs to a phone");
   test.setTimeout(120_000);
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     Object.assign(window, { brainySteps: 4 });
   });
   await page.goto("/#/street-check");

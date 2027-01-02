@@ -1,7 +1,9 @@
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
+import { inside } from "../../street/inside";
 import { lettering } from "../../street/marks";
 import { Board } from "../../yard/signs";
+import { ON_GROUND } from "../reflected";
 import { sign } from "./paint";
 
 /** What one can choose: a circle on the ground that one walks into. */
@@ -19,6 +21,16 @@ export type Place = readonly [x: number, z: number, y?: number];
 /** How much larger than a usual circle they are, when nothing else is said. */
 const BIG = 1.3;
 
+/** Words that would be smaller than so much of their usual size go on in a second line. */
+const SMALL = 0.8;
+/** The same words in two lines that are about as long. */
+const halved = (text: string): string[] => {
+  const words = text.split(" ");
+  const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")]);
+  const long = (lines: string[]) => Math.max(...lines.map((l) => l.length));
+  return cuts.sort((a, b) => long(a) - long(b))[0] ?? [text];
+};
+
 /** A row of circles to choose from. There are always as many of them as the most that are ever shown, so nothing is built later. */
 export class Choices {
   readonly group = new T.Group();
@@ -28,6 +40,8 @@ export class Choices {
   #all: readonly Choice[] = [];
   #at: readonly Place[] = [];
   #big = BIG;
+  /** How wide the words may be, and how much larger than usual. */
+  #fits: readonly [room: number, most: number] = [1, 1];
   #turn = 0;
   #time = 0;
   #here = -1;
@@ -39,12 +53,15 @@ export class Choices {
       most,
       false,
     );
+    this.#circles.lies(ON_GROUND);
     this.group.add(this.#circles.group);
     this.#boards = Array.from({ length: most }, (_, i) => {
       const inside = new Board(384, 384, 2);
-      const under = new Board(512, 128, 2);
+      // Room for two lines. What is short stays on the first.
+      const under = new Board(512, 256, 2);
       for (const { mesh } of [inside, under]) {
         mesh.rotation.x = -Math.PI / 2;
+        mesh.layers.set(ON_GROUND);
         mesh.material.polygonOffset = true;
         mesh.material.polygonOffsetFactor = -4;
         mesh.material.polygonOffsetUnits = -4;
@@ -58,14 +75,45 @@ export class Choices {
   get here() {
     return this.#here;
   }
+  /** From a circle to the board of its words, which has room around them. Less, where a control lies right below. */
+  gap = 0.12;
+  /** How wide the longest words may be, against the circle. More, where the circles lie far enough apart. */
+  broad = 1.4;
+  /** How far the words are stretched away from a low camera, which would flatten them. */
+  tall = 1.6;
+  /** Where the camera looks low over the circles: large words right at their circles, so that no control lies over them. */
+  low() {
+    this.gap = -0.1;
+    this.broad = 1.68;
+    this.tall = 2.5;
+    return this;
+  }
+  /**
+   * Upright there is room below the circles, so long words go on in a second line. On its side there is none, and they
+   * may be wider instead.
+   */
+  #upright = false;
+  set upright(upright: boolean) {
+    if (upright === this.#upright) return;
+    this.#upright = upright;
+    this.#all.forEach((one, i) => void this.#words(i, one));
+  }
   get shown() {
     return this.#all.length > 0;
+  }
+  /**
+   * This one goes on calling whoever isn't there yet. -1: none does. Where the answers lie there already, all of them call
+   * together, because a single one would look like the one that is meant.
+   */
+  set calls(i: number | "all") {
+    this.#circles.all = i === "all";
+    this.#circles.next = i === "all" ? -1 : i;
   }
   /**
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
    */
-  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0) {
+  show(all: readonly Choice[], at: readonly Place[], big = BIG, turn = 0, room = this.broad * big, most = 1) {
     if (all === this.#all) return;
     const old = this.#all;
     this.#all = all;
@@ -73,10 +121,11 @@ export class Choices {
       this.#turn = this.group.rotation.y = turn;
       this.#at = at.map((p) => [...this.#inside(p), p[2] ?? 0]);
       this.#big = big;
+      this.#fits = [room, most];
     }
     if (!old.length) this.#time = 0;
     this.#boards.forEach((board, i) => {
-      const { inside, under } = board;
+      const { inside } = board;
       const one = all[i];
       this.#circles.show(i, !!one);
       this.#circles.shut(i, !!one?.off);
@@ -101,15 +150,32 @@ export class Choices {
         // In the near half, so whoever stands there doesn't hide it.
         c.fillText(one.text, w / 2, h * 0.6);
       });
-      under.draw((c, w, h) => {
-        if (!one.under) return;
-        c.direction = "rtl";
-        // No wider than the circle, or the words of two of them meet.
-        c.font = `800 ${h * 0.5}px ${sign.font}`;
-        // All of them are as large, or the shortest one looks like the one that is meant.
-        const wide = Math.max(...all.map((o) => (c.measureText(o.under ?? "").width / h) * 0.95));
-        const fits = Math.min(1, (1.4 * big) / wide);
-        lettering(c, one.under, [w / 2, h / 2, w, h], h * 0.5 * fits, sign, 800, 0.8);
+      this.#words(i, one);
+    });
+  }
+  /** What is written under one of them. */
+  #words(i: number, one: Choice) {
+    const all = this.#all;
+    const [room, most] = this.#fits;
+    this.#boards[i]?.under.draw((c, w, h) => {
+      if (!one.under) return;
+      c.direction = "rtl";
+      const line = h / 2;
+      // No wider than there is room for, or the words of two of them meet.
+      c.font = `800 ${line * 0.5}px ${sign.font}`;
+      // All of them are as large, or the shortest one looks like the one that is meant.
+      const fitOf = (lines: readonly string[]) =>
+        Math.min(most, room / Math.max(...lines.map((t) => (c.measureText(t).width / line) * 0.95)));
+      const every = all.map((o) => o.under ?? "");
+      const whole = fitOf(every);
+      // Nearer to the camera they look larger, and must not leave the picture.
+      const split = fitOf(every.flatMap(halved)) * 0.86;
+      // Small words are hard to read on a phone, so they rather go on in a second line.
+      const two = this.#upright && whole < SMALL && split > whole * 1.15;
+      (two ? halved(one.under) : [one.under]).forEach((text, k) => {
+        const size = line * 0.5 * (two ? split : whole);
+        // The second line comes right under the first.
+        lettering(c, text, [w / 2, line / 2 + k * size * 1.16, w, line], size, sign, 800, two ? 0.6 : 0.8);
       });
     });
   }
@@ -119,21 +185,20 @@ export class Choices {
     return [x * c - z * s, x * s + z * c];
   }
   /** Small circles lie so close that one may be near two of them. */
-  #nearest(x: number, z: number, reach: number) {
+  #nearest(x: number, z: number, reach: number, held = -1) {
     const far = this.#all.map((c, i) => {
       const [a, b] = this.#at[i] ?? [0, 0];
       return c.off ? Number.POSITIVE_INFINITY : Math.hypot(x - a, z - b);
     });
-    const least = Math.min(...far);
-    return least < reach ? far.indexOf(least) : -1;
+    return inside(far, reach, held);
   }
   /** `tilt`: how steeply one looks at the ground, so that words that lie on it read as if they stood. */
   step(dt: number, where: readonly [x: number, z: number], tilt: number, calm: boolean) {
     const [x, z] = this.#inside(where);
     this.#time += dt;
     const reach = RADIUS * this.#big + 0.25;
-    this.#here = this.#nearest(x, z, reach);
-    const long = Math.min(1.6, 1 / Math.max(0.35, Math.sin(tilt)));
+    this.#here = this.#nearest(x, z, reach, this.#here);
+    const long = Math.min(this.tall, 1 / Math.max(0.35, Math.sin(tilt)));
     this.#circles.step(dt, this.#here, calm);
     this.#boards.forEach(({ inside, under, full }, i) => {
       const seen = this.#circles.seen(i);
@@ -149,9 +214,9 @@ export class Choices {
       inside.mesh.position.set(a, 0.03 + up + floor, b);
       inside.mesh.scale.set(size, size, 1);
       inside.mesh.material.opacity = seen * off;
-      const high = 0.95 * long;
-      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + 0.12 + high / 2);
-      under.mesh.scale.set(0.95, high, 1);
+      const high = 1.9 * long;
+      under.mesh.position.set(a, 0.031 + floor, b + RADIUS * this.#big + this.gap + high / 2);
+      under.mesh.scale.set(1.9, high, 1);
       under.mesh.material.opacity = seen * k * off;
     });
   }
@@ -170,6 +235,8 @@ export class Choices {
 }
 
 const seen = new T.Vector3();
+/** How high words may stand, as a part of the half of the picture above its middle. */
+const UNDER = 0.8;
 /** Words that stand in the street and always look at the camera, as big from afar as from close by. */
 class Words {
   readonly mesh: T.Mesh;
@@ -198,8 +265,8 @@ class Words {
       lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
-  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */
-  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: "in" keeps them inside the picture, and "whole" hides them when its top would cut them. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: "in" | "whole" | null) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
     if (!mesh.visible) return;
@@ -211,11 +278,19 @@ class Words {
     mesh.position.copy(at);
     if (!stays) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
-    const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
-    if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
+    const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    // The top belongs to the map, the name of the place and the settings.
+    const above = half * UNDER - size / 2;
+    if (stays === "whole") {
+      mesh.visible = seen.y <= above;
+      return;
+    }
+    if (seen.z > -1 || (Math.abs(seen.x) <= room && seen.y <= above)) return;
     // Right beside whoever stands close there is no room for all of them, and half a word says nothing.
     if (room < 0) mesh.visible = false;
-    seen.x = Math.sign(seen.x) * Math.max(0, room);
+    seen.x = Math.sign(seen.x) * Math.min(Math.abs(seen.x), Math.max(0, room));
+    seen.y = Math.min(seen.y, above);
     mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
   }
   dispose() {
@@ -238,7 +313,7 @@ export class Name extends Words {
     this.#at.set(...at);
   }
   step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, true);
+    this.turn(this.#at, much, cam, "in");
   }
 }
 /** What the player's place says, beside its head, such as the floors and the columns up to there. */
@@ -252,7 +327,7 @@ export class Beside extends Words {
   step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
     if (text) this.write(text);
     this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
-    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, "in");
   }
 }
 
@@ -267,7 +342,8 @@ export class Mark extends Words {
   move(at: readonly [x: number, y: number, z: number]) {
     this.#at.set(...at);
   }
-  step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, false);
+  /** `whole`: it is gone when one stands so close that the top of the picture cuts it. */
+  step(much: number, cam: T.PerspectiveCamera, whole = false) {
+    this.turn(this.#at, much, cam, whole ? "whole" : null);
   }
 }

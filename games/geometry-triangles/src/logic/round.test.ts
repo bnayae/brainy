@@ -1,19 +1,50 @@
+import { Lately } from "@brainy/game-sdk";
 import { expect, test } from "vitest";
 import triangles from "../packs/triangles.json";
 import { answerOf, type Item, item, nameOf } from "./item";
 import { lesson } from "./lesson";
-import { choose, correct, goOn, mixedUp, newRound, PER_ROUND, type Round, taskOf } from "./round";
+import { trianglesOf } from "./made";
+import {
+  choose,
+  correct,
+  goOn,
+  mixedUp,
+  namesIn,
+  newRound,
+  PER_ROUND,
+  type Round,
+  soFar,
+  taskOf,
+} from "./round";
 import { summaryOf } from "./summary";
 import { ACUTE_TO, kindOf, measure, OBTUSE_FROM, onBase, turned } from "./triangle";
 
-const pool = triangles.items as Item[];
+/** The same chances every time. */
+function chance(seed: number) {
+  let n = seed * 7919 + 1;
+  return () => {
+    n = (n * 16807) % 2147483647;
+    return n / 2147483647;
+  };
+}
+const nothing = () => new Lately(undefined, 30);
+const written = triangles.items as Item[];
+/** Those that are written as an example, and many that are made. */
+const pool = [
+  ...written,
+  ...Array.from(
+    { length: 400 },
+    (_, i) => newRound(i % 2 ? "test" : "practice", nothing(), chance(i)).items,
+  ).flat(),
+];
 const wrong = (r: Round) =>
   [0, 1, 2].find((i) => i !== answerOf(taskOf(r)) && !r.misses.includes(i)) as number;
-const start = (stage: "practice" | "test") => newRound(pool, stage, new Set());
+const start = (stage: "practice" | "test") => newRound(stage, nothing());
 
 test("no triangle of the test appears in the practice", () => {
+  const made = pool.slice(written.length);
   const names = (stage: string) =>
-    new Set(pool.filter((t) => t.stage === stage).flatMap((t) => t.things.map((x) => nameOf(x.angles))));
+    new Set(made.filter((t) => t.stage === stage).flatMap((t) => t.things.map((x) => nameOf(x.angles))));
   const test = names("test");
   expect([...names("practice")].filter((n) => test.has(n))).toEqual([]);
 });
@@ -41,28 +72,46 @@ test("one look tells the kind: no angle that is asked about is nearly 90, wherev
   expect([near([55, 55, 70]), near([55, 54, 71])]).toEqual([true, false]);
 });
 
-test("the acute triangles aren't all alike", () => {
-  const acute = pool.flatMap((t) => t.things).filter((x) => kindOf(x.angles) === "acute");
-  expect(new Set(acute.map((x) => nameOf(x.angles))).size).toBe(acute.length);
-  // From one that is narrow to one with three equal sides.
-  const small = acute.map((x) => Math.min(...x.angles));
-  expect(Math.min(...small)).toBeLessThanOrEqual(42);
-  expect(Math.max(...small)).toBe(60);
+test("whatever is made fits what is asked: one of each kind, whole degrees, and the right one in each place", () => {
+  const places = [0, 0, 0];
+  for (const t of pool) {
+    expect(item.safeParse(t).error, JSON.stringify(t)).toBeUndefined();
+    places[answerOf(t)] = (places[answerOf(t)] ?? 0) + 1;
+  }
+  for (const n of places) expect(n / pool.length).toBeGreaterThan(0.28);
 });
 
-test("a round goes from roofs to statues, asks for every kind, and doesn't repeat what was played", () => {
+test("the acute triangles aren't all alike, and there are many of each kind", () => {
   for (const stage of ["practice", "test"] as const) {
-    const used = new Set<Item>();
-    const first = newRound(pool, stage, used);
-    expect(first.items).toHaveLength(PER_ROUND);
-    expect(first.items.map((t) => t.stand).join()).toMatch(/^(roof,)+(statue,?)+$/);
-    expect(new Set(first.items.map((t) => t.ask)).size).toBe(3);
-    const before = new Set(used);
-    newRound(pool, stage, used);
-    expect(before.size).toBe(PER_ROUND);
-    expect(used.size).toBe(PER_ROUND * 2);
-    for (let i = 0; i < 20; i++) expect(newRound(pool, stage, used).items).toHaveLength(PER_ROUND);
+    const [right, obtuse, acute] = (["right", "obtuse", "acute"] as const).map((k) => trianglesOf(stage, k));
+    expect(right?.length).toBeGreaterThan(11);
+    expect(obtuse?.length).toBeGreaterThan(50);
+    expect(acute?.length).toBeGreaterThan(40);
+    // From one that is narrow to one with three sides that are nearly equal.
+    const small = acute?.map((a) => Math.min(...a)) ?? [];
+    expect(Math.min(...small)).toBeLessThanOrEqual(42);
+    expect(Math.max(...small)).toBeGreaterThanOrEqual(59);
   }
+});
+
+test("a round goes from roofs to statues, asks for every kind, and brings other triangles than the last ones", () => {
+  for (const stage of ["practice", "test"] as const)
+    for (let seed = 1; seed <= 50; seed++) {
+      const lately = nothing();
+      const random = chance(seed);
+      let before: string[] = [];
+      for (let i = 0; i < 6; i++) {
+        const { items } = newRound(stage, lately, random);
+        expect(items).toHaveLength(PER_ROUND);
+        expect(items.map((t) => t.stand).join()).toMatch(/^(roof,)+(statue,?)+$/);
+        expect(new Set(items.map((t) => t.ask)).size).toBe(3);
+        const names = namesIn(items);
+        expect(new Set(names).size).toBe(PER_ROUND * 3);
+        expect(before.filter((n) => names.includes(n))).toEqual([]);
+        before = names;
+        lately.add(...names);
+      }
+    }
 });
 
 test("practice: a miss shows what was chosen, and the second one leads to solving together", () => {
@@ -96,4 +145,27 @@ test("test: it goes on after a miss, and ends with what was mixed up", () => {
   expect(new Set(mixedUp(r))).toEqual(
     new Set([missed.ask, kindOf((missed.things[chosen] as Item["things"][0]).angles)]),
   );
+});
+
+test("whoever listens hears how it goes: each miss and each right one adds to it, until the round is over", () => {
+  let r = start("practice");
+  const seen = [soFar(r)];
+  const then = (next: Round) => {
+    r = next;
+    seen.push(soFar(r));
+  };
+  then(choose(r, wrong(r)));
+  then(goOn(r));
+  then(choose(r, wrong(r)));
+  expect(seen.map((s) => s.wrong)).toEqual([0, 2, 2, 3]);
+  // One like it is solved together, and then it is tried again.
+  then(goOn(r));
+  then(goOn(r));
+  then(choose(r, answerOf(taskOf(r))));
+  expect(soFar(r)).toMatchObject({ right: 1, over: false, at: "practice" });
+  while (r.phase !== "over") then(r.phase === "ask" ? choose(r, answerOf(taskOf(r))) : goOn(r));
+  expect(soFar(r)).toMatchObject({ right: PER_ROUND, over: true });
+  let t = start("test");
+  t = choose(choose(t, answerOf(taskOf(t))), wrong(t));
+  expect(soFar(t)).toMatchObject({ at: "test", over: false });
 });

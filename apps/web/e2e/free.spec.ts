@@ -12,7 +12,7 @@ async function open(page: Page, game: string) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
@@ -100,6 +100,14 @@ async function finger(page: Page) {
     move: (x: number, y: number) => send("touchMove", x, y),
     up: () => send("touchEnd"),
   };
+}
+/** Another try after a miss. Whoever walked into a circle meanwhile began it by that alone, and then there is no button. */
+async function again(page: Page) {
+  const missed = page.locator('.ga-ask[data-told="missed"]');
+  await expect(async () => {
+    if (await missed.count()) await button(page, "לנסות שוב").click({ timeout: 10_000 });
+    await expect(missed).toHaveCount(0, { timeout: 5000 });
+  }).toPass(slow);
 }
 /** How many tiles this floor has, from its description. */
 async function area(page: Page) {
@@ -194,7 +202,7 @@ test("after a miss, in the steps and with the map: one walks, leaves, and finds 
   await fits(page);
   await walk(page);
   // Coming into a circle is another try.
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await help(page, "איך מחשבים?");
   await expect(page.getByRole("img", { name: "צעד 1 מתוך 4" })).toBeVisible(slow);
   await page.waitForTimeout(1500);
@@ -290,7 +298,7 @@ test("in a low window, as inside another app, the stick is free in every state",
   await fits(page);
   await shot(page, "8-low-missed");
   await walk(page);
-  await button(page, "לנסות שוב").click();
+  await again(page);
   await send(page, (w * h) / 2);
   await act(page);
   await expect(ways(page)).toHaveCount(3, slow);

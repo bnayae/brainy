@@ -1,9 +1,10 @@
 import { Explain, ExplainSign } from "@brainy/ui/explain";
-import { type Explanation, explanations, pieces, Talk } from "@brainy/world/explain";
+import { type Explanation, explanations, Talk } from "@brainy/world/explain";
+import { Formula } from "@brainy/world/formula";
 import type { Sound } from "@brainy/world/street";
 import type { Made, Town } from "@brainy/world/town";
+import { underOnward } from "@brainy/world/town/under";
 import { useEffect, useRef, useState } from "react";
-import { underOnward } from "./onward";
 
 /** How far one may go from a thing until its sign goes away, in metres. */
 const FAR = 7;
@@ -141,19 +142,7 @@ export default function Explained({
         <>
           {name}
           {formula && ", "}
-          {formula && (
-            <bdi dir="ltr">
-              {pieces(formula).map(({ text, colour, low }, i) => {
-                const As = low ? "sub" : "span";
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of one formula never move.
-                  <As key={i} style={{ color: colour }}>
-                    {text}
-                  </As>
-                );
-              })}
-            </bdi>
-          )}
+          {formula && <Formula of={formula} />}
         </>
       }
       text={text}

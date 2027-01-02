@@ -15,7 +15,7 @@ import {
 import { has3D, Sound } from "@brainy/world/street";
 import type { Yard } from "@brainy/world/yard";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, viewOf } from "../logic";
+import { type Cue, endOf, type GroundOf, type Kind, type Round, type Seen, soFar, viewOf } from "../logic";
 import { Play } from "./Play";
 import type { Place } from "./place";
 import { Summary, toldOf } from "./Summary";
@@ -94,6 +94,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   covered,
   saved,
   onSave,
+  keep: memory,
   onMoment,
   finds,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
@@ -114,6 +115,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     kept.round ??= place.begin({
       items: content.items,
       saved,
+      keep: memory,
       flat: !has3D(),
       seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),
@@ -270,6 +272,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
                 help={help}
                 about={`${state.id} ${state.phase}`}
                 missed={task.help.missed}
+                so={soFar(state, lesson)}
                 hint={task.help.hint && { more: !!task.hints, go: () => session.hint() }}
                 steps={task.help.steps && { name: "איך מחשבים?", go: () => session.watch() }}
                 alone={task.help.alone && (() => session.practice(place.stageOf(subject)))}
@@ -353,7 +356,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               onPress={() => setBag({ open: null })}
             />
           )}
-          {leaving === "gone" && <Wash onDone={() => target?.()} />}
+          {leaving === "gone" && <Wash onBegin={() => sound.play("leave")} onDone={() => target?.()} />}
           {state.menu && (
             <Menu topics={signs} menu={menu}>
               {content.title}. תוכן: {content.credit}

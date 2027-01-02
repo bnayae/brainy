@@ -118,7 +118,7 @@ export class Many {
     this.#calm = calm;
     paint.vertexShader = paint.vertexShader
       .replace("void main(){", "attribute vec4 lit;varying vec4 vL;void main(){vL=lit;")
-      .replace("modelMatrix*vec4(position,1.)", "modelMatrix*instanceMatrix*vec4(position,1.)");
+      .replace("modelMatrix*vec4(", "modelMatrix*instanceMatrix*vec4(");
     const glow = "t.rgb=mix(t.rgb,t.rgb*.45+vL.rgb*(.3+.6*dot(t.rgb,vec3(.33))),vL.a);";
     paint.fragmentShader = paint.fragmentShader
       .replace("void main(){", "varying vec4 vL;void main(){")
@@ -127,7 +127,6 @@ export class Many {
     this.#lit = new T.InstancedBufferAttribute(new Float32Array(most * 4), 4);
     shape.setAttribute("lit", this.#lit);
     this.mesh = new T.InstancedMesh(shape, paint, most);
-    this.mesh.frustumCulled = false;
     this.#all = Array.from({ length: most }, () => ({
       from: nowhere(),
       now: nowhere(),
@@ -186,6 +185,10 @@ export class Many {
     if (!this.#moves) return;
     let moves = false;
     const fade = this.#calm ? 1 : 1 - Math.exp(-dt * 9);
+    const spot =
+      this.#all.find((one) => one.to.size > 0)?.to ??
+      this.#all.find((one) => one.now.size > 0)?.now ??
+      nowhere();
     this.#all.forEach((one, i) => {
       if (one.time < one.long) {
         one.time = this.#calm ? one.long : one.time + dt;
@@ -210,8 +213,10 @@ export class Many {
         if (Math.abs((glow[c] ?? 0) - (lit[c] ?? 0)) > 0.004) moves = true;
       }
       this.#lit.setXYZW(i, ...lit);
+      // What isn't there waits at a place where another one is, or the whole would reach from there to nowhere.
+      const where = now.size > 0 ? now : spot;
       m4.compose(
-        at.set(now.x, now.y, now.z),
+        at.set(where.x, where.y, where.z),
         turn.setFromAxisAngle(up, now.turn),
         size.setScalar(now.size || 1e-5),
       );
@@ -219,6 +224,8 @@ export class Many {
     });
     this.#lit.needsUpdate = true;
     this.mesh.instanceMatrix.needsUpdate = true;
+    // How far it reaches now is worked out when it is drawn next, and out of the picture it isn't drawn.
+    this.mesh.boundingBox = this.mesh.boundingSphere = null;
     this.mesh.visible = this.#all.some((one) => one.now.size > 0);
     this.#moves = moves;
   }

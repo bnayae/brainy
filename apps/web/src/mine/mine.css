@@ -1,0 +1,65 @@
+/* One's own place, over the game. The sky itself is the one of the cards (packages/ui/src/cards). */
+.mn {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  color: var(--ink);
+  background: var(--stars), var(--night);
+}
+/* Nothing of the game shows between the page and its way back. */
+body:has(.mn) .b-frame > header {
+  visibility: hidden;
+}
+.mn-back {
+  position: absolute;
+  z-index: 4;
+  top: calc(env(safe-area-inset-top) + 8px);
+  inset-inline-start: calc(env(safe-area-inset-right) + 12px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.mn-back .b-arrow {
+  margin: 0;
+  margin-inline-start: 6px;
+}
+.mn-code {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  height: 100%;
+  padding: 72px 20px 20px;
+  text-align: center;
+}
+.mn-code p {
+  max-width: 22em;
+  min-height: 1.4em;
+  text-wrap: balance;
+}
+.mn-code input {
+  width: min(100%, 320px);
+  min-height: 56px;
+  padding: 0 12px;
+  border: var(--edge) solid var(--line);
+  border-radius: var(--pill);
+  color: inherit;
+  background: none;
+  font: 600 1.375rem / 1 var(--font-text);
+  letter-spacing: 0.06em;
+  text-align: center;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.mn-code input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+@media (max-height: 480px) {
+  .mn-code {
+    gap: 6px;
+    padding-top: 14px;
+  }
+}

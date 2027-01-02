@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { help } from "./menu";
 import { pace, quick } from "./pace";
 import { does, press, says, shooter, slow, told, walk, watch } from "./walk";
 
@@ -18,18 +19,17 @@ test.describe("the fountain of the fractions", () => {
   test("one floods a part, sees what is missing, says how one knows, and goes on", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(
-      (lately) =>
-        localStorage.setItem(
-          "brainy.keep.fractions-street",
-          JSON.stringify({ fountain: { at: 0, run: 0, lately } }),
-        ),
-      ["wet-2-8", "wet-7-8", "wet-6-8", "wet-1-8"],
-    );
-    const floods = async (i: number) => {
+    // Some of it is wet already, and every time something else is asked. So one looks at each part that one stands on.
+    const flood = page.getByRole("button", { name: "להציף את החלק", exact: true });
+    const dry = page.getByRole("button", { name: "לייבש את החלק", exact: true });
+    const isDry = async (i: number) => {
       await walk(page, part(i), 0.4);
-      await press(page, "להציף את החלק");
-      await expect(page.getByRole("button", { name: "לייבש את החלק", exact: true })).toBeVisible(slow);
+      await expect(flood.or(dry)).toBeVisible(slow);
+      return flood.isVisible();
+    };
+    const turns = async (was: boolean) => {
+      await press(page, was ? "להציף את החלק" : "לייבש את החלק");
+      await expect(was ? dry : flood).toBeVisible(slow);
     };
     await page.goto("/#/place/fractions");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
@@ -37,14 +37,23 @@ test.describe("the fountain of the fractions", () => {
     await expect(told(page)).toContainText("להציף", slow);
     await expect(told(page)).toContainText("עולים על אחד החלקים");
     await shot(page, "fountain-1");
-    // In the two tasks that are left, two parts are still dry of those that are asked for.
     const asked = Number(/(\d)⁄8/.exec(await says(page))?.[1]);
-    await floods(asked - 2);
+    // The wet ones lie one beside the other from the first one on, and there is more than one part to turn.
+    const few = await isDry(asked - 1);
+    const all = few
+      ? Array.from({ length: asked }, (_, i) => asked - 1 - i)
+      : Array.from({ length: 8 - asked }, (_, i) => asked + i);
+    const [first = 0, ...others] = all;
+    await walk(page, part(first), 0.4);
+    await turns(few);
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("יצא", slow);
     await shot(page, "fountain-2");
-    await floods(asked - 1);
+    for (const i of others) {
+      if ((await isDry(i)) !== few) break;
+      await turns(few);
+    }
     await walk(page, front(), 0.4);
     await press(page, "לבדוק");
     await expect(told(page)).toContainText("איך יודעים?", slow);
@@ -174,6 +183,42 @@ test.describe("the stations of the fractions", () => {
       await leaves(page, name, away);
       expect(errors).toEqual([]);
     });
+
+  test("boards: help solves another one step by step, and one's own waits for whoever plays", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await arrive(page);
+    await along(page, [...east, [6.6, -17]]);
+    const at = before([11.6, -23.5, -quarter]);
+    await walk(page, at(0, 3.1), 0.4);
+    await expect(told(page)).toContainText("= ?", slow);
+    const own = await says(page);
+    await help(page, "לראות דוגמה דומה");
+    await expect(told(page)).toContainText("דוגמה", slow);
+    expect(await says(page)).not.toContain(own.split("?")[0]);
+    const ends = page.getByRole("button", { name: "עכשיו תורי", exact: true });
+    for (let i = 1; !(await ends.isVisible()); i++) {
+      await page.waitForTimeout(1500);
+      await shot(page, `boards-help-${i}`);
+      await does(page, "הבא");
+    }
+    await shot(page, "boards-help-last");
+    // Each step waits, and one can look at the one before again.
+    await does(page, "הקודם");
+    await does(page, "הבא");
+    await press(page, "עכשיו תורי");
+    await expect(told(page)).not.toContainText("דוגמה", slow);
+    expect(await says(page)).toBe(own);
+    // Whoever walks away from an example is out of it, and finds the same question again.
+    await help(page, "לראות דוגמה דומה");
+    await walk(page, [6.6, -17]);
+    await expect(told(page)).toBeHidden(slow);
+    await walk(page, at(0, 3.1), 0.4);
+    await expect(told(page)).toContainText(own.split("?")[0] ?? own, slow);
+    await expect(told(page)).not.toContainText("דוגמה");
+    expect(errors).toEqual([]);
+  });
 
   test("bridge: one stands on the number, and walks back to count the jumps", async ({ page }) => {
     const errors = watch(page);

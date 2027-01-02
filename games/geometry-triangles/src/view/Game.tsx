@@ -15,7 +15,7 @@ import {
 } from "@brainy/ui";
 import { has3D, Sound, type Street, streetFiles } from "@brainy/world/street";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type Cue, type How, type Item, Session, summaryOf, taskOf, taskView } from "../logic";
+import { type Cue, type How, type Item, Session, soFar, summaryOf, taskOf, taskView } from "../logic";
 import { Drawing } from "./drawing";
 import { Learn } from "./Learn";
 import { Play } from "./Play";
@@ -67,6 +67,7 @@ export default function Game({
   covered,
   saved,
   onSave,
+  keep: memory,
 }: GameProps<Item>) {
   // One gate for now. When there are more places, the world decides where each gate stands.
   const way = to?.[0];
@@ -79,8 +80,8 @@ export default function Game({
     // Who left at the end of a round comes back to a new one.
     if (kept?.state.screen === "over") kept.begin("practice");
     kept ??= new Session({
-      items: content.items,
       saved,
+      keep: memory,
       how: savedHow(),
       flat: !has3D(),
       onHow: (how) => save(HOW, how),
@@ -178,6 +179,7 @@ export default function Game({
                 help={help}
                 about={`${state.round.index} ${state.round.phase}`}
                 missed={task.help.missed}
+                so={soFar(round)}
                 // At the gate the question isn't in the picture, and neither is what a hint speaks of.
                 hint={
                   task.help.hint && !(away && !state.flat) && { more: !!task.hints, go: () => session.hint() }
@@ -255,7 +257,7 @@ export default function Game({
               )}
             </Summary>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
           {state.menu && (
             <Menu topics={signs} menu={menu}>
               {content.title}. תוכן: {content.credit}

@@ -2,6 +2,7 @@ import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
+  Door,
   Frame,
   Go,
   Help,
@@ -19,14 +20,14 @@ import {
 } from "@brainy/ui";
 import { type Place, places, type Rain, rain } from "@brainy/world/rain";
 import { has3D, Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
+import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session } from "../logic";
+import { type Kind, kinds, type Round, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
 import { Scene } from "./scene";
-import { choose, Drawn, enter, lines, Rings } from "./signs";
+import { choose, Drawn, lines, Rings } from "./signs";
 import { World } from "./World";
 import "./game.css";
 
@@ -36,10 +37,10 @@ export const files = () => [rain.file, ...Object.values(rain.pictures)];
 /** The street that it is in, for whoever comes from nowhere. */
 const HOME = "countries";
 /** What the rounds are called where one chooses between them. */
-const names: Record<Round["id"], { name: string; note: string }> = {
+const names: Record<Kind, { name: string; note: string }> = {
   bring: { name: "להביא גשם לשדה", note: "מהים ועד השדה" },
-  missing: { name: "מה חסר?", note: "הענן מעל הים" },
-  where: { name: "לאן הטיפה ממשיכה?", note: "יותר מדרך אחת" },
+  missing: { name: "מה חסר?", note: "ואז יורד גשם" },
+  where: { name: "לאן הטיפה ממשיכה?", note: "נחל, אדמה או צמח" },
 };
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
@@ -58,6 +59,7 @@ export default function Game({
   onFinish,
   onLeave,
   onMoment,
+  keep,
   onSave,
   link,
   topics,
@@ -78,6 +80,7 @@ export default function Game({
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
       saved,
+      keep,
     });
     return kept.session;
   });
@@ -86,7 +89,7 @@ export default function Game({
   const [town, setTown] = useState<Town | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
-  const [gate, setGate] = useState<string | null>(null);
+  const [door, setDoor] = useState<At | null>(null);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
   const [taste, setTaste] = useState(false);
@@ -135,12 +138,12 @@ export default function Game({
   const out = came?.go ?? onLeave;
   const choice = round.choices[places.indexOf(spot as Place)];
   const act = useCallback(() => {
-    if (gate) return town?.enter();
     const { done: over, show: shows, round: now } = session.state;
     if (over && !shows) return session.next();
     const it = now.choices[places.indexOf(spot as Place)];
-    if (it) session.act(it.act);
-  }, [gate, spot, town, session]);
+    if (it) return session.act(it.act);
+    town?.goIn();
+  }, [spot, town, session]);
   const over = menu || guide || taste;
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => help.set(false), [help.set]);
@@ -161,19 +164,19 @@ export default function Game({
   const told = session.told;
   const mood = solved ? "right" : state.missed && !state.hint ? "wrong" : "ask";
   // In a question what one picks comes instead of what was asked, and the question stays over it.
-  const title = solved ? round.done : mood === "wrong" && round.id === "missing" ? "לא הפעם" : round.title;
+  const title = solved ? round.done : mood === "wrong" && round.needs ? "לא הפעם" : round.title;
   const text = told ?? round.more;
-  const say = gate
-    ? `כאן חוזרים ${homeward}.`
-    : solved
-      ? "לוחצים על החץ כדי להמשיך."
-      : choice
-        ? `לוחצים על הכפתור מימין: ${choice.word}.`
+  const say = solved
+    ? "לוחצים על החץ כדי להמשיך."
+    : choice
+      ? `לוחצים על הכפתור מימין: ${choice.word}.`
+      : door
+        ? `כאן חוזרים ${homeward}.`
         : "נכנסים לאחד משלושת העיגולים שעל הרצפה. אפשר לנסות בכל סדר.";
   // It stays only as long as what led to it, and whoever goes on isn't asked again.
   const offer = link && !over && solved ? link : undefined;
   const mid = session.begun && {
-    title: names[round.id].name,
+    title: names[round.kind].name,
     drawing: <Drawn d={lines[round.choices[0]?.act ?? "heat"]} />,
     help: () => setGuide(true),
   };
@@ -191,6 +194,7 @@ export default function Game({
               help={help}
               about={`${round.id} ${state.came} ${state.found.length}`}
               missed={state.missed}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: "איך נוצר גשם?", go: () => setGuide(true) }}
             />
@@ -210,7 +214,7 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
-              onGate={setGate}
+              onDoor={setDoor}
               onThrough={() => setLeaving({ go: () => out?.() })}
               onOff={() => setFlat(true)}
             />
@@ -248,28 +252,33 @@ export default function Game({
           )}
           {(town || flat) && !over && (
             <>
-              {solved && !gate ? (
+              {town && door && (
+                <Door
+                  name={`חזרה ${homeward}`}
+                  ready
+                  beside={solved || !!choice}
+                  onPress={() => town.goIn()}
+                />
+              )}
+              {solved ? (
                 <Next>
                   <Go
-                    to={state.at < session.rounds.length - 1 ? "next" : "again"}
-                    name={state.at < session.rounds.length - 1 ? "הלאה" : "מהתחלה"}
+                    to={state.at < kinds.length - 1 ? "next" : "again"}
+                    name={state.at < kinds.length - 1 ? "הלאה" : "מהתחלה"}
                     onClick={() => session.next()}
                   />
                 </Next>
               ) : (
-                (gate || (choice && !done)) && (
-                  <Action
-                    name={gate ? `חזרה ${homeward}` : (choice?.word ?? "")}
-                    ready={!!gate || !show}
-                    onPress={act}
-                  >
-                    {gate ? enter : round.id === "bring" && choice ? <Drawn d={lines[choice.act]} /> : choose}
+                choice &&
+                !done && (
+                  <Action name={choice.word} ready={!show} onPress={act}>
+                    {round.kind === "bring" ? <Drawn d={lines[choice.act]} /> : choose}
                   </Action>
                 )
               )}
               {tips && town && <Tip text={say} />}
               <p className="rc-heard" role="status">
-                {gate ? `השער ${homeward}` : choice && !done ? choice.word : ""}
+                {choice && !done ? choice.word : door ? `השער ${homeward}` : ""}
               </p>
             </>
           )}
@@ -308,7 +317,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>
@@ -322,9 +331,9 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
     name: "לימוד",
     ask: "מה עושים עכשיו?",
     words: ["ללמוד", "learn", "גשם", "ענן"],
-    items: session.rounds.map((r, i) => ({
-      id: r.id,
-      ...names[r.id],
+    items: kinds.map((kind, i) => ({
+      id: kind,
+      ...names[kind],
       words: ["גשם", "ענן", "מים"],
       on: session.state.at === i,
       pick: () => {

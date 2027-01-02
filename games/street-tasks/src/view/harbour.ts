@@ -12,10 +12,12 @@ import {
   Sent,
   Watch,
 } from "@brainy/world/town/plays";
-import { Share, type ShareState, shareKeptOf, totalOf } from "../logic";
+import { made, Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { CARTS } from "./drawings";
+import { onePlace } from "./goal";
 import { harbour as street } from "./harbour-street";
-import { shareWords } from "./harbour-words";
+import { shown as example, shareWords } from "./harbour-words";
 import { reach } from "./reach";
 
 const GIVE: Act = {
@@ -32,7 +34,7 @@ export const takes = harbourTakes;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
   const game = new Share({
-    tasks: street.packs[0]?.items ?? [],
+    tasks: made.shares(),
     kept: shareKeptOf(o.memory.read()),
     keep: (k) => o.memory.write(k),
   });
@@ -60,14 +62,22 @@ const make: MakePlay = (o) => {
     const s = game.state;
     const { here } = choices;
     const task: Task = {
-      ...shareWords(s, here >= 0, game.best),
-      act: s.phase === "done" ? NEXT : asks(s) ? CHOOSE : GIVE,
-      ready: !sent.going && fresh <= 0 && (s.phase === "done" || (here >= 0 && !s.tried.includes(here))),
+      ...((s.shows && example(s.task)[s.shows.step]) ?? shareWords(s, here >= 0)),
+      act: s.phase === "done" || s.shows ? NEXT : asks(s) ? CHOOSE : GIVE,
+      ready:
+        !sent.going &&
+        fresh <= 0 &&
+        (s.phase === "done" || !!s.shows || (here >= 0 && !s.tried.includes(here))),
       asks: {
         id: `${s.task.id}-${s.solved}-${asks(s)}-${totalOf(s.left)}`,
         missed: s.phase === "short" || s.phase === "unsure",
         hints: s.hints,
+        more: game.more,
+        example: s.phase !== "done",
+        easier: game.hard,
+        so: soFar(s),
       },
+      ...(s.shows && { example: s.shows }),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
@@ -93,13 +103,14 @@ const make: MakePlay = (o) => {
     if (shown && phase === "why" && shown.phase !== phase) fresh = FRESH;
     if (
       !shown ||
+      shown.shows !== s.shows ||
       shown.options !== s.options ||
       shown.tried !== tried ||
       shown.counts !== counts ||
       shown.phase !== phase
     ) {
       const all: readonly Choice[] =
-        phase === "done"
+        phase === "done" || s.shows
           ? []
           : asks(s)
             ? counts.map((c, i) => ({ text: c.text, off: tried.includes(i) }))
@@ -118,6 +129,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: CARTS, at: [0, 16], sight: [0, 1.3, 14] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: 0,
     facing: () => Math.PI,
     step(dt, at, cam, hint = 0) {
@@ -141,7 +158,10 @@ const make: MakePlay = (o) => {
     act() {
       const { here } = choices;
       if (sent.going || fresh > 0) return;
-      if (game.state.phase === "done") {
+      if (game.state.shows) {
+        game.example("on");
+        o.onSound("place");
+      } else if (game.state.phase === "done") {
         game.next();
         o.onSound("place");
       } else if (here < 0 || game.state.tried.includes(here)) return;
@@ -155,6 +175,8 @@ const make: MakePlay = (o) => {
         });
     },
     hint: () => game.hint(),
+    example: (way) => game.example(way),
+    easier: () => game.easier(),
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && choices.tap(to);
