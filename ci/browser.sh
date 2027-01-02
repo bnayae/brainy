@@ -25,7 +25,8 @@ mesa() {
 }
 stored() {
   ls "$STORE"/*.deb >/dev/null 2>&1 || return 1
-  sudo dpkg -i "$STORE"/*.deb >/dev/null || return 1
+  # apt and not dpkg: some of them take the place of an older one that others here need, and apt knows in which order.
+  timeout --kill-after=10 180 sudo apt-get install -y -qq --no-install-recommends "$STORE"/*.deb >/dev/null || return 1
   browser && drawer
 }
 if [ "${1:-}" = fetch ]; then
@@ -33,6 +34,12 @@ if [ "${1:-}" = fetch ]; then
 elif stored; then
   exit 0
 fi
+mend() {
+  sudo pkill -x apt-get || true
+  sleep 5
+  sudo dpkg --configure -a || true
+  sudo apt-get install -f -y -qq >/dev/null || true
+}
 for try in 1 2 3; do
   if browser --with-deps && mesa; then
     if [ "${1:-}" = fetch ]; then
@@ -42,8 +49,6 @@ for try in 1 2 3; do
     exit 0
   fi
   echo "The browser didn't come, try $try."
-  sudo pkill -x apt-get || true
-  sleep 5
-  sudo dpkg --configure -a || true
+  mend
 done
 exit 1
