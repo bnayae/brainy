@@ -107,15 +107,32 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   // One step in each picture, or the square is over before the fingers have done all of it.
   await pace(page, 1);
 
+  // To and fro, each way from the last one. A quick computer draws so many pictures that one comes to the fountain and
+  // stands there before the next finger is down.
+  let way = 1;
+  const turns = async () => {
+    way = -way;
+    await fingers.move(1, sx, sy + 45 * way);
+  };
+  const runs = (at: number) =>
+    expect(async () => {
+      await turns();
+      await expect.poll(async () => (await seen(page)).speed, { timeout: 10_000 }).toBeGreaterThan(at);
+    }).toPass(slow);
+  /** How far one is from where one began. */
+  const far = async () => {
+    const at = await where(page);
+    return Math.hypot((at?.x ?? 0) - (begin?.x ?? 0), (at?.z ?? 0) - (begin?.z ?? 0));
+  };
+
   // The stick alone runs as it always did.
   await fingers.down(1, sx, sy);
-  await fingers.move(1, sx, sy - 45);
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(5);
+  await runs(5);
   expect((await seen(page)).speed).toBeLessThan(5.6);
   // With the other thumb it is faster, and a swipe up in the middle of it jumps.
   await fingers.down(2, bx, by);
   await expect(page.locator(".b-run")).toHaveAttribute("data-held", "true");
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(6.4);
+  await runs(6.4);
   await fingers.flick(2, 4, -60);
   const jump = await did(page, /air.*lands/);
   expect(jump.high).toBeGreaterThan(0.3);
@@ -125,13 +142,16 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   await fingers.down(3, sx, 300);
   await fingers.move(3, sx + 40, 300);
   await fingers.up(3);
-  await expect.poll(async () => (await seen(page)).speed, slow).toBeGreaterThan(4);
+  await runs(4);
   await fingers.up(2);
   await expect(page.locator(".b-run")).not.toHaveAttribute("data-held", "true");
+  // And all of it really moves the player.
+  await expect(async () => {
+    await turns();
+    await expect.poll(far, { timeout: 20_000 }).toBeGreaterThan(2);
+  }).toPass(slow);
   await fingers.up(1);
   await expect.poll(async () => (await seen(page)).speed, slow).toBeLessThan(0.3);
-  const end = await where(page);
-  expect(Math.hypot((end?.x ?? 0) - (begin?.x ?? 0), (end?.z ?? 0) - (begin?.z ?? 0))).toBeGreaterThan(2);
 
   await pace(page, 3);
   // From standing: down is a roll, to a side is a somersault, and a short touch is a jump.

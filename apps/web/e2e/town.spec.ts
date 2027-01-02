@@ -29,14 +29,18 @@ async function fits(page: Page) {
     ),
   );
   const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
-  }
+  // A button may leave while they are gone over. Then they are gone over again, and nobody waits for it to come back.
+  const soon = { timeout: 2000 };
+  await expect(async () => {
+    for (const b of await page.getByRole("button").all()) {
+      const box = await b.boundingBox(soon);
+      if (!box) continue;
+      const name = (await b.getAttribute("aria-label", soon)) ?? (await b.innerText(soon));
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
+      expect(box.x, name).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+    }
+  }).toPass(slow);
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
 const runTo = (page: Page, x: 0 | 1, y: 0 | -1, gate: string) => run(page, x, y, button(page, gate));
