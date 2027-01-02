@@ -30,6 +30,7 @@ const all: Readonly<
       [(random: () => number) => made.fractions(random).filter((t) => t.at === at), least] as const,
     ]),
   ),
+  gates: [made.gates, [500, 300, 300, 200, 18]],
   ladders: [() => made.ladders(), [60, 180, 180, 200, 200]],
 };
 

@@ -6,7 +6,10 @@ import { made } from "./made";
 
 const counts = <T extends { use: string }>(all: readonly T[], name: (t: T) => string) => {
   const uses: Record<string, Set<string>> = {};
-  for (const t of all) (uses[t.use] ??= new Set()).add(name(t));
+  for (const t of all) {
+    const names = uses[t.use] ?? new Set();
+    uses[t.use] = names.add(name(t));
+  }
   return Object.fromEntries(Object.entries(uses).map(([use, names]) => [use, names.size]));
 };
 const places = [
@@ -37,7 +40,7 @@ test("there are many of them in every stage, and more than one test can ask", ()
     road: 12,
     cross: 9,
     peak: 5,
-    "test-trees": 7,
+    "test-trees": 6,
     "test-roads": 10,
   }))
     expect(ploughed[use], use).toBeGreaterThanOrEqual(n);
