@@ -285,7 +285,7 @@ test("one climbs the table of the elements with the stick, chooses one there, an
   expect(errors).toEqual([]);
 });
 
-test("on the bridge of the quarters a jump comes down on the next mark, and never further than one", async ({
+test("on the bridge of the fractions a jump comes down on the next mark, and never further than one", async ({
   page,
 }) => {
   const errors = watch(page);
@@ -308,8 +308,8 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
   const [first, second] = [await jumps(), await jumps()];
   await shot(page, "7-bridge");
   const part = Math.abs(second - first);
-  // The first tasks have a bridge with marks at the quarters or the eighths.
-  const of = [4, 8].find((n) => Math.abs(part - 1 / n) < 0.012) ?? 0;
+  // The task is made up, and on the first ones the bridge is marked in three parts and up to eight.
+  const of = [3, 4, 5, 6, 7, 8].find((n) => Math.abs(part - 1 / n) < 0.008) ?? 0;
   expect(of, `from ${first} to ${second}`).toBeGreaterThan(0);
   for (const at of [first, second]) expect(Math.abs(at * of - Math.round(at * of))).toBeLessThan(0.05);
   // It gets there, and the answer is still one's own press.
