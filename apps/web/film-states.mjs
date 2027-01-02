@@ -161,7 +161,7 @@ async function until(seconds = 20, reads = 2.4) {
   for (let i = 0; i < seconds * FPS && (await title()) === was; i++) await frame();
   await wait(reads);
 }
-const pick = (i) => walk((1 - i) * 1.0, -1.45);
+const pick = (i) => walk((1 - i) * 1.0, -1.6);
 /** As many marks of heat as one turns the wheel to, each a press. */
 async function turn(many) {
   for (let i = 0; i < many; i++) {
@@ -171,7 +171,7 @@ async function turn(many) {
 const plays = {
   all: async () => {
     await wait(3.6); await press("הלאה"); await wait(2.6);
-    await press("בין הגרגרים"); await wait(3.4); await press("בין הגרגרים"); await wait(0.4);
+    await press("גרגרים"); await wait(3.4); await press("גרגרים"); await wait(0.4);
     await pick(2); await wait(0.3); await press("כלום"); await until(14, 3.6); await press("הלאה"); await wait(2.6);
     await pick(0); await wait(0.3); await press("בין הגרגרים"); await until(14, 3.8); await press("הלאה"); await wait(3);
     await walk(-1.55, -2.17); await wait(0.5); await turn(6); await wait(0.5); await press("לתת לשלג 6 סימני חום");
