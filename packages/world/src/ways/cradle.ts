@@ -212,7 +212,7 @@ function letters() {
   [c.width, c.height] = [128 * WORD.length, 128];
   const x = c.getContext("2d");
   if (x) {
-    x.font = "700 92px Rubik, sans-serif";
+    x.font = '700 92px "Rubik Variable", "Rubik", sans-serif';
     x.textAlign = "center";
     x.textBaseline = "middle";
     x.lineJoin = "round";
