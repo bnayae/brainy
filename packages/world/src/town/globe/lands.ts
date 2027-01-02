@@ -1,3 +1,8 @@
+import type { Air } from "../../birds/bird";
+import type { BirdKind } from "../../birds/kinds";
+import { beasts } from "./beasts";
+import type { Creature } from "./living";
+
 /**
  * The countries that the globe asks about, one entry each. A new one needs its entry here and its pictures in
  * packages/world/assets/town/globe-NAME, and no code. Its shape is there already, with that of every other country
@@ -49,8 +54,32 @@ export interface Board {
   lights?: number;
   /** Its edge is soft: the picture knows its colours also where nothing is (`soft` in model/globe-plants.mjs). */
   soft?: true;
-  /** It goes to and fro, such as a boat or a bird: how far to each side and up, as in `Spot`, and how long it takes. */
-  goes?: { far: number; high: number; seconds: number; looks: "left" | "right" };
+  /** The animals that are painted in it, and how they move. */
+  lives?: readonly Creature[];
+  /** What is behind those of them that are cut out of it (model/living.py). */
+  cuts?: string;
+}
+/** What goes round between the paintings. It is built in space and never a picture that is turned. All as in `Spot`. */
+export interface Going {
+  /** The middle of its rounds, how wide and how far away from us they go, and how long one takes. */
+  at: Spot;
+  behind: number;
+  wide: number;
+  deep: number;
+  seconds: number;
+  size: number;
+  /** How much of the air between takes its colour away, from 0 to 1. */
+  haze: number;
+}
+/** A bird, from half of its open wings. */
+export interface Flying extends Going {
+  bird: BirdKind;
+  air: Air;
+}
+/** A sailing boat, from its length. */
+export interface Sailing extends Going {
+  air: string;
+  water: string;
 }
 export interface Kite {
   at: Spot;
@@ -69,6 +98,8 @@ export interface Landscape {
   /** What grows at the foot of the wall and over it, so that the street belongs to the place: how high, and how many metres one of it is. */
   plants?: { picture: string; high: number; tile: number };
   kites?: Both<Kite[]>;
+  birds?: Both<Flying[]>;
+  boats?: Both<Sailing[]>;
   /** What the wind brings, such as petals: how many, and how large, in metres. */
   falling?: { colours: string[]; many: number; size: number };
   /** For what is told about the country (tour/): its flag when that has a picture on it, and the sheets of its history. */
@@ -87,6 +118,7 @@ const brazil = {
   sheets: new URL("../../../assets/town/globe-brazil/sheets.avif", import.meta.url).href,
 };
 const japan = {
+  lives: beasts.japan,
   face: new URL("../../../assets/town/globe-japan/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-japan/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-japan/far-up.avif", import.meta.url).href,
@@ -97,6 +129,7 @@ const japan = {
   sheets: new URL("../../../assets/town/globe-japan/sheets.avif", import.meta.url).href,
 };
 const egypt = {
+  lives: beasts.egypt,
   face: new URL("../../../assets/town/globe-egypt/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-egypt/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-egypt/far-up.avif", import.meta.url).href,
@@ -104,74 +137,104 @@ const egypt = {
   ground: new URL("../../../assets/town/globe-egypt/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-egypt/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-egypt/edge.avif", import.meta.url).href,
-  boat: new URL("../../../assets/town/globe-egypt/boat.avif", import.meta.url).href,
   flag: new URL("../../../assets/town/flags/egypt.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-egypt/sheets.avif", import.meta.url).href,
 };
 const tanzania = {
+  lives: beasts.tanzania,
   face: new URL("../../../assets/town/globe-tanzania/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-tanzania/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-tanzania/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-tanzania/near.avif", import.meta.url).href,
+  alive: {
+    far: new URL("../../../assets/town/globe-tanzania/alive-far.avif", import.meta.url).href,
+    farUp: new URL("../../../assets/town/globe-tanzania/alive-far-up.avif", import.meta.url).href,
+    near: new URL("../../../assets/town/globe-tanzania/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-tanzania/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-tanzania/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-tanzania/edge.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-tanzania/sheets.avif", import.meta.url).href,
 };
 const peru = {
+  lives: beasts.peru,
   face: new URL("../../../assets/town/globe-peru/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-peru/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-peru/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-peru/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-peru/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-peru/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-peru/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-peru/edge.avif", import.meta.url).href,
-  bird: new URL("../../../assets/town/globe-peru/bird.avif", import.meta.url).href,
 };
 const israel = {
+  lives: beasts.israel,
   face: new URL("../../../assets/town/globe-israel/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-israel/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-israel/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-israel/near.avif", import.meta.url).href,
+  alive: {
+    far: new URL("../../../assets/town/globe-israel/alive-far.avif", import.meta.url).href,
+    farUp: new URL("../../../assets/town/globe-israel/alive-far-up.avif", import.meta.url).href,
+    near: new URL("../../../assets/town/globe-israel/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-israel/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-israel/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-israel/edge.webp", import.meta.url).href,
 };
 const greece = {
+  lives: beasts.greece,
   face: new URL("../../../assets/town/globe-greece/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-greece/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-greece/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-greece/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-greece/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-greece/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-greece/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-greece/edge.webp", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-greece/sheets.avif", import.meta.url).href,
 };
 const norway = {
+  lives: beasts.norway,
   face: new URL("../../../assets/town/globe-norway/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-norway/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-norway/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-norway/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-norway/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-norway/ground.webp", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-norway/shadow.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-norway/edge.webp", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-norway/sheets.avif", import.meta.url).href,
 };
 const iceland = {
+  lives: beasts.iceland,
   face: new URL("../../../assets/town/globe-iceland/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-iceland/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-iceland/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-iceland/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-iceland/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-iceland/ground.avif", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-iceland/edge.webp", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-iceland/sheets.avif", import.meta.url).href,
 };
 const canada = {
+  lives: beasts.canada,
   soft: true as const,
   face: new URL("../../../assets/town/globe-canada/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-canada/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-canada/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-canada/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-canada/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-canada/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-canada/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-canada/edge.webp", import.meta.url).href,
@@ -205,25 +268,34 @@ const netherlands = {
   sheets: new URL("../../../assets/town/globe-netherlands/sheets.avif", import.meta.url).href,
 };
 const usa = {
+  lives: beasts.usa,
   soft: true as const,
   face: new URL("../../../assets/town/globe-usa/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-usa/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-usa/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-usa/near.avif", import.meta.url).href,
+  alive: {
+    near: new URL("../../../assets/town/globe-usa/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-usa/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-usa/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-usa/edge.webp", import.meta.url).href,
-  bird: new URL("../../../assets/town/globe-usa/bird.avif", import.meta.url).href,
   plants: new URL("../../../assets/town/globe-usa/plants.avif", import.meta.url).href,
   flag: new URL("../../../assets/town/flags/usa.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-usa/sheets.avif", import.meta.url).href,
 };
 const madagascar = {
+  lives: beasts.madagascar,
   soft: true as const,
   face: new URL("../../../assets/town/globe-madagascar/face.webp", import.meta.url).href,
   far: new URL("../../../assets/town/globe-madagascar/far.avif", import.meta.url).href,
   farUp: new URL("../../../assets/town/globe-madagascar/far-up.avif", import.meta.url).href,
   near: new URL("../../../assets/town/globe-madagascar/near.avif", import.meta.url).href,
+  alive: {
+    far: new URL("../../../assets/town/globe-madagascar/alive-far.avif", import.meta.url).href,
+    farUp: new URL("../../../assets/town/globe-madagascar/alive-far-up.avif", import.meta.url).href,
+    near: new URL("../../../assets/town/globe-madagascar/alive-near.avif", import.meta.url).href,
+  },
   ground: new URL("../../../assets/town/globe-madagascar/ground.avif", import.meta.url).href,
   shadow: new URL("../../../assets/town/globe-madagascar/shadow.webp", import.meta.url).href,
   edge: new URL("../../../assets/town/globe-madagascar/edge.webp", import.meta.url).href,
@@ -232,40 +304,86 @@ const madagascar = {
 
 /** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
 const paintings = (
-  { far, farUp, near, ...more }: { far: string; farUp: string; near: string; soft?: true },
+  {
+    far,
+    farUp,
+    near,
+    ...more
+  }: {
+    far: string;
+    farUp: string;
+    near: string;
+    soft?: true;
+    lives?: { far?: readonly Creature[]; farUp?: readonly Creature[]; near?: readonly Creature[] };
+    /** What is behind the animals that are cut out of each of them. */
+    alive?: { far?: string; farUp?: string; near?: string };
+  },
   /** How wide one side of what is near is, as a part of its height. */
   a: number,
   up: { far: Partial<Board>; high: number; left: Spot; right: Spot },
   wide: { far: Partial<Board>; high: number; left: Spot; right: Spot },
 ): Both<Board[]> => {
+  const { lives, alive } = more;
   const soft = more.soft ? { soft: more.soft } : {};
+  const animals = (which: "far" | "farUp" | "near") => ({
+    ...(lives?.[which] ? { lives: lives[which] } : {}),
+    ...(alive?.[which] ? { cuts: alive[which] } : {}),
+  });
   const sides = ({ high, left, right }: typeof up): Board[] => [
-    { picture: near, part: [0.5, 1], behind: 17, at: right, size: [high * a, high], ...soft },
-    { picture: near, part: [0, 0.5], behind: 13, at: left, size: [high * a, high], ...soft },
+    {
+      picture: near,
+      part: [0.5, 1],
+      behind: 17,
+      at: right,
+      size: [high * a, high],
+      ...soft,
+      ...animals("near"),
+    },
+    {
+      picture: near,
+      part: [0, 0.5],
+      behind: 13,
+      at: left,
+      size: [high * a, high],
+      ...soft,
+      ...animals("near"),
+    },
   ];
   return {
     up: [
-      { picture: farUp, behind: 46, at: [-232, -26], size: [499, 888], fills: true, ...up.far },
+      {
+        picture: farUp,
+        behind: 46,
+        at: [-232, -26],
+        size: [499, 888],
+        fills: true,
+        ...up.far,
+        ...animals("farUp"),
+      },
       ...sides(up),
     ],
     wide: [
-      { picture: far, behind: 46, at: [-436, -74], size: [962, 540], fills: true, ...wide.far },
+      {
+        picture: far,
+        behind: 46,
+        at: [-436, -74],
+        size: [962, 540],
+        fills: true,
+        ...wide.far,
+        ...animals("far"),
+      },
       ...sides(wide),
     ],
   };
 };
 
-/** How a boat sails, and how a large bird glides. */
-const SAILING = { far: 74, high: 0, seconds: 64, looks: "left" } as const;
-const GLIDING = { far: 120, high: 16, seconds: 40, looks: "left" } as const;
-const CIRCLING = { far: 52, high: 10, seconds: 26, looks: "left" } as const;
-/** Between the far painting and what is near. */
-const withMore = (
-  { up: [u, ...us], wide: [w, ...ws] }: Both<Board[]>,
-  more: Both<Board[]>,
-): Both<Board[]> => ({
-  up: [...(u ? [u] : []), ...more.up, ...us],
-  wide: [...(w ? [w] : []), ...more.wide, ...ws],
+/** The sky that lights a bird, the ground under it, and the colour that far things take. */
+const ANDES: Air = { sky: "#bfd9f0", ground: "#8fa35c", far: "#a9c4dd" };
+const CANYON: Air = { sky: "#c3d8ec", ground: "#c9744a", far: "#d9b7a4" };
+/** What is other in a picture on its side than in an upright one. */
+const both = <A, B extends { at: Spot }>(same: A, up: B, wide: B): Both<(A & B)[]> => ({
+  up: [{ ...same, ...up }],
+  wide: [{ ...same, ...wide }],
 });
 
 export const lands: readonly Land[] = [
@@ -358,28 +476,39 @@ export const lands: readonly Land[] = [
     face: { picture: egypt.face, west: 24, south: 21, side: 13.5 },
     // The Nile, its green fields, and the pyramids where the desert begins.
     landscape: {
-      boards: withMore(
-        paintings(
-          egypt,
-          0.894,
-          {
-            far: { at: [-202, -65], size: [430, 765], water: [0.02, 0.33] },
-            high: 280,
-            left: [-226, 244],
-            right: [-44, 248],
-          },
-          {
-            far: { at: [-440, -115], size: [880, 494], water: [0.02, 0.27] },
-            high: 300,
-            left: [-416, 34],
-            right: [148, 36],
-          },
-        ),
+      boards: paintings(
+        egypt,
+        0.894,
         {
-          up: [{ picture: egypt.boat, behind: 34, at: [10, 396], size: [36, 54.5], goes: SAILING }],
-          wide: [{ picture: egypt.boat, behind: 34, at: [20, 192], size: [40, 60.5], goes: SAILING }],
+          far: { at: [-202, -65], size: [430, 765], water: [0.02, 0.33] },
+          high: 280,
+          left: [-226, 244],
+          right: [-44, 248],
+        },
+        {
+          far: { at: [-440, -115], size: [880, 494], water: [0.02, 0.27] },
+          high: 300,
+          left: [-416, 34],
+          right: [148, 36],
         },
       ),
+      // Upright her river is behind the garden.
+      boats: {
+        up: [],
+        wide: [
+          {
+            at: [112, 252],
+            behind: 34,
+            size: 38,
+            wide: 62,
+            deep: 30,
+            seconds: 70,
+            haze: 0.1,
+            air: "#e9d9b8",
+            water: "#4f86a8",
+          },
+        ],
+      },
       ground: { picture: egypt.ground, tile: [5.4, 6.6] },
       shadow: { picture: egypt.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: egypt.edge, behind: 6.4, high: 0.62, tile: 5 },
@@ -425,27 +554,35 @@ export const lands: readonly Land[] = [
     face: { picture: peru.face, west: -82, south: -19, side: 19.4 },
     // Terraces with potatoes in flower, high in the Andes, and a condor.
     landscape: {
-      boards: withMore(
-        paintings(
-          peru,
-          0.97,
-          {
-            far: { at: [-212, -50], size: [430, 765], water: [0.02, 0.29] },
-            high: 260,
-            left: [-222, 268],
-            right: [-46, 268],
-          },
-          {
-            far: { at: [-440, -56], size: [880, 494], water: [0.02, 0.19] },
-            high: 270,
-            left: [-416, 52],
-            right: [154, 58],
-          },
-        ),
+      boards: paintings(
+        peru,
+        0.97,
         {
-          up: [{ picture: peru.bird, behind: 30, at: [-70, 160], size: [62, 30], goes: GLIDING }],
-          wide: [{ picture: peru.bird, behind: 30, at: [-150, 44], size: [66, 32], goes: GLIDING }],
+          far: { at: [-212, -50], size: [430, 765], water: [0.02, 0.29] },
+          high: 260,
+          left: [-222, 268],
+          right: [-46, 268],
         },
+        {
+          far: { at: [-440, -56], size: [880, 494], water: [0.02, 0.19] },
+          high: 270,
+          left: [-416, 52],
+          right: [154, 58],
+        },
+      ),
+      birds: both(
+        {
+          bird: "andes" as const,
+          behind: 30,
+          size: 30,
+          wide: 84,
+          deep: 60,
+          seconds: 24,
+          haze: 0.14,
+          air: ANDES,
+        },
+        { at: [-52, 188] },
+        { at: [-130, 62] },
       ),
       ground: { picture: peru.ground, tile: [4.6, 5.4] },
       shadow: { picture: peru.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
@@ -670,29 +807,35 @@ export const lands: readonly Land[] = [
     face: { picture: usa.face, west: -171, south: 17, side: 105 },
     // The Grand Canyon towards evening, with a condor over it and a cabin on its edge.
     landscape: {
-      boards: withMore(
-        paintings(
-          usa,
-          0.834,
-          {
-            far: { at: [-222, -60], size: [444, 790], water: [0, 0.37] },
-            high: 262,
-            left: [-204, 234],
-            right: [-9, 234],
-          },
-          {
-            far: { at: [-470, -60], size: [940, 529], water: [0, 0.28] },
-            high: 276,
-            left: [-412, -6],
-            right: [183, -6],
-          },
-        ),
+      boards: paintings(
+        usa,
+        0.834,
         {
-          up: [{ picture: usa.bird, behind: 30, at: [26, 206], size: [74, 60], goes: CIRCLING, soft: true }],
-          wide: [
-            { picture: usa.bird, behind: 30, at: [150, 104], size: [72, 58], goes: CIRCLING, soft: true },
-          ],
+          far: { at: [-222, -60], size: [444, 790], water: [0, 0.37] },
+          high: 262,
+          left: [-204, 234],
+          right: [-9, 234],
         },
+        {
+          far: { at: [-470, -60], size: [940, 529], water: [0, 0.28] },
+          high: 276,
+          left: [-412, -6],
+          right: [183, -6],
+        },
+      ),
+      birds: both(
+        {
+          bird: "condor" as const,
+          behind: 30,
+          size: 34,
+          wide: 62,
+          deep: 46,
+          seconds: 20,
+          haze: 0.14,
+          air: CANYON,
+        },
+        { at: [-24, 192], size: 30 },
+        { at: [-116, 98], size: 25, wide: 50 },
       ),
       ground: { picture: usa.ground, tile: [5.8, 3.7] },
       shadow: { picture: usa.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
