@@ -32,6 +32,9 @@ const dice = (seed: number) => {
     return a / 233280;
   };
 };
+const FRUSTUM = new T.Frustum();
+const SEES = new T.Matrix4();
+const BALL = new T.Sphere();
 /** So long the camera is on its way, in seconds. */
 const ARRIVES = 0.85;
 const mark = /^[+=×:<>−]$/;
@@ -431,8 +434,22 @@ export class Craft {
     o.visible = begins > 0.001;
     this.#going.set(o, { a, b, s: [begins, size], time: -after, long, high });
   }
+  /**
+   * All of it is inside this ball, as this place sees it. What is behind whoever looks, or beside the picture, isn't drawn
+   * then: a whole stand is many things, and a street has several.
+   */
+  bounds: T.Sphere | null = null;
+  #hides(cam: T.Camera) {
+    if (!this.bounds) return;
+    this.group.updateWorldMatrix(true, false);
+    FRUSTUM.setFromProjectionMatrix(SEES.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.group.visible = FRUSTUM.intersectsSphere(
+      BALL.copy(this.bounds).applyMatrix4(this.group.matrixWorld),
+    );
+  }
   /** `on`: somebody is here. Words in the air are only for them. */
   step(dt: number, cam?: T.Camera, on = true) {
+    if (cam) this.#hides(cam);
     for (const [o, g] of this.#going) {
       g.time += dt;
       const k = Math.min(1, Math.max(0, g.time / g.long));

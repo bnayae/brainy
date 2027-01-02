@@ -5,18 +5,19 @@ import {
   Feat,
   FLIES,
   type Friend,
+  type Fruit,
   HELD,
   LETS,
   LIFT,
   mix,
   OPEN,
+  oneOf,
   put,
   REACH,
   type Troupe,
 } from "./feat";
-import { apple, appleHalf, blush, face, starred } from "./fruits";
-import { thing } from "./inked";
 import type { Mood } from "./monkey";
+import { half } from "./solid";
 import { type Point, pops } from "./steps";
 import { BOTH, BOX, SIDE } from "./toss";
 
@@ -47,19 +48,11 @@ export class Star extends Feat {
   readonly #halves: readonly T.Group[];
   readonly #glow: T.Sprite;
 
-  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend, fruit: Fruit) {
     super(craft, calm, troupe);
     this.#friend = friend;
-    const [skin, inside] = [blush(craft), starred(craft)];
-    this.#whole = thing(craft, apple(24), { shine: 0.9, map: skin, line: 0.0012 });
-    this.#halves = [0, 1].map(() => {
-      const g = new T.Group();
-      g.add(
-        thing(craft, appleHalf(), { shine: 0.9, map: skin, line: 0.0012 }),
-        thing(craft, face(), { matte: true, map: inside, line: 0 }),
-      );
-      return g;
-    });
+    this.#whole = oneOf(craft, fruit).group;
+    this.#halves = [0, 1].map(() => half(craft, "apple"));
     this.#glow = this.b.light;
     this.b.group.add(this.#whole, ...this.#halves);
     this.pose(0);
@@ -138,18 +131,22 @@ export class Star extends Feat {
         this.looks(hand);
       } else if (now === "throws") {
         const flown = this.throws(its, hand, WIDE, 0.17);
-        its.rotation.set(flown * 6.3 + 0.5, 0, 0);
+        // It turns once and a little more, and comes with its star to whoever looks.
+        its.rotation.set(0.5 + flown * (Math.PI * 2.5 - 0.5), 0, 0);
       } else {
         load.hands.Right.much = 0;
         this.rests();
       }
     }
+    const { monkey: m } = this.#friend;
+    if (m && ["turns", "twist", "opens", "throw"].includes(now)) m.sees = held.clone();
+    else if (m && its.visible) m.sees = its.position.clone();
     if (now === "gone") Left.much = 0;
     const light = now === "opens" ? this.part(0.2, 0.3) : now === "throw" ? 1 : 0;
     this.#glow.visible = light > 0.01;
     this.#glow.position.copy(held).addScaledVector(WAY, -0.12);
     this.#glow.scale.setScalar(0.9 + (b.calm ? 0 : 0.05 * Math.sin(b.t * 3)));
-    this.#glow.material.opacity = 0.5 * light;
+    this.#glow.material.opacity = 0.3 * light;
   }
   /** Both halves side by side, and the star in each. */
   #shows(now: string) {
@@ -181,11 +178,12 @@ export class Star extends Feat {
     const chews = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * up;
     const goes = now === "eats" ? this.part(EATS - 0.5, 0.45) : 0;
     const held = mix([0.14, CHEST[1], CHEST[2]], AWAY_WITH_IT, goes);
-    const at = this.mine(mix(held, [0.03, 1.375 + chews, 0.185], up));
+    const at = this.mine(held).lerp(this.lips(0.045, chews - 0.01), up);
     put(mine, { at, turn: LIES }, WIDE);
     this.has("Left", at, 1, WIDE, mix([-0.3, 0.9, 0.3], [-0.5, 0.5, -0.6], up), [-0.25, 0.4, 0.85]);
     if (now !== "eats") return;
     load.glad = this.part(0.2, 0.3);
+    this.bite(0.4, 0.85, EATS - 0.5);
     this.looks(up > 0.4 ? null : this.#friend.at("mouth"));
   }
 }

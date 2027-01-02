@@ -2,6 +2,7 @@ import * as T from "three";
 import { Carry, type Load, newLoad } from "../../characters/carry";
 import type { Doer, Doing } from "../../characters/strike";
 import type { Craft } from "./craft";
+import type { Painted } from "./cutouts";
 import type { Monkey } from "./monkey";
 import { type ByHand, type Does, type Lies, type Point, Steps, upto1 } from "./steps";
 
@@ -14,10 +15,11 @@ export class Friend {
   /** What it took lies there. */
   readonly basket = new T.Vector3();
   /** Where a part of it is, as the stand sees it. */
-  at(part: "mouth" | "hand"): T.Vector3 {
+  at(part: "mouth" | "lips" | "hand"): T.Vector3 {
     const { monkey: m } = this;
     if (!m) return new T.Vector3();
-    return part === "hand" ? m.hand : m.mouth().multiplyScalar(m.group.scale.x).add(m.group.position);
+    if (part === "hand") return m.hand;
+    return m.out(part === "lips" ? m.lips : m.mouth());
   }
 }
 /** What a stand asks of whoever plays: what their body does, and to go and stand somewhere. */
@@ -25,6 +27,22 @@ export interface Troupe {
   over(make: ((o: Doer) => Doing) | null): void;
   come(x: number, z: number): void;
 }
+/** What is taken, thrown and caught at a stand: how it looks, and how wide it is in a hand. */
+export interface Fruit {
+  /** As it was painted: many of them, each in its own place. */
+  painted(craft: Craft, most: number): Painted;
+  wide: number;
+  /** The monkey sits so much higher there, and where the picture is low one looks up to it. */
+  up?: number;
+}
+/** One of them in a hand, and many of them in the air. */
+export function oneOf(craft: Craft, { painted }: Fruit): Painted {
+  const one = painted(craft, 1);
+  one.set(0, new T.Matrix4(), 2);
+  one.done(1);
+  return one;
+}
+export const manyOf = (craft: Craft, { painted }: Fruit, most: number) => painted(craft, most);
 /** So near it is where it should be, and looks where it should. */
 const NEAR = 0.5;
 const TURNED = 0.5;
@@ -119,7 +137,7 @@ export abstract class Feat implements ByHand {
     this.got = this.#wants = false;
     this.faces = null;
     for (const g of Object.values(this.load.hands)) g.much = 0;
-    Object.assign(this.load, { lean: 0, low: 0, twist: 0, eyes: null, glad: 0 });
+    Object.assign(this.load, { lean: 0, low: 0, twist: 0, eyes: null, glad: 0, mouth: -1 });
     this.#free();
     this.pose(0);
   }
@@ -163,6 +181,7 @@ export abstract class Feat implements ByHand {
     for (const g of Object.values(this.load.hands)) g.much *= k;
     this.load.glad *= k;
     this.load.eyes = null;
+    this.load.mouth = -1;
     this.faces = null;
     if (this.#lets > HANGS) this.#free();
   }
@@ -173,6 +192,20 @@ export abstract class Feat implements ByHand {
     const turn = this.faces ?? 0;
     const [c, s] = [Math.cos(turn) * TALL, Math.sin(turn) * TALL];
     return new T.Vector3(x + at[0] * c + at[2] * s, at[1] * TALL, z - at[0] * s + at[2] * c);
+  }
+  /** So far before the lips of whoever plays, whoever that is, and so much higher, as the stand sees it. */
+  protected lips(ahead: number, up = 0): T.Vector3 {
+    const c = this.#carry;
+    return c ? this.craft.group.worldToLocal(c.lips(ahead, up)) : this.mine([0, 1.4 + up, 0.2 + ahead]);
+  }
+  /** The mouth opens for something, closes on it after so long, and chews until `ends`. */
+  protected bite(opens: number, shuts: number, ends: number) {
+    const open = this.part(opens, 0.24) * (1 - this.part(shuts, 0.1));
+    const chews =
+      this.b.calm || this.b.t < shuts || this.b.t > ends
+        ? 0
+        : 0.22 * Math.max(0, Math.sin((this.b.t - shuts) * 13));
+    this.load.mouth = this.b.t > ends ? -1 : Math.max(open, chews);
   }
   /** A direction of the stand, as whoever plays sees it. */
   protected way(to: T.Vector3): Point {

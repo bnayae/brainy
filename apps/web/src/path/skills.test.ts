@@ -77,6 +77,17 @@ test("what the forge makes up teaches the same as its own plates", () => {
   ])
     expect(taughtBy("forge", `made-${kind}-36`)?.skills).toEqual([skill]);
 });
+test("what is made up at the vans with fruit teaches what its level is about", () => {
+  for (const [at, skill] of [
+    ["fruit-10-5-4-3", "fruit-rows"],
+    ["fruit-30-6-7-8", "fruit-rows"],
+    ["fruit-32-8-7-6", "fruit-large"],
+    ["fruit-81-9-8-7", "fruit-large"],
+    ["berries-ten-9-4", "berries-ten"],
+    ["berries-tens-27-15", "berries-tens"],
+  ] as const)
+    expect(taughtBy("times", at)?.skills, at).toEqual([skill]);
+});
 test("every task that has a name teaches something that is known here", async () => {
   const known = new Set(all.map((s) => s.id));
   const taught = new Set<string>();

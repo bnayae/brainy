@@ -31,3 +31,8 @@ packages/world/model/work/
 # What the character tools make on the way (tools/characters)
 tools/characters/work/
 tools/characters/node_modules
+
+# What the scripts of the painted stands make on the way (packages/world/model/stall)
+packages/world/model/stall/*.png
+packages/world/model/stall/*.json
+packages/world/model/stall/*.npz
