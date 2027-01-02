@@ -1,5 +1,6 @@
 // Puts the gate to the room of potions in the street of chemistry, before the house with the great flask. It is done as in
-// rain-gate.mjs. After town.mjs made the street again, both of these run again.
+// rain-gate.mjs. After town.mjs made the street again, both of these run again, and place.bin is packed once more with
+// zopfli (README.md), or it weighs a tenth more.
 //
 //   python packages/world/model/potions-board.py FONT  (the board, in the picture of the boards)
 //   node packages/world/model/potions-gate.mjs
