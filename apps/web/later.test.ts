@@ -31,6 +31,9 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
   // Who lives in the sea comes with it, and so does the boat, also the one that waits in the square.
   expect(partOf([file("town/sea/beast.avif")])).toBe("sea");
+  // The recordings come once somebody stands by what they are about. What they say is written, and stays.
+  expect(partOf([file("explain/rust.mp3")])).toBe("talks");
+  expect(partOf([file("explain/rust.json")])).toBeUndefined();
   expect(partOf([file("town/sea/boat.bin")])).toBe("sea");
   // Through a closed gate one sees only light, so what one sees behind it comes with the sea too.
   expect(partOf([file("ways/to/sea.avif")])).toBe("sea");

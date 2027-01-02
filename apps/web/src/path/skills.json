@@ -336,9 +336,23 @@
     "subject": "math"
   },
   {
+    "id": "fraction-hundred",
+    "name": "עשרוני ואחוזים",
+    "needs": ["fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
     "id": "fraction-compare",
     "name": "השוואה בין שברים",
     "needs": ["fraction-equal"],
+    "place": "fractions",
+    "subject": "math"
+  },
+  {
+    "id": "fraction-order",
+    "name": "סדר וגודל על הקו מ-0 עד 1, ואחריו",
+    "needs": ["fraction-number", "fraction-compare"],
     "place": "fractions",
     "subject": "math"
   },

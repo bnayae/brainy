@@ -1,6 +1,7 @@
 import { Explain, ExplainSign } from "@brainy/ui/explain";
 import { type Explanation, explanations, Talk } from "@brainy/world/explain";
 import { Formula } from "@brainy/world/formula";
+import { bringOne } from "@brainy/world/later";
 import type { Sound } from "@brainy/world/street";
 import type { Made, Town } from "@brainy/world/town";
 import { underOnward } from "@brainy/world/town/under";
@@ -102,6 +103,12 @@ export default function Explained({
       cancelAnimationFrame(raf);
     };
   }, [street]);
+
+  // What there is to hear comes quietly, before somebody asks for it.
+  const offered = !!what;
+  useEffect(() => {
+    if (offered) void bringOne("talks");
+  }, [offered]);
 
   // The words on the screen follow the voices. Whoever closes it stops them, and leaving the place does too.
   useEffect(() => {
