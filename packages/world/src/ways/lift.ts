@@ -24,6 +24,9 @@ class Lift implements Way {
   readonly #time: T.IUniform<number>;
   readonly #near = { value: 0 };
   #lit = false;
+  /** What glows deep in there. Without the arch before it one would see its edges. */
+  readonly #deep: T.Object3D;
+  #arch: T.Object3D | null = null;
 
   constructor(kit: Kit) {
     this.#time = kit.time;
@@ -52,6 +55,8 @@ class Lift implements Way {
       {},
     );
     deep.position.set(0, 1.9, -3.55);
+    deep.visible = false;
+    this.#deep = deep;
     this.group.add(spill, deep, flame);
   }
   async brings({ bytes, picture }: Bring) {
@@ -86,6 +91,8 @@ void main(){vec3 c=texture2D(paint,q).rgb;c*=c;float l=texture2D(lamp,q).r;l*=l;
  o=o/(1.+.32*o);gl_FragColor=vec4(pow(o,vec3(.4545)),1.);}`,
       }),
     );
+    it.visible = false;
+    this.#arch = it;
     this.group.add(it);
     return it;
   }
@@ -93,6 +100,7 @@ void main(){vec3 c=texture2D(paint,q).rgb;c*=c;float l=texture2D(lamp,q).r;l*=l;
     // Nobody is near to what is still closed, so the first time that one is it has been opened.
     if (near > 0) this.#lit = true;
     this.#near.value = near * (0.4 + 0.3 * load + 0.3 * open);
+    this.#deep.visible = !!this.#arch?.visible;
     const now = this.#burns.value;
     this.#burns.value = calm ? Number(this.#lit) : clamp(now + (this.#lit ? dt / LIGHTS : 0));
   }
@@ -119,5 +127,6 @@ export const kind: WayKind = {
   ],
   // The rock that is there otherwise.
   gap: [-1.24, 1.24, -4.6, 1.2, 3.02],
+  fills: true,
   build: (kit) => new Lift(kit),
 };

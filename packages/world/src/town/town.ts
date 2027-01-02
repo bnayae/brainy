@@ -837,7 +837,9 @@ export class Town {
         const it = await bring();
         if (this.#dead) return;
         await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
-        if (!this.#dead) it.visible = true;
+        if (this.#dead) return;
+        it.visible = true;
+        this.#place.filled.value = 1;
       } catch (e) {
         if (!this.#dead) console.warn("What waits at a way through can't come:", e);
       }

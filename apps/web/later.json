@@ -40,7 +40,7 @@
     "stays": []
   },
   "mine": {
-    "files": ["town/mine/*"],
+    "files": ["town/mine/*", "town/forge/mouth*", "town/forge/stones.*", "ways/to/mine.avif"],
     "stays": []
   },
   "mouths": {

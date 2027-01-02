@@ -452,7 +452,11 @@ export class Forge implements Live {
   async finds(adds: (o: Object3D) => Promise<void>) {
     if (this.#asked || this.#gone) return;
     this.#asked = true;
-    const stones = await Stones.load();
+    const stones = await Stones.load().catch((e) => {
+      // Without a net it may be asked for again.
+      this.#asked = false;
+      throw e;
+    });
     if (this.#gone) return stones.dispose();
     // All of them once, so that whatever they are painted with is ready.
     stones.lay(TELLS.ore);

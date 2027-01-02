@@ -74,7 +74,9 @@ export const movedBy = (ways: readonly Ready[]) =>
   ways.map(({ kind, ...w }) => ({ ...w, boxes: kind.stops, sign: kind.sign, clears: kind.clears }));
 /** The holes that they need in what is painted: each from the world to the way, and how far it goes there. */
 export const gapsOf = (ways: readonly Ready[]) =>
-  ways.flatMap(({ kind, ...w }) => (kind.gap ? [{ x: w.x, z: w.z, turn: w.turn, gap: kind.gap }] : []));
+  ways.flatMap(({ kind, ...w }) =>
+    kind.gap ? [{ x: w.x, z: w.z, turn: w.turn, gap: kind.gap, fills: !!kind.fills }] : [],
+  );
 /** Where each of them is, and from where it is open: on every side of it. */
 export function crossingOf({ to, x, z, turn, kind }: Ready): Crossing {
   const { round, stops, size, calls, opens: reach } = kind;
