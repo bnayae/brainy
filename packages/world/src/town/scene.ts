@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { flies, leaves } from "./air";
 import type { Part, PlaceData } from "./data";
 import type { Lab, LabOptions } from "./lab";
-import { day, f, grade, unit, V } from "./light";
+import { day, f, grade, KEEN, keen, unit, V } from "./light";
 import { boxOf, cornersOf, ON_GROUND, reflected } from "./reflected";
 import { ROUND, SWAY, SWAY_GLSL } from "./sway";
 import { type Shared, WAVES, water } from "./water";
@@ -529,8 +529,8 @@ export class PlaceScene {
         },
         vertexShader:
           "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
-        fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
+        fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}${KEEN}
+ void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${keen(F.paint)}c=mix(marked(c,u),c,on);
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`

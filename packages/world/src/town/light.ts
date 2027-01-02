@@ -59,3 +59,22 @@ float seen(vec2 u,float z){vec2 t=u*${f(size)}-.5,i=floor(t),k=smoothstep(.2,.8,
  return mix(mix(AT(0.,0.),AT(1.,0.),k.x),mix(AT(0.,1.),AT(1.,1.),k.x),k.y);}
 vec3 sunny(vec3 c,vec3 p,vec3 n){float k=dot(n,${V(unit(s.dir))}),lit=0.;if(k>.0){vec4 q=castM*vec4(p+n*.09,1.);lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:(seen(q.xy,q.z-.0007)+seen(q.xy+vec2(1.3,.6)/${f(size)},q.z-.0009)+seen(q.xy-vec2(.6,1.3)/${f(size)},q.z-.0009))/3.;}
  return mix(c*${V(s.shade)},c*${V(s.colour)},lit*smoothstep(.03,.20,k));}`;
+
+/**
+ * The ground lies nearer to the eye than anything else, and there one dot of its painting covers several of the screen and smears. So
+ * every edge in it is pulled together again, and stone that comes near gets the fine marks that a painter puts there: specks, and short
+ * strokes along one way. A phone that is asked to draw less does without.
+ */
+export const KEEN = `float magnified=0.;
+vec4 keen(sampler2D s,vec2 u,vec2 x,vec2 y){if(plain>.5)return textureGrad(s,u,x,y);vec2 dots=vec2(textureSize(s,0)),a=x*dots,b=y*dots;float near=smoothstep(1.2,.5,sqrt(min(dot(a,a),dot(b,b))));
+magnified=near;if(near<.01)return textureGrad(s,u,x,y);vec2 e=1./dots;const vec3 W=vec3(.3,.59,.11);
+float l=dot(textureLod(s,u,0.).rgb,W),r=dot(textureLod(s,u+e*vec2(.87,-.5),0.).rgb,W),m=dot(textureLod(s,u+e*vec2(-.87,-.5),0.).rgb,W),o=dot(textureLod(s,u+vec2(0.,e.y),0.).rgb,W);
+vec2 g=vec2(.577*(r-m),.667*o-.333*(r+m));return textureGrad(s,u-e*g/(length(g)+.006)*clamp((r+m+o-3.*l)*18.,-1.,1.)*.85*near,x,y);}
+vec4 keen(sampler2D s,vec2 u){return keen(s,u,dFdx(u),dFdy(u));}
+vec3 marked(vec3 c,vec2 u){if(magnified<.01)return c;float w=smoothstep(.03,.006,length(fwidth(u)))*magnified;
+float where=smoothstep(.45,.70,vn(u*2.3+17.)),fleck=smoothstep(.86,.92,vn(u*67.))*smoothstep(.50,.72,vn(u*3.1+5.)),turn=vn(floor(u*.8)+3.)*6.3;
+vec2 h=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*u;float stroke=smoothstep(.66,.82,vn(vec2(h.x*7.,h.y*95.)))*where,light=smoothstep(.70,.86,vn(vec2(h.x*6.,h.y*80.)+40.))*(1.-where)*smoothstep(.5,.7,vn(u*2.1+31.));
+return c*(1.-w*(.14*fleck+.05*stroke)+w*.035*light);}`;
+/** The painting of a ground, read that way. A ground that knows by itself when to draw less also draws its own stones. */
+export const keen = (paint: string) =>
+  paint.includes("plain") ? paint : paint.replace(/texture(?:Grad|2D)[(]/g, "keen(");
