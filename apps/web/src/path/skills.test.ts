@@ -42,8 +42,8 @@ test("every task that has a name teaches something that is known here", async ()
   const taught = new Set<string>();
   const lost: string[] = [];
   for (const { place, packs } of await defined())
+    // A script of the forge holds the orders, and each of them is a task.
     for (const pack of packs)
-      // A script of the forge holds the orders, and each of them is a task.
       for (const item of (pack.items as (Task & { orders?: Task[] })[]).flatMap((i) => i.orders ?? [i])) {
         const at = item.id ?? item.use ?? item.stage ?? "";
         // A test is told by one name for all of it.
