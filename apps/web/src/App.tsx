@@ -71,6 +71,7 @@ function Screens() {
   const words = usePart("languages", near("languages"));
   const mouths = usePart("mouths", near("mouths"));
   const orchard = usePart("physics", near("physics"));
+  const sea = usePart("sea", near("sea"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
@@ -78,7 +79,7 @@ function Screens() {
     // It begins to come only in a place that isn't here itself yet, so until then that one is what is waited for.
     const by = part && comesIn[part];
     if (by && closed(by)) return farIs(by);
-    return { body, languages: words, mouths, physics: orchard }[part as string] ?? far;
+    return { body, languages: words, mouths, physics: orchard, sea }[part as string] ?? far;
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
@@ -114,7 +115,7 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || [far, body, words, mouths, orchard].some((part) => part.here === undefined))
+  if (!skin || [far, body, words, mouths, orchard, sea].some((part) => part.here === undefined))
     return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.

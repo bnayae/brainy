@@ -35,7 +35,7 @@ for (const [part, files] of Object.entries(parts)) {
   const before = await here(part);
   console.log(part, "at the start:", before);
   // The others are brought by the game itself, also those that come in the square, so they may arrive at any moment.
-  if (!["languages", "music", "physics", "places"].includes(part)) {
+  if (!["languages", "music", "physics", "places", "sea"].includes(part)) {
     assert.deepEqual(before, { here: false });
     assert.equal((await get(files[0])).status, 404);
   }

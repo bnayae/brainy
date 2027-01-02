@@ -99,7 +99,10 @@ export function shown(t: ApplesTask): readonly Words[] {
           text: `סופרים לאחור: ${Array.from({ length: t.take }, (_, i) => t.from - 1 - i).join(", ")}`,
         };
       case "ten":
-        return { name: `מורידים ${a === 1 ? "אחד" : a} ומגיעים ל-10`, text: `ועוד לא הורדנו הכול. נשאר להוריד ${b}` };
+        return {
+          name: `מורידים ${a === 1 ? "אחד" : a} ומגיעים ל-10`,
+          text: `ועוד לא הורדנו הכול. נשאר להוריד ${b}`,
+        };
       case "took":
         return { name: `מ-${left} עד ${left + a} עולים ${a}`, text: `ומשם עד ${t.from} עולים עוד ${b}` };
       case "rows":

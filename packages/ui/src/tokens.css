@@ -33,6 +33,8 @@
   --card-shade: linear-gradient(transparent, rgb(20 12 24 / 0.92));
   /* A way to another subject. */
   --link: #ffd68a;
+  /* What water pushes, beside what the wind does. */
+  --water: #8fdcff;
   --around: radial-gradient(closest-side, transparent, rgb(8 6 16 / 0.45));
   /* The shape of everything: a thin line and round corners. What is pressed is a pill, and what is read has soft corners. */
   --edge: 1px;
