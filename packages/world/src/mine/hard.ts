@@ -30,8 +30,8 @@ export interface Pose {
   holds: number;
 }
 
-/** The floor of the cage, seen from her perch, and how far she leans on it. */
-export const FLOOR = -0.0433;
+/** The straw on the floor of the cage, seen from her perch, and how far she leans on it. */
+export const FLOOR = -0.0285;
 const LEAN = 0.98;
 /** The middle of her, tired, when she stands, and half of her from side to side. */
 const MIDDLE = 0.066;

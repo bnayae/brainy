@@ -14,8 +14,8 @@ const { lift, tunnels } = PLAN;
 const before = (i: number): View => {
   const { x, z } = tunnels[i] as (typeof tunnels)[number];
   return both(
-    shot([x - 0.75, 1.25, z + 3.9], [x + 0.3, 1.28, z + 1], 42),
-    shot([x - 0.5, 1.2, z + 4.05], [x + 0.12, 1.3, z + 1], 50),
+    shot([x - 0.75, 1.4, z + 3.88], [x + 0.3, 1.28, z + 1], 42),
+    shot([x - 0.5, 1.4, z + 4.03], [x + 0.12, 1.3, z + 1], 50),
     { stand: { wide: [x + 0.5, z + 1.7, Math.PI + 1.05], tall: [x + 0.48, z + 1.7, Math.PI + 1.05] } },
   );
 };
@@ -103,8 +103,8 @@ export const views = {
   }),
   /** Close to her on the stone, while one tries to help her. */
   helps: both(
-    shot([0.7, 1.35, 1.9], [-0.15, 1.15, -0.9], 42),
-    shot([0.42, 1.34, 2.0], [-0.1, 1.22, -0.9], 50),
+    shot([0.7, 1.75, 1.85], [-0.15, 1.15, -0.9], 42),
+    shot([0.42, 1.78, 1.95], [-0.1, 1.22, -0.9], 50),
     {
       stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
     },
@@ -125,7 +125,7 @@ export const views = {
   second: before(1),
   third: before(2),
   /** Close to her, back in the hall where the air is good. */
-  near: both(shot([0.55, 0.95, 3.5], [0.1, 1.05, 1.2], 42), shot([0.3, 0.86, 3.5], [0.09, 1.0, 1.2], 54), {
+  near: both(shot([0.55, 1.08, 3.5], [0.1, 1.05, 1.2], 42), shot([0.3, 1.04, 3.5], [0.09, 1.16, 1.2], 54), {
     stand: { wide: [0.35, 1.0, 0.45], tall: [0.3, 1.0, 0.45] },
   }),
   /** All three tunnels, for the doors and the wind. */

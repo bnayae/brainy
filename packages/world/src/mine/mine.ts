@@ -80,6 +80,48 @@ function behind() {
   m.renderOrder = 1;
   return m;
 }
+/** A bed of straw on the floor of the cage, where it is soft to come down. It also lifts her over the edge of the ring. */
+function straw() {
+  const [at, hue]: [number[], number[]] = [[], []];
+  let seed = 11;
+  const any = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const high = (x: number, z: number) =>
+    0.039 + 0.026 * Math.max(0, 1 - (x / 0.25) ** 4) * Math.max(0, 1 - (z / 0.18) ** 4);
+  for (let i = 0; i < 210; i++) {
+    const [x, z, a] = [(any() * 2 - 1) * 0.225, (any() * 2 - 1) * 0.165, any() * 6.28];
+    const [long, wide] = [0.035 + 0.05 * any(), 0.0035 + 0.003 * any()];
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    const y = high(x, z) - 0.012 * any() * any();
+    const end = (k: number, w: number) => {
+      const [u, v] = [x + c * long * k - s * wide * w, z + s * long * k + c * wide * w];
+      return [
+        Math.max(-0.247, Math.min(0.247, u)),
+        y + (k > 0 ? 0.006 * any() : 0),
+        Math.max(-0.186, Math.min(0.186, v)),
+      ];
+    };
+    const [p, q, r, t] = [end(-0.5, -1), end(-0.5, 1), end(0.5, 1), end(0.5, -1)] as const;
+    at.push(...p, ...q, ...r, ...p, ...r, ...t);
+    const k = 0.55 + 0.45 * any();
+    for (let j = 0; j < 6; j++) hue.push(k * (j === 0 || j === 3 || j === 5 ? 0.55 : 1));
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+  g.setAttribute("hue", new T.Float32BufferAttribute(hue, 1));
+  return new T.Mesh(
+    g,
+    new T.ShaderMaterial({
+      side: T.DoubleSide,
+      vertexShader:
+        "attribute float hue;varying float h;void main(){h=hue;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying float h;void main(){gl_FragColor=vec4(mix(vec3(.25,.13,.09),vec3(.80,.56,.27),h),1.);}",
+    }),
+  );
+}
 /** In the other hall nobody works. */
 const NOBODY = new Casts(DIG, 0, [0, 0, 0]);
 /** From how far one sees those who dig, in metres. */
@@ -204,7 +246,7 @@ export class Mine implements Live {
     this.bird = new Bird(parts, tex, calm);
     this.bird.group.position.y = PERCH;
     this.bird.group.scale.setScalar(1.65);
-    this.#cage.group.add(this.bird.group, behind());
+    this.#cage.group.add(this.bird.group, behind(), straw());
     this.bird.happens = (what) => {
       if (what === "lands") this.song.thud();
       else this.song.crack(what === "cracks" ? 1 : what === "fails" ? 0.35 : 0.5);
@@ -676,13 +718,14 @@ export class Mine implements Live {
       this.#oxygen = ease(k);
     });
     this.bird.tired = false;
-    await this.#move(BACK + 0.15, () => {});
-    this.bird.hop();
-    await this.sings(notes, 1);
-    this.#oxygen = 0;
-    void this.#move(0.7, (k) => {
+    // She has had her breath. The door opens again, so that nothing is before her when she gets up and sings.
+    await this.#move(0.55, (k) => {
       this.#gap = ease(k);
     });
+    await this.#move(BACK - 0.4, () => {});
+    this.#oxygen = 0;
+    this.bird.hop();
+    await this.sings(notes, 1);
   }
   /** One looks at how she breathes. */
   async breath() {

@@ -10,7 +10,8 @@ test("where the air is bad she tries to sing, comes down from her perch, and loo
   expect(hard(0).tired).toBe(false);
   expect(hard(CRACKS)).toMatchObject({ tired: true });
   expect(hard(CRACKS).beak).toBeGreaterThan(0.7);
-  expect(hard(LANDS + 1).at[1]).toBeLessThan(-0.02);
+  expect(hard(LANDS + 1).at[1]).toBeLessThan(-0.01);
+  expect(hard(LANDS + 1).holds).toBe(0);
   const rests = all(RESTS, RESTS + 12, hard);
   // She never lies still: she breathes, opens her eyes and asks, again and again.
   expect(Math.max(...rests.map((p) => p.asks))).toBeGreaterThan(0.95);
