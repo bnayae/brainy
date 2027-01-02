@@ -4,6 +4,7 @@ import type { MenuItem, MenuTopic } from "@brainy/game-sdk";
 const ORDER: MenuTopic["id"][] = [
   "learn",
   "mine",
+  "share",
   "bag",
   "place",
   "character",

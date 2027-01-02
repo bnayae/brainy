@@ -227,6 +227,9 @@
 .b-menu [data-topic="learn"] {
   --paint: var(--sign-learn);
 }
+.b-menu [data-topic="share"] {
+  --paint: var(--sign-share);
+}
 .b-menu [data-topic="mine"] {
   --paint: var(--sign-mine);
 }
@@ -674,6 +677,18 @@
     inset-inline-start: calc(var(--end) + 190px);
     width: 340px;
     max-width: calc(100vw - var(--end) - 210px);
+  }
+}
+/* With nine, as in the fields in an app of two languages, there is one more in each. */
+@media (max-height: 480px) {
+  .b-signs:has(.b-sign:nth-child(9)) {
+    grid-template-rows: repeat(5, auto);
+  }
+}
+@media (min-width: 1000px) and (min-height: 481px) and (max-height: 900px) {
+  .b-menu:has(.b-sign:nth-child(9)) {
+    --sign-h: 56px;
+    --sign-gap: 8px;
   }
 }
 /* And on a short phone that stands they come closer, so that the last one is clear of what is at the foot. */

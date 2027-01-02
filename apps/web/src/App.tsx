@@ -28,7 +28,9 @@ import {
 import { keep, waiting } from "./kept";
 import { rememberScreen } from "./notes/before";
 import { type Far, together, usePart } from "./part";
+import { glad } from "./path/hear";
 import { Whole } from "./Stuck";
+import { rememberWorld } from "./share/before";
 import { useSkin } from "./skin";
 import {
   characterTopic,
@@ -37,6 +39,7 @@ import {
   mineTopic,
   onItsWay,
   placeTopic,
+  shareTopic,
   tipsTopic,
 } from "./topics";
 import { findVoice } from "./voice";
@@ -70,6 +73,7 @@ const whereNow = () => {
 /** A note was written, and has gone or waits for the net. The page that says so is closed by then, and the game isn't. */
 const WROTE = "brainy:wrote";
 const MinePage = lazy(() => import("./mine/Mine"));
+const SharePage = lazy(() => import("./share/Share"));
 /** Every menu leads here, whatever the game. */
 const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
   <About
@@ -90,14 +94,25 @@ const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
 const about: MenuPage = {
   name: he.title,
   Page: AboutPage,
-  before: NOTES ? () => rememberScreen(whereNow()) : undefined,
   signs: {
     mine: (page) => (
       <Suspense>
         <MinePage {...page} />
       </Suspense>
     ),
+    share: (page) => (
+      <Suspense>
+        <SharePage {...page} />
+      </Suspense>
+    ),
   },
+  // A picture of the world is ready for whoever wants to share it, and one of the screen for whoever writes to us.
+  before: () => {
+    rememberWorld();
+    if (NOTES) rememberScreen(whereNow());
+  },
+  // The door to sharing glows after something went well.
+  glad,
 };
 /** What already covers the world. A stone that was found waits until it is gone. */
 const COVERS = ".ab, .b-menu, .b-bag, .b-loading, .nt-said, [role=dialog]";
@@ -280,6 +295,7 @@ function Screens() {
     };
     return [
       mineTopic(heldCards().length),
+      shareTopic(gateTo(here) ?? here, () => !!glad.now()),
       placeTopic(here, [
         ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
         ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),

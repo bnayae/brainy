@@ -104,6 +104,9 @@ export class JellyTopic implements Topic {
   get hints() {
     return this.#glow.state.hints;
   }
+  get over() {
+    return this.#glow.state.part === "free";
+  }
   /** Whoever comes back finds it as it was left. */
   open() {
     this.on = true;

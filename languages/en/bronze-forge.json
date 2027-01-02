@@ -351,6 +351,19 @@
   "games/bronze-forge/src/view/TableSign.tsx": {
     "הטבלה המחזורית": "The periodic table"
   },
+  "games/bronze-forge/src/view/cards.ts": {
+    "למה ברונזה קשה?": "Why is bronze hard?",
+    "בנחושת לבד השורות מחליקות, והיא מתכופפת. אטום גדול של בדיל נתקע ביניהן ועוצר אותן.": "In copper alone the rows of atoms slide, and it bends. A big tin atom gets stuck between them and stops them.",
+    "החומר": "The material",
+    "ממה היא עשויה?": "What is it made of?",
+    "ברונזה היא תערובת: הרבה נחושת ומעט בדיל. שתיהן רכות, ויחד הן קשות.": "Bronze is a mixture: a lot of copper and a little tin. Both are soft, and together they are hard.",
+    "צבע": "Color",
+    "גם הצבע משתנה": "The color changes too",
+    "כשמוסיפים הרבה בדיל, הברונזה נעשית בהירה יותר. כך עשו מראות ופעמונים.": "With a lot of tin added, bronze becomes lighter in color. That is how mirrors and bells were made.",
+    "הסיפור": "The story",
+    "השומר של כרתים": "The guard of Crete",
+    "טאלוס הקיף את כרתים שלוש פעמים בכל יום, כדי לשמור על האי.": "Talos circled Crete three times every day, to guard the island."
+  },
   "games/bronze-forge/src/view/lines.ts": {
     "לוחצים על מטיל אחר.": "Tap another bar.",
     "לוחצים על המטיל הנכון.": "Tap the correct bar.",
@@ -399,5 +412,10 @@
     "טאלוס שלם!": "Talos is complete!",
     "בשולחן אפשר לצקת עוד": "You can cast more at the bench",
     "בונים ענק מברונזה. בואו לשולחן, יוצקים לו לוח": "We are building a bronze giant. Come to the bench and cast a plate for him"
+  },
+  "games/bronze-forge/src/view/talos.ts": {
+    "נחושת": "Copper",
+    "בדיל": "Tin",
+    "ברונזה": "Bronze"
   }
 }

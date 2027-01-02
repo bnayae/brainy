@@ -10,6 +10,8 @@ export interface Topic {
   /** Its picture covers the glass, so that nothing behind it has to be drawn. */
   readonly covers: boolean;
   readonly hints: number;
+  /** One went through it to its end. */
+  readonly over: boolean;
   open(): void;
   back(): void;
   words(): { name: string; text: string };

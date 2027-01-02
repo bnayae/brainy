@@ -125,7 +125,7 @@ export function choose(id: string) {
 
 // ---- The texts
 
-const source = language === languages[0].id;
+export const source = language === languages[0].id;
 const texts = new Map<string, string>();
 const plain = new Map<string, string>();
 

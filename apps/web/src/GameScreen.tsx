@@ -11,15 +11,19 @@ import {
 } from "@brainy/game-sdk";
 import { Button, Frame, Loading } from "@brainy/ui";
 import { ahead } from "@brainy/world/ahead";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { backend } from "./backend";
-import { useCards } from "./cards";
+import { forAllOf, heldCards, useCards } from "./cards";
 import { filesOf, gameById, opening } from "./games";
 import { keeper } from "./keep";
 import { keep, kept } from "./kept";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
 import type { LiveRoom } from "./rooms";
+
+const Came = lazy(() => import("./Came"));
+/** How long one sees how a game ended before its card comes, in milliseconds. */
+const SEES = 4500;
 
 /** A game while it is played. It isn't in the first load: the app opens in the square. */
 export default function GameScreen({
@@ -64,6 +68,14 @@ export default function GameScreen({
   const [link, setLink] = useState<Link>();
   const memory = useMemo(() => keeper(game.id), [game]);
   const cards = useCards();
+  // The card of the whole game, once. It waits until one saw how it ended.
+  const [came, setCame] = useState<string>();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!late) return;
+    const wait = setTimeout(() => setCame(forAllOf[game.id]), SEES);
+    return () => clearTimeout(wait);
+  }, [late, game]);
   // What is found while one plays. It isn't in the first load, and most games have nothing to find yet.
   const [finds, setFinds] = useState<Finds>();
   const bag = useRef<{ effort(name: string): void }>(undefined);
@@ -147,12 +159,20 @@ export default function GameScreen({
           }}
           link={link}
           onMap={onMap}
-          covered={covered}
+          covered={covered || !!came}
           saved={before}
           onSave={(value) => keep(game.id, value)}
-          onFinish={save}
+          onFinish={(r) => {
+            save(r);
+            const card = forAllOf[game.id];
+            if (!card || heldCards().includes(card)) return;
+            // It is held from this moment, so whoever leaves now has it too.
+            cards.give(card);
+            setLate(true);
+          }}
           onLeave={only ? onBack : () => setPack(null)}
         />
+        {came && !covered && <Came id={came} onClose={() => setCame(undefined)} />}
       </Suspense>
     );
 

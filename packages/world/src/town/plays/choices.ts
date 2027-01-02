@@ -160,7 +160,7 @@ export class Choices {
     const [room, most] = this.#fits;
     this.#boards[i]?.under.draw((c, w, h) => {
       if (!one.under) return;
-      c.direction = "rtl";
+      c.direction = dir;
       const line = h / 2;
       // No wider than there is room for, or the words of two of them meet.
       c.font = `800 ${line * 0.5}px ${sign.font}`;

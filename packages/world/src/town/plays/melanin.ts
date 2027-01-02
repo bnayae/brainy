@@ -171,7 +171,7 @@ function dusk(c: Draw, x: number, y: number, wide: number, high: number) {
 }
 /** The amount from little to much with its grains, and under it what it is made of, or the two needs. */
 function board(c: Draw, w: number, { amount, name, made, needs }: MelaninShown) {
-  c.direction = "rtl";
+  c.direction = dir;
   c.textAlign = "center";
   c.textBaseline = "middle";
   const [x0, long, y, r] = [w * 0.1, w * 0.8, 74, 42];
