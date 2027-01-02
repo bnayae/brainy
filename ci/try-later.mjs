@@ -59,7 +59,7 @@ for (const [part, files] of Object.entries(parts)) {
     }, file);
     // A word is short, and a song or an explanation never is.
     assert(
-      seconds > (/^(mouths|languages|news|shelf_.*)$/.test(part) ? 0.2 : 15),
+      seconds > (/^(mouths|languages|news|race|shelf_.*)$/.test(part) ? 0.2 : 15),
       `${file}: ${seconds} seconds`,
     );
   }

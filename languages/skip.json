@@ -7,6 +7,8 @@
   "packages/world/src/town/words/**": "the street where a Hebrew speaker learns English, which opens in Hebrew only",
   "packages/world/src/mirrors/**": "a place of that street",
   "games/live-mistakes/src/**": "a game of that street",
+  "packages/world/src/race/**": "the race by ear, in that street",
+  "games/ear-race/src/**": "a game of that street",
   "games/quick-quiz/**": "waits for an owner, and isn't in the app",
   "games/states-journey/src/packs/coming.json": "the stations of the mountain that wait for their own place, and aren't in the app"
 }

@@ -20,6 +20,8 @@
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./rain": "./src/rain/index.ts",
+    "./race": "./src/race/index.ts",
+    "./race/calls": "./src/race/calls.ts",
     "./physics": "./src/physics/index.ts",
     "./electric": "./src/electric/index.ts",
     "./states": "./src/states/index.ts",

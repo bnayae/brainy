@@ -1,4 +1,4 @@
-import { places, secrets, views } from "@brainy/world/town/places";
+import { inside, placeById, places, secrets, views } from "@brainy/world/town/places";
 import { expect, test } from "vitest";
 import { partOf } from "./later";
 
@@ -29,6 +29,10 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");
   expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
+  // The race by ear has its voices and its things in a part of its own. What one sees through its gate comes with the street.
+  expect(partOf([file("race/voices.mp3")])).toBe("race");
+  expect(partOf([file("race/things.bin")])).toBe("race");
+  expect(partOf([file("town/views/race.avif")])).toBe("languages");
   // Who lives in the sea comes with it, and so does the boat, also the one that waits in the square.
   expect(partOf([file("town/sea/beast.avif")])).toBe("sea");
   // The recordings come once somebody stands by what they are about. What they say is written, and stays.
@@ -65,7 +69,7 @@ test("a file with two names is in the install when one of them is", () => {
   expect(partOf([file("sketch-gate.avif"), file("city-gate.avif")])).toBeUndefined();
 });
 
-test("every place says which part brings it, and what one sees through its gate is in the install", () => {
+test("every place says which part brings it, and what one sees through a gate is there when the gate is", () => {
   const name = (url: string) => `${decodeURIComponent(new URL(url, "file:///").pathname)}`;
   for (const { id, part, file, pictures } of [...places, ...secrets]) {
     expect(partOf([name(file)]), id).toBe(part);
@@ -75,6 +79,8 @@ test("every place says which part brings it, and what one sees through its gate 
     for (const p of Object.values(pictures))
       expect([undefined, "places", part], p).toContain(partOf([name(p)]));
   }
-  for (const view of Object.values(views)) expect(partOf([name(view)]), view).toBeUndefined();
+  // In the install, or in the part that brings the street in which its gate stands.
+  for (const [to, view] of Object.entries(views))
+    expect([undefined, placeById(inside[to] ?? "")?.part], view).toContain(partOf([name(view)]));
   expect(places[0].part).toBeUndefined();
 });

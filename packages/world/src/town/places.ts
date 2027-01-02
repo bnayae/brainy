@@ -408,6 +408,7 @@ export const intoGames = {
   winds: "השיט ברוח",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
+  race: "מרוץ לפי האוזן",
   states: "מסע בהר",
 } as const;
 /** The place whose gate leads into each of them. */
@@ -423,6 +424,7 @@ export const inside: Record<string, string> = {
   winds: "sea",
   vessel: "body",
   mirrors: "languages",
+  race: "languages",
   states: "chemistry",
 };
 /** The street on whose map a place or a game stands. A game can be entered from another one, such as the sailing from the sea. */
@@ -562,6 +564,7 @@ export const views: Record<string, string> = {
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
   mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
+  race: new URL("../../assets/town/views/race.avif", import.meta.url).href,
   states: new URL("../../assets/town/views/states.avif", import.meta.url).href,
 };
 

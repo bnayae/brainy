@@ -44,11 +44,15 @@
     "stays": []
   },
   "languages": {
-    "files": ["town/languages/*", "words/*"],
+    "files": ["town/languages/*", "town/views/race.avif", "words/*"],
     "stays": []
   },
   "mouths": {
     "files": ["mouth/*", "mirrors/*/*"],
+    "stays": []
+  },
+  "race": {
+    "files": ["race/*"],
     "stays": []
   },
   "music": {
