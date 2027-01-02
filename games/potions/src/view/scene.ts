@@ -17,16 +17,13 @@ import {
   EVEN,
   far,
   GLOW,
-  HEATS,
-  type Heat,
-  isRight,
+  heatOf,
   type Session,
   SIDES,
   type Side,
   type Spot,
   type State,
   type Task,
-  TURNS,
 } from "../logic";
 import { lines, MARK } from "./signs";
 
@@ -98,15 +95,6 @@ export function wayOf(t: Extract<Task, { ask: "when" }>) {
   };
 }
 /** The heat that was chosen, or that a change leads to. Whoever turns it right gets where it is enough. */
-function heatOf(t: Task, i: number): Heat {
-  if (t.ask === "need") return HEATS[i] as Heat;
-  if (t.ask !== "mend") return "cold";
-  if (isRight(t, i) && TURNS[i] !== "same")
-    return HEATS.find((h) => GLOW[h].bright >= t.need.bright && GLOW[h].long >= t.need.long) ?? t.was;
-  const by = TURNS[i] === "warmer" ? 1 : TURNS[i] === "colder" ? -1 : 0;
-  return HEATS[Math.max(0, Math.min(2, HEATS.indexOf(t.was) + by))] as Heat;
-}
-
 /** What happens once a bottle is full. Never the same twice in a row. */
 const JOYS = ["wave", "pulse", "swirl", "sparks"] as const;
 

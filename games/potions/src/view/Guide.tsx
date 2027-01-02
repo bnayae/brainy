@@ -3,7 +3,7 @@ import { sentence } from "@brainy/language";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { SCALE } from "@brainy/world/potions";
 import { type ReactNode, useEffect, useRef } from "react";
-import { answerOf, EVEN, far, GLOW, HEATS, sum, type Task } from "../logic";
+import { answerOf, EVEN, far, GLOW, heatOf, sum, type Task } from "../logic";
 import { Needs, Pours } from "./Gauge";
 import { wayOf } from "./scene";
 import { MARK } from "./signs";
@@ -69,8 +69,7 @@ function Picture({ task: t, shows }: { task: Task; shows: Step["shows"] }) {
   switch (t.ask) {
     case "need":
     case "mend": {
-      const right = HEATS.find((h) => GLOW[h].bright >= t.need.bright && GLOW[h].long >= t.need.long);
-      const have = shows === 2 && right ? GLOW[right] : t.ask === "mend" ? GLOW[t.was] : null;
+      const have = shows === 2 ? GLOW[heatOf(t, answerOf(t))] : t.ask === "mend" ? GLOW[t.was] : null;
       return <Needs need={t.need} have={have} />;
     }
     case "half":

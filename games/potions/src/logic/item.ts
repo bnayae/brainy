@@ -162,6 +162,13 @@ export function isRight(t: Task, i: number): boolean {
   }
 }
 export const answerOf = (t: Task) => [0, 1, 2].find((i) => isRight(t, i)) as number;
+/** How warm the light is with this answer. What can't get warmer or colder stays as it was. */
+export function heatOf(t: Extract<Task, { ask: "need" | "mend" }>, i: number): Heat {
+  if (t.ask === "need") return HEATS[i] as Heat;
+  if (isRight(t, i)) return enough(t.was, t.need) ? t.was : (HEATS.find((h) => enough(h, t.need)) ?? t.was);
+  const by = TURNS[i] === "warmer" ? 1 : TURNS[i] === "colder" ? -1 : 0;
+  return HEATS[Math.max(0, Math.min(2, HEATS.indexOf(t.was) + by))] as Heat;
+}
 /** One sees here what comes of it whatever one guessed, so there is nothing left to try: the next one is another of its kind. */
 export const TOLD: readonly Ask[] = ["half", "last", "when", "meet", "left", "water"];
 /** What tells two exercises apart, whichever way their answers stand. */
