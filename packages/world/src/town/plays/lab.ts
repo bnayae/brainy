@@ -4,47 +4,23 @@ import { type Choice, Mark, type Place } from "./choices";
 import { INK, KIND, type Letter, seam, tube } from "./garden";
 import { sign } from "./paint";
 import { type Looks, Portrait, type SitterName } from "./portrait";
+import { beforeLab, fromLab, GLASS, type LabSpot } from "./stands";
 import { bright, drawn, flat } from "./things";
 
-/**
- * Where the laboratory stands: the foot of the middle of its round glass, which way it looks, and how large it is next
- * to how it was made. It is one thing in itself, so another street can have it too.
- */
-export interface LabSpot {
-  x: number;
-  z: number;
-  turn: number;
-  large: number;
-}
-/** The microscope of the living garden, as large as it stands there (`larger` in places.ts). */
-const LARGE = 1.85;
-const MICROSCOPE = { x: 10.6, z: 9, turn: -0.55 };
-/** From its foot to the glass: to the right, and towards whoever looks. */
-export const GLASS = { right: 2.7, near: -0.38, high: 2.9, wide: 1.245 };
-const from = ({ x, z, turn }: Omit<LabSpot, "large">, right: number, near: number): [number, number] => {
-  const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  return [x + right * c + near * s, z - right * s + near * c];
-};
-const [glassX, glassZ] = from(MICROSCOPE, GLASS.right * LARGE, GLASS.near * LARGE);
-export const GARDEN_LAB: LabSpot = { x: glassX, z: glassZ, turn: MICROSCOPE.turn, large: LARGE };
+// What is beside the laboratory takes these from here.
+export { GLASS, type LabSpot };
 
 /** From the laboratory: to its right for whoever looks at it, and towards them. */
-export const labAt = (at: LabSpot, right: number, near: number) => from(at, right, near);
-/** The same the other way round. */
-export const fromLab = (at: LabSpot, x: number, z: number): [right: number, near: number] => {
-  const [c, s] = [Math.cos(at.turn), Math.sin(at.turn)];
-  const [a, b] = [x - at.x, z - at.z];
-  return [a * c - b * s, a * s + b * c];
-};
+export const labAt = (at: LabSpot, right: number, near: number) => beforeLab(at, right, near);
 /** Where the circles lie, for so many of them, and the one that leads back. */
 const ROW = 3.55;
 export const labRow = (at: LabSpot, many: number, aside = 0): Place[] =>
   Array.from({ length: many }, (_, i) =>
-    from(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, ROW),
+    beforeLab(at, (i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, ROW),
   );
-export const labBack = (at: LabSpot): Place => from(at, 0, ROW + 1.85);
+export const labBack = (at: LabSpot): Place => beforeLab(at, 0, ROW + 1.85);
 /** Beside the row, where words lie under the circles. */
-export const labBeside = (at: LabSpot): Place => from(at, 2.5, ROW);
+export const labBeside = (at: LabSpot): Place => beforeLab(at, 2.5, ROW);
 
 const LETTERS = ["A", "T", "G", "C"] as const;
 export const FITS: Record<Letter, Letter> = { A: "T", T: "A", G: "C", C: "G" };
@@ -402,7 +378,7 @@ export class Laboratory {
   }
   /** Where a letter is, for what is sent to it. */
   aim(i: number): [x: number, y: number, z: number] {
-    const [x, z] = from(this.#at, this.#x(i), STRIP.near);
+    const [x, z] = beforeLab(this.#at, this.#x(i), STRIP.near);
     return [x, STRIP.y, z];
   }
   #x(i: number) {
@@ -472,7 +448,11 @@ export class Laboratory {
     }
     // On the side where nobody stands before it.
     const side = (apart ? this.#x(Math.max(0, here)) : right) > 0.1 ? -1 : 1;
-    const [x, z] = from(this.#at, (apart ? this.#x(Math.max(0, here)) : 0) + side * 1.75, STRIP.near + 0.1);
+    const [x, z] = beforeLab(
+      this.#at,
+      (apart ? this.#x(Math.max(0, here)) : 0) + side * 1.75,
+      STRIP.near + 0.1,
+    );
     this.#where.move([x, 0.95, z]);
     this.#where.step(where ? much * strip : 0, cam);
     // Lower pictures need larger words for the same size on the screen.
@@ -493,7 +473,7 @@ export class Laboratory {
   /** From where one sees all of it. In a tall picture the camera stands further away. */
   shot(x: number, z: number, upright: boolean): Shot {
     const aside = Math.max(-3, Math.min(3, fromLab(this.#at, x, z)[0]));
-    const [a, b] = from(this.#at, aside * (upright ? 0.05 : 0.14), upright ? 15.6 : 13.6);
+    const [a, b] = beforeLab(this.#at, aside * (upright ? 0.05 : 0.14), upright ? 15.6 : 13.6);
     const look = (y: number): Shot["to"] => [this.#at.x, y, this.#at.z];
     return upright
       ? { from: [a, 4.9, b], to: look(3.35), fov: 57 }

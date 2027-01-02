@@ -238,7 +238,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
-    part: "places",
+    part: "languages",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
