@@ -33,15 +33,15 @@ def layer(name,sheet,z,m,n,tear=None,pad=0,more=None):
     if tear: q=d[T]; T=T[q.max(1)/q.min(1)<tear]
     used=np.unique(T); at=np.full(len(P),-1); at[used]=np.arange(len(used)); add(name,sheet,world(P[used,0].astype(float)-pad,P[used,1].astype(float)-pad,d[used]),at[T])
 z=dist['bare']; z=np.where(z<=0,200,z); PAD=int(.16*W); zp=np.pad(z,PAD,'reflect')   # beyond its edges the picture goes on as in a mirror, for a very wide screen
-yy,xx=np.mgrid[0:H,0:W]; Pz=world(xx.ravel().astype(float),yy.ravel().astype(float),z.ravel()).reshape(H,W,3); by=np.argwhere((np.abs(Pz[...,2]-WZ)<.75)&(np.abs(Pz[...,1]+1.2)<3)); by=by[np.random.default_rng(8).permutation(len(by))[:2600]][:,::-1]+PAD
-layer('far','bare',zp,np.ones_like(zp,bool),17500,pad=PAD,more=by)
+yy,xx=np.mgrid[0:H,0:W]; Pz=world(xx.ravel().astype(float),yy.ravel().astype(float),z.ravel()).reshape(H,W,3); by=np.argwhere((np.abs(Pz[...,2]-WZ)<.75)&(np.abs(Pz[...,1]+1.2)<3)); by=by[np.random.default_rng(8).permutation(len(by))[:1600]][:,::-1]+PAD
+layer('far','bare',zp,np.ones_like(zp,bool),9000,pad=PAD,more=by)
 # the flood in front of the gap: nearer than the dry land, and not the lake behind
-zf=dist['flood']; yy,xx=np.mgrid[0:H,0:W]; Pf=world(xx.ravel().astype(float),yy.ravel().astype(float),zf.ravel()).reshape(H,W,3); mf=(zf>0)&(zf<z*.9985)&(Pf[...,2]>WZ-.9)&(Pf[...,1]<1.2)&(Pf[...,1]>-5); lab,n=nd.label(mf); mf=lab==1+np.argmax(nd.sum(mf,lab,range(1,n+1))); mf=nd.binary_closing(mf,iterations=3); layer('flood','flood',np.where(mf,zf,1e9),mf&(zf>0),5000)
-ml=(dist['ledge']>0); layer('ledge','ledge',np.where(ml,dist['ledge'],1e9),ml,7000,1.25)
+zf=dist['flood']; yy,xx=np.mgrid[0:H,0:W]; Pf=world(xx.ravel().astype(float),yy.ravel().astype(float),zf.ravel()).reshape(H,W,3); mf=(zf>0)&(zf<z*.9985)&(Pf[...,2]>WZ-.9)&(Pf[...,1]<1.2)&(Pf[...,1]>-5); lab,n=nd.label(mf); mf=lab==1+np.argmax(nd.sum(mf,lab,range(1,n+1))); mf=nd.binary_closing(mf,iterations=3); layer('flood','flood',np.where(mf,zf,1e9),mf&(zf>0),2200)
+ml=(dist['ledge']>0); layer('ledge','ledge',np.where(ml,dist['ledge'],1e9),ml,5200,1.25)
 # the stones of the wall, each a block with soft edges, that wears the picture as it stood when it was painted
 B=pickle.load(open('/home/user/work/val/blocks.pkl','rb')); s=1-.13
 def blocky(c,sz,rz):
-    sz=(sz[0]+.035,.445,sz[2])
+    sz=(sz[0]+.035,.445,sz[2]) if sz[2]>.9 else sz
     h=np.array(sz)/2; b=min(h)*.16; V=[];I=[];N=[]; cs,sn=np.cos(np.radians(rz)),np.sin(np.radians(rz))
     for ax,sg in ((2,1),(1,1),(0,1),(0,-1),(1,-1),(2,-1)):
         a1,a2=[i for i in range(3) if i!=ax]; k=len(V)
@@ -64,9 +64,27 @@ def blocky(c,sz,rz):
     R=V.copy(); R[:,2]=np.where(np.array([a==1 and sg>0 for a,sg in N]),R[:,2],h[2]); sd=np.array([a==0 for a,sg in N]); R[sd,0]=np.clip(V[sd,2],-h[0]+b,h[0]-b)*.9; lo=np.array([a==1 and sg<0 for a,sg in N]); R[lo,1]=np.clip(V[lo,2],-h[1]+b,h[1]-b)*.9
     turn=lambda Q:np.c_[Q[:,0]*cs-Q[:,1]*sn,Q[:,0]*sn+Q[:,1]*cs,Q[:,2]]+np.array(c)-[0,DOWN,0]
     return turn(V),turn(R),np.array(I)
+def cube(c,sz):
+    """A small one, with sharp corners."""
+    q=np.array([[x,y,z] for x in(-1,1) for y in(-1,1) for z in(-1,1)],float); V=q*np.array(sz)/2+rng.normal(0,.012,(8,3)); F=np.array([[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],[2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]])
+    return V+np.array(c)-[0,DOWN,0],V*[1,1,0]+np.array(c)+[0,-DOWN,.5],F
 hole=lambda x,y:np.hypot((x-cx)/1.95,(y-.1)/3.1); rng=np.random.default_rng(5); W_=dict(stays=([],[],[],[]),breaks=([],[],[],[]))
+def put(c,sz,rz,breaks,rough=0.):
+    V,R,I=cube(c,sz) if max(sz)<.18 else blocky(c,sz,rz); w=W_['breaks' if breaks else 'stays']; k=sum(map(len,w[0]))
+    if rough and len(V)>8: V=V+rng.normal(0,rough,V.shape)
+    w[0].append(V); w[1].append(R); w[2].append(I+k); w[3].append(np.tile(np.array(c)-[0,DOWN,0],(len(V),1)))
+def broken(c,sz):
+    """A stone of the gap falls into pieces, and no two of them are alike."""
+    a=rng.uniform(.36,.64); b=rng.uniform(.38,.62); x0=c[0]-sz[0]/2; z0=c[2]-sz[2]/2
+    for xa,xb in ((0,a),(a,1)):
+        for za,zb in ((0,b),(b,1)):
+            e=.5 if rng.random()<.35 else 1
+            for ya,yb in (((0,e),(e,1)) if e<1 else ((0,1),)): yield (x0+sz[0]*(xa+xb)/2,c[1]-sz[1]/2+sz[1]*(ya+yb)/2,z0+sz[2]*(za+zb)/2),(sz[0]*(xb-xa),sz[1]*(yb-ya),sz[2]*(zb-za))
 for c,sz,rz in B:
-    V,R,I=blocky(c,sz,rz); w=W_['breaks' if hole(c[0],c[1]+0)<1+.13*rng.normal() else 'stays']; k=sum(map(len,w[0])); w[0].append(V); w[1].append(R); w[2].append(I+k); w[3].append(np.tile(np.array(c)-[0,DOWN,0],(len(V),1)))
+    if hole(c[0],c[1])<1+.13*rng.normal():
+        for p,q in broken(c,sz): put(p,q,0,True,.012)
+        for _ in range(3): put((c[0]+rng.uniform(-.4,.4)*sz[0],c[1]+rng.uniform(-.3,.3)*sz[1],c[2]+rng.uniform(-.2,.4)),tuple(rng.uniform(.06,.17,3)),0,True,.014)
+    else: put(c,sz,rz,False)
 for k,(V,R,I,C) in W_.items():
     add(k,'wall',np.concatenate(V),np.concatenate(I)); add(k+'-was','wall',np.concatenate(R),np.zeros(3)); add(k+'-of','wall',np.concatenate(C),np.zeros(3))
 def write(path,head,parts):
@@ -105,7 +123,7 @@ w=Image.open(f'{LAB}/p-wheel-wide.png').convert('RGB'); a=np.asarray(w).astype('
 b=Image.open(f'{LAB}/../../brainy/packages/world/assets/town/globe-norway/ground.webp').size
 v=lambda a:[round(float(q),5) for q in a]
 head=dict(pictures=['snow','bare','melt','flood','wall','ledge','wheel'],boxes={},cards=[],numbers=[],cables=[],lamps=[],lights=[],floor=dict(side=2,map='ledge',dry=True,paint='vec3 c=vec3(0.);discard;'),
- mood=dict(day=True,mist=[.75,.85,.95],shade=[1.1,1.1,1.1],dark=[.62,.6,.68],warm=[1,1,1],top=[.1,.3,.7]),start=[0,1.3,0],
+ mood=dict(day=True,mist=[.75,.85,.95],shade=[1.1,1.1,1.1],dark=[.62,.6,.68],warm=[1,1,1],top=[.1,.3,.7]),start=[.42,-2.5,0],
  walk=dict(room=[-3.25,1.05,-2.55,3.0],posts=[],boxes=[],solids=[]),gates=[dict(to='square',x=0,z=40,turn=3.14159,stops=dict(boxes=[],solids=[]))],hole=dict(middle=1,reach=[1]),
  valley=dict(eye=v(o-[0,DOWN,0]),to=v(t-[0,DOWN,0]),fov=fov,aspect=W/H,box=box,gap=[round(cx,3),WZ],full=.95-DOWN,bed=-3.6-DOWN))
 write(f'{OUT}/place.bin',head,parts); print('place.bin',os.path.getsize(f'{OUT}/place.bin')//1000,'KB')

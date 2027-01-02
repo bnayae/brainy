@@ -7,6 +7,7 @@ import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
+import { sign as states } from "@brainy/states-journey/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
 import { sign as winds } from "@brainy/wind-sailing/sign";
 import type { Part } from "@brainy/world/later";
@@ -31,7 +32,9 @@ export const games = [
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, winds] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES
+  ? [quickQuiz, winds, states]
+  : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -89,7 +92,9 @@ export const partOf: Record<string, Part> = {
   [mistakes.id]: "mouths",
   [sea.id]: "sea",
   // Only where it can be opened, so that nothing of it is in the app before.
-  ...(import.meta.env.VITE_WAITING_GAMES ? { [winds.id]: "sea" as const } : {}),
+  ...(import.meta.env.VITE_WAITING_GAMES
+    ? { [winds.id]: "sea" as const, [states.id]: "places" as const }
+    : {}),
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */

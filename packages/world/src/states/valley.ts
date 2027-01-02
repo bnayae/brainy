@@ -51,6 +51,9 @@ const f = (v: number) => v.toFixed(4);
 /** The same light for all of it: blue and low in the morning, warm and high later, and dark blue at night. */
 export const HOUR = `uniform float high,night;
 vec3 hour(vec3 c){c*=mix(vec3(.74,.79,1.02),vec3(1.),high);return mix(c,dot(c,vec3(.3,.5,.2))*vec3(.34,.44,.86)+c*.10,night*.86);}`;
+/** The stones of the wall: warm where the low sun touches them, blue in between, and grained from near. `w`: where it stood. */
+const STONE = `vec3 stone(vec3 c,vec3 w){float l=dot(c,vec3(.3,.5,.2)),g=vn(w.xy*9.+w.z*5.)*.5+vn(w.xy*23.-w.z*11.)*.5;c*=.84+.32*g;
+vec3 low=c*vec3(.80,.78,.90)+vec3(.02,.01,.02);low=mix(low,c*vec3(1.62,1.20,.84),smoothstep(.34,.56,l+.10*(g-.5))*.85);return mix(low,c*1.04,high);}`;
 const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
 float vn(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(h2(i),h2(i+vec2(1.,0.)),q.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),q.x),q.y);}`;
 /** Where a point of the valley is in the pictures. */
@@ -62,6 +65,8 @@ export interface Valley {
   gap: T.Vector3;
   /** The height of the lake for a level from 0 to 1. */
   lake(level: number): number;
+  /** What flies away when the wall breaks, and its line of ink. */
+  flying: readonly [stones: T.Mesh, ink: T.Mesh];
   dispose(): void;
 }
 
@@ -152,27 +157,32 @@ gl_FragColor=vec4(c,1.);}`,
     wall,
     wears,
     "attribute vec3 was;varying vec3 vP;void main(){vP=was;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-    `precision highp float;varying vec3 vP;${CUT}${HOUR}${SEEN}void main(){gl_FragColor=vec4(hour(cut(at(vP)).rgb),1.);}`,
+    `precision highp float;varying vec3 vP;uniform float wet,melt;${CUT}${HOUR}${SEEN}${NOISE}${STONE}void main(){vec3 c=stone(cut(at(vP)).rgb,vP);
+float k=fract((vP.y+3.6)/.44),n=vn(vP.xy*vec2(2.3,3.))*.6+vn(vP.xy*vec2(7.,9.))*.4;
+float moss=smoothstep(.60,.74,n+.16*smoothstep(.25,.0,min(k,1.-k))+.10*smoothstep(-1.5,-3.4,vP.y)-.03);c=mix(c,mix(vec3(.19,.24,.18),vec3(.43,.49,.28),vn(vP.xy*17.))*mix(vec3(.86,.84,.96),vec3(1.05),high),moss*.66);
+float top=smoothstep(.0,.30,vP.y-1.02+.34*vn(vP.xy*vec2(3.1,1.))+.16*vn(vP.xy*vec2(11.,2.))-.14);
+float snow=top*(1.-smoothstep(.15,.75,wet*.35+melt+.3*n-.15)),line=smoothstep(.02,.25,snow)*(1.-smoothstep(.45,.8,snow));
+c=mix(c,mix(vec3(.66,.72,.95),vec3(1.,.95,.92),smoothstep(.2,.9,vn(vP.xy*5.)+.25)),smoothstep(.35,.6,snow));c*=1.-.45*line;gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
   );
   const breaks = shape("breaks");
   const flies = (grown: string) =>
     `attribute vec3 was,of;uniform vec3 gap;uniform float broke;varying vec3 vP,vW;varying float vOff;
 vec3 turn(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
-void main(){vP=was;vec3 d=of-gap;float r=fract(sin(dot(of.xy,vec2(12.9,78.2)))*437.5),r2=fract(r*91.7),t=max(0.,broke-length(d*vec3(1.,.55,1.))*.11-r*.14);
-vec3 v=vec3(d.x*1.5+(r-.5)*2.,2.4+2.8*r2+d.y*.35,6.5+4.*r);vec3 c=of+v*t+vec3(0.,-4.9*t*t,0.);
-c.y=max(c.y,-2.6-.10*(c.z-gap.z)-.7*t);vOff=min(1.,t*3.);
-vec3 a=normalize(vec3(r-.5,r2-.5,r*r2-.3)+1e-3),h=position-of;h+=sign(h)*${grown};vec3 p=c+turn(h,a,t*(4.+5.*r));p=mix(p,c,smoothstep(1.7,2.3,t));vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+void main(){vP=was;vec3 d=of-gap;float r=fract(sin(dot(of,vec3(12.9,78.2,37.7)))*437.5),r2=fract(r*91.7),r3=fract(r*413.),t=max(0.,broke-length(d*vec3(1.,.55,.4))*.10-r*.16);
+vec3 v=vec3(d.x*1.25+(r-.5)*2.6,1.2+3.6*r2+d.y*.35,2.2+5.4*r3);vec3 c=of+v*t+vec3(0.,-4.9*t*t,0.);
+c.y=max(c.y,-2.5-.10*(c.z-gap.z)-.7*t);vOff=min(1.,t*4.);
+vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=sign(h)*${grown};vec3 p=c+turn(h,a,t*(3.+7.*r));p=mix(p,c,smoothstep(1.5,2.1,t));vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
   breaks.setAttribute("was", new T.BufferAttribute(points("breaks-was").xyz, 3));
   breaks.setAttribute("of", new T.BufferAttribute(points("breaks-of").xyz, 3));
-  add(
+  const stones = add(
     breaks,
     { ...wears, gap: { value: gap } },
     flies("0."),
-    `precision highp float;varying vec3 vP,vW;varying float vOff;${CUT}${HOUR}${SEEN}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));vec3 c=cut(at(vP)).rgb;c*=mix(1.,.80+.34*n.y+.10*n.x,vOff);gl_FragColor=vec4(hour(c),1.);}`,
+    `precision highp float;varying vec3 vP,vW;varying float vOff;${CUT}${HOUR}${SEEN}${NOISE}${STONE}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(!gl_FrontFacing)n=-n;vec3 c=stone(cut(at(vP)).rgb,vP);float l=dot(c,vec3(.3,.5,.2));c=mix(c,(c*.45+vec3(.50,.46,.52)*.5*(.7+l))*(.70+.45*clamp(n.y*.8+n.x*.3+.2,0.,1.)+.35*(vn(vP.xy*31.)-.5)),vOff);gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
   );
 
   // The same again behind it, a little bigger: their line of ink.
-  add(
+  const ink = add(
     breaks,
     { gap: { value: gap } },
     flies(".017"),
@@ -224,20 +234,21 @@ vec4 C=cut(at(p));vec3 c=C.a>.9?C.rgb:cut(at(vP)).rgb;float g=vn(p.xz*vec2(1.2,4
   add(
     shape("flood"),
     water,
-    `uniform vec3 gap;uniform float broke;varying vec3 vP;varying float vOn;void main(){vP=position;float far=position.z-gap.z,front=broke*7.5-1.;vOn=front-far;
-vec3 p=position;p.y-=1.9*(1.-smoothstep(0.,3.5,vOn));gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    `precision highp float;varying vec3 vP;varying float vOn;uniform vec3 gap;uniform float time;${CUT}${HOUR}${SEEN}${NOISE}
+    `uniform vec3 gap;uniform float broke,time;varying vec3 vP;varying float vOn,vH;void main(){vP=position;float far=position.z-gap.z,front=broke*7.5-1.;vOn=front-far;
+vec3 p=position;p.y-=1.9*(1.-smoothstep(0.,3.5,vOn));float w=p.z*1.5-time*7.;p.y+=(.16*sin(w+p.x*1.9)+.11*sin(w*1.9-p.x*3.1+1.)+.07*sin(w*3.3+p.x*5.))*smoothstep(0.,1.5,far+.6);vH=p.y-position.y;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    `precision highp float;varying vec3 vP;varying float vOn,vH;uniform vec3 gap;uniform float time;${CUT}${HOUR}${SEEN}${NOISE}
 void main(){float n=vn(vP.xz*vec2(2.6,1.4)+vec2(0.,-time*3.));if(vOn<n*1.6)discard;
 float a=fract(time*.9),b=fract(time*.9+.5);vec3 way=vec3(.10,-.24,1.)*1.9;float keep=smoothstep(.0,1.2,vP.z-gap.z+.9);
 vec4 A=cut(at(vP-way*a*keep+way*.5*keep)),B=cut(at(vP-way*b*keep+way*.5*keep));vec4 S=cut(at(vP));if(S.a<.5)discard;
 vec3 c=mix(A.a>.9?A.rgb:S.rgb,B.a>.9?B.rgb:S.rgb,abs(a*2.-1.));
-c=mix(vec3(.74,.86,.92),c,1.32);c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);gl_FragColor=vec4(hour(c),1.);}`,
+c=mix(vec3(.74,.86,.92),c,1.42);c*=1.+vH*.75;float sp=vn(vP.xz*vec2(9.,5.)+vec2(0.,-time*9.))*vn(vP.xz*vec2(17.,9.)+vec2(3.,-time*12.));c=mix(c,vec3(1.),smoothstep(.34,.46,sp)*.8);c=mix(c,vec3(.36,.66,.78),smoothstep(.10,.02,sp)*.35);c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);gl_FragColor=vec4(hour(c),1.);}`,
   );
 
   return {
     group,
     gap,
     lake,
+    flying: [stones, ink],
     dispose() {
       for (const g of shapes) g.dispose();
     },

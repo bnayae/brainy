@@ -50,6 +50,8 @@ export class States implements Live {
   #to = 0;
   #holds = false;
   #flood = false;
+  /** How much heat is in the snow. */
+  heat = 0;
 
   constructor(o: Stage) {
     this.#o = o;
@@ -84,6 +86,7 @@ export class States implements Live {
     this.#holds = held;
   }
   #sun(heat: number, { blocks, holds, top }: Pick<Scene, "blocks" | "holds" | "top">) {
+    this.heat = heat;
     const { high, wet, melt, level } = this.#now;
     high.value = clamp(heat / DAY);
     wet.value = clamp(heat / holds);
@@ -158,6 +161,9 @@ export class States implements Live {
     this.#moves.step(dt, calm);
     if (broke.value >= 0) broke.value = calm ? 30 : broke.value + dt;
     this.#spray.visible = broke.value >= 0;
+    const [stones, ink] = this.#land.flying;
+    ink.visible = broke.value >= 0 && broke.value < 4;
+    stones.visible = broke.value < 4;
     // In a wide picture less of the sky is seen, so it stands over the saddle beside the peak.
     if (camera.aspect < 1) sun.value.set(0.398, 0.87, 0.424, 0.938);
     else sun.value.set(0.366, 0.845, 0.37, 0.9);

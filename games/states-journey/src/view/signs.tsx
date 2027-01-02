@@ -11,6 +11,7 @@ export const lines = {
   mountain: "M3 19.500 9.500 7l4 7 2.500-4 5 9.500zM7.500 11l2 1.800 1.700-1.800",
   sun: "M12 8a4 4 0 1 0 .01 0M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400",
   flood: "M3 9c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 14c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 19c2-2 4-2 6 0s4 2 6 0 4-2 6 0",
+  lantern: "M9 5h6M12 2.500V5M8 8h8l1 9H7zM6.500 20.500h11M12 10.500v4",
 } as const;
 /** The drawing of each point, by its name in the content. */
 export const ideas: Record<string, string> = {
@@ -21,6 +22,7 @@ export const ideas: Record<string, string> = {
   marks: lines.wall,
   after: lines.after,
   days: lines.mountain,
+  keep: lines.lantern,
 };
 const check = "M5 12.500l4.700 4.700L19.500 7.300";
 

@@ -66,7 +66,7 @@ export class Circles implements Rings {
       const lines = cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
       return lines.map((line, k) => {
         const down = (k - (lines.length - 1) / 2) * s.r * 0.95;
-        const at = new T.Vector3(s.x, 0.1, s.z - s.r * 0.55 + down);
+        const at = new T.Vector3(s.x, 0.1, s.z - s.r * 0.38 + down);
         return { key: "in", text: line, lies: true as const, at, size: 16, show: this.#floor.seen(i) };
       });
     });

@@ -1,0 +1,83 @@
+import type { ContentPack } from "@brainy/game-sdk";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import game from "../index";
+import type { Round } from "../logic";
+import Game, { forget } from "./Game";
+
+// There is no 3D in this environment, so it is played from the buttons, as on a phone that can't show the valley.
+const content = game.packs[0] as ContentPack<Round>;
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  localStorage.clear();
+});
+afterEach(() => {
+  cleanup();
+  forget();
+  vi.unstubAllGlobals();
+});
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const title = (name: string | RegExp) => screen.findByRole("heading", { name });
+/** What is being shown takes a moment, and then something can be done again. */
+const press = async (name: string | RegExp) => {
+  await waitFor(() => expect(button(name).getAttribute("aria-disabled")).not.toBe("true"));
+  fireEvent.click(button(name));
+};
+const start = (more = {}) => render(<Game content={content} look="city" onFinish={vi.fn()} {...more} />);
+
+test("first what it is for, and then from a guess to the flood", async () => {
+  const onFinish = vi.fn();
+  start({ onFinish });
+  await title("עושים שיטפון שיפרוץ את החומה");
+  expect(screen.getByText(/איך שלג נעשה נחל/)).toBeTruthy();
+  await press("הלאה");
+  await press("שיטפון");
+  await screen.findByText(/למטה יבש לגמרי/);
+  // What it is all for stays over every step.
+  expect(screen.getByText("עושים שיטפון שיפרוץ את החומה")).toBeTruthy();
+  await press("כלום");
+  await title("למטה לא קרה כלום");
+  await press("הלאה");
+  await press("בין הגרגרים");
+  await title("המים נשארו בתוך השלג");
+  await press("הלאה");
+  await title(/כמה חום יפרוץ/);
+  for (let i = 0; i < 6; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
+  await press(/לתת לשלג 6/);
+  await screen.findByText(/לא הגיעו אל ראש החומה/);
+  for (let i = 0; i < 3; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
+  await press(/לתת לשלג 9/);
+  await title("השלג נמס, והחומה נפרצה");
+  expect(screen.getByText(/עשינו שיטפון/)).toBeTruthy();
+  await waitFor(() =>
+    expect(onFinish).toHaveBeenCalledWith(expect.objectContaining({ correct: 1, total: 3 })),
+  );
+});
+
+test("a point stops all the rest until it is closed, and never says the number", async () => {
+  start({ saved: { round: "wall-heat", heat: 12, first: {} } });
+  fireEvent.click(await screen.findByRole("button", { name: "למה 3?" }));
+  await title("למה 3?");
+  expect(screen.getByText(/סדק קפוא/)).toBeTruthy();
+  fireEvent.click(button("למה 3?"));
+  await title(/כמה חום יפרוץ/);
+});
+
+test("help shows another hill, in steps that wait", async () => {
+  start({ saved: { round: "wall-heat", heat: 12, first: {} } });
+  fireEvent.click(await screen.findByRole("button", { name: "עזרה" }));
+  fireEvent.click(button("איך שלג נעשה נחל?"));
+  expect(screen.getByText(/כמו בספוג/)).toBeTruthy();
+  for (let i = 0; i < 5; i++) fireEvent.click(button("הבא"));
+  expect(screen.getByText(/ביחד: 3/)).toBeTruthy();
+  fireEvent.click(button("הבנתי"));
+  expect(screen.queryByRole("region", { name: "איך שלג נעשה נחל?" })).toBeNull();
+});
+
+test("one may begin from any of them", async () => {
+  start();
+  fireEvent.click(button("הגדרות"));
+  fireEvent.click(button(/^לימוד/));
+  fireEvent.click(button(/^לפרוץ את החומה/));
+  await title(/כמה חום יפרוץ/);
+});

@@ -95,6 +95,12 @@
   font-size: var(--text-s);
   line-height: 1.35;
 }
+/* What it is all for, over every step. */
+.sj-ask .sj-aim {
+  color: var(--link);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
 /* Wide: between the map and the settings. */
 @container (min-width: 641px) {
   .sj-ask {
@@ -162,35 +168,5 @@
     min-height: 6.6em;
     font-size: 1.1rem;
     line-height: 1.45;
-  }
-}
-
-/* ---- A quiet sign of another subject */
-.sj-link {
-  position: absolute;
-  z-index: 2;
-  /* Over the stick, beside nothing that goes on. */
-  left: calc(env(safe-area-inset-left) + 56px);
-  bottom: calc(env(safe-area-inset-bottom) + 178px);
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  color: var(--link);
-  background: var(--under);
-  border: 1px solid color-mix(in srgb, var(--link) 55%, transparent);
-  border-radius: 50%;
-  cursor: pointer;
-  animation: sj-dawn 1.6s;
-}
-@keyframes sj-dawn {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sj-link {
-    animation: none;
   }
 }

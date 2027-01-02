@@ -19,6 +19,7 @@
     "@brainy/quick-quiz": "0.1.0",
     "@brainy/live-mistakes": "*",
     "@brainy/rain-cycle": "*",
+    "@brainy/states-journey": "0.1.0",
     "@brainy/street-tasks": "0.1.0",
     "@brainy/ui": "0.1.0",
     "@brainy/vessel-journey": "*",

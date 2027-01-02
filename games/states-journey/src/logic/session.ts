@@ -80,6 +80,9 @@ export class Session {
   get state() {
     return this.#state;
   }
+  get rounds() {
+    return this.#o.rounds;
+  }
   get last() {
     return this.#state.at + 1 >= this.#o.rounds.length;
   }
@@ -118,11 +121,13 @@ export class Session {
     return !show && !done && !reads && !opens;
   }
   /** Turns the ring. Warm and cold are the two ways of it. */
-  turn(by: number) {
+  turn(by: number): number {
     const r = range(this.#state.round);
-    if (!r || !this.ready) return;
+    if (!r || !this.ready) return 0;
+    const was = this.#state.turned;
     const to = Math.min(r.to, Math.max(r.from, this.#state.turned + by * r.step));
-    if (to !== this.#state.turned) this.#set({ turned: to });
+    if (to !== was) this.#set({ turned: to });
+    return (to - was) / r.step;
   }
   /** Nothing is checked before one asks for it. */
   act(chosen?: string) {

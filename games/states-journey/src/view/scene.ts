@@ -9,6 +9,9 @@ const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** The snow of the valley, for the rounds that ask nothing about it in numbers. */
 const SNOW = { blocks: 12, holds: 3, top: 6 };
 
+/** The points that are told with the snow seen from near. */
+const NEAR = ["grains", "ball", "drinks"];
+
 /** What is in this circle now, if anything. */
 export function choiceAt({ round, opens, done, show, reads }: State, spot: string | null) {
   const i = spots.findIndex((s) => s.id === spot);
@@ -86,7 +89,10 @@ export class Scene {
   async #begin() {
     const turn = ++this.#turn;
     this.hold(false);
-    await this.#valley?.freeze(seen(this.#session.state));
+    const to = seen(this.#session.state);
+    // Another slope of snow comes only with a night, when what had melted freezes again.
+    if (this.#valley && to.heat < this.#valley.heat) await this.#valley.freeze(to);
+    else this.#valley?.set(to);
     if (turn === this.#turn) this.#signs();
   }
   /** The circles of this round, and once it is solved there are none. */
@@ -99,6 +105,9 @@ export class Scene {
       wheel,
     );
     this.#town?.beckon(wheel ? "wheel" : null);
+    // From near one sees what fills the room between the grains: to find out where the water is, and for the points on it.
+    const { reads } = this.#session.state;
+    this.#valley?.near((round.asks.what === "why" && !opens) || (!!reads && NEAR.includes(reads)));
   }
   async #play() {
     const turn = ++this.#turn;

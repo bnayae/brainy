@@ -23,21 +23,22 @@ export function spray(gap: T.Vector3, now: Now): T.Group {
         vertexShader: drops
           ? `attribute vec4 own;uniform vec3 gap;uniform float time,broke;varying vec2 q;varying float much;void main(){q=uv;float k=fract(time*(.55+.5*own.x)+own.y),t=k*1.5;
 vec3 c=gap+vec3((own.z-.5)*3.,own.w*1.1-.4,.3)+vec3((own.w-.5)*3.,1.6+3.4*own.x,4.5+4.*own.z)*t+vec3(0.,-4.9*t*t,0.);much=smoothstep(.05,.6,broke)*smoothstep(0.,.1,k)*smoothstep(1.,.8,k)*step(-4.,c.y);
-vec4 p=viewMatrix*vec4(c,1.);p.xy+=position.xy*(.035+.07*own.y);gl_Position=projectionMatrix*p;}`
-          : `attribute vec4 own;uniform vec3 gap;uniform float time,broke;varying vec2 q;varying float much;void main(){q=uv;float k=fract(time*(.16+.10*own.x)+own.y),far=own.z*own.z;
-vec3 c=gap+vec3((own.w-.5)*(2.6+2.5*far)+.9*far,-.1-2.2*far+k*1.5,.7+8.5*far);much=smoothstep(.0,.5,broke-far*1.1)*sin(3.14159*k)*(.34-.10*far);
-vec4 p=viewMatrix*vec4(c,1.);p.xy+=position.xy*(1.3+2.1*k+1.1*own.x);gl_Position=projectionMatrix*p;}`,
+vec4 p=viewMatrix*vec4(c,1.);p.xy+=position.xy*(.03+.085*own.y*own.y);gl_Position=projectionMatrix*p;}`
+          : `attribute vec4 own;uniform vec3 gap;uniform float time,broke;varying vec2 q;varying float much,turns;void main(){q=uv;turns=own.y*6.28+time*(own.x-.5)*.8;float k=fract(time*(.34+.22*own.x)+own.y),far=own.z<.42?own.z*.35:own.z*own.z;
+float burst=exp(-max(0.,broke-.25)*1.1);vec3 c=gap+vec3((own.w-.5)*(2.5+2.9*far)+.9*far,-.25-2.35*far+k*(.9+1.5*burst),.5+8.6*far+k*1.4);much=smoothstep(.0,.35,broke-far*1.05)*smoothstep(0.,.18,k)*smoothstep(1.,.45,k)*(.62+.38*burst)*(1.-.35*far);
+vec4 p=viewMatrix*vec4(c,1.);p.xy+=position.xy*(.55+1.15*k+.75*own.x+.9*burst*own.w);gl_Position=projectionMatrix*p;}`,
         fragmentShader: drops
           ? `varying vec2 q;varying float much;${HOUR}void main(){float r=length(q-.5)*2.;gl_FragColor=vec4(hour(mix(vec3(.45,.68,.80),vec3(.98,1.,1.),smoothstep(.75,.45,r))),smoothstep(1.,.8,r)*much);}`
-          : `varying vec2 q;varying float much;${HOUR}void main(){vec2 p=(q-.5)*2.;float r=length(p),a=atan(p.y,p.x);r*=1.+.10*sin(a*3.+much*9.)+.06*sin(a*7.);float s=smoothstep(1.,.15,r);gl_FragColor=vec4(hour(mix(vec3(.80,.90,.97),vec3(1.),s)),s*much);}`,
+          : `varying vec2 q;varying float much,turns;${HOUR}void main(){vec2 p=(q-.5)*2.;float a=atan(p.y,p.x)+turns,r=length(p)*(1.+.13*sin(a*3.)+.09*sin(a*5.+1.)+.05*sin(a*9.));float s=smoothstep(1.,.62,r);
+float lit=clamp(.55+p.y*.55-p.x*.25,0.,1.);vec3 c=mix(vec3(.62,.78,.90),vec3(1.),smoothstep(.15,.62,lit+.12*sin(a*5.)*(1.-r)));gl_FragColor=vec4(hour(c),s*much*.74);}`,
       }),
     );
     m.frustumCulled = false;
     m.renderOrder = drops ? 4 : 3;
     group.add(m);
   };
-  many(22, false);
-  many(240, true);
+  many(64, false);
+  many(620, true);
   return group;
 }
 
