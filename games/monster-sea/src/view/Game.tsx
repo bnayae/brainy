@@ -40,8 +40,9 @@ const NUDGE = 1 / 24;
 /** The gate to the sailing by the wind, and how one calls it. */
 const WINDS = "winds";
 const SAILING = "השיט ברוח";
-/** How near to the edge of the page its name may come, in pixels. */
+/** What its name leaves free, in pixels: the edge of the page, and in a low window the thumbs at both sides or else the foot. */
 const EDGE = 6;
+const [LOW, LEFT, RIGHT, FOOT] = [480, 146, 172, 246];
 /** Which point explains what went wrong. It is only lit, and nobody has to open it. */
 const explains: Record<string, string> = {
   late: "flight",
@@ -174,12 +175,14 @@ export default function Game({
     if (!s) return;
     const page = s.offsetParent;
     const at = sea?.foot;
-    const wide = page?.clientWidth ?? 0;
-    const here = at && at.x > 0 && at.x < wide && at.y > 90 && at.y < (page?.clientHeight ?? 0) - 48;
+    const [wide, high] = [page?.clientWidth ?? 0, page?.clientHeight ?? 0];
+    const here = at && at.x > 0 && at.x < wide && at.y > 90 && at.y < high - 48;
     s.style.visibility = here ? "visible" : "hidden";
     if (!here) return;
-    const x = Math.max(EDGE, Math.min(wide - s.offsetWidth - EDGE, at.x - s.offsetWidth / 2));
-    s.style.transform = `translate(${Math.round(x)}px, ${Math.round(at.y)}px)`;
+    const [left, right] = high < LOW ? [LEFT, RIGHT] : [EDGE, EDGE];
+    const x = Math.max(left, Math.min(wide - s.offsetWidth - right, at.x - s.offsetWidth / 2));
+    const y = high < LOW ? at.y : Math.min(at.y, high - FOOT);
+    s.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }, [sea]);
   const steers = !!sea && !over && !covered;
   const steer = useCallback(
