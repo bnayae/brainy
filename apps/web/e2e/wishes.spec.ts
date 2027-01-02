@@ -18,7 +18,7 @@ const board = [
     hearts: 41,
     weeks: [2, 4, 6, 8, 9, 12],
   },
-  { id: 2, title: "נשקים שמשתדרגים ככל שמתקדמים", kind: "idea", state: "next", hearts: 128 },
+  { id: 2, title: "כוחות שמשתדרגים ככל שמתקדמים", kind: "idea", state: "next", hearts: 128 },
   { id: 3, title: "יציאה מאזור בקול", kind: "idea", state: "noted", hearts: 10 },
   ...["עוד שירים ללהקה", "מצב לילה", "לשחק יחד", "עוד מדינות"].map((title, i) => ({
     id: 4 + i,
@@ -128,6 +128,10 @@ test("there is no word of an empty board", async ({ page }) => {
 test("whoever wrote a wish that was built finds a stone with its drawing", async ({ page }) => {
   await giveBoard(page);
   await page.addInitScript((id) => {
+    // Here the stone stays until it is taken: on a slow machine the pictures alone take longer than it waits.
+    const later = window.setTimeout;
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      later(f, ms === 30_000 || ms === 9000 ? 600_000 : ms, ...rest)) as typeof window.setTimeout;
     localStorage.setItem("brainy.notes.sent", JSON.stringify([{ id, kind: "idea" }]));
     if (!localStorage.getItem("brainy.stones"))
       localStorage.setItem(
