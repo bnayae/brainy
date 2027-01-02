@@ -1,5 +1,5 @@
 import type { Act, Task } from "@brainy/world/town";
-import { type MakePlay, Mark, Watch } from "@brainy/world/town/plays";
+import { type MakePlay, Name, Watch } from "@brainy/world/town/plays";
 import { BONE_HINTS, type Body, Bones } from "../logic";
 import { NEXT } from "./acts";
 import { bones as street } from "./bones-street";
@@ -46,7 +46,7 @@ const make: MakePlay = (o) => {
   const { calm, scene, bones } = o.stage;
   const all = street.packs[0]?.items ?? [];
   const game = new Bones(all);
-  const name = new Mark(street.title, [2.6, 1.75, -6.4], 0.66);
+  const name = new Name(street.title, [2.6, 1.75, -6.4], 0.66);
   const watch = new Watch(calm);
   scene.scene.add(name.mesh);
   scene.glows.push(name.mesh);
