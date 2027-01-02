@@ -1,28 +1,11 @@
 {
-  "body": {
-    "files": ["town/body/*", "town/vessel/*"],
-    "stays": ["town/body/boards.avif"]
-  },
-  "countries": {
-    "files": ["town/globe-*/*"],
-    "stays": ["town/globe-*/face.webp"]
-  },
-  "languages": {
-    "files": ["town/languages/*", "words/*"],
-    "stays": []
-  },
-  "mouths": {
-    "files": ["mouth/*", "mirrors/*/*"],
-    "stays": []
-  },
-  "music": {
-    "files": ["music/*.m4a"],
-    "stays": ["music/take-the-lead-1.m4a"]
-  },
-  "physics": {
-    "files": ["town/physics/*"],
-    "stays": []
-  },
+  "body": { "files": ["town/body/*", "town/vessel/*"], "stays": ["town/body/boards.avif"] },
+  "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
+  "languages": { "files": ["town/languages/*", "words/*"], "stays": [] },
+  "mouths": { "files": ["mouth/*", "mirrors/*/*"], "stays": [] },
+  "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
+  "physics": { "files": ["town/physics/*"], "stays": [] },
+  "sea": { "files": ["town/sea/*", "ways/to/sea.avif"], "stays": [] },
   "places": {
     "files": [
       "town/*/*",

@@ -10,7 +10,8 @@ import { Machete } from "./machete";
 import { APPLE_CART, FRUIT } from "./stands";
 import { Star } from "./star";
 
-const { ground: STAND, pads: PADS } = FRUIT;
+/** The circles lie as far before both of them. */
+const { pads: PADS } = FRUIT;
 /** What lies in the box. The fruit stand has the first two, and one comes after the other. */
 export type FruitKind = "orange" | "melon" | "apple";
 /** How far apart the circles are that one chooses from. */
@@ -142,7 +143,7 @@ export class Crate {
   constructor(stage: Stage, kind: FruitKind = "orange", by?: (craft: Craft) => ByHand) {
     this.#calm = stage.calm;
     this.#kind = kind;
-    const [x, z, turn] = kind === "apple" ? APPLE_CART.ground : STAND;
+    const [x, z, turn] = (kind === "apple" ? APPLE_CART : FRUIT).ground;
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
     const wood = (color: string, seed: number) =>

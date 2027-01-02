@@ -66,7 +66,13 @@ const rules: PickRules<ApplesTask, number, Sum> = {
   example: {
     kind: ({ ask }) => ask,
     answer: meant,
-    tells: (t) => [meant(t), ...stepsOf(t), ...(t.ask === "near" ? [t.from - stepsOf(t)[0]] : [])],
+    tells: (t) => [
+      meant(t),
+      ...stepsOf(t),
+      ...(t.ask === "near" ? [t.from - stepsOf(t)[0]] : []),
+      // One counts back, and says each number on the way.
+      ...(t.ask === "take" ? Array.from({ length: t.take }, (_, i) => t.from - 1 - i) : []),
+    ],
     size: ({ from }) => from,
     steps: () => [false, true, true],
   },

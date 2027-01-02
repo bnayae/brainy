@@ -63,3 +63,32 @@ test("a body whose parts were put together is drawn in far fewer goes, and every
     for (const body of made) body.dispose();
   }
 });
+
+test("parts that were put together keep the width of their line and the light that the file gave them", async () => {
+  const load = async () => {
+    const b = readFileSync("packages/world/assets/characters/decoder.glb");
+    const file = b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer;
+    return readBody(file, city.people, "#8b2cff");
+  };
+  const [as, now] = [await load(), await load()];
+  now.gather();
+  const of = (body: Body, lines: boolean) =>
+    shown(body).filter(({ material }) => {
+      const { uniforms, stencilWrite } = material as ShaderMaterial;
+      return !stencilWrite && !!uniforms.wide === lines;
+    });
+  const sum = (meshes: SkinnedMesh[], of: (m: SkinnedMesh, i: number) => number) => {
+    let all = 0;
+    for (const m of meshes)
+      for (let i = 0; i < m.geometry.getAttribute("position").count; i++) all += of(m, i);
+    return all;
+  };
+  const width = (m: SkinnedMesh, i: number) => m.geometry.getAttribute("paint").getW(i);
+  expect(sum(of(now, true), width)).toBeCloseTo(sum(of(as, true), width), 1);
+  const facing = (m: SkinnedMesh, i: number) =>
+    (m.geometry.getAttribute("lit") ?? m.geometry.getAttribute("normal")).getZ(i);
+  const points = sum(of(as, false), () => 1);
+  expect(sum(of(now, false), facing) / points).toBeCloseTo(sum(of(as, false), facing) / points, 2);
+  as.dispose();
+  now.dispose();
+});

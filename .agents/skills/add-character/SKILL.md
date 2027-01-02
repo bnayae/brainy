@@ -15,7 +15,7 @@ Why each step is the way it is, and what was measured: `docs/characters-3d.md`. 
 3. **Head on the drawing:** find the angle, fit the face and the hair, trace the lines.
 4. **Paint:** the colours come from the drawing, the lines are drawn again, the shade is painted on top.
 5. **Body and clothes** on the shared skeleton.
-6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it.
+6. **Look beside the drawing**, at the same angle and crop. Fix the biggest difference. Repeat until it stands next to it. Measure places along the outline as a share of the head's height, in plain grey first: an overlap of the whole figure hides a wrong shoulder. A hoodie is one net, body and sleeves together. Put the drawn way of standing in `stand`.
 7. **Look in motion**, from all sides, eyes shut, in the light of the game.
 8. **Make the file:** a light one for close pages, and a lighter one for the game.
 9. **Add it to the list:** one line, its file and a small picture of its face. No other code changes.
@@ -77,6 +77,7 @@ A new character is one file, `people/<id>.py`. Copy the nearest one and change t
    - When the drawing shows the hair from one side only, paint the hair instead of lifting it: `strips` makes ten strips from the colours of the drawing, and `lap`, `curl` and `dread` wear them. Import them by name, because `import *` hides another `paint`. Call `strips` again after `skinpaint`, which writes the same picture.
    - Broad soft locks: few of them, wide, colours close to each other, `fine` low, and `dark` that goes to red and not to brown. Thin locks with strong stripes read as rope.
    - The line around the hair can be thinner and coloured: `hullw` and `hull` in `C.look`. `linew` does the same for the clothes.
+   - In the finished file the fourth number of a line's colour says how much of the width each point gets (1 is the full line), so a thin cord gets a thin line. A part that brings `NORMAL` is lit by it: give the face and the hair the normals of a ball, and pack with `prune({ keepAttributes: true })`, or they are dropped.
 6. **A face that is turned far away:** the far eye is too narrow to trace. Trace the near one and mirror it on the face (`mir` and `other` in `surfer.py`). An ear that ends up inside the head gets a `Card`: a sheet that stands where an ear stands.
 7. **The chin:** if it looks square from the front, the fitted jaw stays flat too long. Give `setface` a `J` that rises from the start.
 
@@ -111,6 +112,8 @@ Run `look.py` after every change, and look at the pictures, not only at the numb
 - Ready when someone who sees both says "the same person", and not before. Show an owner only then.
 
 ## 7. In motion
+
+**From behind first:** the game shows the back most of the time, and the drawing never does. Shoes, nape, hair and trouser hems are built for that side, and looked at walking and running in the street (`docs/characters-3d.md`).
 
 Look at `work/<id>-turn.png` and `work/<id>-move.png`, and check: the back of the hair, the ears, the neck while the head turns, elbows and knees when bent, hands joined to the sleeves, shoes flat on the ground, nothing floating, no cloth through cloth, eyes that close all the way, a mouth that closes.
 

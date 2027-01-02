@@ -1,5 +1,6 @@
 import { kind as arch } from "./arch";
 import { kind as atom } from "./atom";
+import { kind as boat } from "./boat";
 import { kind as book } from "./book";
 import { kind as cauldron } from "./cauldron";
 import { board, height, rows, thirds, vault } from "./chalk";
@@ -18,6 +19,7 @@ export const kinds = {
   arch,
   atom,
   board,
+  boat,
   book,
   cauldron,
   cradle,

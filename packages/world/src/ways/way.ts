@@ -13,6 +13,8 @@ export interface Way {
   readonly shows?: { url: string; far: Far };
   /** While somebody is near, before the picture: a mirror looks at the player, who is alone in layer 1 of the scene. */
   look?(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera): void;
+  /** What it still brings once one can already walk, such as the boat that waits there. */
+  brings?(bring: Bring): Promise<T.Object3D>;
   /** Lets go of what only `look` needs. */
   forget?(): void;
   /** Moves it to where the show is now. */
@@ -23,6 +25,11 @@ export interface Way {
   lead?(s: Show): readonly [x: number, z: number] | null;
   /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
   ready?(): boolean;
+}
+/** Brings a file from the network, and a picture that is ready to be drawn. */
+export interface Bring {
+  bytes(url: string): Promise<ArrayBuffer>;
+  picture(url: string): Promise<T.Texture>;
 }
 /** A way that is a secret, for whoever plays there. */
 export interface Door {
@@ -75,6 +82,10 @@ export interface Step {
   y: number;
   z: number;
   hidden?: boolean;
+  /** Which way the player looks, in radians from the way, when it isn't straight into it. */
+  turn?: number;
+  /** Something carries the player, whose legs rest. */
+  rides?: boolean;
 }
 export interface WayKind {
   /** The pictures that it is painted with, from assets/ways/. */
@@ -98,6 +109,19 @@ export interface WayKind {
   out?: number;
   /** How far behind it one arrives. */
   beyond: number;
+  /** Where one arrives when it isn't behind it: x, height, z, and how that is turned. */
+  ends?: readonly [x: number, y: number, z: number, turn: number];
+  /** From where the new street opens, when it isn't the middle of its opening. */
+  mouth?: readonly [x: number, y: number, z: number];
+  /**
+   * How long one goes through, in seconds, and from when to when the new street opens, as parts of that. Until then the
+   * camera goes aside with the player, by so much.
+   */
+  pace?: { long: number; opens: number; open: number; aside: number };
+  /** What the place has there otherwise: things of a name that stand closer than so many metres. */
+  clears?: { names: readonly string[]; near: number };
+  /** A hole in what is painted there: x from and to, z from and to, and how high it goes. */
+  gap?: readonly [number, number, number, number, number];
   /** The shortest wait, in seconds. */
   least: number;
   /** What stops one there: x, z, half width, half depth, and how high it is. */
