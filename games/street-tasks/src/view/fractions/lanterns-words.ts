@@ -98,13 +98,12 @@ export function shown(task: LanternsTask): readonly Words[] {
   const near = lanterns.beside(task);
   const a = lanterns.partsOf(mine);
   const past = lanterns.placeOf(mine) > (most > 1 ? 1 : 0.5);
-  const middle = most > 1 ? a.of : a.of / 2;
   return [
     { name: `לתלות את ${said(mine)} במקום`, text: before(most) },
     lanterns.placeOf(mine) * 2 === most
       ? { name: `${said(mine)} הוא בדיוק באמצע החבל`, text: most > 1 ? "הוא שלם אחד" : "הוא חצי" }
       : {
-          name: `${most > 1 ? "שלם" : "חצי"} ${most > 1 ? "הוא" : "מ-"}${most > 1 ? ` ${over({ n: a.of, of: a.of })}` : a.of}${most > 1 ? "" : ` הוא ${middle}`}`,
+          name: most > 1 ? `שלם הוא ${over({ n: a.of, of: a.of })}` : `חצי מ-${a.of} הוא ${a.of / 2}`,
           text: `${a.n} זה ${past ? "יותר, אז הוא אחריו" : "פחות, אז הוא לפניו"}`,
         },
     {
