@@ -48,6 +48,8 @@ export const ours = [
   "packages/world/assets/town/rain/",
   // The plain is painted for the hours, with the grass and the clouds of one of our own landscapes.
   "packages/world/assets/town/plain/",
+  // The frozen lake of the same journey, painted in code as well.
+  "packages/world/assets/town/lake/",
   "packages/world/assets/town/rift/",
   "packages/world/assets/town/sea/",
   "packages/world/assets/town/square/",
