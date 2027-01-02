@@ -78,6 +78,11 @@ export const street =
     const call: readonly Choice[] = [{}];
     const gate = all.map((s) => [s.door]);
 
+    /** Those that one is led to. What is seen of them from afar stands under their names. */
+    const goals = open.flatMap(({ id, title, drawing, door: [x, z], name: [a, , b] }) =>
+      drawing ? [{ id, name: title, drawing, at: [x, z] as const, sight: [a, 1.3, b] as const }] : [],
+    );
+
     let now: Station<AnyFlow> | null = null;
     /** The one that the camera still looks at, on its way back. */
     let last = all[0] as Station;
@@ -209,7 +214,11 @@ export const street =
       get side() {
         return last.side;
       },
-      facing: () => last.side + Math.PI,
+      facing: () => now?.facing?.() ?? last.side + Math.PI,
+      goals: goals.length ? goals : undefined,
+      calls(id) {
+        doors.calls = open.findIndex((s) => s.id === id);
+      },
       step(dt, player, cam, hint = 0) {
         const here = [player.x, player.z] as const;
         const stays = now?.holds(...here, true);
@@ -227,7 +236,7 @@ export const street =
         }
         const upright = cam.aspect < 1;
         choices.upright = upright;
-        watch.step(dt, !!now, last.shot(here, upright), cam);
+        watch.step(dt, !!now, last.shot(here, upright, cam.aspect), cam);
         for (const s of all) s.step(dt, s === now ? here : null, cam, here);
         const to = now ? circles(now) : nowhere;
         if (to !== pads) {

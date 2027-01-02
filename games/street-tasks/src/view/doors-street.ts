@@ -5,8 +5,8 @@ import shapes from "../packs/geometry-doors.json";
 export const geometryDoors = defineStreet<DoorsTask>({
   id: "geometry-doors",
   place: "geometry",
-  title: "עוברים בצורה",
-  summary: "שלושה שערים, וכל אחד הוא צורה",
+  title: "מכירים צורות",
+  summary: "מה זה משולש, משושה ומתומן, ואיך מגלים: עוברים בשער הנכון",
   subjects: ["גאומטריה"],
   skills: [
     { id: "doors-name", name: "לזהות מצולע לפי מספר הצלעות", needs: [] },

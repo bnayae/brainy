@@ -88,7 +88,7 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
     expect(ways.going).toBeNull();
     wait(0.25, 1);
     expect(ways.going).toBe(w.to);
-    wait(2.5);
+    wait((w.kind.pace?.long ?? 2.1) + 0.4);
     expect(ways.done).toBe(true);
   });
   test("wakes and opens from every side of it, and only for whoever is close", () => {
@@ -168,8 +168,12 @@ describe.each(awake.map((w) => [w.to, w] as const))("the way to %s", (_, w) => {
       expect(ways.done).toBe(true);
       const eye = new PerspectiveCamera(aspect < 1 ? 66 : 50, aspect);
       ways.camera(eye);
-      const { x, z } = { x: eye.position.x - w.x, z: eye.position.z - w.z };
-      const ahead = x * Math.sin(w.turn) + z * Math.cos(w.turn);
+      // Where one arrives: behind the way, or where the boat is by then.
+      const [a, , b, aside] = w.kind.ends ?? [0, 0, 0, 0];
+      const [s, c] = [Math.sin(w.turn), Math.cos(w.turn)];
+      const x = eye.position.x - (w.x + b * s + a * c);
+      const z = eye.position.z - (w.z + b * c - a * s);
+      const ahead = x * Math.sin(w.turn + aside) + z * Math.cos(w.turn + aside);
       // Where the camera of the new street stands: something behind it may bring it a little closer.
       const back = arrivals[w.to]?.seen.back ?? 0;
       expect(Math.abs(back - 5.9)).toBeLessThan(0.1);

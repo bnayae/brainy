@@ -3,8 +3,14 @@ import { fireEvent, render } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { useKeys } from "./keys";
 
-function Keys({ town, act, on = true }: { town: Town; act: () => void; on?: boolean }) {
-  useKeys(town, on, act, () => {});
+interface Props {
+  town: Town;
+  act: () => void;
+  on?: boolean;
+  turn?: (by: number) => void;
+}
+function Keys({ town, act, on = true, turn }: Props) {
+  useKeys(town, on, act, () => {}, turn);
   return null;
 }
 
@@ -22,4 +28,13 @@ test("whoever holds the stick walks on through a circle, and the button does wha
   // And when one can't walk any more it stands.
   rerender(<Keys town={town} act={then} on={false} />);
   expect(steer).toHaveBeenLastCalledWith(0, 0);
+});
+
+test("while something is turned by hand the same keys turn it, and nobody walks", () => {
+  const steer = vi.fn();
+  const turn = vi.fn();
+  render(<Keys town={{ steer } as unknown as Town} act={vi.fn()} turn={turn} />);
+  for (const code of ["ArrowUp", "ArrowRight", "ArrowDown"]) fireEvent.keyDown(window, { code });
+  expect(turn.mock.calls.flat()).toEqual([1, 1, -1]);
+  expect(steer).not.toHaveBeenCalled();
 });

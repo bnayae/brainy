@@ -9,7 +9,17 @@ import { kinds } from "./kinds";
 import { CONTACT, clamp, colour, contact, Kit, letGo, soft } from "./kit";
 import { arrivals, sheet } from "./pictures";
 import { spots } from "./spots";
-import { COMES, type Door, type Shot, type Show, type Step, type Tool, type Way, type WayKind } from "./way";
+import {
+  type Bring,
+  COMES,
+  type Door,
+  type Shot,
+  type Show,
+  type Step,
+  type Tool,
+  type Way,
+  type WayKind,
+} from "./way";
 
 /** From how near a way through wakes, in metres, and from where on it is fully awake. */
 const [WAKES, AWAKE] = [5.4, 3.6];
@@ -49,15 +59,20 @@ export interface Ready {
  * a thing in the street, and never wakes.
  */
 export const readyWays = (place: string, shut: readonly string[] = []): Ready[] =>
-  Object.entries(spots[place] ?? {}).map(([to, spot]) => ({
-    ...spot,
-    to,
-    sleeps: !!spot.sleeps || shut.includes(to),
-    kind: kinds[spot.kind],
-  }));
+  Object.entries(spots[place] ?? {})
+    .filter(([to, spot]) => !spot.secret || !shut.includes(to))
+    .map(([to, spot]) => ({
+      ...spot,
+      to,
+      sleeps: !!spot.sleeps || shut.includes(to),
+      kind: kinds[spot.kind],
+    }));
 /** What they change in the place (town/data.ts): where its gates are, what stops one there, and where the signs hang. */
 export const movedBy = (ways: readonly Ready[]) =>
-  ways.map(({ kind, ...w }) => ({ ...w, boxes: kind.stops, sign: kind.sign }));
+  ways.map(({ kind, ...w }) => ({ ...w, boxes: kind.stops, sign: kind.sign, clears: kind.clears }));
+/** The holes that they need in what is painted: each from the world to the way, and how far it goes there. */
+export const gapsOf = (ways: readonly Ready[]) =>
+  ways.flatMap(({ kind, ...w }) => (kind.gap ? [{ x: w.x, z: w.z, turn: w.turn, gap: kind.gap }] : []));
 /** Where each of them is, and from where it is open: on every side of it. */
 export function crossingOf({ to, x, z, turn, kind }: Ready): Crossing {
   const { round, stops, size, calls, opens: reach } = kind;
@@ -102,6 +117,7 @@ interface Standing {
   /** From it to the world. */
   place: T.Matrix4;
   mid: T.Vector3;
+  mouth: T.Vector3;
   colour: T.Color;
   s: Show;
   doing: ((o: Doer) => Doing) | null;
@@ -135,6 +151,8 @@ export interface Lead {
   z: number;
   turn: number;
   hidden: boolean;
+  /** Something carries it, so its legs don't walk. */
+  rides?: boolean;
 }
 export interface WaysOptions {
   scene: PlaceScene;
@@ -177,6 +195,7 @@ export class Ways {
   /** The one that it looks at, or has just looked at. */
   #looks: Standing | null = null;
   #gone: Going | null = null;
+  readonly #brought = new Set<string>();
 
   constructor(o: WaysOptions) {
     this.#o = o;
@@ -184,7 +203,13 @@ export class Ways {
     this.#all = o.ways.map((w) => {
       const place = new T.Matrix4().makeRotationY(w.turn).setPosition(w.x, 0, w.z);
       const seen = arrivals[w.to]?.seen ?? NOWHERE;
-      const far = new Far(place, seen, w.kind.beyond, w.kind.light);
+      const { ends, mouth = [0, w.kind.hole[0], 0] } = w.kind;
+      const arrives = ends
+        ? place
+            .clone()
+            .multiply(new T.Matrix4().makeRotationY(ends[3]).setPosition(ends[0], ends[1], ends[2]))
+        : place;
+      const far = new Far(arrives, seen, ends ? 0 : w.kind.beyond, w.kind.light);
       const way = w.kind.build(this.#kit, far, place);
       place.decompose(way.group.position, way.group.quaternion, way.group.scale);
       way.group.updateMatrixWorld(true);
@@ -198,6 +223,7 @@ export class Ways {
         place,
         colour: colour(w.kind.light),
         mid: new T.Vector3(0, w.kind.hole[0], 0).applyMatrix4(place),
+        mouth: new T.Vector3(...mouth).applyMatrix4(place),
         locked: !!w.locked,
         beside: false,
         doing: way.act ? (d: Doer) => (way.act as NonNullable<Way["act"]>)(d) : null,
@@ -270,6 +296,14 @@ export class Ways {
   get more() {
     return this.#all.flatMap(({ way }) => way.shows ?? []);
   }
+  /** What comes only once one can walk, each ready to be added to the place, and each only once. `here`: its street is. */
+  brings(bring: Bring, here: (to: string) => boolean): (() => Promise<T.Object3D>)[] {
+    return this.#all.flatMap(({ way, o }) => {
+      if (!way.brings || o.sleeps || this.#brought.has(o.to) || !here(o.to)) return [];
+      this.#brought.add(o.to);
+      return [() => way.brings?.(bring) as Promise<T.Object3D>];
+    });
+  }
   /** Where a player waits for the way to a place. */
   spot(to: string): [number, number] | null {
     const s = this.#all.find((a) => a.o.to === to);
@@ -315,13 +349,14 @@ export class Ways {
       Object.assign(show, { t: this.#t, dt, pixels });
       show.who = { x: p.x, z: p.z };
       const far = Math.hypot(p.x, p.z);
+      const rides = this.#gone?.s === s && !!s.o.kind.pace;
       const shut = s.o.sleeps || s.locked;
       // Fully awake where its button comes, on whatever side that is.
       const edge = farFrom(s.crossing, who.x, who.z) - (s.crossing.reach ?? REACH);
       s.beside = edge < LEAVES;
       // And a little from wherever the button means it.
       const meant = s.crossing.calls && who.means === s.o.to ? MEANT : 0;
-      const near = shut ? 0 : Math.max(soft(WAKES, AWAKE, far), soft(1.2, -0.2, edge), meant);
+      const near = shut ? 0 : rides ? 1 : Math.max(soft(WAKES, AWAKE, far), soft(1.2, -0.2, edge), meant);
       show.near = this.#o.calm ? Math.round(near) : show.near + (near - show.near) * (1 - Math.exp(-dt * 6));
       if ((shut || far > WAKES) && show.near < 0.02) show.near = 0;
       s.far.step(dt);
@@ -401,14 +436,14 @@ export class Ways {
   }
   /** On the way through. */
   #go(dt: number, g: Going): Lead {
-    g.k = Math.min(1, g.k + dt / (this.#o.calm ? 0.35 : THROUGH));
     const { kind, turn } = g.s.o;
+    g.k = Math.min(1, g.k + dt / (this.#o.calm ? 0.35 : (kind.pace?.long ?? THROUGH)));
     g.s.s.through = g.k;
     g.s.s.acts = false;
     // From standing to walking, and to standing again on the other side.
-    const p = (kind.step ?? through(kind.beyond))(eased(g.k), [g.x, g.z]);
+    const p = (kind.step ?? through(kind.beyond))(kind.pace ? g.k : eased(g.k), [g.x, g.z]);
     const w = v.set(p.x, p.y, p.z).applyMatrix4(g.s.place);
-    return { x: w.x, y: w.y, z: w.z, turn: turn + Math.PI, hidden: !!p.hidden };
+    return { x: w.x, y: w.y, z: w.z, turn: turn + (p.turn ?? Math.PI), hidden: !!p.hidden, rides: p.rides };
   }
   /** The light that falls out of the one that is awake, on the stones and on whoever stands there. */
   get light(): { at: T.Vector3; colour: T.Color; much: number } | null {
@@ -464,11 +499,14 @@ export class Ways {
     if (k > 0) {
       // It keeps the player in the picture, who may have to fetch something beside it.
       if (!g) this.#aside = clamp(s.s.who.x - s.o.kind.stand[0], -1.1, 1.1) * (eye.aspect < 1 ? 0.72 : 0.25);
-      stands(shot, s.place, other, this.#aside);
+      const { pace } = s.o.kind;
+      const after = g && pace ? pace.aside * soft(0, pace.opens * 0.7, g.k) : 0;
+      stands(shot, s.place, other, this.#aside + after);
       blend(eye, other, k);
     }
     if (g) {
-      const to = soft(0.12, OPEN, g.k);
+      const { pace } = s.o.kind;
+      const to = pace ? soft(pace.opens - 0.1, pace.open, g.k) : soft(0.12, OPEN, g.k);
       s.far.eye(other, eye.aspect < 1);
       other.fov = own;
       blend(eye, other, to);
@@ -480,11 +518,12 @@ export class Ways {
   draw(gl: T.WebGLRenderer, eye: T.PerspectiveCamera): boolean {
     const g = this.#gone;
     if (!g) return false;
-    const much = soft(OPENS, OPEN, g.k);
+    const { pace } = g.s.o.kind;
+    const much = soft(pace?.opens ?? OPENS, pace?.open ?? OPEN, g.k);
     if (much > 0) {
       const auto = gl.autoClear;
       gl.autoClear = false;
-      g.s.iris.draw(gl, eye, g.s.mid, g.s.o.kind.hole[1], much);
+      g.s.iris.draw(gl, eye, g.s.mouth, g.s.o.kind.hole[1], much);
       gl.autoClear = auto;
     }
     return true;

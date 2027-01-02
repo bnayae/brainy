@@ -15,8 +15,8 @@ export function offOf({ by, whole }: Off, came: number, asked: number): string {
 const askOf = ({ ask, windows, floors }: TimesTask, found: number) =>
   ask === "everywhere"
     ? found
-      ? `איפה עוד גר ${windows}?`
-      : `איפה גר ${windows}?`
+      ? `מאיזה עוד כפל יוצא ${windows}?`
+      : `מאיזה כפל יוצא ${windows}?`
     : ask === "floors" && floors
       ? `${some(floors, "קומה אחת", "קומות")}, ${windows} חלונות`
       : `להדליק ${windows} חלונות`;
@@ -38,7 +38,7 @@ export function shown(task: TimesTask): readonly { name: string; text: string }[
     const all = homes(windows).filter(([r, c]) => r <= c);
     const [a = 1, b = windows] = all[0] ?? [];
     return [
-      { name: `איפה גר ${windows}?`, text: "מנסים מספר קומות, ובודקים אם יוצא בדיוק" },
+      { name: `מאיזה כפל יוצא ${windows}?`, text: "מנסים מספר קומות, ובודקים אם יוצא בדיוק" },
       { name: `${windows} : ${a} = ${b}`, text: `${some(a, "קומה אחת", "קומות")} של ${b}. זה מקום אחד` },
       { name: `הופכים: ${b} × ${a} = ${windows}`, text: "הקומות נהיו טורים, וזה עוד מקום" },
       {
@@ -94,9 +94,16 @@ export function words(s: State, stands: boolean, places: number) {
       text: way || next("עומדים על דרך אחרת"),
     };
   if (phase === "done") {
-    if (task.ask === "everywhere") return { name: `✓ ${task.windows} גר ב-${places} מקומות`, text: "" };
+    if (task.ask === "everywhere")
+      return {
+        name: `✓ ${task.windows} גר ב-${places} מקומות`,
+        text: `וכל מקום הוא כפל אחר שיוצא ממנו ${task.windows}`,
+      };
     const { floors, columns } = house ?? { floors: 1, columns: task.windows };
-    return { name: `✓ ${ltr(`${floors} × ${columns} = ${task.windows}`)}`, text: "" };
+    return {
+      name: `✓ ${ltr(`${floors} × ${columns} = ${task.windows}`)}`,
+      text: "קומות כפול חלונות בקומה, בלי לספור אחד אחד",
+    };
   }
   const name = askOf(task, found.length);
   if (!stands) return { name, text: "עולים על הלוח" };

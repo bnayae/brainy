@@ -1,8 +1,27 @@
 import { z } from "@brainy/game-sdk";
+import { layers } from "./slope";
 
 const line = z.string().min(2).max(110);
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
-export const acts = ["under", "iron", "together", "apple", "two", "one", "5", "6", "7", "8", "12"] as const;
+const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
+export const acts = [
+  ...([
+    "under",
+    "iron",
+    "together",
+    "apple",
+    "two",
+    "one",
+    "5",
+    "6",
+    "7",
+    "coin",
+    "both",
+    "sinks",
+    "floats",
+  ] as const),
+  ...([...layers, "low", "mid", "high", "goes", "stays", "light", "heavy", "8", "12"] as const),
+] as const;
 export type Act = (typeof acts)[number];
 const from = {
   story: ["under"],
@@ -10,13 +29,41 @@ const from = {
   /** The same once more with something else, for whoever didn't expect it. */
   twins: ["two", "together", "one"],
   next: ["7", "6", "5"],
+  /** In the water: which of two floats, and where ice belongs. */
+  float: ["coin", "both", "apple"],
+  same: ["sinks", "floats"],
+  /** On the board that rises: what holds best, and how rough it is. */
+  layer: ["rubber", "wood", "ice"],
+  grain: ["smooth", "rough", "coarse"],
+  /** Where one sets the mark before the board is turned up. */
+  tilt: ["high", "mid", "low"],
+  /** It slides already, and the board goes down a little. */
+  start: ["goes", "stays"],
+  load: ["light", "together", "heavy"],
+  dare: ["rubber", "rough", "ice"],
   around: ["12", "8", "5"],
 } as const;
 export type Id = keyof typeof from;
 
+/** What the points at the sides show. Those on the left are for understanding, and those on the right are hints. */
+const inWater = ["push", "air", "fall", "size", "weight", "shape"] as const;
+const onBoard = ["rub", "pulls", "begin", "layers", "angle", "loads"] as const;
+export const ideas = [...inWater, ...onBoard] as const;
+export type Idea = (typeof ideas)[number];
+/** In each of the two places the first three are to the left. */
+export const sideOf = (id: Idea) => (ideas.indexOf(id) % 6 < 3 ? "left" : "right");
+const point = z.object({
+  id: z.enum(ideas),
+  /** One word under it. */
+  name: z.string().min(2).max(7),
+  title: line,
+  more: line,
+});
+export type Point = z.infer<typeof point>;
+
 export const round = z
   .object({
-    id: z.enum(["story", "first", "twins", "next", "around"]),
+    id: z.enum(["story", "first", "twins", "next", "float", "same", ...SLOPE, "around"]),
     title: line,
     more: line,
     /** Before the first step: what the whole street asks. */
@@ -29,6 +76,10 @@ export const round = z
     why: line,
     /** A small push, which doesn't give the answer. */
     hint: line.optional(),
+    /** What to do once the mark is set. */
+    turns: line.optional(),
+    /** In the order in which they help. */
+    points: z.array(point).max(6).optional(),
   })
   .refine(
     (r) => r.choices.map((c) => c.act).join() === from[r.id].join(),

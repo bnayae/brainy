@@ -19,6 +19,13 @@ vec3 see(vec2 off){return look(where(vP)+off);}
 /** The camera of the town: how low it is right behind the player, and how high the point is that it looks at. */
 const [LOW, LOOK] = [1.55, 2.07];
 
+/** Where the camera stands behind whoever arrived, and how far down it looks. On a wide screen it follows more closely. */
+export function behind(a: Arrival, upright: boolean) {
+  const near = upright ? 1 : FAR.wide / FAR.tall;
+  const [high, back] = [LOW + (a.high - LOW) * near, a.back * near];
+  return { high, back, tilt: upright ? a.tilt : Math.atan2(high - LOOK, back + 2) };
+}
+
 export class Far {
   /** What the shader of an opening needs to show it: \`see(offset)\`, and \`look(where(point))\`. */
   readonly uniforms: Record<string, T.IUniform>;
@@ -54,11 +61,9 @@ export class Far {
     const come = this.uniforms.come as T.IUniform<number>;
     if (this.uniforms.view?.value) come.value = Math.min(1, come.value + dt * 2.5);
   }
-  /** Where the camera ends up: exactly where the picture was taken. On a wide screen it follows more closely. */
+  /** Where the camera ends up: exactly where the picture was taken. */
   eye(out: T.PerspectiveCamera, upright: boolean) {
-    const near = upright ? 1 : FAR.wide / FAR.tall;
-    const [high, back] = [LOW + (this.#arrival.high - LOW) * near, this.#arrival.back * near];
-    const tilt = upright ? this.#arrival.tilt : Math.atan2(high - LOOK, back + 2);
+    const { high, back, tilt } = behind(this.#arrival, upright);
     out.matrixAutoUpdate = true;
     new T.Matrix4()
       .multiplyMatrices(this.#place, new T.Matrix4().makeRotationX(-tilt).setPosition(0, high, back))

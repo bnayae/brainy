@@ -2,7 +2,7 @@ import { Close } from "@brainy/ui";
 import { ExplainSign } from "@brainy/ui/explain";
 import type { Task, Town } from "@brainy/world/town";
 import { useEffect, useRef } from "react";
-import "./points.css";
+import "@brainy/ui/points.css";
 
 /** Half of the sign, and how much at the top belongs to the way out and to the map, in pixels. */
 const HALF = 24;

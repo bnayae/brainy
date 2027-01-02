@@ -18,7 +18,7 @@ export function copyWords({ state, now, task }: Copy): { name: string; text: str
         help ??
         (missed
           ? `${missed} לא נכנסת מול ${now?.letter}. מנסים אות אחרת`
-          : "הסליל נפתח, וכל צד בונה לו צד חדש"),
+          : "מעתיקים את ה-DNA, כדי שהתא יתחלק לשניים"),
     };
   if (part === "copied") return { name: "סליל אחד נהיה שניים", text: help ?? "ועכשיו גם התא מתחלק לשניים" };
   if (part === "fresh")

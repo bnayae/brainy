@@ -1,5 +1,6 @@
 import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
+import type { Doer, Doing } from "../../characters/strike";
 import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
@@ -18,6 +19,10 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** What the player does with its whole body for now (characters/carry.ts). Null: nothing. */
+  over?(make: ((o: Doer) => Doing) | null): void;
+  /** The player goes there by itself. Whoever takes the stick goes on alone. */
+  come?(x: number, z: number): void;
   /** A way through this street that is a secret, and opens only for whoever plays here well. */
   door?(to: string): Door | null;
   /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */
@@ -38,6 +43,17 @@ export function nowhere(): PlayCamera {
 }
 /** Where a finger went on to, from the left and from the top. */
 export type Held = (x: number, y: number) => void;
+/** Where in a street one learns, for whoever isn't there yet. */
+export interface PlayGoal {
+  id: string;
+  /** What one learns there, in a few words, and a line of it in a square of 24. */
+  name: string;
+  drawing: string;
+  /** Where one runs to. */
+  at: readonly [x: number, z: number];
+  /** What one sees of it from afar. */
+  sight: readonly [x: number, y: number, z: number];
+}
 /** Something that is learned by walking in a street. The street calls it in every picture. */
 export interface Play {
   /** Somebody is at it now. */
@@ -68,6 +84,13 @@ export interface Play {
   easier?(): void;
   /** One of the points at the sides was pressed. */
   point?(id: string): void;
+  /**
+   * With these nobody has to look for it: while none of them is in the picture a sign leads to the nearest, and whoever
+   * doesn't get there is called (Arrive in the SDK). A street that says where they are has all of it.
+   */
+  readonly goals?: readonly PlayGoal[];
+  /** This one calls on the ground now. Null: none does. */
+  calls?(id: string | null): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
   /**

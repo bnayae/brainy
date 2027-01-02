@@ -9,6 +9,15 @@ import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
+export interface Greets {
+  stands: [x: number, z: number, turn: number];
+  /** How far up one looks: less than 0 is up. */
+  tilt: number;
+  /** The signs of the elements that are lit in the house that is their table. */
+  lights: readonly string[];
+  name: string;
+  text: string;
+}
 export interface TownPlace {
   id: string;
   title: string;
@@ -36,6 +45,8 @@ export interface TownPlace {
    * way one looks. Without it a gate of this street leads there, and one comes out of that.
    */
   hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
+  /** What somebody who comes from a certain place is shown first: where they stand and which way they look, what is lit, and what is said about it. */
+  greets?: Readonly<Record<string, Greets>>;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
@@ -238,7 +249,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
-    part: "places",
+    part: "languages",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
@@ -319,6 +330,15 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     size: 790_000,
     lab: true,
     cloud: "rain",
+    greets: {
+      forge: {
+        stands: [4.6, -18.8, Math.PI + 0.2],
+        tilt: -0.28,
+        lights: ["Cu", "Sn"],
+        name: "הטבלה המחזורית",
+        text: "כאן גרים כל היסודות. הנחושת (Cu) והבדיל (Sn) מהנפחייה מאירים, כל אחד במקום שלו.",
+      },
+    },
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
   {
@@ -377,6 +397,7 @@ export const intoGames = {
   forge: "הנפחייה",
   rain: "מעגל הגשם",
   physics: "רחוב הפיזיקה",
+  sea: "ים המפלצות",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
 } as const;
@@ -389,6 +410,7 @@ export const inside: Record<string, string> = {
   forge: "square",
   rain: "countries",
   physics: "square",
+  sea: "square",
   vessel: "body",
   mirrors: "languages",
 };
@@ -520,6 +542,7 @@ export const views: Record<string, string> = {
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
   physics: new URL("../../assets/town/views/physics.webp", import.meta.url).href,
+  sea: new URL("../../assets/town/views/sea.avif", import.meta.url).href,
   vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,

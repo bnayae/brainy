@@ -54,7 +54,11 @@ export function shareWords(s: ShareState, here: boolean): { name: string; text: 
       name: `יוצא ${wrong.comes}, ולא ${crates}`,
       text: count || (known ? "" : "עומדים על דרך אחרת"),
     };
-  if (phase === "done" && wrong) return { name: `✓ ${ltr(`${spaced(wrong.text)} = ${crates}`)}`, text: "" };
+  if (phase === "done" && wrong)
+    return {
+      name: `✓ ${ltr(`${spaced(wrong.text)} = ${crates}`)}`,
+      text: "בדקנו את החילוק בכפל: לא אבד אף ארגז",
+    };
   const name = `לחלק ${crates} ארגזים ל-${carts} עגלות`;
   const rest = totalOf(left);
   if (hints === 1) return { name, text: `אם כל עגלה תקבל 1, צריך ${carts} ארגזים` };

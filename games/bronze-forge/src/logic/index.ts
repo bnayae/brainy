@@ -17,10 +17,12 @@ export {
   type Kept,
   keptOf,
   nothing,
+  PAIR,
   type Phase,
   Session,
   type State,
   soFar,
   type Told,
+  type Trial,
 } from "./session";
 export { type Story, story } from "./story";
