@@ -1,7 +1,8 @@
 include ':app'
 
 // What isn't in the install (apps/web/later.json). apps/android/split.mjs puts the files in, before a bundle is built.
-['countries', 'music', 'places', 'sketch'].each { part ->
+['body', 'countries', 'languages', 'mouths', 'music', 'physics', 'places', 'sea', 'sketch',
+ 'shelf_home', 'shelf_clothes', 'shelf_school', 'shelf_city', 'shelf_nature', 'shelf_tools', 'shelf_adventure'].each { part ->
     include ":$part"
     project(":$part").projectDir = file("parts/$part")
 }

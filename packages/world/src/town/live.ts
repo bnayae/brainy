@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Texture, Vector3 } from "three";
 import type { Host } from "../characters/host";
+import type { Skeletons } from "./body/bones";
 import type { Part, PlaceData } from "./data";
 import type { PlaceScene } from "./scene";
 
@@ -12,6 +13,8 @@ export interface Stage {
   tex: Record<string, Texture>;
   /** Less motion: nothing moves by itself. */
   calm: boolean;
+  /** Only in the hall of skeletons. */
+  bones?: Skeletons;
 }
 /** What moves in a place, or comes and goes there. A game that has a place of its own brings it (forge/forge.ts). */
 export interface Live {
@@ -19,6 +22,8 @@ export interface Live {
   step(dt: number, eye: Vector3, camera: PerspectiveCamera, page: readonly [number, number, number]): void;
   /** Who lives here has come, a while after the place itself. */
   meet?(host: Host): void;
+  /** The button at what leads on means this one now. */
+  means?(to: string | null): void;
   /** What throws no shadow, and isn't seen in puddles. */
   glows?: Object3D[];
   /** The circles of this place, when they aren't like those of the streets. */
@@ -68,4 +73,6 @@ export interface View {
   stand?: { wide: [x: number, z: number, turn: number]; tall: [x: number, z: number, turn: number] };
   /** The player walks around in this picture, and the camera stays. */
   free?: true;
+  /** What one chooses from is in this picture, so its circles are there as well, and one walks into them. */
+  circles?: true;
 }

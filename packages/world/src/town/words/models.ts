@@ -20,6 +20,42 @@ const files: Record<string, readonly [shapes: string, painting: string]> = {
     new URL("../../../assets/words/tenses.bin", import.meta.url).href,
     new URL("../../../assets/words/tenses.avif", import.meta.url).href,
   ],
+  thrice: [
+    new URL("../../../assets/words/thrice.bin", import.meta.url).href,
+    new URL("../../../assets/words/thrice.avif", import.meta.url).href,
+  ],
+  bell: [
+    new URL("../../../assets/words/bell.bin", import.meta.url).href,
+    new URL("../../../assets/words/bell.avif", import.meta.url).href,
+  ],
+  home: [
+    new URL("../../../assets/words/home.bin", import.meta.url).href,
+    new URL("../../../assets/words/home.avif", import.meta.url).href,
+  ],
+  clothes: [
+    new URL("../../../assets/words/clothes.bin", import.meta.url).href,
+    new URL("../../../assets/words/clothes.avif", import.meta.url).href,
+  ],
+  school: [
+    new URL("../../../assets/words/school.bin", import.meta.url).href,
+    new URL("../../../assets/words/school.avif", import.meta.url).href,
+  ],
+  city: [
+    new URL("../../../assets/words/city.bin", import.meta.url).href,
+    new URL("../../../assets/words/city.avif", import.meta.url).href,
+  ],
+  nature: [
+    new URL("../../../assets/words/nature.bin", import.meta.url).href,
+    new URL("../../../assets/words/nature.avif", import.meta.url).href,
+  ],
+  tools: [
+    new URL("../../../assets/words/tools.bin", import.meta.url).href,
+    new URL("../../../assets/words/tools.avif", import.meta.url).href,
+  ],
+  adventure: [
+    new URL("../../../assets/words/adventure.bin", import.meta.url).href,
+    new URL("../../../assets/words/adventure.avif", import.meta.url).href,
+  ],
   ...waiting,
 };
 /** Only this many stay here at once: the one in play and the next one. */

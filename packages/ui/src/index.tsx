@@ -5,18 +5,34 @@ import {
   type PointerEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 
+import { MenuPageContext } from "./menu/Menu";
+
 export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
+export { Door } from "./Door";
 export { Help, Steps, useHelp, Verdicts } from "./Help";
-export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
+export { Drawing } from "./menu/drawings";
+export {
+  type Deaf,
+  type Listening,
+  listening,
+  reasons,
+  type Voice,
+  VoiceContext,
+  VoiceError,
+} from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
+export { Run } from "./run/Run";
+export type { Swipe } from "./run/swipe";
+export { type Says, SaysContext } from "./went";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
   return <button type="button" {...rest} className="b-button" data-look={look} />;
@@ -426,6 +442,7 @@ export function Zoom({ end, onZoom }: { end?: "near" | "far"; onZoom(way: 1 | -1
  * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
+  const page = useContext(MenuPageContext);
   return (
     <button
       type="button"
@@ -433,7 +450,10 @@ export function SettingsButton({ open, onPress }: { open: boolean; onPress(): vo
       data-look="quiet"
       aria-label="הגדרות"
       aria-expanded={open}
-      onClick={onPress}
+      onClick={() => {
+        if (!open) page?.before?.();
+        onPress();
+      }}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M10.300 2.500h3.400l.6 2.700 1.900 1.100 2.600-.9 1.700 3-2 1.900v2.200l2 1.900-1.700 3-2.600-.9-1.900 1.100-.6 2.700h-3.400l-.6-2.700-1.900-1.100-2.600.9-1.700-3 2-1.900v-2.200l-2-1.900 1.700-3 2.600.9 1.900-1.100z" />
@@ -449,17 +469,27 @@ export function SettingsButton({ open, onPress }: { open: boolean; onPress(): vo
 export function Signpost({
   side,
   title,
+  calls,
   onPress,
   children,
 }: {
   side: "left" | "right";
   title: string;
+  /** It asks for a look now, and breathes as whatever comes next does. */
+  calls?: boolean;
   onPress(): void;
   /** The drawing of the place: an svg that uses currentColor. */
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-signpost b-over" data-side={side} aria-label={title} onClick={onPress}>
+    <button
+      type="button"
+      className="b-signpost b-over"
+      data-side={side}
+      data-next={calls || undefined}
+      aria-label={title}
+      onClick={onPress}
+    >
       <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
         <path d="M9 5 3 12l6 7" />
       </svg>
@@ -468,10 +498,12 @@ export function Signpost({
   );
 }
 /** The light that one walks into on the way to another place. It covers everything until the next one is there. */
-export function Wash({ onDone }: { onDone(): void }) {
+export function Wash({ onBegin, onDone }: { onBegin?(): void; onDone(): void }) {
   const done = useRef(onDone);
   done.current = onDone;
+  const begin = useRef(onBegin);
   useEffect(() => {
+    begin.current?.();
     const id = setTimeout(() => done.current(), 430);
     return () => clearTimeout(id);
   }, []);

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Under } from "../sea/boat";
 import type { PlaceScene } from "../town/scene";
 
 /** What every way through is painted with: the same two tones, soft brush and ink as the houses beside it. */
@@ -108,6 +109,14 @@ export class Kit {
     return t;
   }
 
+  /** What something with a painting and ink of its own needs, to stand in the light of this place. */
+  get under(): Under {
+    const head = this.#head.replace(/varying (vec3 vP,vO,vN,vM|vec2 vU|float vS);/g, "");
+    return {
+      head: `${head}vec3 lit(vec3 c,vec3 n,vec3 p,float wet,float soft){n=normalize(n);float b=(vn(p.xy*2.3+p.z*3.1)-.5)*.2,d=dot(n,normalize(vec3(.45,.75,.5)))+b,s=smoothstep(.12,.34,d);if(soft>.5)s=.55+.45*s;c*=mix(vec3(.46,.42,.62),vec3(.90,.86,.90),s);return lamps(grade(c,1.),p,n);}`,
+      uniforms: this.#place,
+    };
+  }
   /** A solid thing, painted for this place. `moves`: its parts move against each other. */
   solid(moves?: Moves): Solid {
     return new Solid((pictures, kinds) => this.#paint(pictures, kinds, moves));

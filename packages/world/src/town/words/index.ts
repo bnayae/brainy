@@ -1,7 +1,9 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
+import type { Learned, PlayGoal } from "../plays/play";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
@@ -32,10 +34,9 @@ const NEAR = 30;
 const TIMES: Record<string, string> = {
   עכשיו: "now",
   "כל יום": "days",
-  אתמול: "before",
-  "עוד מעט": "soon",
+  "שלושה זמנים": "thrice",
   הפעמון: "bell",
-  הדלת: "done",
+  כבר: "done",
 };
 /** From how near a place has its name over it, in metres. */
 const CLOSE = 11;
@@ -43,6 +44,14 @@ const CLOSE = 11;
 const SOON = 24;
 
 const seen = new T.Vector3();
+/** Where one chooses which language is learned here. */
+const LANGUAGES: PlayGoal = {
+  id: "language",
+  name: "איזו שפה לומדים?",
+  drawing: "M3 4h12v9H9.500l-3.500 3.500V13H3zM18 8h3v9h-2v3l-3-3h-5",
+  at: [-0.3, 16.2],
+  sight: [0, 2, 11],
+};
 
 /** Somebody who came: who it is, and whether a sentence says "he". */
 export interface Came {
@@ -77,7 +86,7 @@ export interface WordsOptions {
  * What the street of words has and no other place: the line with a page for each language, the writing that comes once one
  * is chosen, and the stall where one learns its words. Its code comes only with that street.
  */
-export class WordStreet {
+export class WordStreet implements Learned {
   readonly group = new T.Group();
   readonly #o: WordsOptions;
   readonly #written: Written;
@@ -166,10 +175,9 @@ export class WordStreet {
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
-        ["אתמול", -4.9, 2.4, 2.8],
-        ["עוד מעט", -1.1, 2.7, -18.8],
-        ["הפעמון", 5.6, 1.9, -11],
-        ["הדלת", -5.5, 2.7, -24.6],
+        ["שלושה זמנים", -4.9, 2.4, 2.8],
+        ["הפעמון", 5, 2.9, -13.6],
+        ["כבר", -5.5, 2.7, -24.6],
         ["שיחה", ...Talk.sign],
       ] as const
     ).flatMap(([name, ...at]) => {
@@ -216,6 +224,14 @@ export class WordStreet {
   get on() {
     return this.#here && this.#look > 0.3;
   }
+  /** One place at a time: what comes next, to where the arrows on the ground run as well. Before that, the line of the languages. */
+  get goals(): readonly PlayGoal[] {
+    if (!this.#language) return [LANGUAGES];
+    const { next } = this.#lead;
+    return next ? [{ ...next, sight: [next.at[0], 0.3, next.at[1]] }] : [];
+  }
+  /** Its circle calls all the time, until one is there. */
+  calls() {}
   /** From which side the camera looks there. */
   get side() {
     return 0;
@@ -228,6 +244,12 @@ export class WordStreet {
   }
   hint() {
     if (this.#here) this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
+  }
+  easier() {
+    if (this.#here) this.#now?.easier?.();
   }
   get asks() {
     return this.#here;
@@ -340,7 +362,9 @@ export class WordStreet {
       // And only what is well inside the picture, so that none comes under the buttons.
       const far = words === lead.words ? -99 : at.distanceTo(cam.position);
       const { x, y, z } = seen.copy(at).project(cam);
-      if (!open || Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6) || z >= 1) return [];
+      if (!open || z >= 1) return [];
+      // Where one goes next is written there in any case, so the others make room for it.
+      if (words !== lead.words && (Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6))) return [];
       const { half, shown } = words;
       // It always stays whole on the page.
       const most = Math.max(0, page[0] / 2 - half[0] - 10);

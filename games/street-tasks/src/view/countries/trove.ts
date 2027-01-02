@@ -1,9 +1,10 @@
 import type { Act } from "@brainy/world/town";
 import { fromGround, type PlayOptions, TROVE, TroveField } from "@brainy/world/town/plays";
-import { type Spot, type TroveTask, trove } from "../../logic";
+import { type Spot, sideOfTurn, type TroveTask, trove } from "../../logic";
+import { COMPASS } from "../drawings";
 import type { Point, Station } from "../fractions/station";
 import { drawingOf } from "./trove-drawings";
-import { REASONS, words } from "./trove-words";
+import { shown as example, REASONS, words } from "./trove-words";
 
 const DIG: Act = {
   name: "לחפור כאן",
@@ -45,7 +46,7 @@ export const troveStation =
         stands: task.stands,
         dug: did.dug,
         found: over ? task.hidden : null,
-        digs: game.open,
+        digs: game.free,
         map: {
           turned: task.ask === "turned" ? task.turned : 0,
           cross: task.ask === "map" || task.ask === "turned" ? task.hidden : null,
@@ -64,6 +65,7 @@ export const troveStation =
     return {
       id,
       title: "מפה, מצפן ואוצר",
+      drawing: COMPASS,
       game,
       door: craft.spot(0, TROVE.line),
       name: craft.out([-0.35, 2.3, -4.2]),
@@ -93,15 +95,29 @@ export const troveStation =
         },
       }),
       words: () => words(game.state),
+      example,
       step(dt, me: Point | null, cam) {
         const cell = me && field.cell(me[0], me[1]);
         here = cell ? [cell[0], cell[1]] : null;
         show();
         field.step(dt, cam, me ? [me[0], me[1]] : null);
       },
+      // One jump is one centimetre of the map, and with a map that has none it is one step.
+      leaps([x, z], turn) {
+        const cell = game.free ? field.cell(x, z) : null;
+        if (!cell) return null;
+        const [a, b] = sideOfTurn(turn - TROVE.ground[2]);
+        const many = trove.scaleOf(game.state.task);
+        const to = [cell[0] + a * many, cell[1] + b * many] as const;
+        const [p, q] = field.spot(to);
+        // Nobody comes down on what stands there, or beside the field.
+        return field.cell(p, q) && !Object.values(game.state.task.stands).some((s) => trove.same(s, [...to]))
+          ? [p, q]
+          : null;
+      },
       /** A finger on a step brings one to its middle. */
       tap: ([x, z]) => {
-        const cell = game.open ? field.cell(x, z) : null;
+        const cell = game.free ? field.cell(x, z) : null;
         return cell ? field.spot(cell) : null;
       },
       dispose: () => field.dispose(),

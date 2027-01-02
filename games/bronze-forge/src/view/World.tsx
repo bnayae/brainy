@@ -1,18 +1,20 @@
 import { Loading } from "@brainy/ui";
 import { Forge, forge as place, spots } from "@brainy/world/forge";
 import type { Sound } from "@brainy/world/street";
-import { carried, pass, Town, take } from "@brainy/world/town";
+import { carried, type Door, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
 
 interface Told {
   onReady(town: Town | null, forge: Forge | null): void;
   onSpot(id: string | null): void;
-  onGate(to: string | null): void;
+  onDoor(door: Door | null): void;
   onPick(i: number): void;
   onAway(): void;
   onAside(side: "left" | "right" | null): void;
   onThrough(to: string): void;
   onTrip(to: string | null): void;
+  /** Whether what leads on from here may show itself now. */
+  grows(): boolean;
   /** This device can't show it. */
   onOff(): void;
 }
@@ -66,12 +68,13 @@ export function World({
         },
         onProgress: setShare,
         onSpot: (id) => now.current.onSpot(id),
-        onGate: (to) => now.current.onGate(to),
+        onDoor: (door) => now.current.onDoor(door),
         onPick: (i) => now.current.onPick(i),
         onAway: () => now.current.onAway(),
         onAside: (side) => now.current.onAside(side),
         onThrough: (to) => now.current.onThrough(to),
         onTrip: (to) => now.current.onTrip(to),
+        grows: () => now.current.grows(),
         onLost: () => off("the graphics were taken away"),
       });
       const mine = town;

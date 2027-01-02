@@ -1,0 +1,774 @@
+.lm-all {
+  display: contents;
+}
+.lm {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lm p {
+  text-wrap: balance;
+}
+.lm-hall,
+.lm-flat {
+  position: absolute;
+  inset: 0;
+  /* Not "hidden": whoever goes to a button from the keyboard would push the picture aside. */
+  overflow: clip;
+  background: var(--night-deep);
+}
+.lm-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lm i.lm-icon {
+  display: grid;
+  place-items: center;
+  font-style: normal;
+  font-weight: 800;
+}
+.lm .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.lm-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.b-frame[data-full]:has(.lm) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.lm) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* The question stands where the name of the place is otherwise. */
+.b-frame[data-full]:has(.lm) > header.b-over > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.lm-word {
+  font-weight: 800;
+}
+.lm-word[data-which="want"] b {
+  color: var(--word-meant);
+}
+.lm-word[data-which="got"] b {
+  color: var(--word-other);
+}
+.lm-word b {
+  font-weight: inherit;
+}
+
+/* ---- The hall: a picture that is 1000 by 780, and everything is measured in it */
+.lm-whole {
+  position: absolute;
+  left: 0;
+  top: 0;
+  direction: ltr;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.lm-whole > * {
+  position: absolute;
+}
+.lm-ground {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lm-people {
+  left: 320px;
+  top: 0;
+  width: 360px;
+  height: 780px;
+  pointer-events: none;
+}
+.lm-glass {
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--night-deep);
+}
+.lm-glass canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The shade of the frame on the glass, and a light from above. */
+.lm-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, transparent 78%, var(--halo));
+}
+.lm-glass[data-hint]::after {
+  background: radial-gradient(closest-side, transparent 62%, var(--link));
+  animation: lm-glows 0.7s ease-in-out infinite alternate;
+}
+.lm-hear {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-hear svg {
+  position: absolute;
+  right: 21px;
+  bottom: 13px;
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 0 3px var(--halo));
+}
+.lm-tap {
+  top: 565px;
+  left: 331px;
+  width: 120px;
+  height: 90px;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-tap[data-side="1"] {
+  left: 549px;
+}
+
+/* ---- What shines on a mouth */
+.lm-over {
+  --tone: var(--word-other);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.lm-over[data-which="want"] {
+  --tone: var(--word-meant);
+}
+.lm-over[data-on] {
+  opacity: 1;
+}
+.lm-over b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: var(--ink);
+}
+/* It touches: a ring that spreads. It only comes near: two thin arcs that never close. */
+.lm-over b i {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border: 1.3px solid currentColor;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 3px var(--tone));
+  opacity: 0;
+}
+.lm-over [data-is="touch"] i {
+  animation:
+    lm-lands 0.55s ease-out,
+    lm-beats 1.7s ease-out 0.55s infinite;
+}
+.lm-over [data-is="touch"] i + i {
+  animation: lm-beats 1.7s ease-out 1.4s infinite;
+}
+.lm-over b svg {
+  position: absolute;
+  left: -13px;
+  top: -13px;
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.2s;
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 4px var(--tone));
+}
+.lm-over [data-is="near"] svg,
+.lm-over [data-is="on"] svg {
+  opacity: 1;
+}
+.lm-over [data-mark="jaw"] svg {
+  animation: lm-down 0.9s ease-in-out infinite alternate;
+}
+.lm-over [data-mark="lips"] svg {
+  animation: lm-out 0.9s ease-in-out infinite alternate;
+}
+.lm-over [data-mark="throat"] svg {
+  animation: lm-hums 0.16s linear infinite alternate;
+}
+/* A part of the tongue that takes another place: a soft light. */
+:is(.lm-over [data-mark="body"], .lm-over [data-mark="root"])[data-is="on"]::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--tone), transparent);
+  opacity: 0.8;
+  animation: lm-glows 1.6s ease-in-out infinite alternate;
+}
+/* The tongue of this word, and with dots the one of the other word. */
+.lm-line {
+  position: absolute;
+  left: -65.2px;
+  top: -65.2px;
+  width: 130.4px;
+  height: 130.4px;
+  fill: none;
+  stroke-linecap: round;
+}
+.lm-line path {
+  stroke: var(--word-meant);
+  stroke-width: 1.1;
+  stroke-dasharray: 0.1 2.3;
+  opacity: 0;
+  transition: opacity 0.35s;
+  filter: drop-shadow(0 0 1px var(--halo));
+}
+.lm-over[data-which="want"] .lm-line path {
+  stroke: var(--word-other);
+}
+.lm-over .lm-line path[data-own] {
+  stroke: var(--ink);
+  stroke-width: 0.8;
+  stroke-dasharray: none;
+}
+.lm-over .lm-line path[data-on] {
+  opacity: 0.95;
+}
+.lm-hall[data-near] .lm-over b i,
+.lm-hall[data-near] .lm-over b svg {
+  scale: 0.62;
+}
+@keyframes lm-beats {
+  from {
+    transform: scale(0.25);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+@keyframes lm-lands {
+  from {
+    transform: scale(0.3);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+@keyframes lm-down {
+  to {
+    transform: translateY(4px);
+  }
+}
+@keyframes lm-out {
+  to {
+    transform: translateX(4px);
+  }
+}
+@keyframes lm-hums {
+  from {
+    transform: scaleY(0.75);
+  }
+  to {
+    transform: scaleY(1.1);
+  }
+}
+@keyframes lm-glows {
+  from {
+    opacity: 0.35;
+  }
+}
+
+/* ---- By ear nobody sees the mouths */
+.lm-waves {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.lm-hall[data-step="ear"] .lm-waves {
+  opacity: 1;
+}
+.lm-waves circle {
+  fill: var(--night-deep);
+}
+.lm-waves path {
+  fill: none;
+  stroke: var(--word-meant);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lm-sways 1.4s ease-in-out infinite alternate;
+}
+.lm-waves path + path {
+  animation-delay: -0.7s;
+  opacity: 0.6;
+}
+@keyframes lm-sways {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+
+/* ---- What is written in the hall */
+.lm-told {
+  left: 330px;
+  top: 370px;
+  width: 150px;
+  color: var(--ink);
+  text-align: center;
+  direction: rtl;
+  text-shadow:
+    0 0 5px var(--halo),
+    0 0 13px var(--halo),
+    0 0 26px var(--halo);
+  pointer-events: none;
+}
+.lm-told[data-side="1"] {
+  left: 520px;
+}
+.lm-told .lm-word {
+  display: block;
+  font-size: 25px;
+  line-height: 1.05;
+}
+.lm-told small {
+  display: block;
+  margin-top: 3px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.lm-means .lm-icon {
+  display: block;
+  width: 34px;
+  height: 34px;
+  margin: 12px auto 0;
+  color: var(--link);
+  font-size: 30px;
+  line-height: 34px;
+  filter: drop-shadow(0 0 4px var(--halo));
+}
+.lm .lm-means small {
+  font-size: 18px;
+  font-weight: 700;
+}
+.lm-wish {
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  color: var(--link);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.lm-wish[data-on] {
+  opacity: 1;
+}
+.lm-wish .lm-icon {
+  position: absolute;
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  font-size: 32px;
+  filter: drop-shadow(0 0 4px var(--halo));
+}
+.lm-wish::before {
+  content: "";
+  position: absolute;
+  left: -46px;
+  top: -46px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--halo), transparent);
+}
+.lm-wish[data-lit]::before {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--link) 60%, transparent), transparent);
+}
+/* What leads to the tongues that lie on each other: a named hint under the left mirror. */
+.lm-way {
+  position: absolute;
+  left: 340px;
+  top: 392px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 130px;
+  height: 74px;
+  padding: 0;
+  direction: rtl;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  background: none;
+  border: 0;
+  text-shadow:
+    0 0 5px var(--halo),
+    0 0 13px var(--halo),
+    0 0 26px var(--halo);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-way .lm-icon {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 0 4px var(--halo));
+}
+.lm-hall[data-near] .lm-way {
+  visibility: hidden;
+}
+/* One mouth fills the screen, and nothing else of the hall is there. */
+.lm-hall[data-near] :is(.lm-people, .lm-told, .lm-wish, .lm-tap) {
+  visibility: hidden;
+}
+.lm-hall[data-near] .lm-hear svg {
+  right: 20px;
+  bottom: 14px;
+  width: 11px;
+  height: 11px;
+}
+
+/* ---- What is asked */
+.lm-at {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 28px);
+  left: 50%;
+  translate: -50% 0;
+}
+.lm-at .b-steps {
+  margin: 0;
+}
+.lm-ask {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 66px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(360px, 100cqw - 24px);
+  display: grid;
+  gap: 2px;
+  padding: 4px 14px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.lm-ask h2 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.lm-ask p {
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+.lm-ask .lm-word[data-big] {
+  font-size: 2.8rem;
+  line-height: 1;
+}
+/* Another look at the same: slowly, or only its sound once more. */
+/* Between the stick and the button, so that it lies on no circle. */
+.lm-more {
+  position: absolute;
+  z-index: 1;
+  right: calc(env(safe-area-inset-right) + 138px);
+  bottom: calc(env(safe-area-inset-bottom) + 30px);
+}
+.lm-more .b-button,
+.lm-more .b-button[data-look="quiet"] {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Without the 3D: what each mouth does is told, and can be heard. */
+.lm-choices {
+  position: absolute;
+  inset-inline: 14px;
+  top: 42%;
+  display: grid;
+  justify-content: center;
+  gap: 14px;
+}
+.lm-choices > div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---- Slowly */
+.lm-slow {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  /* The mirror under it can be touched. */
+  pointer-events: none;
+}
+.lm-slow > :not(.lm-shade, .lm-ask) {
+  pointer-events: auto;
+}
+.lm-slow > .b-close {
+  position: absolute;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + 64px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  margin: 0;
+}
+.lm-slow .lm-ask {
+  max-width: min(340px, 100cqw - 124px);
+  padding-inline: 0;
+}
+.lm-shade {
+  display: none;
+}
+.lm-track {
+  position: absolute;
+  left: 32px;
+  right: 32px;
+  bottom: calc(env(safe-area-inset-bottom) + 140px);
+  height: 72px;
+  cursor: grab;
+  touch-action: none;
+  filter: drop-shadow(0 0 5px var(--halo)) drop-shadow(0 0 11px var(--halo));
+}
+.lm-track u {
+  position: absolute;
+  inset-inline: 0;
+  top: 48px;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--ink) 55%, transparent);
+}
+.lm-track u[data-gone] {
+  right: auto;
+  width: var(--at, 0);
+  height: 2.5px;
+  background: var(--ink);
+}
+.lm-track s {
+  position: absolute;
+  top: 41px;
+  width: 1.5px;
+  height: 15px;
+  background: color-mix(in srgb, var(--ink) 75%, transparent);
+}
+.lm-track em {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  font-size: 25px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 30px;
+  opacity: 0.75;
+}
+.lm-track em[data-now] {
+  color: var(--link);
+  opacity: 1;
+}
+.lm-track > i {
+  position: absolute;
+  left: var(--at, 0);
+  top: 35px;
+  width: 27px;
+  height: 27px;
+  margin-left: -13.5px;
+  background: color-mix(in srgb, var(--ink) 94%, transparent);
+  border-radius: 50%;
+}
+.lm-ways {
+  position: absolute;
+  left: calc(env(safe-area-inset-left) + 14px);
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  display: grid;
+  gap: 2px;
+  direction: ltr;
+}
+.lm-ways fieldset {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lm-ways button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 48px;
+  min-height: 52px;
+  padding: 0 9px;
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 700;
+  background: none;
+  border: 0;
+  text-shadow:
+    0 0 5px var(--halo),
+    0 0 13px var(--halo);
+  opacity: 0.68;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.lm-ways .lm-word {
+  font-size: 1.5rem;
+}
+.lm-ways [aria-pressed="true"] {
+  opacity: 1;
+  text-decoration: underline 2px;
+  text-underline-offset: 6px;
+}
+
+/* ---- A screen on its side: what is asked stands beside the mirrors. The hall is as wide as the screen there, or as high. */
+@container (min-aspect-ratio: 105 / 100) {
+  .lm-ask {
+    top: calc(env(safe-area-inset-top) + 72px);
+    right: 12px;
+    left: auto;
+    translate: none;
+    width: calc(50cqw - max(20.5cqw, 36.6cqh) - 18px);
+    padding-inline: 0;
+  }
+  .lm-slow .lm-shade {
+    position: absolute;
+    display: block;
+    inset: 0 0 0 auto;
+    /* From the frame of the mirror on: the whole glass stays bright. */
+    width: calc(64cqw - 43cqh);
+    background: linear-gradient(90deg, transparent, var(--night-deep) 24%);
+  }
+  .lm-slow .lm-ask {
+    top: calc(env(safe-area-inset-top) + 14px);
+    right: 72px;
+    width: calc(64cqw - 40cqh - 84px);
+  }
+  .lm-ask .lm-word[data-big] {
+    font-size: 2.1rem;
+  }
+  .lm-track {
+    right: 40px;
+    left: auto;
+    bottom: 118px;
+    width: calc(64cqw - 40cqh - 54px);
+  }
+  .lm-ways {
+    right: 118px;
+    left: auto;
+    bottom: 10px;
+    justify-items: end;
+  }
+  .lm-more {
+    right: 108px;
+    bottom: 26px;
+  }
+}
+/* There the mirrors come near while one compares, and the words keep clear of them (hall.ts). */
+@container (min-aspect-ratio: 105 / 100) and (max-height: 559px) {
+  .lm-ask:is([data-step="see"], [data-step="yes"], [data-step="told"]) {
+    width: max(132px, 50cqw - 213px);
+  }
+}
+@container (min-aspect-ratio: 105 / 100) and (min-height: 560px) {
+  .lm-ask {
+    top: 24%;
+    right: 26px;
+    width: 27%;
+    max-width: none;
+  }
+  .lm-ask h2 {
+    font-size: 2rem;
+  }
+  .lm-ask p {
+    font-size: 1.2rem;
+  }
+  .lm-slow .lm-shade {
+    width: calc(64cqw - 36cqh);
+  }
+  .lm-slow .lm-ask {
+    top: 18%;
+    width: calc(64cqw - min(33cqh, 46cqw) - 90px);
+  }
+  .lm-ask .lm-word[data-big] {
+    font-size: 3.2rem;
+  }
+  .lm-track {
+    bottom: 200px;
+    width: calc(64cqw - min(33cqh, 46cqw) - 70px);
+  }
+  .lm-ways {
+    bottom: 48px;
+  }
+  .lm-more {
+    right: 36px;
+    bottom: 142px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lm *,
+  .lm *::before,
+  .lm *::after {
+    animation: none;
+    transition: none;
+  }
+  .lm-over [data-is="touch"] i:first-child {
+    opacity: 0.9;
+  }
+}

@@ -9,9 +9,10 @@ import {
 } from "@brainy/world/town/plays";
 import { PLACES, type SizesTask, sizes, TOWNS } from "../../logic";
 import { CHOOSE } from "../acts";
+import { LARGER } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./sizes-drawings";
-import { km, latOf, REASONS, waysOf, words } from "./sizes-words";
+import { shown as example, km, latOf, REASONS, waysOf, words } from "./sizes-words";
 
 const AT = [-1.85, 0, 1.85];
 /** The country that lies far from the equator, and the other one. */
@@ -192,6 +193,7 @@ export const sizesStation =
     return {
       id,
       title: "המפה משקרת",
+      drawing: LARGER,
       game,
       door: craft.spot(0, SIZES.line),
       name: craft.out([0, 3.4, 0.6]),
@@ -220,6 +222,7 @@ export const sizesStation =
         },
       }),
       words: () => words(game.state),
+      example,
       step(dt, me, cam, player) {
         show();
         map.step(dt, cam, !!me, player);

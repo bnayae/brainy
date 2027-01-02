@@ -12,6 +12,7 @@ import {
   plots,
   roofs,
   seats,
+  streetOf,
   titles,
   views,
 } from "@brainy/world/town";
@@ -54,6 +55,7 @@ export default function WorldMap({
   waits,
   mid,
   closed,
+  through,
   go,
   onClose,
 }: {
@@ -70,12 +72,15 @@ export default function WorldMap({
   mid?: Midway;
   /** What isn't on this device yet. */
   closed(to: string): boolean;
+  /** Where one goes first, for what comes only once somebody is there. */
+  through?(to: string): string | undefined;
   go(to: string): void;
   onClose(): void;
 }) {
   useBack(1, onClose);
   // A game is inside the street of its gate.
-  const spot = mapOf(at) ? at : (inside[at] ?? "geometry");
+  const street = streetOf(at);
+  const spot = mapOf(street) ? street : "geometry";
   const [far, setFar] = useState<Far>(from);
   /** The place that is in the middle of the near map. */
   const [over, setOver] = useState(spot);
@@ -140,6 +145,7 @@ export default function WorldMap({
           foot={foot}
           waiting={waiting}
           closed={closed}
+          through={through}
           pick={pick}
           onOver={setOver}
         />
@@ -150,6 +156,7 @@ export default function WorldMap({
           shut={shut}
           waiting={waiting}
           closed={closed}
+          through={through}
           pick={pick}
           onHere={() => setFar("near")}
         />
@@ -222,6 +229,9 @@ function Pin({
   );
 }
 
+/** What isn't on this device yet: it is on its way, or it comes once one is in another place. */
+const Late = ({ by }: { by?: string }) => <em>{by ? `דרך ${titles[by]}` : "בדרך"}</em>;
+
 /**
  * The city from above, as one picture that a finger drags: the place one is in, and the places around it. Roam knows
  * where everything is, and in every picture it goes straight to the page, so that nothing lags behind the finger.
@@ -235,6 +245,7 @@ function Near({
   foot,
   waiting,
   closed,
+  through,
   pick,
   onOver,
 }: {
@@ -247,6 +258,7 @@ function Near({
   foot: number;
   waiting(id: string): boolean;
   closed(to: string): boolean;
+  through?(to: string): string | undefined;
   pick(to: string): void;
   /** Another place is in the middle now. */
   onOver(id: string): void;
@@ -404,7 +416,7 @@ function Near({
   /** One presses a name, or the place itself. */
   const gates = mapOf(spot)?.gates ?? {};
   /** What isn't on this device yet can't be gone to from afar. To its gate one runs, and there it says how far it is. */
-  const bars = (id: string) => closed(id) && !(at === spot && here && gates[id]);
+  const bars = (id: string) => closed(id) && !through?.(id) && !(at === spot && here && gates[id]);
   return (
     <div
       className="wm-roll"
@@ -460,7 +472,7 @@ function Near({
               aria-disabled={bars(id) || undefined}
               onClick={() => !bars(id) && pick(id)}
             >
-              {closed(id) && <em>בדרך</em>}
+              {closed(id) && <Late by={through?.(id)} />}
               {/* What it leads to is off the screen, on this side. */}
               <s />
             </Pin>
@@ -500,6 +512,7 @@ function Wide({
   shut,
   waiting,
   closed,
+  through,
   pick,
   onHere,
 }: {
@@ -508,6 +521,7 @@ function Wide({
   shut: readonly string[];
   waiting(id: string): boolean;
   closed(to: string): boolean;
+  through?(to: string): string | undefined;
   pick(to: string): void;
   onHere(): void;
 }) {
@@ -557,10 +571,10 @@ function Wide({
             id={id}
             waits={waiting(id)}
             style={place(id)}
-            disabled={closed(id)}
+            disabled={closed(id) && !through?.(id)}
             onClick={() => pick(id)}
           >
-            {closed(id) && <em>בדרך</em>}
+            {closed(id) && <Late by={through?.(id)} />}
           </Pin>
         ),
       )}

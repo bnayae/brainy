@@ -8,9 +8,10 @@ import {
 } from "@brainy/world/town/plays";
 import { type HeightsTask, heights } from "../../logic";
 import { CHOOSE } from "../acts";
+import { MOUNTAIN } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf, mapOf, sideOf } from "./heights-drawings";
-import { NAMES, REASONS, words } from "./heights-words";
+import { shown as example, NAMES, REASONS, words } from "./heights-words";
 
 const AT = [-1.85, 0, 1.85];
 const BIG = 0.9;
@@ -44,7 +45,8 @@ export const heightsStation =
     let shown = "";
 
     const look = (): IslandLook => {
-      const { task: t, did, phase, hints } = game.state;
+      const { task: t, did, phase, shows } = game.state;
+      const step = shows?.step ?? 0;
       const over = !game.open;
       const all: IslandLook = {
         name: t.id,
@@ -59,7 +61,11 @@ export const heightsStation =
       switch (t.ask) {
         case "shape":
           // It sinks into the map that was found, and then the sea shows what a line is.
-          return { ...all, flat: phase === "why" || phase === "unsure", sea: phase === "done" ? 2 : 0 };
+          return {
+            ...all,
+            flat: phase === "why" || phase === "unsure" || step === 1,
+            sea: phase === "done" ? 2 : 0,
+          };
         case "steep":
           return {
             ...all,
@@ -77,7 +83,7 @@ export const heightsStation =
             ...all,
             flat: phase !== "done",
             ways: [{ points: way, says: "", color: COLORS[0] }],
-            counts: over || phase === "off" || hints > 1,
+            counts: over || phase === "off" || step > 0,
             flag: way[1],
           };
         }
@@ -105,7 +111,7 @@ export const heightsStation =
     let drawn: { of: string; all: Omit<Choice, "off">[] } = { of: "", all: [] };
     const show = () => {
       const s = game.state;
-      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints]);
+      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.shows?.step]);
       if (key === shown) return;
       shown = key;
       table.show(look());
@@ -116,6 +122,7 @@ export const heightsStation =
     return {
       id,
       title: "קווי הגובה",
+      drawing: MOUNTAIN,
       game,
       around: table.around,
       door: craft.spot(0, ISLAND.line),
@@ -143,6 +150,7 @@ export const heightsStation =
         },
       }),
       words: () => words(game.state),
+      example,
       step(dt, me, cam, player) {
         show();
         table.step(dt, cam, !!me, player);

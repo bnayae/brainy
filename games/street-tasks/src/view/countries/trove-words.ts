@@ -48,24 +48,17 @@ const asks = (t: TroveTask): Words => {
 };
 const DOT = "הנקודה הכחולה במפה מראה איפה עומדים";
 const helps = (t: TroveTask): readonly string[] => {
-  const way = `מ${THE[t.from]}: ${wayOf(t)
-    .map(({ side, many }) => `${stepsOf(many)} ${TO[side]}`)
-    .join(" ו-")}`;
   switch (t.ask) {
     case "map":
-      return ["מה הכי קרוב ל-X במפה?", DOT, way];
+      return ["מה הכי קרוב ל-X במפה?", DOT];
     case "steps":
-      return ["החץ האדום במצפן מראה את הצפון", DOT, `עומדים ליד ${THE[t.from]} וסופרים משבצות`];
+      return ["החץ האדום במצפן מראה את הצפון", DOT];
     case "turned":
-      return ["החץ האדום במפה הוא הצפון שלה", DOT, way];
+      return ["החץ האדום במפה הוא הצפון שלה", DOT];
     case "scale":
-      return [`${onMap(t)} פעמים ${t.scale} צעדים`, DOT, way];
+      return ["כמה צעדים בכל ס״מ? קפיצה אחת כאן היא ס״מ", DOT];
     case "seen":
-      return [
-        `הולכים לטור או לשורה של ${THE[t.from]}`,
-        DOT,
-        `${THE[t.from]} בדיוק מ${AT[sideOf(t, t.from)]}: ${stepsOf(wayOf(t)[0]?.many ?? 0)}`,
-      ];
+      return [`איפה עומדים, אם ${THE[t.from]} מ${AT[sideOf(t, t.from)]}?`, DOT];
   }
 };
 function why(s: trove.State): Words {
@@ -78,7 +71,7 @@ function why(s: trove.State): Words {
         text: help("מסתכלים על המצפן. החץ האדום הוא צפון"),
       };
     case "steps":
-      return { name: `✓ האוצר! איך חוזרים ${to(t.from)}?`, text: help("הולכים את אותה הדרך, רק הפוך") };
+      return { name: `✓ האוצר! איך חוזרים ${to(t.from)}?`, text: help("מאיפה באנו? איך חוזרים לשם?") };
     case "turned":
       return { name: "✓ האוצר! למה המפה בלבלה?", text: help("משווים את החץ שבמפה למצפן") };
     case "scale":
@@ -123,6 +116,52 @@ function done(t: TroveTask): Words {
         name: `✓ ${THE[t.from]} מ${AT[backOf(side)]}, והאוצר מ${AT[side]}`,
         text: "משני כיוונים יודעים בדיוק איפה עומדים",
       };
+  }
+}
+/** Another map, read step by step. */
+export function shown(t: TroveTask): readonly Words[] {
+  const from = THE[t.from];
+  const way = wayOf(t)
+    .map(({ side, many }, i) => `${i ? (many === 1 ? "ו" : "ו-") : ""}${stepsOf(many)} ${TO[side]}`)
+    .join(" ");
+  const dig = `✓ מ${from} ${way}`;
+  switch (t.ask) {
+    case "map":
+      return [
+        { name: "האוצר ב-X", text: `מחפשים במפה את ${from}` },
+        { name: `סופרים מ${from} עד ל-X`, text: "כל משבצת היא צעד בשלג" },
+        { name: dig, text: "הצפון למעלה, וכאן חופרים" },
+      ];
+    case "steps":
+      return [
+        asks(t),
+        { name: "קודם מוצאים את הצפון", text: "החץ האדום במצפן מראה לשם" },
+        { name: dig, text: `מתחילים ליד ${from}, סופרים וחופרים` },
+      ];
+    case "turned":
+      return [
+        { name: "האוצר ב-X, אבל המפה מסובבת", text: "החץ האדום שלה מראה צפון" },
+        { name: "מסובבים אותה בראש", text: "עד שהחץ שלה מראה כמו החץ במצפן" },
+        { name: dig, text: "אחרי שמוצאים את הצפון, קוראים כרגיל" },
+      ];
+    case "scale": {
+      const cm = onMap(t);
+      return [
+        asks(t),
+        { name: ltr(`${cm} × ${t.scale} = ${cm * t.scale}`), text: `כל ס״מ הוא עוד ${t.scale} צעדים` },
+        { name: dig, text: "סופרים בשלג וחופרים" },
+      ];
+    }
+    case "seen": {
+      const [a, b] = [sideOf(t, t.from), sideOf(t, t.and)];
+      const [far, near] = t.from === "sledge" ? ["ממנה", "איתה"] : ["ממנו", "איתו"];
+      const stand = (side: Side) => (side === "north" || side === "south" ? "באותו טור" : "באותה שורה");
+      return [
+        asks(t),
+        { name: `${from} מ${AT[a]}, אז אנחנו ${TO[backOf(a)]} ${far}`, text: `ועומדים ${near} ${stand(a)}` },
+        { name: `✓ ועם ${THE[t.and]} ${stand(b)}`, text: "איפה שהטור והשורה נפגשים, שם חופרים" },
+      ];
+    }
   }
 }
 export function words(s: trove.State): Words {

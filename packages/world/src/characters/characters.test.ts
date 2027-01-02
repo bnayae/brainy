@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import type {
   Bone,
+  BufferAttribute,
   Group,
   InstancedMesh,
   Mesh,
@@ -66,6 +67,28 @@ test("everyone who can run here has a small file, a face and the shared skeleton
       expect(triangles).toBeLessThan(55_000);
       b.dispose();
     }
+  }
+});
+
+test("the decoder is drawn with a thin line, and her face, hair and clothes are lit by their big forms", async () => {
+  const meshes = new Map<string, SkinnedMesh>();
+  (await body("decoder")).group.traverse((o) => {
+    if ((o as SkinnedMesh).isSkinnedMesh) meshes.set(o.name, o as SkinnedMesh);
+  });
+  const cloth = (meshes.get("cloth") as SkinnedMesh).geometry.getAttribute("paint");
+  const wide = Array.from({ length: cloth.count }, (_, i) => cloth.getW(i));
+  // The drawing has a line of two dots. At its full width hers was three times that, and jagged.
+  expect(Math.max(...wide)).toBeLessThan(0.45);
+  for (const part of ["skin", "hair", "cloth"]) {
+    const { geometry, material } = meshes.get(part) as SkinnedMesh;
+    expect((material as ShaderMaterial).defines).toHaveProperty("LIT");
+    const [lit, shaped] = [geometry.getAttribute("lit"), geometry.getAttribute("normal")];
+    expect(lit.count).toBe(shaped.count);
+    expect(lit).not.toBe(shaped);
+    // Between round and flat: its shade comes softly, and no hard edge crosses the locks and the folds.
+    const soft = (material as ShaderMaterial).uniforms.flat_?.value;
+    expect(soft).toBeGreaterThan(0);
+    expect(soft).toBeLessThan(0.5);
   }
 });
 
@@ -574,23 +597,54 @@ test("glasses are clear, so the eyes behind them are seen", async () => {
   b.dispose();
 });
 
+test("the decoder stands the way she was drawn, and only while she stands", async () => {
+  const b = await body("decoder");
+  const plain = await body("decoder");
+  const stance = characterById("decoder").stance;
+  const m = new Motion(b, 1, stance);
+  const other = new Motion(plain, 1, { ...stance, stand: {} });
+  const go = (speed: number) => {
+    for (let i = 0; i < 360; i++) for (const x of [m, other]) x.update(dt, speed, 0);
+    for (const x of [b, plain]) x.group.updateMatrixWorld(true);
+  };
+  const knee = () => b.joint("LeftLeg").quaternion.angleTo(b.joint("RightLeg").quaternion);
+  // Her weight is on the right leg: that hip is the higher one, the left knee is bent and that foot is a little behind.
+  go(0);
+  expect(placed(b, "RightUpLeg").y - placed(b, "LeftUpLeg").y).toBeGreaterThan(0.008);
+  expect(knee()).toBeGreaterThan(0.15);
+  expect(placed(b, "LeftFoot").z).toBeLessThan(placed(b, "RightFoot").z - 0.03);
+  // Running, not one joint knows about it.
+  go(4.75);
+  for (const joint of Object.keys(stance?.stand ?? {}))
+    expect(b.joint(joint).quaternion.angleTo(plain.joint(joint).quaternion)).toBeLessThan(0.01);
+  b.dispose();
+  plain.dispose();
+});
+
 test("the decoder's sleeves make the roundness of her shoulders by themselves", async () => {
   const b = await body("decoder");
   b.group.updateMatrixWorld(true);
   const cloth = b.group.getObjectByName("cloth") as SkinnedMesh;
   const at = cloth.geometry.getAttribute("position");
+  const order = cloth.geometry.getIndex() as BufferAttribute;
   const p = new Vector3();
+  const spot = (i: number) => cloth.applyBoneTransform(i, p.fromBufferAttribute(at, i));
   for (const [name, side] of [
     ["LeftArm", 1],
     ["RightArm", -1],
   ] as const) {
     const joint = placed(b, name);
+    // The cloth itself at the height of the joint, also between two of its points.
     let out = 0;
-    for (let i = 0; i < at.count; i++) {
-      cloth.applyBoneTransform(i, p.fromBufferAttribute(at, i));
-      if (Math.abs(p.y - joint.y) < 0.02) out = Math.max(out, side * (p.x - joint.x));
+    for (let i = 0; i < order.count; i++) {
+      const from = spot(order.getX(i)).clone();
+      const to = spot(order.getX(i % 3 === 2 ? i - 2 : i + 1));
+      if (from.y > joint.y === to.y > joint.y) continue;
+      const x = from.x + ((to.x - from.x) * (joint.y - from.y)) / (to.y - from.y);
+      out = Math.max(out, side * (x - joint.x));
     }
-    expect(out).toBeGreaterThan(0.05);
+    // As far as in the drawing, laid over her (docs/characters-3d.md).
+    expect(out).toBeGreaterThan(0.035);
   }
   b.dispose();
 });

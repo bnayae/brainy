@@ -68,6 +68,17 @@ const rules: Rules<ButterflyTask, Did, NonNullable<Did["bad"]>, Reason> = {
     );
     return { all, right: all.indexOf(right) };
   },
+  example: {
+    kind: ({ does }) => does,
+    answer: (task) => `${answer(task).n}/${answer(task).of}`,
+    tells: (task) => [`${answer(task).n}/${answer(task).of}`],
+    size: (task) => product(task, "body"),
+    steps: () =>
+      [0, 1, 2, 3, 3].map((many, i) => ({
+        did: { tied: ALL.slice(0, many), held: null, bad: null },
+        phase: i > 3 ? ("done" as const) : ("do" as const),
+      })),
+  },
 };
 export type State = StateOf<ButterflyTask, Did, NonNullable<Did["bad"]>, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
@@ -82,7 +93,7 @@ export class Butterfly extends Flow<ButterflyTask, Did, NonNullable<Did["bad"]>,
   /** Somebody at this number takes a ribbon from it, ties it there, or lets go of it. */
   touch(corner: Corner) {
     const { tied, held } = this.state.did;
-    if (!this.open) return;
+    if (!this.free) return;
     if (held === null) return this.change({ tied, held: corner, bad: null });
     if (held === corner) return this.change({ tied, held: null, bad: null });
     const tie = tieOf(held, corner);

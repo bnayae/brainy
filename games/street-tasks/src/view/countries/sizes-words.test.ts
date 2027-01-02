@@ -6,8 +6,9 @@ import { readEarth } from "../../../../../packages/world/src/town/globe/earth";
 import { kmOf } from "../../../../../packages/world/src/town/globe/size";
 import { PLACES, sizes } from "../../logic";
 import { unread } from "../sums";
+import { teaches } from "../teaches";
 import { geoSizes } from "./sizes-street";
-import { km, waysOf, words } from "./sizes-words";
+import { km, shown, waysOf, words } from "./sizes-words";
 
 const tasks = geoSizes.packs.flatMap((p) => p.items);
 
@@ -63,4 +64,11 @@ test("whatever one did at the map, it says what is asked and what one does next,
       }
     }
   expect(seen.size).toBe(25);
+});
+
+test("help shows another one step by step, and never says what comes out of one's own", () => {
+  teaches(tasks, (kept, random) => {
+    const game = new sizes.Sizes({ tasks, kept, keep() {}, random });
+    return { game, words: () => words(game.state), example: shown };
+  });
 });

@@ -1,11 +1,16 @@
 import {
+  APPLE_CART,
   DOORWAYS,
+  FERRY_QUAY,
+  FRUIT,
   fromCafe,
   fromGround,
   fromLab,
   fromTable,
   GARDEN_LAB,
   HILL,
+  JETS_ROW,
+  NIGHTS,
   SUN,
 } from "@brainy/world/town/plays";
 import { atAny } from "./fractions/reach";
@@ -38,12 +43,61 @@ export const reach = {
   /** On the way itself, and no further beside it than one goes around somebody who stands there. */
   countries: (on: boolean, x: number, z: number) =>
     Math.abs(x) < (on ? 3 : 1.9) && z < (on ? 22.3 : 21.4) && z > -25.5,
-  /** Before the three doors, between them and behind them. It begins in their circle, or for whoever walks up to them. */
+  /** All of the ground before the three doors and right behind them, from wherever one comes. */
   geometry: (on: boolean, x: number, z: number) => {
     const [side, near] = fromGround(DOORWAYS.ground, x, z);
-    if (on) return Math.abs(side) < 5.2 && near > -4 && near < 8.2;
-    return close([0, DOORWAYS.line], side, near) < 1.35 || (Math.abs(side) < 3.9 && Math.abs(near) < 1.2);
+    const [wide, back, front] = on ? [5.9, -4, 8.2] : [5, -2, 6.8];
+    return Math.abs(side) < wide && near > back && near < front;
   },
+  /** Before the box at the fruit stand, beside the board of the times table. It begins in its circle. */
+  fruit: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(FRUIT.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.6;
+    return (
+      close([0, FRUIT.line], side, near) < 1.35 || (Math.abs(side) < 2.9 && Math.abs(near - FRUIT.pads) < 0.9)
+    );
+  },
+  /** Before the cart with the apples, at the other side of the street. It begins in its circle. */
+  apples: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(APPLE_CART.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.6;
+    return (
+      close([0, APPLE_CART.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - APPLE_CART.pads) < 0.9)
+    );
+  },
+  /** On the quay before the canal in the west. It begins in its circle. */
+  ferry: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(FERRY_QUAY.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 2 && near < 8.2;
+    return (
+      close([0, FERRY_QUAY.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - FERRY_QUAY.pads) < 0.9)
+    );
+  },
+  /** Before the pots in the living garden. It begins in its circle. */
+  nights: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(NIGHTS.ground, x, z);
+    if (on) return Math.abs(side) < 3.4 && near > 1.2 && near < 8.4;
+    return (
+      close([0, NIGHTS.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.8 && Math.abs(near - NIGHTS.pads) < 0.9)
+    );
+  },
+  /** Before the fountain in the square, where its jets are. It begins in its circle. */
+  jets: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(JETS_ROW.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3.4 && near < 10.4;
+    return (
+      close([0, JETS_ROW.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - JETS_ROW.pads) < 0.9)
+    );
+  },
+  /** On the plate of bronze in the hall of skeletons, but not at the knee that leads into the blood vessels. */
+  body: (on: boolean, x: number, z: number) =>
+    Math.hypot(x, z + 9.6) < (on ? 7.4 : 6.7) &&
+    Math.hypot(x + 0.92, z + 5.7) > 1.1 &&
+    (on || Math.hypot(x + 0.92, z + 4.15) > 0.9),
   square: (on: boolean, x: number, z: number) => {
     const [right, near] = fromCafe(x, z);
     return Math.abs(right) < (on ? 3.3 : 2.8) && near > 0.8 && near < (on ? 5 : 4.2);

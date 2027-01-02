@@ -14,17 +14,18 @@ import {
   wall,
 } from "../../logic";
 import { fractions } from "../fractions-street";
-import { words as ofBarrels } from "./barrels-words";
-import { words as ofBoards } from "./boards-words";
-import { words as ofBoats } from "./boats-words";
-import { words as ofBridge } from "./bridge-words";
-import { words as ofButterfly } from "./butterfly-words";
-import { words as ofFountain } from "./fountain-words";
-import { words as ofMosaic } from "./mosaic-words";
-import { words as ofPies } from "./pies-words";
+import { teaches } from "../teaches";
+import { words as ofBarrels, shown as showBarrels } from "./barrels-words";
+import { words as ofBoards, shown as showBoards } from "./boards-words";
+import { words as ofBoats, shown as showBoats } from "./boats-words";
+import { words as ofBridge, shown as showBridge } from "./bridge-words";
+import { words as ofButterfly, shown as showButterfly } from "./butterfly-words";
+import { words as ofFountain, shown as showFountain } from "./fountain-words";
+import { words as ofMosaic, shown as showMosaic } from "./mosaic-words";
+import { words as ofPies, shown as showPies } from "./pies-words";
 import type { AnyFlow, Words } from "./station";
-import { words as ofTowers } from "./towers-words";
-import { words as ofWall } from "./wall-words";
+import { words as ofTowers, shown as showTowers } from "./towers-words";
+import { words as ofWall, shown as showWall } from "./wall-words";
 
 /** Like a player who walks around and presses, without knowing anything. Always the same way for the same number. */
 function dice(seed: number) {
@@ -39,6 +40,7 @@ interface Lost {
   /** One thing that somebody does there without thinking. */
   play(any: (most: number) => number): void;
   words(): Words;
+  example(task: AnyFlow["state"]["task"]): readonly Words[];
   levels: number;
   /** One shows it in another way than by choosing, so there is nothing to choose wrong. */
   sure?: true;
@@ -60,6 +62,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
         if (on !== null && any(2)) game.turn(on);
       },
       words: () => ofFountain(game.state, on, out),
+      example: showFountain,
     };
   },
   barrels(kept, random) {
@@ -69,6 +72,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: barrels.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofBarrels(game.state),
+      example: showBarrels,
     };
   },
   butterfly(kept, random) {
@@ -78,6 +82,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: butterfly.LEVELS,
       play: (any) => game.touch(any(4) as butterfly.Corner),
       words: () => ofButterfly(game.state, game.wants),
+      example: showButterfly,
     };
   },
   bridge(kept, random) {
@@ -88,6 +93,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       sure: true,
       play: (any) => game.here(any(21) / 20),
       words: () => ofBridge(game.state, game.jumps),
+      example: showBridge,
     };
   },
   pies(kept, random) {
@@ -103,6 +109,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
         else if (task.does === "order") game.take();
       },
       words: () => ofPies(game.state),
+      example: showPies,
     };
   },
   boards(kept, random) {
@@ -112,6 +119,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: boards.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofBoards(game.state),
+      example: showBoards,
     };
   },
   mosaic(kept, random) {
@@ -124,6 +132,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
         game.light({ row: any(rows), column: any(columns) });
       },
       words: () => ofMosaic(game.state),
+      example: showMosaic,
     };
   },
   boats(kept, random) {
@@ -133,6 +142,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: boats.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofBoats(game.state),
+      example: showBoats,
     };
   },
   towers(kept, random) {
@@ -142,6 +152,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: towers.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofTowers(game.state),
+      example: showTowers,
     };
   },
   wall(kept, random) {
@@ -151,6 +162,7 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       levels: wall.LEVELS,
       play: (any) => game.choose(any(3)),
       words: () => ofWall(game.state),
+      example: showWall,
     };
   },
 };
@@ -200,5 +212,13 @@ for (const [name, make] of Object.entries(stations))
       }
     expect([...seen].sort()).toEqual(
       ["do", "done", "off", "unsure", "why"].filter((p) => p !== "unsure" || !make(nobody, dice(1)).sure),
+    );
+  });
+for (const [name, make] of Object.entries(stations))
+  test(`${name}: help shows the way on another one, and never says what comes out`, () => {
+    teaches(
+      at<{ id: string; level: number; at: string }>(name),
+      make,
+      name === "fountain" ? [fountain.PARTS] : [],
     );
   });

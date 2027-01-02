@@ -6,15 +6,17 @@
 
 - הריפו הוא https://github.com/bnayae/brainy, פתוח לציבור. הענף הראשי הוא `main`.
 - **בעלים:** לתת גישה לריפו לכל כלי שכותב אליו: ‏Claude, ‏Codex (כשעובדים איתו בענן) ו-Vercel. מי שעוד עובד על הפרויקט מצטרף כ-collaborator.
-- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-street` בשלושת הגדלים, ‏`play-stage` ו-`play-menu` בשלושת הגדלים, ‏`play-fields`, ‏`play-mosaic` ו-`android` כחובה.
+- **בעלים:** הגנה על `main`: ‏Settings, ואז Rules, ואז New branch ruleset, עם הבדיקות `check`, ‏`play-through`, ‏`play-speed`, ‏`android`, ‏`android-later` וכל החלקים של `play` כחובה.
 
 ## 2. האתר ב-Vercel
 
-עוד לא נעשה. מחכה לאישור של הבעלים.
+נעשה ב-2027-01-02: https://byebored.vercel.app, פרויקט בשם `byebored` בתוכנית החינמית.
 
-- יוצרים פרויקט מהריפו. ההגדרות כבר נמצאות ב-`vercel.json`, אז אין מה לשנות.
+- הפרויקט נוצר מהריפו עם ההגדרה Other. שאר ההגדרות נמצאות ב-`vercel.json`. ל-Vercel יש גישה לריפו הזה ב-GitHub, והבעלים יכול להסיר אותה שם.
 - התוכנית החינמית של Vercel מיועדת לשימוש אישי ולא מסחרי.
-- מכאן כל ענף מקבל תצוגה מקדימה, ו-`main` עולה לאוויר רק אם `npm run check` עבר.
+- רק `main` עולה. הוא מגיע רק ל-commit שעבר את הבדיקות, ולכן ב-Vercel רק בונים. ענפים אחרים לא נבנים שם (`git.deploymentEnabled`).
+- אחרי שהאתר עולה מריצים ב-GitHub את `Site` עם הכתובת שלו. הוא פותח כל מקום וכל משחק, בטלפון ובמחשב.
+- הספק: `specs/2027-01-02-0613-website.md`.
 
 ## 3. Supabase
 
@@ -35,6 +37,22 @@
 ```sql
 insert into brainy_private.admins (user_id) values ('<user id>');
 ```
+
+### תיבת הפתקים
+
+כבר חיה בפרויקט "brainy", לפני כל השאר. `20270101210146_notes.sql` עומד לבדו ולא צריך את הקבצים שלפניו. הקובץ `20261228134500_foundation.sql` עוד לא הורץ, והוא יכול לרוץ אחריו.
+
+- הפונקציה `notes` עולה מ-`supabase/functions/notes`, עם `verify_jwt` כבוי כמו ב-`supabase/config.toml`. אחרי שינוי בה מעלים אותה לפני הקוד שצריך אותה.
+- הכתובת שלה היא `VITE_NOTES_URL` ב-`apps/web/.env.production`. כשהיא ריקה אין "כותבים לנו" בדף האודות.
+- פרויקט חינמי נעצר אחרי שבוע בלי שימוש. פתקים שנכתבו בזמן הזה מחכים בטלפון עד 30 יום. הקריאה השבועית שומרת אותו ער.
+
+### לוח המשאלות
+
+**עוד לא חי.** הקובץ `20270101215500_wishes.sql` והפונקציה `wishes` עולים רק אחרי אישור של הבעלים, ולפני הגרסה שצריכה אותם. הוא בא אחרי הקובץ של התיבה.
+
+- הפונקציה `wishes` עולה מ-`supabase/functions/wishes`, עם `verify_jwt` כבוי.
+- הכתובת היא `VITE_WISHES_URL` ב-`apps/web/.env.production`. כשהיא ריקה, כשהפונקציה לא עונה או כשיש פחות משמונה משאלות מאושרות, אין בדף האודות שום זכר ללוח.
+- איך משאלה עולה ללוח: `docs/notes.md`.
 
 ## 4. Google Play
 

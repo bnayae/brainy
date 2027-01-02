@@ -317,7 +317,12 @@
     "by": "NapoJax",
     "licence": "CC BY 4.0"
   },
-  "key": { "id": "3ebf41c7d1a54acfa901b6ba34ff7be4", "name": "Key", "by": "owocean", "licence": "CC BY 4.0" },
+  "key": {
+    "id": "3ebf41c7d1a54acfa901b6ba34ff7be4",
+    "name": "Key",
+    "by": "owocean",
+    "licence": "CC BY 4.0"
+  },
   "basket": {
     "id": "474e014d7843408189fec04a0d71c6a3",
     "name": "Ash Basket",
@@ -349,9 +354,9 @@
     "licence": "CC BY 4.0"
   },
   "coat": {
-    "id": "ccbc43e6f4b24b5e94866f6acabb296d",
-    "name": "Down jacket",
-    "by": "Wedyk",
+    "id": "a5c5df38dcc5428abd89a74ab824995a",
+    "name": "3D Inktober 2019, Day 27 - Coat",
+    "by": "m4teus",
     "licence": "CC BY 4.0"
   },
   "boot": {
@@ -367,15 +372,15 @@
     "licence": "CC BY 4.0"
   },
   "pants": {
-    "id": "84d37f86089d46148bd23a87d1c99488",
-    "name": "Pants",
-    "by": "mohamad.sherif",
+    "id": "42c9ae9b6b724735851cb72417c296c5",
+    "name": "Male jeans",
+    "by": "assetfactory",
     "licence": "CC BY 4.0"
   },
   "glove": {
-    "id": "8b1646c602ba4c758b48efb780f55a36",
-    "name": "Racing gloves",
-    "by": "layne",
+    "id": "81af3075df234522a73abb96bf07f64a",
+    "name": "Glove",
+    "by": "Anastasia Nicolaou",
     "licence": "CC BY 4.0"
   },
   "belt": {
@@ -404,7 +409,7 @@
   },
   "bag": {
     "id": "1ac3789442f34d17a1605eb019eea9cc",
-    "name": "3_�����",
+    "name": "3_",
     "by": "afazel",
     "licence": "CC BY 4.0"
   },
@@ -505,9 +510,9 @@
     "licence": "CC BY 4.0"
   },
   "truck": {
-    "id": "efdce2d230764de599cd574f5a20b55c",
-    "name": "Italeri Truck",
-    "by": "H.A.K_Niazi",
+    "id": "eda924f23ba04cd5b1e5160abf2320fa",
+    "name": "Truck",
+    "by": "ROY",
     "licence": "CC BY 4.0"
   },
   "taxi": {
@@ -697,9 +702,9 @@
     "licence": "CC BY 4.0"
   },
   "wagon": {
-    "id": "0fbafa2f474f4bb0bc6506d2f0431469",
-    "name": "Wild Western Wagon",
-    "by": "minikinqp",
+    "id": "7363fcdd2b644ab48d565bc7f1bf9972",
+    "name": "Covered Wagon",
+    "by": "PT34",
     "licence": "CC BY 4.0"
   },
   "surfboard": {

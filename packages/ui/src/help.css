@@ -36,6 +36,23 @@
     animation: b-help-calls 2.6s ease-out infinite;
   }
 }
+/* The first times it also says so, beside the sign and with nothing behind the words. */
+.b-help-says {
+  position: absolute;
+  left: calc(100% + 12px);
+  color: var(--ink);
+  font: 600 1.125rem / 1.2 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
+}
+/* On a narrow screen it stands where the name of the place is, and that comes back after it. */
+@media (max-width: 480px) {
+  .b-frame[data-full]:has(.b-help[data-says]) > header h1 {
+    opacity: 0;
+  }
+}
 @keyframes b-help-calls {
   from {
     transform: scale(0.86);

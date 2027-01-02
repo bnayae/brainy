@@ -12,8 +12,10 @@ import {
   TABLE_SIDE,
   Watch,
 } from "@brainy/world/town/plays";
-import { FIZZ, GREY, type Option, Table, type TableState, tableKeptOf } from "../logic";
+import { FIZZ, GREY, type Option, soFar, Table, type TableState, tableKeptOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { TUBES } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 import { pictureOf } from "./table-drawings";
 import { table as street } from "./table-street";
@@ -132,6 +134,7 @@ const make: MakePlay = (o) => {
         id: `${s.task.id}-${s.solved}-${s.phase === "why"}`,
         missed: s.phase === "off" || (s.phase === "why" && s.chosen !== null),
         hints: s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);
@@ -176,6 +179,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: TUBES, at: [-7, 21], sight: [-10, 1.3, 22.75] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: TABLE_SIDE,
     facing: () => TABLE_SIDE - Math.PI,
     step(dt, at, cam, hint = 0, page = [800, 1]) {

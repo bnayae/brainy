@@ -2,16 +2,17 @@ import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK, paintFace } from "./craft";
+import { doorway, POST, type Point, THICK } from "./doorway";
+import { DOORWAYS } from "./stands";
 
 /** The doors stand across the middle of the square of shapes, and one looks at them from the south. */
-const GROUND = [0, 1.9, 0] as const;
+const { ground: GROUND } = DOORWAYS;
 /** Where each of them stands, and how high its sill is. */
 const PLACES = [-2.72, 0, 2.72] as const;
 const SILL = 0.14;
-/** How thick a frame is to the side, and how deep. */
-const [THICK, DEEP] = [0.22, 0.13] as const;
-/** The circle that calls one in, the circles before the doors, and those of the reasons. */
-const CALLS = 3.1;
+/** How deep a frame is. */
+const DEEP = 0.13;
+/** The circles before the doors, and those of the reasons. */
 const PADS = 1.05;
 const REASONS = 5.35;
 /** Alone in the middle it is so much larger. */
@@ -24,14 +25,18 @@ const BOW = 0.34;
 const NEXT = 0.32;
 /** A door as near as this to the line from the camera to the player would hide them. */
 const AWAY = 2.6;
+/** In an upright window wider than this, next to its height, the controls come up close to the circles of the reasons. */
+const LOW = 0.53;
+/** So far to the side one still sees whoever stands there, upright. */
+const ROOM = 2.9;
 /** What is written further to the side than this is cut on a narrow phone. */
 const WIDEST = 4;
 const MOST = 8;
+/** A post that isn't there stops nobody. */
+const GONE = -9;
 const HUES = ["#1fa08f", "#6f4bd1", "#e0982f"] as const;
 const WRONG = "#ff6a4d";
 
-/** To the right of its middle, and over the ground. */
-type Point = readonly [x: number, y: number];
 export interface DoorShape {
   corners: readonly Point[];
   /** From this corner to the next one it isn't straight, or there is nothing. */
@@ -46,6 +51,10 @@ export interface DoorsLook {
   calls: readonly boolean[];
   /** The sides of this one are counted. */
   counts: number | null;
+  /** On each of them so many sides shine, the left ones, which one sees whole: there one begins to count. */
+  lit: 0 | 1 | 2;
+  /** And this much of each is filled: the first triangle that one may cut out of it. */
+  slice: boolean;
   /** This one is cut into triangles out of one corner. */
   cut: number | null;
   /** Only this one stands there, large and in the middle. */
@@ -104,6 +113,19 @@ function edges(door: DoorShape): { at: Point[]; out: Point[] }[] {
     });
     return { at, out };
   });
+}
+
+/** A triangle that one cuts out of a door, a little smaller than it is, so that a line of light stays between two. */
+function slice(o: Point, p: Point, q: Point): { shape: T.BufferGeometry; mid: Point } {
+  const mid: Point = [(o[0] + p[0] + q[0]) / 3, (o[1] + p[1] + q[1]) / 3];
+  const near = ([x, y]: Point): [number, number, number] => [
+    mid[0] + (x - mid[0]) * 0.95,
+    mid[1] + (y - mid[1]) * 0.95,
+    0,
+  ];
+  const shape = new T.BufferGeometry();
+  shape.setAttribute("position", new T.Float32BufferAttribute([...near(o), ...near(p), ...near(q)], 3));
+  return { shape, mid };
 }
 
 /** Faces that are put together into one shape. */
@@ -220,7 +242,7 @@ function stripOf({ at, out }: { at: Point[]; out: Point[] }, broken: boolean): T
   return f.shape;
 }
 
-type Box = [x: number, z: number, turn: number, wide: number, deep: number];
+type Post = [x: number, z: number, r: number];
 interface Door {
   group: T.Group;
   frame: T.Mesh;
@@ -241,9 +263,11 @@ export class DoorsRow {
   readonly craft: Craft;
   readonly #calm: boolean;
   readonly #doors: Door[];
-  readonly #boxes: Box[] = [];
+  readonly #posts: Post[] = [];
   readonly #sides: T.Mesh[];
   readonly #cuts: T.Mesh[];
+  /** How many of them there are to see now. */
+  #many: [sides: number, cuts: number] = [0, 0];
   readonly #marks: Mark[];
   readonly #tiles: { face: T.Mesh; line: T.LineLoop }[];
   readonly #gap: { face: T.Mesh; line: T.LineLoop };
@@ -327,9 +351,9 @@ export class DoorsRow {
     });
     // What stops one at the two posts of each door. They move with the shape that stands there.
     for (let i = 0; i < PLACES.length * 2; i++) {
-      const box: Box = [0, 0, GROUND[2], -1, 0.02];
-      this.#boxes.push(box);
-      stage.data.walk.boxes.push(box);
+      const post: Post = [0, 0, GONE];
+      this.#posts.push(post);
+      stage.data.walk.posts.push(post);
     }
     const empty = () => new T.BufferGeometry().setAttribute("position", new T.Float32BufferAttribute([], 3));
     const over = (color: string, opacity: number, order: number) => {
@@ -404,6 +428,8 @@ export class DoorsRow {
     if (
       other ||
       before?.counts !== look.counts ||
+      before?.lit !== look.lit ||
+      before?.slice !== look.slice ||
       before?.cut !== look.cut ||
       before?.alone !== look.alone ||
       before?.tiles?.sides !== look.tiles?.sides
@@ -414,13 +440,12 @@ export class DoorsRow {
   /** One can't walk through the posts of a door, and a door that isn't there stops nobody. */
   #stops(look: DoorsLook) {
     this.#doors.forEach(({ shape }, i) => {
-      const [left, right] = [shape?.corners[0], shape?.corners[1]];
-      if (!left || !right) return;
-      [left[0] - THICK / 2, right[0] + THICK / 2].forEach((x, k) => {
-        const box = this.#boxes[i * 2 + k];
-        if (!box) return;
-        [box[0], box[1]] = this.craft.spot((PLACES[i] ?? 0) + x, 0);
-        box[3] = look.alone === null ? 0.02 : -1;
+      if (!shape) return;
+      doorway(shape.corners).posts.forEach((x, k) => {
+        const post = this.#posts[i * 2 + k];
+        if (!post) return;
+        [post[0], post[1]] = this.craft.spot((PLACES[i] ?? 0) + x, 0);
+        post[2] = look.alone === null ? POST : GONE;
       });
     });
   }
@@ -442,6 +467,23 @@ export class DoorsRow {
       m.scale.setScalar(size);
     };
     for (const m of [...this.#sides, ...this.#cuts]) m.visible = false;
+    this.#many = [0, 0];
+    look.doors.forEach((door, i) => {
+      const all = look.lit ? edges(door) : [];
+      for (let k = 0; k < look.lit; k++) {
+        const [side, mesh] = [all[all.length - 1 - k], this.#sides[this.#many[0]]];
+        if (!side || !mesh) continue;
+        set(mesh, stripOf(side, false), PLACES[i] ?? 0, 1, DEEP + 0.02);
+        (mesh.material as T.MeshBasicMaterial).color.set("#fff7d6");
+        this.#many[0]++;
+      }
+      const [o, p, q] = door.corners;
+      const mesh = this.#cuts[this.#many[1]];
+      if (!look.slice || !o || !p || !q || !mesh) return;
+      set(mesh, slice(o, p, q).shape, PLACES[i] ?? 0, 1, 0.03);
+      const [x, y] = slice(o, p, q).mid;
+      write("180°", (PLACES[i] ?? 0) + x, SILL + y, 0.3, 0.3 + this.#many[1]++ * 0.3);
+    });
     const counted = look.counts === null ? null : look.doors[look.counts];
     if (counted && look.counts !== null) {
       const [X, size] = place(look.counts);
@@ -451,6 +493,7 @@ export class DoorsRow {
       const order = all
         .map((_, i) => i)
         .sort((a, b) => Number(a === odd(counted)) - Number(b === odd(counted)));
+      this.#many[0] = order.length;
       order.forEach((i, k) => {
         const side = all[i];
         const mesh = this.#sides[k];
@@ -484,16 +527,9 @@ export class DoorsRow {
         const [p, q] = [cut.corners[i] as Point, cut.corners[i + 1] as Point];
         const mesh = this.#cuts[i - 1];
         if (!mesh) continue;
-        const mid: Point = [(o[0] + p[0] + q[0]) / 3, (o[1] + p[1] + q[1]) / 3];
-        // A little smaller than it is, so that a line of light stays between two.
-        const near = ([x, y]: Point): [number, number, number] => [
-          mid[0] + (x - mid[0]) * 0.95,
-          mid[1] + (y - mid[1]) * 0.95,
-          0,
-        ];
-        const g = new T.BufferGeometry();
-        g.setAttribute("position", new T.Float32BufferAttribute([...near(o), ...near(p), ...near(q)], 3));
-        set(mesh, g, X, size, 0.03);
+        const { shape, mid } = slice(o, p, q);
+        set(mesh, shape, X, size, 0.03);
+        this.#many[1]++;
         write("180°", X + mid[0] * size, (SILL + mid[1]) * size, 0.3, 0.3 + (i - 1) * 0.45);
       }
     }
@@ -592,13 +628,13 @@ export class DoorsRow {
     const come = (after: number) =>
       this.#calm ? 1 : Math.min(1, Math.max(0, (this.#time - 0.35 - after) * 5));
     this.#sides.forEach((m, i) => {
-      const much = look.counts === null ? 0 : come(i * NEXT);
-      m.visible = much > 0.01 && i < (look.doors[look.counts ?? 0]?.corners.length ?? 0);
+      const much = i < this.#many[0] ? come(look.counts === null ? 0 : i * NEXT) : 0;
+      m.visible = much > 0.01;
       (m.material as T.MeshBasicMaterial).opacity = much;
     });
     this.#cuts.forEach((m, i) => {
-      const much = look.cut === null ? 0 : come(0.3 + i * 0.45);
-      m.visible = much > 0.01 && i < (look.doors[look.cut ?? 0]?.corners.length ?? 0) - 2;
+      const much = i < this.#many[1] ? come(0.3 + i * 0.45) : 0;
+      m.visible = much > 0.01;
       (m.material as T.MeshBasicMaterial).opacity = much * 0.82;
     });
     const { tiles } = look;
@@ -615,7 +651,8 @@ export class DoorsRow {
       if (one) m.move(one.at);
       m.step(one ? come(one.after) * this.#there : 0, cam);
     });
-    this.#point(look.calls);
+    // Who isn't here yet is called by its circle, and two things never move at once.
+    this.#point(on ? look.calls : []);
   }
   /** Arrows run over the ground into every door that one may still go through. */
   #point(calls: readonly boolean[]) {
@@ -626,7 +663,7 @@ export class DoorsRow {
       for (let a = 0; a < 3; a++) {
         const t = this.#calm ? (a + 0.5) / 3 : (this.#all * 0.42 + a / 3) % 1;
         const size = Math.sin(Math.PI * t) ** 0.6 * 0.8;
-        m.makeScale(size, 1, size).setPosition(PLACES[i] ?? 0, 0, 4.3 - t * 1.9);
+        m.makeScale(size, 1, size).setPosition(this.#before(i), 0, 4.3 - t * 1.9);
         this.#arrows.setMatrixAt(n++, m);
       }
     });
@@ -645,16 +682,22 @@ export class DoorsRow {
       return at > left && at < right;
     });
   }
-  /** The circles before the doors, and those of the reasons. */
+  #before(i: number) {
+    return (PLACES[i] ?? 0) + doorway(this.#doors[i]?.shape?.corners ?? []).circle;
+  }
+  /** The circles before the doors, each before its opening: from there one goes straight through. And those of the reasons. */
   get pads() {
-    return PLACES.map((x) => this.craft.spot(x, PADS));
+    return PLACES.map((_, i) => this.craft.spot(this.#before(i), PADS));
   }
   get reasons() {
     return [-1.9, 0, 1.9].map((x) => this.craft.spot(x, REASONS));
   }
-  shot(upright: boolean): Shot {
+  /** `at`: whoever plays. Upright the picture is narrow, so it goes along with whoever stands at its edge. */
+  shot(upright: boolean, at: readonly [x: number, z: number], aspect: number): Shot {
+    const [aside] = this.craft.in(...at);
+    const by = Math.sign(aside) * Math.max(0, Math.abs(aside) - ROOM);
     return upright
-      ? this.craft.shot([0, 5.4, 17], [0, 0.75, 1.3], 58)
+      ? this.craft.shot([by, 5.4, 17], [by, aspect > LOW ? 0.5 : 1.5, 1.3], 58)
       : this.craft.shot([0, 4.8, 12.6], [0, 1.15, 1.1], 46);
   }
   dispose() {
@@ -673,5 +716,3 @@ export class DoorsRow {
 }
 /** The side that makes it no polygon. */
 const odd = ({ bent, open }: DoorShape) => bent ?? open ?? -1;
-/** Where they stand, and the circle that calls one in. */
-export const DOORWAYS = { ground: GROUND, line: CALLS } as const;

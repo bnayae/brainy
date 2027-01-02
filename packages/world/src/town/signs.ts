@@ -1,7 +1,7 @@
 import { type PerspectiveCamera, Vector3 } from "three";
 import type { Point } from "../street/scenery";
 import type { GateSpot, Part, PlaceData } from "./data";
-import type { Walk } from "./walk";
+import type { Solid, Walk } from "./walk";
 
 /** The arms of the signpost in the square, and where each one points. */
 export const arms: Record<string, string> = {
@@ -121,6 +121,75 @@ export function pointedAt(
     best = s;
     near = far;
   }
+  return best;
+}
+/** What one goes through, as far as a finger is concerned: a box that stands in the place. */
+export interface Body {
+  to: string;
+  x: number;
+  z: number;
+  turn: number;
+  wide: number;
+  deep: number;
+  high: number;
+}
+/** Where a finger points to, as a line from the eye: where it begins, and one metre of it. */
+export type Ray = { from: Vector3; way: Vector3 };
+export function rayOf(camera: PerspectiveCamera, x: number, y: number): Ray {
+  const from = camera.position.clone();
+  return { from, way: new Vector3(x * 2 - 1, 1 - y * 2, 0.5).unproject(camera).sub(from).normalize() };
+}
+/** How far along a line it comes into a box, or null. */
+function meets({ from, way }: Ray, [x, z, turn, wide, deep, low, high]: Solid): number | null {
+  const [c, s, dx, dz] = [Math.cos(turn), Math.sin(turn), from.x - x, from.z - z];
+  let [near, far] = [0, Number.POSITIVE_INFINITY];
+  for (const [at, goes, a, b] of [
+    [dx * c - dz * s, way.x * c - way.z * s, -wide, wide],
+    [dx * s + dz * c, way.x * s + way.z * c, -deep, deep],
+    [from.y, way.y, low, high],
+  ] as const) {
+    if (Math.abs(goes) < 1e-9) {
+      if (at < a || at > b) return null;
+      continue;
+    }
+    const [p, q] = [(a - at) / goes, (b - at) / goes];
+    near = Math.max(near, Math.min(p, q));
+    far = Math.min(far, Math.max(p, q));
+  }
+  return near <= far ? near : null;
+}
+/** How high something is that only has a place on the ground: a lamp and a trunk are thin and high. */
+const highOf = (r: number) => (r < 0.45 ? 3 : Math.min(3, r * 1.5));
+/** Larger than this, from its middle, is a house or a wall, and not a thing in the street. */
+const LARGE = 2.6;
+/** What begins higher than this hangs there, such as an awning. */
+const HANGS = 1.3;
+/**
+ * What a finger touches: one of the things that one goes through, or anything else that stands in the street, and where
+ * that is. Null: it is the ground, the sky or a house.
+ */
+export function touched(
+  ray: Ray,
+  walk: Walk,
+  bodies: readonly Body[],
+): Body | { x: number; z: number } | null {
+  let best: Body | { x: number; z: number } | null = null;
+  let near = ray.way.y < -1e-6 ? -ray.from.y / ray.way.y : Number.POSITIVE_INFINITY;
+  const look = (solid: Solid, what: typeof best) => {
+    const far = meets(ray, solid);
+    // What the eye stands in isn't what one points at.
+    if (far === null || far <= 0 || far >= near) return;
+    near = far;
+    best = what;
+  };
+  for (const b of walk.solids) {
+    const [x, z, , wide, deep, low] = b;
+    if (low < HANGS) look(b, Math.max(wide, deep) > LARGE ? null : { x, z });
+  }
+  for (const [x, z, r] of walk.posts) look([x, z, 0, r, r, 0, highOf(r)], { x, z });
+  // What one goes through stands in the same place as what stops one there, so it comes a little before that.
+  near += 0.4;
+  for (const b of bodies) look([b.x, b.z, b.turn, b.wide, b.deep, 0, b.high], b);
   return best;
 }
 /** Nothing solid stands between two points. Close to the end doesn't count: a sign hangs on something. */

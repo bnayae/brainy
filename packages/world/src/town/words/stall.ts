@@ -1,10 +1,12 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
+import { allHere, apart, bringOne, isHere } from "../../later";
 import type { Task } from "../lab/data";
 import { own, Solid } from "./goods";
 import { type Shelf as Models, Shelves } from "./models";
-import type { Language, Shelf, Word } from "./pack";
-import { Known, played, Round, shelfOf } from "./rounds";
+import type { Language, Pack, Shelf, Word } from "./pack";
+import { type Asked, HARD, HINTS, Known, openOf, played, Round, STEPS, shelfOf } from "./rounds";
 import { SOUNDS } from "./sounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -38,6 +40,8 @@ export class Stall implements Stage {
   #then: Shelf | null = null;
   #more = false;
   #called = false;
+  /** The shelves that aren't on this device yet. */
+  readonly #far = new Set<string>();
   /** Somebody stepped out of the circles since the round was over. */
   #out = false;
   /** `wait`: the models are on their way. `none`: they can't come now. */
@@ -48,6 +52,9 @@ export class Stall implements Stage {
   #at = -1;
   #wrong: Word | null = null;
   #hints = 0;
+  /** Another word that one looks at step by step, while one's own waits. */
+  readonly #example = new Example<{ asked: Asked; step: number }>();
+  #looked = 0;
   #here = false;
   /** Nobody was here since the language was chosen, so the stall calls. */
   #new = true;
@@ -84,7 +91,32 @@ export class Stall implements Stage {
     this.#known = new Known(language.id);
     this.#round = null;
     this.#new = true;
-    this.#then = language.pack ? shelfOf(language.pack.shelves, this.#known) : null;
+    this.#far.clear();
+    if (!allHere())
+      for (const id of apart) {
+        this.#far.add(id);
+        void isHere(`shelf_${id}`).then((here) => here && this.#came(id));
+      }
+    this.#then = language.pack ? this.#choose(language.pack) : null;
+  }
+  /** One of the shelves that are here. */
+  #choose(pack: Pack): Shelf {
+    const here = pack.shelves.filter((s) => !this.#far.has(s.id));
+    return shelfOf(here, this.#known as Known);
+  }
+  #came(id: string) {
+    this.#far.delete(id);
+    // Nobody began yet, so it may be the first one too.
+    const pack = this.#language?.pack;
+    if (pack && this.#then && !this.#round && !this.#called) this.#then = this.#choose(pack);
+  }
+  /** The next shelf comes to this device quietly, while the one before it is played. */
+  #ahead() {
+    const all = this.#language?.pack?.shelves ?? [];
+    if (!this.#known || !this.#far.size) return;
+    const next = all.slice(0, openOf(all, this.#known) + 1).find((s) => this.#far.has(s.id))?.id;
+    const id = apart.find((a) => a === next);
+    if (id) void bringOne(`shelf_${id}`).then((here) => here && this.#came(id));
   }
   /** A new round, once the models of its shelf are here. */
   #open() {
@@ -104,6 +136,7 @@ export class Stall implements Stage {
       this.#models = models;
       if (models) this.#lay();
       else this.#phase = "none";
+      this.#ahead();
     });
   }
   /** What one may play after this round waits in the middle circle. */
@@ -111,7 +144,7 @@ export class Stall implements Stage {
     const pack = this.#language?.pack;
     const known = this.#known;
     if (!pack || !known) return;
-    const shelf = shelfOf(pack.shelves, known);
+    const shelf = this.#choose(pack);
     this.#then = shelf;
     this.#out = false;
     this.#hands.more(shelf.id);
@@ -143,8 +176,12 @@ export class Stall implements Stage {
   facing(x: number, z: number) {
     return Math.atan2(ASKS[0] - x, ASKS[1] - z);
   }
+  /** What lies there now: one's own, or the example. */
+  get #asked(): Asked | undefined {
+    return this.#example.now?.asked ?? this.#round?.asked;
+  }
   #lay() {
-    this.#round?.asked.choices.forEach((w, i) => {
+    this.#asked?.choices.forEach((w, i) => {
       const it = this.#spots[i];
       if (!it) return;
       const shape = this.#models?.shapes.get(w.id);
@@ -174,6 +211,43 @@ export class Stall implements Stage {
   }
   leave() {
     this.#hands.say("");
+    this.example("close");
+  }
+  /** How one finds another word, step by step. */
+  example(way: Showing) {
+    const round = this.#round;
+    const was = this.#example.on;
+    if (!round || (!was && (way !== "open" || (this.#phase !== "ask" && this.#phase !== "miss")))) return;
+    show(this.#example, way, () => {
+      const asked = round.another(this.#looked++);
+      return asked ? STEPS.map((step) => ({ asked, step })) : [];
+    });
+    const { now } = this.#example;
+    if (!now && !was) return;
+    if (!now || !was) {
+      const hints = this.#hints;
+      this.#lay();
+      this.#hints = hints;
+    }
+    this.#t = 0;
+    this.#said = false;
+    if (!now) {
+      // What was wrong in one's own is still known.
+      this.#spots.forEach(({ spot, name }, i) => {
+        spot.off = name.shown = round.missed.includes(round.asked.choices[i]?.id ?? "");
+      });
+      return;
+    }
+    this.#hands.sound(now.step === 2 ? "right" : "tap");
+    this.#spots.forEach(({ name }, i) => {
+      name.shown = now.step === 2 && now.asked.choices[i] === now.asked.word;
+    });
+  }
+  /** Another word is asked for instead, one that was found before. */
+  easier() {
+    if (this.#example.on || !this.#round?.instead()) return;
+    this.#lay();
+    this.#hands.sound("tap");
   }
   #next() {
     const round = this.#round;
@@ -210,11 +284,24 @@ export class Stall implements Stage {
         ...(this.#phase === "none" && { of: "אבני האותיות" }),
         ready: this.#phase === "none",
       };
+    const { now, page } = this.#example;
+    if (now) {
+      const { word, ask, means } = now.asked.word;
+      const all = [
+        { name: "מה ביקשו כאן?", text: `המילה החשובה היא ${own(word)}.` },
+        { name: own(word), text: `בעברית: ${means}.` },
+        { name: "נכון!", text: "זה הציור של מה שביקשו." },
+      ] as const;
+      return { ...all[now.step as 0 | 1 | 2], act: "next", ready: true, heard: ask, example: page };
+    }
     const word = round.now;
     const asks = {
       id: `${word.id}-${round.found.length}`,
       missed: round.missed.length > 0,
       hints: this.#hints,
+      more: this.#hints < HINTS,
+      example: true,
+      easier: round.misses >= HARD && !!round.easier,
     };
     if (this.#phase === "done") {
       if (this.#again)
@@ -248,7 +335,7 @@ export class Stall implements Stage {
       name: "מה ביקשו ממך?",
       text:
         this.#hints > 1
-          ? `${own(word.word)}, ובעברית: ${word.means}. העיגול מאיר.`
+          ? "עומדים ליד ציור, ושומעים את השם שלו. משווים."
           : this.#hints
             ? `המילה החשובה היא ${own(word.word)}.`
             : "מקשיבים, והולכים אל הציור הנכון.",
@@ -262,6 +349,7 @@ export class Stall implements Stage {
   act() {
     const round = this.#round;
     if (!round) return;
+    if (this.#example.on) return this.example("on");
     if (this.#phase === "wait") return;
     if (this.#phase === "none") return this.#hands.run(...SOUNDS);
     if (this.#again) return this.#open();
@@ -293,19 +381,28 @@ export class Stall implements Stage {
   }
   hint() {
     const round = this.#round;
-    if (!round || (this.#phase !== "ask" && this.#phase !== "miss")) return;
+    if (!round || this.#example.on || this.#hints >= HINTS) return;
+    if (this.#phase !== "ask" && this.#phase !== "miss") return;
     this.#phase = "ask";
     this.#hints++;
     this.#said = true;
     this.#hands.say(round.now.id);
   }
   circles() {
-    return this.#here ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off) : [];
+    return this.#here && !this.#example.on
+      ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
+      : [];
   }
   /** What is said comes a moment after what one did, so that both are heard. */
   #speak() {
     const round = this.#round;
     if (!round || this.#said || !this.#here) return;
+    const shown = this.#example.now;
+    if (shown) {
+      if (this.#t < 0.3) return;
+      this.#said = true;
+      return this.#hands.say(shown.step ? shown.asked.word.id : `${shown.asked.word.id}-ask`);
+    }
     const { id } = round.now;
     if (this.#phase === "ask" && this.#t > (this.#wrong ? AGAIN : COMES)) this.#hands.say(`${id}-ask`);
     else if (this.#phase === "right" && this.#t > 0.45) this.#hands.say(id);
@@ -325,29 +422,40 @@ export class Stall implements Stage {
       this.#hands.more(this.#then.id);
       void this.#shelves.bring(this.#then.id);
     }
+    const was = this.#at;
+    const shown = this.#example.now;
     this.#at = -1;
     this.#spots.forEach(({ spot, name, thing }, i) => {
-      const inside = this.#here && !spot.off && spot.has(her);
+      const inside = this.#here && !shown && !spot.off && spot.has(her);
       if (inside) this.#at = i;
       const over = this.#phase === "done";
       // While one plays somewhere else its circles are away.
       const open = near && (here || now.free) && this.#phase !== "none";
       spot.shown = open && (over ? i === 1 && this.#more : true);
-      const wanted = round?.asked.choices[i] === round?.now;
       // Before anyone was here the one in the middle calls from afar.
-      spot.calls = this.#here ? this.#hints > 1 && this.#phase === "ask" && wanted : this.#new && i === 1;
+      // Only an example shows which one it is.
+      spot.calls = this.#here
+        ? shown?.step === 2 && shown.asked.choices[i] === shown.asked.word
+        : this.#new && i === 1;
       spot.step(dt, inside, calm);
       thing.step(dt, { shown: spot.shown && !!round && this.#phase !== "wait", off: spot.off, inside }, calm);
       name.shown = this.#here && (over ? i === 1 && this.#more : name.shown);
       name.step(dt, new T.Vector3(spot.x, 0.02, spot.z + 1.1), cam, page, calm);
     });
     if (this.#phase === "done" && this.#at < 0) this.#out = true;
+    // Whoever was told to compare hears what each picture is called.
+    const one =
+      this.#phase === "ask" && this.#hints >= HINTS && this.#at !== was && round?.asked.choices[this.#at];
+    if (one) {
+      this.#said = true;
+      this.#hands.say(one.id);
+    }
     // Once somebody steps out of the circle the next thing is asked for, without the button.
     if (this.#here && this.#phase === "right" && this.#t > GOES && this.#at < 0) this.#next();
     // And once somebody stands at another picture it can be chosen, however fast they came.
     if (this.#phase === "miss" && (this.#at >= 0 || this.#t > 4)) this.#phase = "ask";
     this.#speak();
-    this.#asks.write(round?.now.ask ?? "");
+    this.#asks.write(this.#asked?.word.ask ?? "");
     this.#asks.shown =
       this.#here && !!round && now.look > 0.5 && (this.#phase === "ask" || this.#phase === "miss");
     this.#asks.step(dt, new T.Vector3(ASKS[0], up ? 2.15 : 2.1, ASKS[1]), cam, page, calm);
