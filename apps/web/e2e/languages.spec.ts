@@ -652,6 +652,11 @@ test.describe("all of it in English", () => {
     GR: "יוון",
     NO: "נורווגיה",
     IL: "ישראל",
+    CA: "קנדה",
+    MX: "מקסיקו",
+    NL: "הולנד",
+    US: "ארצות הברית",
+    MG: "מדגסקר",
   };
   for (const [id, name] of Object.entries(countries)) {
     if (skips(id)) continue;

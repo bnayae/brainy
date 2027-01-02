@@ -68,7 +68,7 @@ export class ShieldWork implements Work {
     this.#face = face;
     this.#shield = new Shield(face);
     this.#plain = new Shield(face, true);
-    this.#old = new Shield(face);
+    this.#old = new Shield(face, false, true);
     this.#coins.mesh.position.set(...onBench(0.28, 0.2));
     this.#coins.mesh.rotation.y = BENCH.turn;
     this.group.add(this.#coins.mesh);

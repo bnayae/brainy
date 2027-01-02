@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LINE, METAL, TONES } from "./metal";
 
 /** One heap is a year of work, a coin for each day: ten stacks of 36. */
@@ -16,7 +17,14 @@ export class Coins {
 
   constructor(heaps: number) {
     const tall = STACKS.coins * COIN.high;
-    const g = new T.CylinderGeometry(COIN.wide, COIN.wide, tall, 16, 4).translate(0, tall / 2, 0);
+    // Nobody sees them from below. There are hundreds, so each is as little as it can be and still round and crooked.
+    const g = mergeGeometries([
+      new T.CylinderGeometry(COIN.wide, COIN.wide, tall, 6, 1, true).translate(0, tall / 2, 0),
+      new T.CircleGeometry(COIN.wide, 6)
+        .rotateX(-Math.PI / 2)
+        .rotateY(Math.PI / 2)
+        .translate(0, tall, 0),
+    ]);
     this.#full = { value: 0 };
     const m = new T.ShaderMaterial({
       uniforms: { full: this.#full },

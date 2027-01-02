@@ -39,8 +39,12 @@ float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ha
 `;
 export const LINE = "vec3(.133,.063,.086)";
 
-/** A thing that was turned on a wheel: `line` goes from its middle down to its foot, as how far out and how high. */
-export function turned(line: readonly (readonly [number, number])[], round = 96, along = 72) {
+/**
+ * A thing that was turned on a wheel: `line` goes from its middle down to its foot, as how far out and how high. Its rings
+ * stand close where it bends and far apart where it is straight, so that a few of them show it as it is. `even`: how much
+ * of them go to its length all the same, for what is bent later.
+ */
+export function turned(line: readonly (readonly [number, number])[], round = 64, along = 36, even = 0.35) {
   const far = [0];
   line.forEach(([r, y], i) => {
     const was = line[i - 1];
@@ -68,11 +72,24 @@ export function turned(line: readonly (readonly [number, number])[], round = 96,
     return sum / all;
   };
   const [at, normal, index]: number[][] = [[], [], []] as [number[], number[], number[]];
+  const e = long / 400;
+  const goes = (t: number) =>
+    [smooth(t + e, 0) - smooth(t - e, 0), smooth(t + e, 1) - smooth(t - e, 1)] as const;
+  // How much it bent until there.
+  const fine = 300;
+  const bent = [0];
+  for (let i = 1; i <= fine; i++) {
+    const [[ar, ay], [br, by]] = [goes(((i - 1) / fine) * long), goes((i / fine) * long)];
+    bent.push((bent[i - 1] ?? 0) + Math.abs(Math.atan2(ar * by - ay * br, ar * br + ay * by)));
+  }
+  const cost = (i: number) => (even * i) / fine + ((1 - even) * (bent[i] ?? 0)) / (bent[fine] || 1);
+  let i = 0;
   for (let j = 0; j <= along; j++) {
-    const t = (j / along) * long;
+    while (i < fine && cost(i + 1) < j / along) i++;
+    const more = (j / along - cost(i)) / (cost(i + 1) - cost(i) || 1);
+    const t = j === along ? long : ((i + more) / fine) * long;
     const [r, y] = [j === 0 ? 0 : smooth(t, 0), smooth(t, 1)];
-    const e = long / 400;
-    const [dr, dy] = [smooth(t + e, 0) - smooth(t - e, 0), smooth(t + e, 1) - smooth(t - e, 1)];
+    const [dr, dy] = goes(t);
     const size = Math.hypot(dr, dy) || 1;
     for (let i = 0; i <= round; i++) {
       const a = (i / round) * 2 * Math.PI;

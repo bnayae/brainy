@@ -69,7 +69,7 @@ test.describe("the race by ear", () => {
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
       localStorage.setItem("brainy.street.detail", "0");
-      Object.assign(window, { brainySteps: 3 });
+      Object.assign(window, { brainySteps: 8 });
     }),
   );
 
