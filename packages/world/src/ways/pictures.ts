@@ -42,6 +42,10 @@ export const arrivals: Record<string, { url: string; seen: Arrival }> = {
     url: new URL("../../assets/ways/to/languages.webp", import.meta.url).href,
     seen: seen.languages,
   },
+  physics: {
+    url: new URL("../../assets/ways/to/physics.avif", import.meta.url).href,
+    seen: seen.physics,
+  },
   math: {
     url: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
     seen: seen.math,

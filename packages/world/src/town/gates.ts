@@ -53,6 +53,7 @@ export const lights: Record<string, string> = {
   forge: "#ff8a3c",
   mosaic: "#ffa04a",
   rain: "#8fd6ff",
+  physics: "#ffe08a",
   body: "#ff8f78",
   vessel: "#ff8a4a",
   math: "#9fdcea",
@@ -91,7 +92,7 @@ export class Gates {
   /** By the number of the gate. */
   readonly #views: (T.Mesh<T.BufferGeometry, T.ShaderMaterial> | undefined)[] = [];
   #near: number[] = [];
-  /** How much of its picture is there. */
+  /** How much of its picture is there. Less than 0: not known yet, and then it doesn't come or go before one's eyes. */
   #here: number[] = [];
   /** The gate that someone is on the way to, or -1. It shines as if one stood there. */
   called = -1;
@@ -153,7 +154,7 @@ export class Gates {
       mesh.visible = !others(gate.to);
     });
     this.#near = o.gates.map(() => 0);
-    this.#here = o.gates.map(() => 1);
+    this.#here = o.gates.map(() => -1);
   }
   /** The picture of the place behind a gate. It comes after the place itself, so that one can play sooner. */
   show(to: string, view: T.Texture) {
@@ -183,7 +184,10 @@ export class Gates {
       const [ours, theirs] = [eye, who].map(({ x, z }) => seenFrom(gate, x, z)[1] > 0);
       const to = ours === theirs ? 1 : 0;
       const here = this.#here[i] ?? 1;
-      const now = calm || Math.abs(to - here) < 0.01 ? to : here + (to - here) * (1 - Math.exp(-dt * TURNS));
+      const now =
+        calm || here < 0 || Math.abs(to - here) < 0.01
+          ? to
+          : here + (to - here) * (1 - Math.exp(-dt * TURNS));
       this.#here[i] = now;
       if (u.here) u.here.value = now;
       if (u.side) u.side.value = ours ? 1 : -1;

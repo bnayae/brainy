@@ -69,11 +69,12 @@ function Screens() {
   const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
   const body = usePart("body", near("body"));
   const mouths = usePart("mouths", near("mouths"));
+  const orchard = usePart("physics", near("physics"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
     const part = far.here ? partFor(to) : undefined;
-    return part === "body" ? body : part === "mouths" ? mouths : far;
+    return { body, mouths, physics: orchard }[part as string] ?? far;
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
@@ -108,7 +109,7 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || [far, body, mouths].some((part) => part.here === undefined)) return <Loading />;
+  if (!skin || [far, body, mouths, orchard].some((part) => part.here === undefined)) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")

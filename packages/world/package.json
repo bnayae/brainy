@@ -18,6 +18,7 @@
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./rain": "./src/rain/index.ts",
+    "./physics": "./src/physics/index.ts",
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
     "./mirrors": "./src/mirrors/index.ts",

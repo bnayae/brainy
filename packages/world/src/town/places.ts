@@ -376,6 +376,7 @@ export const intoGames = {
   mosaic: "הפסיפס",
   forge: "הנפחייה",
   rain: "מעגל הגשם",
+  physics: "רחוב הפיזיקה",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
 } as const;
@@ -387,6 +388,7 @@ export const inside: Record<string, string> = {
   mosaic: "geometry",
   forge: "square",
   rain: "countries",
+  physics: "square",
   vessel: "body",
   mirrors: "languages",
 };
@@ -517,6 +519,7 @@ export const views: Record<string, string> = {
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
+  physics: new URL("../../assets/town/views/physics.webp", import.meta.url).href,
   vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,

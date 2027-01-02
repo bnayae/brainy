@@ -272,6 +272,10 @@ export class Town {
   #back = -1;
   /** What the camera looks at instead of the player, and how far it is on its way there, from 0 to 1. */
   #view: View | null = null;
+  /** The camera looks at something where there is nothing to choose. */
+  get #looks(): boolean {
+    return !!this.#view && !this.#view.circles;
+  }
   #seen: Shot | null = null;
   #there = 0;
   /** What was asked for ahead, so that it isn't asked for again at every step. */
@@ -1340,7 +1344,7 @@ export class Town {
     );
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
-    this.#circles?.step(dt, this.#view ? -1 : this.#spot, this.#o.calm);
+    this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
     // While one chooses, only the circles of the question are there.
     if (this.#circles) this.#circles.group.visible = !this.#picks;
     this.#wake();
@@ -1497,7 +1501,7 @@ export class Town {
   #wake() {
     const circles = this.#circles;
     if (!circles) return;
-    circles.group.visible = !this.#view;
+    circles.group.visible = !this.#looks;
     this.#o.spots?.forEach((s, i) => {
       const far = Math.hypot(s.x - this.#at.x, s.z - this.#at.z);
       circles.wake(i, i === circles.next ? 1 : clamp((WAKES - far) / 3, 0, 1));
@@ -1577,7 +1581,8 @@ export class Town {
       const host = this.#host;
       const guests = [this.#shadow, this.#who.group, ...(host ? [host.shadow, host.is.group] : [])];
       const play = this.#play;
-      if (!globe?.whole && !play?.whole) this.#place.draw(this.#gl, this.#camera, guests);
+      if (!globe?.whole && !play?.whole)
+        this.#place.draw(this.#gl, this.#camera, [...guests, ...ways.far(this.#camera)]);
       globe?.draw(this.#gl, this.#camera, guests);
       play?.draw?.(this.#gl, this.#camera, guests);
     } else this.#gl.clear();
@@ -1713,8 +1718,8 @@ export class Town {
       if (this.#trip?.to !== "" && picks.left(x, z)) this.#o.onAway?.();
     }
     const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < (s.r ?? RADIUS) + 0.2);
-    const on = this.#view ? -1 : this.#back >= 0 ? this.#back : here;
-    if (on !== this.#spot && !this.#view) {
+    const on = this.#looks ? -1 : this.#back >= 0 ? this.#back : here;
+    if (on !== this.#spot && !this.#looks) {
       this.#spot = on;
       if (on >= 0) this.#o.sound.play("tap");
       this.#o.onSpot?.(spots[on]?.id ?? null);
@@ -1806,7 +1811,7 @@ export class Town {
       return globe.press(e.pointerId, x, y, e.timeStamp / 1000, this.#count);
     }
     // While the camera stays there is nothing to look around for, but a circle may be pressed.
-    if (this.#finger || (this.#view && !this.#picks)) return;
+    if (this.#finger || (this.#looks && !this.#picks)) return;
     this.#canvas.setPointerCapture(e.pointerId);
     const held = this.#plays?.hold?.(...this.#among(e), this.#camera);
     this.#finger = {
@@ -1937,7 +1942,7 @@ export class Town {
     let best: string | null = null;
     let near = 44;
     const picks = this.#picks?.at.map(([a, b], i) => ({ id: `${PICK}${i}`, x: a, z: b }));
-    for (const s of picks ?? (this.#view ? [] : (this.#o.spots ?? []))) {
+    for (const s of picks ?? (this.#looks ? [] : (this.#o.spots ?? []))) {
       point.set(s.x, 0, s.z).project(this.#camera);
       const far = Math.hypot(((point.x + 1) / 2) * wide - x, ((1 - point.y) / 2) * high - y);
       if (point.z > 1 || far > near) continue;
