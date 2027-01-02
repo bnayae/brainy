@@ -278,9 +278,18 @@ export class Tour {
     const all = ways.flatMap((w): (Sign & { spot: T.Vector3 })[] => {
       const thing = proud.find((p) => p.id === w.id);
       if (thing) {
-        const [x, y, over] = this.#spot(thing);
+        const [x, y, low = 20, aside = 0] = this.#spot(thing);
+        const by = view.point(x + aside, y, 12)[0];
         const spot = view.point(x, y, 12)[0];
-        return [{ ...w, name: thing.name, spot, at: down(spot, over ? -18 : 20, 12), over }];
+        return [
+          {
+            ...w,
+            name: thing.name,
+            spot,
+            at: down(by, low, 12),
+            ...(low < 0 ? { over: true as const } : {}),
+          },
+        ];
       }
       const i = history.findIndex((m) => m.id === w.id);
       const moment = history[i];
@@ -377,7 +386,7 @@ export class Tour {
     const { here, home, near } = p.people;
     for (const [g, to] of [
       // A few of them stand further from those of Israel, so that both names have room.
-      [has.here, here - Math.max(0, 3 - has.here.first) * 0.4],
+      [has.here, here - Math.max(0, 3 - has.here.first) * 0.6],
       [has.home, home],
     ] as const) {
       g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);

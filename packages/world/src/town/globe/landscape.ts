@@ -32,6 +32,7 @@ const board = ({
   wind,
   falls,
   lights,
+  soft,
 }: Board) => `precision highp float;varying vec2 v;uniform sampler2D t;uniform float time;
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
 float soft(vec2 p){vec2 i=floor(p),g=fract(p);g=g*g*(3.-2.*g);return mix(mix(rnd(i),rnd(i+vec2(1.,0.)),g.x),mix(rnd(i+vec2(0.,1.)),rnd(i+1.),g.x),g.y);}
@@ -54,7 +55,7 @@ ${
     ? ""
     : `float sky=smoothstep(${f(lights - 0.03)},${f(lights + 0.1)},v.y)*smoothstep(.03,.12,c.b-c.r);vec3 glow=vec3(0.);for(int i=0;i<3;i++){float k=float(i);float line=${f(lights + 0.09)}+k*.055+(soft(vec2(v.x*3.2+k*7.,time*.05+k))-.5)*.16;float up=v.y-line;float ray=.35+.65*soft(vec2(v.x*46.+k*31.+sin(up*9.+time*.2)*.8,time*.35));float on=smoothstep(.2,.75,soft(vec2(v.x*2.3-time*.06+k*5.,time*.04)));glow+=mix(vec3(.25,.95,.62),vec3(.50,.36,.85),smoothstep(0.,.16,up))*smoothstep(-.012,.012,up)*exp(-max(up,0.)*13.)*ray*on;}c.rgb+=(1.-c.rgb)*glow*sky*.62;`
 }
-if(c.a<.35)discard;gl_FragColor=vec4(c.rgb,1.);}`;
+${soft ? "if(c.a<.01)discard;gl_FragColor=c;" : "if(c.a<.35)discard;gl_FragColor=vec4(c.rgb,1.);"}}`;
 
 /** The pictures of a landscape in a picture of this shape: the other way round needs others. */
 export const picturesOf = (entry: Entry, up: boolean): string[] => [
@@ -63,6 +64,7 @@ export const picturesOf = (entry: Entry, up: boolean): string[] => [
     entry.ground.picture,
     ...(entry.shadow ? [entry.shadow.picture] : []),
     ...(entry.wall ? [entry.wall.picture] : []),
+    ...(entry.plants ? [entry.plants.picture] : []),
     ...Object.values(entry.told ?? {}),
   ]),
 ];
@@ -103,6 +105,8 @@ export class Landscape {
         new T.ShaderMaterial({
           // What goes to and fro turns its back too.
           side: b.goes ? T.DoubleSide : T.FrontSide,
+          transparent: !!b.soft,
+          depthWrite: !b.soft,
           uniforms: { t: { value: tex(b.picture) }, time: this.#time },
           vertexShader: flat,
           fragmentShader: board(b),
@@ -113,6 +117,10 @@ export class Landscape {
     }
     this.scene.add(this.#ground(tex));
     if (entry.wall) this.scene.add(this.#wall(entry.wall, tex(entry.wall.picture)));
+    if (entry.wall && entry.plants)
+      this.scene.add(
+        this.#wall({ ...entry.plants, behind: entry.wall.behind - 0.12 }, tex(entry.plants.picture), true),
+      );
     if (stand && wears) {
       this.#foot = foot(stand, wears);
       this.scene.add(this.#foot);
@@ -161,15 +169,17 @@ export class Landscape {
     this.#behind(m, 0);
     return m;
   }
-  #wall({ behind, high, tile }: NonNullable<Entry["wall"]>, t: T.Texture) {
+  #wall({ behind, high, tile }: NonNullable<Entry["wall"]>, t: T.Texture, soft = false) {
     t.wrapS = T.RepeatWrapping;
     t.needsUpdate = true;
     const m = new T.Mesh(
       new T.PlaneGeometry(WIDE, high),
       new T.ShaderMaterial({
+        transparent: soft,
+        depthWrite: !soft,
         uniforms: { t: { value: t } },
         vertexShader: flat,
-        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y));if(c.a<.4)discard;gl_FragColor=vec4(c.rgb,1.);}`,
+        fragmentShader: `precision highp float;varying vec2 v;uniform sampler2D t;void main(){vec4 c=texture2D(t,vec2(v.x*${(WIDE / tile).toFixed(3)},v.y));${soft ? "if(c.a<.01)discard;gl_FragColor=c;" : "if(c.a<.4)discard;gl_FragColor=vec4(c.rgb,1.);"}}`,
       }),
     );
     m.rotation.y = this.#eye.side;
