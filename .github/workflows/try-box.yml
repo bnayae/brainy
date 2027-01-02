@@ -9,8 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [box, doors]
-        exclude: [{ size: desktop, what: doors }]
+        what: [mine, run]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,8 +22,8 @@ jobs:
           export VITE_VOICE=1
           npm run build
           case "${{ matrix.what }}" in
-            box) npm run e2e -- notes.spec wishes.spec --project=${{ matrix.size }} ;;
-            doors) npm run e2e -- streets.spec --project=${{ matrix.size }} --grep "the doors of the geometry" ;;
+            mine) npm run e2e -- mine.spec --project=${{ matrix.size }} ;;
+            run) npm run e2e -- run.spec --project=${{ matrix.size }} ;;
           esac
       - name: Small pictures
         if: always()
@@ -34,16 +33,3 @@ jobs:
             convert "$f" -resize '760x760>' -quality 60 /tmp/p.jpg
             base64 -w 3000 /tmp/p.jpg | sed "s#^#PIC $(basename "$f" .png) #"
           done
-  try-java:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: "21", cache: gradle }
-      - run: npm ci
-      - run: npm run android:sync
-      - run: ./gradlew --no-daemon assembleDebug
-        working-directory: apps/android/android

@@ -21,8 +21,8 @@ interface Open {
   find?: string;
   /** The menu listens, or asks about what it heard. */
   heard?: true;
-  /** The page at the foot of the menu. */
-  page?: true;
+  /** The page at the foot of the menu, or the one that the sign of this name leads to. */
+  page?: true | MenuTopic["id"];
   /** What is open inside that page, and inside that: "wishes/3". */
   inside?: string;
 }
@@ -40,6 +40,8 @@ export interface MenuPage {
     /** Out of it all at once, to the game. */
     onClose(): void;
   }>;
+  /** The pages that signs lead to, by the name of the sign. Such a sign has one thing on it, and nothing hangs from it. */
+  signs?: Partial<Record<MenuTopic["id"], MenuPage["Page"]>>;
   /** The menu is about to open, and the screen is still as it was. */
   before?(): void;
 }
@@ -78,8 +80,8 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     close,
     back() {
       if (at.item) go({ topic: at.topic });
-      else if (deepest > 0) go({ page: true, inside: at.inside?.slice(0, deepest) });
-      else if (at.inside) go({ page: true });
+      else if (deepest > 0) go({ page: at.page, inside: at.inside?.slice(0, deepest) });
+      else if (at.inside) go({ page: at.page });
       else if (steps > 1) go({});
       else {
         left.current = true;
@@ -147,6 +149,7 @@ export function Menu({
   };
   const found = (hit: MenuHit) => {
     field.current?.blur();
+    if (page?.signs?.[hit.topic.id]) return go({ page: hit.topic.id });
     // If the menu stays open, one sees what was chosen in its own sign.
     go(hit.topic.hidden ? {} : { topic: hit.topic.id, item: hit.within?.id });
     hit.item.pick?.();
@@ -161,11 +164,12 @@ export function Menu({
     .slice(-3)
     .map((c) => c.item.name);
 
-  if (page && at.page)
+  const Page = at.page && (at.page === true ? page?.Page : page?.signs?.[at.page]);
+  if (Page)
     return (
-      <page.Page
+      <Page
         inside={at.inside}
-        onInside={(inside) => go({ page: true, inside })}
+        onInside={(inside) => go({ page: at.page, inside })}
         onBack={back}
         onClose={menu.close}
       />
@@ -252,7 +256,8 @@ export function Menu({
               aria-expanded={onlyOf(t) ? undefined : t === topic}
               onClick={() => {
                 const only = onlyOf(t);
-                if (only) only.pick?.();
+                if (page?.signs?.[t.id]) go({ page: t.id });
+                else if (only) only.pick?.();
                 else go(t === topic ? {} : { topic: t.id });
               }}
             >

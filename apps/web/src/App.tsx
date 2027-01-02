@@ -8,6 +8,7 @@ import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
+import { heldCards } from "./cards";
 import { Here as Counted, tell } from "./count/tell";
 import {
   comesIn,
@@ -27,7 +28,7 @@ import { rememberScreen } from "./notes/before";
 import { type Far, usePart } from "./part";
 import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
-import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 import type { Held } from "./wishes/stones";
@@ -56,6 +57,7 @@ const whereNow = () => {
 };
 /** A note was written, and has gone or waits for the net. The page that says so is closed by then, and the game isn't. */
 const WROTE = "brainy:wrote";
+const MinePage = lazy(() => import("./mine/Mine"));
 /** Every menu leads here, whatever the game. */
 const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
   <About
@@ -77,6 +79,13 @@ const about: MenuPage = {
   name: he.title,
   Page: AboutPage,
   before: NOTES ? () => rememberScreen(whereNow()) : undefined,
+  signs: {
+    mine: (page) => (
+      <Suspense>
+        <MinePage {...page} />
+      </Suspense>
+    ),
+  },
 };
 /** What already covers the world. A stone that was found waits until it is gone. */
 const COVERS = ".ab, .b-menu, .b-bag, .b-loading, .nt-said, [role=dialog]";
@@ -247,6 +256,7 @@ function Screens() {
         : { ...it, summary: onItsWay(farIs(it.id)) };
     };
     return [
+      mineTopic(heldCards().length),
       placeTopic(here, [
         ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
         ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),
