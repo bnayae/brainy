@@ -70,7 +70,7 @@ body > .tw-canvas {
   position: absolute;
   z-index: -1;
   inset: -4px max(22px, calc(50cqw - 230px));
-  border-radius: 40px;
+  border-radius: var(--pill);
   background: color-mix(in srgb, var(--shade) 75%, transparent);
   filter: blur(20px);
 }
