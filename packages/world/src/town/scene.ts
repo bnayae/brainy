@@ -118,6 +118,8 @@ export class PlaceScene {
   readonly #castM = { value: new T.Matrix4() };
   readonly #asDepth = { value: 0 };
   readonly #lit: T.IUniform<T.Texture | null> = { value: null };
+  /** How far the power has come from where it is switched on, in metres (Mood.power). */
+  readonly power = { value: 0 };
   readonly #targets: T.WebGLRenderTarget[] = [];
   /** The houses, by the painting they wear. */
   readonly #painted = new Map<string, T.Mesh<T.BufferGeometry, T.ShaderMaterial>[]>();
@@ -160,6 +162,7 @@ export class PlaceScene {
         L: { value: lamps.map(([x, y, z]) => new T.Vector3(x, y, z)) },
         LC: { value: lamps.map(([, , , r = 1, g = 0.58, b = 0.24]) => new T.Vector3(r, g, b)) },
         ...(o.mood.sun?.cast ? { shadeMap: this.#cast, castM: this.#castM, asDepth: this.#asDepth } : {}),
+        ...(o.mood.power ? { power: this.power } : {}),
       },
       low: { value: -1e3 },
       time: { value: 0 },
@@ -692,6 +695,11 @@ export class PlaceScene {
     const { L, LC } = this.#shared.light as Record<"L" | "LC", T.IUniform<T.Vector3[]>>;
     L.value.at(-1)?.copy(at);
     LC.value.at(-1)?.set(colour.r, colour.g, colour.b).multiplyScalar(much);
+  }
+  /** How much light one of the lamps of the place gives now, and in which colour. */
+  lamp(i: number, r: number, g: number, b: number) {
+    const { LC } = this.#shared.light as Record<"LC", T.IUniform<T.Vector3[]>>;
+    LC.value[i]?.set(r, g, b);
   }
   /** Lets go of all of it but these, which are still drawn. */
   empty(keep: readonly T.Object3D[]) {
