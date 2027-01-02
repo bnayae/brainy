@@ -4,6 +4,22 @@ import type { MakePlay, Play, PlayOptions } from "@brainy/world/town/plays";
 /** Whoever is beside the way, from here on, looks for something else than what is asked on it. */
 const ASIDE = 2.4;
 
+/** Each remembers its own. What was kept before there were two of them belongs to the way. */
+const keptIn = (memory: PlayOptions["memory"]) => {
+  const all = memory.read();
+  return typeof all === "object" && all ? (all as Record<string, unknown>) : {};
+};
+/** What the way remembers, and what is beside it stays as it is. */
+const ofWay = (memory: PlayOptions["memory"]): PlayOptions["memory"] => ({
+  read: () => keptIn(memory),
+  write: (v) => memory.write({ ...(v as object), beside: keptIn(memory).beside }),
+});
+/** Only what is on the way, while what is beside it can't be there. */
+export const alone =
+  (way: MakePlay): MakePlay =>
+  (o) =>
+    way({ ...o, memory: ofWay(o.memory) });
+
 /**
  * Two plays in one street: what is asked on the way itself, and all that one finds beside it. One is at one of them at a
  * time. What is beside the way comes first, or a step across the way would end it.
@@ -23,13 +39,9 @@ export const together =
       said = now;
       o.onTask(now);
     };
-    /** Each remembers its own. What was kept before there were two of them belongs to the way. */
-    const kept = () => {
-      const all = o.memory.read();
-      return typeof all === "object" && all ? (all as Record<string, unknown>) : {};
-    };
+    const kept = () => keptIn(o.memory);
     const memory: readonly PlayOptions["memory"][] = [
-      { read: kept, write: (v) => o.memory.write({ ...(v as object), beside: kept().beside }) },
+      ofWay(o.memory),
       { read: () => kept().beside, write: (v) => o.memory.write({ ...kept(), beside: v }) },
     ];
     const made = [way, beside].map((make, i) =>

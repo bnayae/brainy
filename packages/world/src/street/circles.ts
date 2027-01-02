@@ -98,8 +98,10 @@ void main() {
   float on = max(lit, call * 0.75);
   float glow = exp(-abs(r - 0.94) * 7.0) * 0.9 + exp(-max(0.0, r - 0.94) * 4.5) * 0.35;
   glow *= smoothstep(PLATE, 1.15, r);
-  vec3 shine = light * (glow * beat + disc * 0.55 + wave * 0.35) + vec3(1.0) * (outer + max(edge, solid * lit) * 0.9);
-  float cover = clamp(glow * 0.45 + disc * 0.6 + outer + max(edge, solid * lit), 0.0, 1.0);
+  // Its line is a tube of light: white in its middle, and its own colour at both sides. Inside it one sees the ground.
+  vec3 tube = mix(light, vec3(1.0), 0.35 + 0.55 * exp(-abs(r - 0.94) * 40.0));
+  vec3 shine = light * (glow * beat * (1.0 - 0.45 * disc) + disc * 0.16 + wave * 0.3) + tube * outer + vec3(1.0) * max(edge, solid * lit) * 0.9;
+  float cover = clamp(glow * 0.45 * (1.0 - 0.45 * disc) + disc * 0.3 + outer + max(edge, solid * lit), 0.0, 1.0);
   c = mix(c * a, shine, on);
   a = mix(a, cover, on);
   gl_FragColor = vec4(sRGBTransferOETF(vec4(c / max(a, 0.001), 1.0)).rgb * a, a) * seen;

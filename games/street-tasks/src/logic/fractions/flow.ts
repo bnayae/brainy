@@ -1,5 +1,6 @@
 import { type Alike, alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
-import { climb, ground, LATELY, pick, type Rung, rungOf } from "../ladder";
+import { fresh, MADE } from "../draw";
+import { climb, ground, pick, type Rung, rungOf } from "../ladder";
 
 /**
  * do: one works on it. off: it was sent, and isn't what was asked. why: it is right, and one shows how one knows. unsure: a
@@ -13,6 +14,8 @@ const WHYS = 1;
 const HARD = 2;
 /** What so many of the last ones were about isn't asked again at once. */
 const ABOUT = 4;
+/** An example is chosen out of so many that are drawn for it. */
+const DRAWN = 40;
 
 /** What is remembered between visits, for one station. */
 export interface Kept extends Rung {
@@ -23,7 +26,7 @@ export function keptOf(value: unknown, top: number): Kept {
   const lately = (value as Partial<Kept> | null)?.lately;
   return {
     ...rungOf(value, top),
-    lately: Array.isArray(lately) ? lately.filter((x) => typeof x === "string").slice(-LATELY) : [],
+    lately: Array.isArray(lately) ? lately.filter((x) => typeof x === "string").slice(-MADE) : [],
   };
 }
 
@@ -76,6 +79,8 @@ export interface State<Task, Did, Miss, Reason> {
 }
 export interface Options<Task> {
   tasks: readonly Task[];
+  /** Draws a new one of this level. Without it they are the ones that were written ahead. */
+  make?(level: number, random: () => number): Task;
   kept: Kept;
   keep(kept: Kept): void;
   random?(): number;
@@ -109,16 +114,20 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     return this.#rung.at;
   }
   #begin(solved: number): State<Task, Did, Miss, Reason> {
+    const { make } = this.#o;
     const { at, lately } = this.#rung;
-    return this.#fresh(pick(this.#others(), at, lately, this.#random), solved);
+    const next = make
+      ? fresh(() => make(at, this.#random), lately)
+      : pick(this.#others(), at, lately, this.#random);
+    return this.#fresh(next, solved);
   }
   /** Those about something else than the last ones, or all of them when there are none. */
   #others(): readonly Task[] {
     const { tasks } = this.#o;
     const { about } = this.#rules;
-    const { at, lately } = this.#rung;
+    const { at } = this.#rung;
     if (!about) return tasks;
-    const last = lately.slice(-ABOUT);
+    const last = this.#rung.lately.slice(-ABOUT);
     const asked = new Set(tasks.filter((t) => last.includes(t.id)).map(about));
     const others = tasks.filter((t) => t.level === at && (about(t) === undefined || !asked.has(about(t))));
     return others.length ? others : tasks;
@@ -178,7 +187,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#state = { ...s, phase: "done", chosen: i, solved: s.solved + 1 };
     this.#rung = {
       ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1, this.#rules.least?.(this.#rung.at)),
-      lately: [...this.#rung.lately, s.task.id].slice(-LATELY),
+      lately: [...this.#rung.lately, s.task.id].slice(-MADE),
     };
     this.#o.keep(this.#rung);
   }
@@ -206,11 +215,13 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     const { example } = this.#rules;
     if (way === "open" && s.phase === "done") return;
     show(this.#example, way, () => {
-      const task = alike(this.#o.tasks, s.task, example, this.#looked++);
+      const { tasks, make } = this.#o;
+      const all = make ? this.#like(s.task, () => make(s.task.level, this.#random)) : tasks;
+      const task = alike(all, s.task, example, this.#looked++);
       if (!task) return [];
       this.#state = { ...s, helped: s.helped + 1 };
       // It is known now, so it isn't what is asked next.
-      this.#rung = { ...this.#rung, lately: [...this.#rung.lately, task.id].slice(-LATELY) };
+      this.#rung = { ...this.#rung, lately: [...this.#rung.lately, task.id].slice(-MADE) };
       const fresh = this.#fresh(task, s.solved);
       return example.steps(task).map(({ did, phase = "do" }, step, { length: of }) => ({
         ...fresh,
@@ -219,6 +230,16 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
         shows: { step, of },
       }));
     });
+  }
+  /** Some of the same kind, drawn for an example. */
+  #like(task: Task, make: () => Task): Task[] {
+    const { kind } = this.#rules.example;
+    const all: Task[] = [];
+    for (let i = 0; i < DRAWN * 30 && all.length < DRAWN; i++) {
+      const one = make();
+      if (kind?.(one) === kind?.(task)) all.push(one);
+    }
+    return all;
   }
   /** What comes out of what is seen now. Only for whoever checks that no help says it. */
   get answer() {
@@ -235,7 +256,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     this.#rung = {
       at: Math.max(0, this.#rung.at - 1),
       run: 0,
-      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+      lately: [...this.#rung.lately, task.id].slice(-MADE),
     };
     this.#o.keep(this.#rung);
     this.#state = this.#begin(solved);

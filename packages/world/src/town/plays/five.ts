@@ -95,11 +95,13 @@ export class Five extends Feat {
     const up = now === "ready" ? this.part(0, 0.35) : 1 - off;
     m.plays = {
       left: v(-0.24, 0.62, 0.3).lerp(its, up),
-      right: off > 0 ? v(0.26, 0.5 + 0.25 * off, 0.3) : v(0.2, 0.2, 0.3),
+      right: off > 0 ? v(0.3 + 0.14 * off, 0.5 + 0.16 * off, 0.3 - 0.2 * off) : v(0.2, 0.2, 0.3),
       nod: 0.12,
       side: -0.3,
       tilt: 0.1 * hits,
       lean: 0.3 * up,
+      face: hits > 0 ? "happy" : "smile",
+      grips: { left: 0.05 },
     };
   }
 }

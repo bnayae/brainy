@@ -79,6 +79,10 @@
     "files": ["explain/*.mp3"],
     "stays": []
   },
+  "vans": {
+    "files": ["town/times/stall*", "town/times/things-painted.avif", "town/times/van.*"],
+    "stays": []
+  },
   "places": {
     "files": [
       "town/*/*",

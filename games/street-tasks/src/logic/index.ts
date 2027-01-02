@@ -1,5 +1,7 @@
 export * as apples from "./apples";
 export { type AppleAsk, type ApplesTask, applesTask } from "./apples-item";
+export * as berries from "./berries";
+export { type BerriesTask, type BerryAsk, berriesTask } from "./berries-item";
 export * from "./bones";
 export * from "./bones-item";
 export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";
@@ -49,6 +51,7 @@ export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
 export * as fruit from "./fruit";
 export { BOX, type FruitTask, fruitTask } from "./fruit-item";
+export * as fruitMade from "./fruit-made";
 export * from "./glow";
 export * from "./glow-item";
 export * as heights from "./heights";

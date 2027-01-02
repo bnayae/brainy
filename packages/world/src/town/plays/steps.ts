@@ -1,8 +1,8 @@
 import * as T from "three";
+import { unmirrored } from "../reflected";
 import type { Craft } from "./craft";
 import { ball } from "./fruits";
 import { Crowd, chance, flying } from "./inked";
-import { metals } from "./metal";
 import type { Mood } from "./monkey";
 
 // What is done by hand with one of the fruits once it is solved: how it goes on step after step with a press, the drops that
@@ -10,7 +10,8 @@ import type { Mood } from "./monkey";
 
 export type Point = readonly [x: number, y: number, z: number];
 /** What a press does now. */
-export type Does = "take" | "toss" | "twist" | "catch" | "split" | "give" | "press" | "serve" | "five";
+export type Does =
+  "take" | "toss" | "twist" | "catch" | "split" | "give" | "press" | "serve" | "five" | "dip";
 /** Something that is done by hand with what lies in the box. */
 export interface ByHand {
   /** Which of them it is. */
@@ -94,8 +95,6 @@ export class Steps {
   /** What is worked with. Its height counts from the ground. */
   readonly group = new T.Group();
   readonly calm: boolean;
-  /** Worn wood and metal, on one sheet. */
-  readonly map: T.Texture;
   readonly light: T.Sprite;
   readonly #flash: T.Sprite;
   readonly #drops: Crowd;
@@ -110,7 +109,6 @@ export class Steps {
   constructor(craft: Craft, calm: boolean) {
     this.craft = craft;
     this.calm = calm;
-    this.map = metals(craft);
     craft.group.add(this.group);
     const glow = craft.own(soft());
     this.#shades = craft.own(
@@ -129,7 +127,7 @@ export class Steps {
       ),
     );
     this.#shades.frustumCulled = false;
-    this.group.add(this.#shades);
+    this.group.add(unmirrored(this.#shades));
     const shines = (color: string, over = false) =>
       new T.Sprite(
         craft.own(
@@ -154,6 +152,7 @@ export class Steps {
     this.go("");
     this.#drop = [];
     this.#drops.done(0);
+    this.#shades.visible = false;
     this.light.visible = this.#flash.visible = false;
     this.#shone = 9;
   }
@@ -219,6 +218,7 @@ export class Steps {
       );
     });
     this.#shades.count = all.length;
+    this.#shades.visible = all.length > 0;
     this.#shades.instanceMatrix.needsUpdate = true;
   }
 }

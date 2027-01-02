@@ -2,9 +2,8 @@ import * as T from "three";
 import { BARREL, Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { arc, Feat, put, type Troupe } from "./feat";
-import { face, flesh, melon, peel, stripes } from "./fruits";
-import { joined, type Paint, thing, toned } from "./inked";
-import { blade } from "./metal";
+import { joined, thing, toned } from "./inked";
+import { half, knife, whole } from "./solid";
 import { between, type Lies, type Point, pops, turned } from "./steps";
 
 // Whoever plays carries a melon to the barrel and cuts it in two with one blow, and the monkey would rather not look. Then
@@ -66,25 +65,22 @@ export class Cleave extends Feat {
     super(craft, calm, troupe);
     this.#corner = corner;
     const { b } = this;
-    const rind = { shine: 0.7, map: stripes(craft), line: 0.0013 };
-    const wet = { matte: true, map: flesh(craft), line: 0 };
-    this.#whole = thing(craft, melon(), rind);
-    const half = (): Half => {
+    this.#whole = whole(craft, "melon");
+    const one = (): Half => {
       const bites = { value: BITE.map(() => new T.Vector4(0, 9, 0, 0)) };
-      const part = (g: T.BufferGeometry, paint: Paint) => thing(craft, g, { ...paint, bites });
       const inner = thing(
         craft,
         joined(
-          BITE.map(([x, y, z, r]) => toned(new T.SphereGeometry(r, 18, 14).translate(x, y, z), "#ff918c")),
+          BITE.map(([x, y, z, r]) => toned(new T.SphereGeometry(r, 18, 14).translate(x, y, z), "#e8706a")),
         ),
         { within: true, line: 0, matte: true },
       );
-      const group = new T.Group();
-      group.add(part(peel("#ffffff"), rind), part(face(), wet), inner);
+      const group = half(craft, "melon", bites);
+      group.add(inner);
       return { group, inner, bites };
     };
-    this.#halves = [half(), half()];
-    this.#knife = thing(craft, blade(0.6, 0.125), { map: b.map, shine: 0.35, line: 0.0012 });
+    this.#halves = [one(), one()];
+    this.#knife = knife(craft);
     this.#names = [0, 1].map(() => {
       const m = craft.words("1/2", 0.001);
       m.renderOrder = 10;
@@ -298,7 +294,12 @@ export class Cleave extends Feat {
       }
       // Held before the chest, and then up to the mouth, with the edge to it.
       const chest = i ? c.out(0, 0.4, 0.4) : this.mine([-0.06, 1.12, 0.38]);
-      const mouth = i ? c.out(0, 0.53, 0.43) : this.mine([-0.01, 1.345, 0.335]);
+      const mouth = i
+        ? c
+            .lips(0.2)
+            .add(c.out(0, -0.02, 0.17))
+            .sub(c.out(0, 0, 0))
+        : this.lips(0.135, -0.055);
       const turn = (i ? c.turn : this.yaw) + Math.PI;
       const at = arc(lie.at, chest, gives, 0.16).lerp(mouth, to * (1 - down * 0.75));
       at.y -= chews;
@@ -319,6 +320,7 @@ export class Cleave extends Feat {
     load.lean = 0.2 * (1 - this.part(0.3, 0.4)) + 0.12 * Math.sin(Math.PI * gives);
     load.twist = 10 * Math.sin(Math.PI * gives);
     load.glad = down;
+    this.bite(GIVES + MOUTH * 0.3, GIVES + MOUTH, GIVES + MOUTH + 1.2);
     this.looks(gives < 1 ? its : down > 0.5 ? c.out(0, 0.66, 0.2) : mine);
   }
   #watches(now: string) {
@@ -332,19 +334,23 @@ export class Cleave extends Feat {
       // Both hands before its eyes. Now and then it looks through them.
       const peeps = now === "cut" && Math.sin(b.t * 1.7) > 0.75 ? 0.055 : 0;
       m.plays = {
-        left: v(-0.065 - peeps, 0.665, 0.235),
-        right: v(0.065, 0.665, 0.235),
+        left: v(-0.06 - peeps, 0.64, 0.1),
+        right: v(0.07, 0.64, 0.1),
         nod: 0.16,
         side: 0,
         tilt: 0.05,
+        face: "thinks",
+        palms: { left: [0.1, 0, -1], right: [-0.1, 0, -1] },
+        grips: { left: 0.2, right: 0.2 },
       };
     } else if (now === "cuts" || now === "sticks" || now === "share")
       m.plays = {
-        left: v(-0.27, 0.58, 0.36),
-        right: v(0.27, 0.58 + (b.calm ? 0 : 0.03 * Math.sin(b.t * 9)), 0.36),
+        left: v(-0.27, 0.56, 0.36),
+        right: v(0.27, 0.34 + (b.calm ? 0 : 0.03 * Math.sin(b.t * 9)), 0.36),
         nod: 0.12,
         side: -0.35,
         tilt: 0.1,
+        face: "happy",
       };
     else if (now === "shares") {
       const its = c.in(this.#halves[1].group.position);
@@ -356,6 +362,10 @@ export class Cleave extends Feat {
         nod: 0.22,
         side: 0,
         tilt: this.#hit && !b.calm ? 0.06 * Math.sin(b.t * 5) : 0,
+        face: this.#hit ? "happy" : "open",
+        // Under it, one from each side.
+        palms: { left: [0.9, 0.45, -0.1], right: [-0.9, 0.45, -0.1] },
+        grips: { left: 0.4, right: 0.4 },
       };
     } else m.plays = null;
   }

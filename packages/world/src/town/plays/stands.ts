@@ -8,12 +8,14 @@ export const DOORWAYS = { ground: [0, 1.9, 0], line: 3.1 } as const;
 /** The quay before the canal in the west of the harbour: the circle that calls one in, and the circles to choose from. */
 export const FERRY_QUAY = { ground: [-13, 11.3, 0], line: 5.6, pads: 3.75 } as const;
 /**
- * Before the fruit stand, and it looks where the stand looks. The circle that calls one in is so far back that whoever
+ * The van with the oranges, and it looks where the stand of the painted street looked that was there before. The circle that calls one in is so far back that whoever
  * stands there hides no number in the circle in the middle.
  */
 export const FRUIT = { ground: [9.4, 1.2, -0.62], line: 7.7, pads: 5.2 } as const;
-/** The cart with the apples stands on the other side of the street, where there is room. */
+/** The van with the apples stands on the other side of the street, where there is room. */
 export const APPLE_CART = { ground: [-9.6, 15.8, 1.2], line: FRUIT.line, pads: FRUIT.pads } as const;
+/** The van with the strawberries, across from the apples and before the shops. */
+export const BERRY_STAND = { ground: [11.1, 14.4, -1.25], line: FRUIT.line, pads: FRUIT.pads } as const;
 /** Before the fountain in the square, where its jets are. */
 export const JETS_ROW = { ground: [0, 1, 0], line: 7.9, pads: 5.25 } as const;
 /** Beside the way through the living garden, before the circle of life, and the tower stands behind it. */

@@ -1,6 +1,6 @@
 import {
   APPLE_CART,
-  AppleCart,
+  AppleVan,
   appleHand,
   Crate,
   type CrateLook,
@@ -9,7 +9,7 @@ import {
   type PlayOptions,
   type Troupe,
 } from "@brainy/world/town/plays";
-import { type ApplesTask, apples } from "../logic";
+import { type ApplesTask, apples, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./apples-words";
 import { handed, saidOf, swiped } from "./by-hand";
@@ -43,18 +43,18 @@ export function boxOf({ task: t, phase }: apples.State, said: number | null) {
   };
 }
 
-/** A cart with apples, a cloth over them, and a small monkey that takes some. */
+/** A van with apples, a cloth over them, and a small monkey that takes some. */
 export const applesStation =
-  (tasks: readonly ApplesTask[]) =>
+  (tasks: readonly ApplesTask[], make?: typeof fruitMade.makeApples) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<apples.Apples> => {
     const id = "apples";
-    const game = new apples.Apples({ tasks, kept: apples.keptOf(kept(id)), keep });
+    const game = new apples.Apples({ tasks, ...(make && { make }), kept: apples.keptOf(kept(id)), keep });
     const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
     const friend = new Friend();
     const crate = new Crate(o.stage, "apple", (c) => appleHand(c, o.stage.calm, troupe, friend));
-    const cart = new AppleCart(crate, o.stage.calm);
-    friend.monkey = cart.monkey;
-    friend.basket.copy(cart.basket);
+    const van = new AppleVan(crate, o.stage.calm);
+    friend.monkey = van.monkey;
+    friend.basket.copy(van.basket);
     const { craft, pads: at } = crate;
     const circle = circles();
     let pads: Pads = { all: [], at };
@@ -64,7 +64,7 @@ export const applesStation =
 
     const show = () => {
       const s = game.state;
-      const waits = s.phase === "do" && !cart.ready;
+      const waits = s.phase === "do" && !van.ready;
       const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.shows, waits]);
       if (key === shown) return;
       shown = key;
@@ -75,7 +75,7 @@ export const applesStation =
       const { cloth, ...box } = boxOf(s, game.picked);
       crate.hand.many = t.take;
       const name = `${t.id} ${nth}`;
-      cart.show({ name, takes: t.ask === "took" ? null : t.take, cloth });
+      van.show({ name, takes: t.ask === "took" ? null : t.take, cloth });
       full = s.phase === "do";
       const look: CrateLook = { name, turned: false, part: null, treat, ...box };
       // Under the cloth nothing is missing yet, as far as one can see.
@@ -118,11 +118,11 @@ export const applesStation =
         return text ? { ...said, text } : said;
       },
       example,
-      step(dt, me, cam) {
+      step(dt, me, cam, at) {
         show();
         const near = me && craft.in(me[0], me[1]);
         crate.step(dt, cam, !!me, near);
-        cart.step(dt, !!me, near);
+        van.step(dt, !!me, near, at && craft.in(at[0], at[1]));
       },
       dispose: () => crate.dispose(),
     };
