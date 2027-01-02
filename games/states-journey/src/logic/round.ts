@@ -57,11 +57,15 @@ export const round = z
     more: line.optional(),
     asks,
     /** From right to left. None where a number is asked. */
-    choices: z.array(z.object({ act: z.string(), word: z.string().min(1).max(16) })).max(3),
+    choices: z.array(z.object({ act: z.string(), word: z.string().min(1).max(24) })).max(3),
     /** What came out of a choice that wasn't it. For a number: `low`, and `high`. */
     tells: z.record(z.string(), line),
     done: line,
     why: line,
+    /** Where the numbers decide which one is right: what is told when it is another one. Each is whole by itself. */
+    scripts: z
+      .record(z.string(), z.object({ tells: z.record(z.string(), line), done: line, why: line }))
+      .optional(),
     /** With the first round of a station: what one is making here, and what one finds out by it. Before any step. */
     aim: z.object({ make: line, learn: line }).optional(),
     /** With the last one: what came of it, by its name. */

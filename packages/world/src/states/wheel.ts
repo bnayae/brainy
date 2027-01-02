@@ -41,9 +41,9 @@ export class Wheel {
       new T.PlaneGeometry(0.86, 0.86),
       new T.ShaderMaterial({
         transparent: true,
-        uniforms: { heat: { value: 0 }, lit: { value: 1 }, high, night, time },
+        uniforms: { heat: { value: 0 }, lit: { value: 1 }, wakes: { value: 0 }, high, night, time },
         vertexShader,
-        fragmentShader: `varying vec2 q;uniform float heat,lit,time;${HOUR}
+        fragmentShader: `varying vec2 q;uniform float heat,lit,wakes,time;${HOUR}
 void main(){vec2 p=(q-.5)*2.;float r=length(p),a=atan(p.x,p.y)/6.2831853;a=fract(a+1./24.)*12.;float k=floor(a),w=(fract(a)-.5)*6.2831853/12.*r;
 float on=smoothstep(k,k+.35,heat),mark=smoothstep(.052,.040,length(vec2(w,max(0.,abs(r-.475)-.050))));
 float ink=smoothstep(.086,.070,length(vec2(w,max(0.,abs(r-.475)-.050))));
@@ -53,7 +53,7 @@ c=mix(c,vec3(1.,.72,.30),warm*(.35+.65*smoothstep(.40,.05,r)));float ball=smooth
 c=mix(c,hour(vec3(.10,.07,.12)),smoothstep(.285,.270,r)*(1.-ball));c=mix(c,mix(hour(vec3(.55,.52,.56)),mix(vec3(1.,.70,.26),vec3(1.,.97,.80),smoothstep(.22,.02,r)),min(1.,warm*3.)),ball);
 c=mix(c,vec3(.07,.05,.10),ink*(1.-mark));c=mix(c,mix(hour(vec3(.42,.38,.42)),mix(vec3(1.,.78,.32),vec3(1.,.96,.74),smoothstep(.04,.0,abs(w))),on),mark);
 c=mix(c,vec3(.06,.04,.09),rink);c=mix(c,hour(mix(vec3(.55,.32,.12),vec3(1.,.80,.42),smoothstep(-.5,.7,p.y-p.x*.3))),rim);
-float body=max(glass,rink),glow=exp(-max(0.,r-.62)*9.)*warm*.55*smoothstep(1.,.8,r);gl_FragColor=vec4(mix(vec3(1.,.74,.36),c,body),max(body,glow));}`,
+float body=max(glass,rink),glow=(exp(-max(0.,r-.62)*9.)*warm*.55+exp(-r*2.6)*wakes*min(1.,warm*2.5)*.95)*smoothstep(1.,.6,r);c=mix(c,vec3(1.,.97,.80),exp(-r*5.5)*wakes*min(1.,warm*3.)*.9);gl_FragColor=vec4(mix(vec3(1.,.74,.36),c,body),max(body,glow));}`,
       }),
     );
     this.group.position.set(WHEEL.x, WHEEL.y, WHEEL.z);
@@ -65,10 +65,14 @@ float body=max(glass,rink),glow=exp(-max(0.,r-.62)*9.)*warm*.55*smoothstep(1.,.8
     const { marks, heat, lit } = this.#o;
     this.#turn.value = marks * STEP;
     this.#stands.wheel.rotation.z = -marks * STEP;
-    this.#stands.fire.value = (heat / 12) * lit;
+    // The further one turns, the more of the heat in the lantern wakes, and the sun on the wheel with it.
+    const wakes = Math.min(1, Math.max(0, marks / 12));
+    this.#stands.fire.value = (heat / 12) * lit * (0.7 + 1.1 * wakes);
+    this.#stands.sunny.value = wakes;
     const u = this.#hub.material.uniforms;
     if (u.heat) u.heat.value = heat;
     if (u.lit) u.lit.value = lit;
+    if (u.wakes) u.wakes.value = wakes;
   }
   dispose() {
     this.#hub.geometry.dispose();

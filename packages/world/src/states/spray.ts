@@ -40,6 +40,6 @@ float l=clamp(.52-p.x*.38+p.y*.42+(n-.5)*1.3,0.,1.);vec3 c=mix(mix(vec3(.72,.80,
     group.add(m);
   };
   many(46, false);
-  many(1300, true);
+  many(800, true);
   return group;
 }

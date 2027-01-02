@@ -8,7 +8,11 @@ CROP=(.33,.0,.67,.60); BACK=(.16,.28,.90,.64)
 o,t,fov=[np.array(q,float) if i<2 else q for i,q in enumerate(CJ['cam'])]
 load=lambda p:np.load(f'{LAB}/o-{p}-wide.npy',mmap_mode='r')
 H,W=1728,2496; near=lambda a:a if a.shape[:2]==(H,W) else a[((np.arange(H)+.5)*a.shape[0]/H).astype(int)][:,((np.arange(W)+.5)*a.shape[1]/W).astype(int)]
-FINE=dict(ledge=np.array(load('ledge')[...,6])); dist={p:near(np.array(load(p)[...,6])) for p in ('vsnow','vbare')}; dist['ledge']=near(FINE['ledge'])
+FINE=dict(ledge=np.array(load('ledge')[...,6])); dist={p:near(np.array(load(p)[...,6])) for p in ('vsnow','vbare')};
+def clean(q):   # a grain where nothing was seen, or something right before the eye, is no part of the land
+    hole=q<=0; q=np.where(hole,200,q); m=nd.median_filter(q,9); return np.where(hole|(q<.75*m)|(q>1.33*m),m,q)
+dist={p:clean(q) for p,q in dist.items()}
+dist['ledge']=near(FINE['ledge'])
 f=t-o; f/=np.linalg.norm(f); r=np.cross(f,[0,1,0]); r/=np.linalg.norm(r); u=np.cross(r,f); F=H/2/np.tan(np.radians(fov)/2); S=H/864
 def world(px,py,d):
     v=(px+.5-W/2)[:,None]/F*r-(py+.5-H/2)[:,None]/F*u+f; return o+v/np.linalg.norm(v,axis=1,keepdims=True)*d[:,None]-[0,DOWN,0]
@@ -51,7 +55,12 @@ def hole_():
     for i,v in enumerate(s): x,z_=arc(v,.55); q.append(seen((x,TOP-.06,z_),h,w))
     for i,v in enumerate(s[::-1]): x,z_=arc(v,-.5); q.append(seen((x,TOP+1.5,z_),h,w))
     cap=Image.new('L',(w,h),0); ImageDraw.Draw(cap).polygon(q,fill=255); d=np.minimum(np.where(dist['vsnow']>0,dist['vsnow'],200),z); d=np.asarray(Image.fromarray(d.astype('f4')).resize((w,h),0)); cap=np.asarray(cap)*(d<23.4)
-    m=np.maximum(np.asarray(m),nd.binary_dilation(cap>0,iterations=2)*255); return m,(a,b_)
+    m=np.maximum(np.asarray(m),nd.binary_dilation(cap>0,iterations=2)*255).astype('f4'); J=Image.new('L',(w*2,h*2),0); dj=ImageDraw.Draw(J); rr=np.random.default_rng(12)
+    for c,sz,ry,_,mm in GO:   # around every stone, and through some of them
+        t_=np.radians(ry); ax=np.array([np.cos(t_),0,-np.sin(t_)]); n=np.array([np.sin(t_),0,np.cos(t_)]); at_=lambda a,b:tuple(seen(np.array(c)+ax*a*(sz[0]/2+e)+np.array([0,b*(sz[1]/2+e),0])+n*sz[2]/2,h*2,w*2))
+        q=[at_(a,b) for a,b in ((-1,-1),(1,-1),(1,1),(-1,1),(-1,-1))]; dj.line(q,fill=255,width=5)
+        if rr.random()<.7: x=rr.uniform(-.5,.5); dj.line([at_(x+rr.uniform(-.25,.25),-1),at_(x+.06,-.3),at_(x-.08,.25),at_(x+rr.uniform(-.25,.25),1)],fill=255,width=4)
+    J=np.asarray(J.resize((w,h),Image.LANCZOS)).astype('f4')/255; return np.where(m>127,255*(1-.32*J),0),(a,b_)
 HOLE,SPAN=hole_(); print('the gap goes from',SPAN,'with',len(GO),'stones and',len(SIDE),'beside it')
 V=dict(stays=([],[],[]),breaks=([],[],[]))
 def chunk(c,sz,ry,name,rough,cut=.14):
@@ -81,8 +90,8 @@ def rim(m,step=3):
     for q in (m&~nd.binary_erosion(m,iterations=2),nd.binary_dilation(m,iterations=2)&~m): e=np.argwhere(q); e=e[np.random.default_rng(2).permutation(len(e))]; P.append(e[:len(e)//(2*step)])
     return np.concatenate(P)[:,::-1]
 PAD=int(.16*W); ALLDAM=nd.binary_closing(DAM|CAP,iterations=2); ALLDAM=nd.binary_fill_holes(ALLDAM); ALLDAM=nd.binary_opening(ALLDAM,iterations=3); _l,_n=nd.label(ALLDAM); ALLDAM=_l==1+np.argmax(nd.sum(ALLDAM,_l,range(1,_n+1)))
-zb=np.where(ALLDAM,np.nan,z); c0,c1,c2,c3=BACK; bd=np.array(load('backbare-crop')[...,6]); bd=np.where(bd<=0,200,bd); y0,x0=int(c1*H),int(c0*W); ZB=z.copy(); ZB[y0:y0+bd.shape[0],x0:x0+bd.shape[1]]=bd; zb=np.where(ALLDAM,ZB,z); zp=np.pad(zb,PAD,'reflect')
-layer('far','bare',zp,np.ones_like(zp,bool),6600,pad=PAD,more=rim(ALLDAM,7)+PAD)
+zb=np.where(ALLDAM,np.nan,z); c0,c1,c2,c3=BACK; bd=np.array(load('backbare-crop')[...,6]); bd=clean(bd); y0,x0=int(c1*H),int(c0*W); ZB=z.copy(); e=np.minimum(np.arange(bd.shape[1]),np.arange(bd.shape[1])[::-1])[None]; e=np.clip(e/90,0,1); k=e*e*(3-2*e); was=ZB[y0:y0+bd.shape[0],x0:x0+bd.shape[1]]; ZB[y0:y0+bd.shape[0],x0:x0+bd.shape[1]]=1/(k/bd+(1-k)/was); zb=np.where(ALLDAM,ZB,z); zp=np.pad(zb,PAD,'reflect')
+layer('far','bare',zp,np.ones_like(zp,bool),5600,pad=PAD,more=rim(ALLDAM,7)+PAD)
 layer('cap','bare',np.where(CAP,zs,1e9),CAP,900,1.25)
 def dam_():
     """The dam itself, as it was built: one band for each row of stones with the narrow step above it, its crest, and the towers row by row. So every edge of it is straight from wherever one looks."""
@@ -101,11 +110,12 @@ def dam_():
     add('dam','bare',np.concatenate(V)-[0,DOWN,0],np.concatenate(I))
 dam_()
 layer('ledge','ledge',np.where(ml,dist['ledge'],1e9),ml,2100,1.6)
+parts[-1]['V'][:,1]-=.064   # the circles that one stands in lie on it, so no stone comes up through them
 for k,(a,I,c) in V.items(): add(k,'ledge',np.concatenate(a),np.concatenate(I)); add(k+'-of','ledge',np.concatenate(c),np.zeros(3))
 # ---- the water before the dam: how high it runs, and how high the land below it is
-NX,NZ=58,70; X0,X1,Z0,Z1=-9.5,12.5,-15.2,4.6; gx,gz=np.meshgrid(np.linspace(X0,X1,NX),np.linspace(Z0,Z1,NZ)); P=Pz[(Pz[...,2]>Z0-.3)&(Pz[...,2]<Z1+.3)&(Pz[...,0]>X0-.3)&(Pz[...,0]<X1+.3)&(Pz[...,1]<3)]
+NX,NZ=52,66; X0,X1,Z0,Z1=-9.5,12.5,-15.2,4.6; gx,gz=np.meshgrid(np.linspace(X0,X1,NX),np.linspace(Z0,Z1,NZ)); P=Pz[(Pz[...,2]>Z0-.3)&(Pz[...,2]<Z1+.3)&(Pz[...,0]>X0-.3)&(Pz[...,0]<X1+.3)&(Pz[...,1]<3)]
 ix=np.round((P[:,0]-X0)/(X1-X0)*(NX-1)).astype(int).clip(0,NX-1); iz=np.round((P[:,2]-Z0)/(Z1-Z0)*(NZ-1)).astype(int).clip(0,NZ-1); k=iz*NX+ix; n=np.bincount(k,minlength=NX*NZ); s=np.bincount(k,P[:,1],NX*NZ); land=np.where(n>0,s/np.maximum(n,1),np.nan).reshape(NZ,NX); i=nd.distance_transform_edt(np.isnan(land),return_distances=False,return_indices=True); land=nd.gaussian_filter(land[i[0],i[1]],.7)
-top=-2.35-.045*(gz+15)-.05*np.abs(gx-1.2)*.4; i=np.arange(NX*NZ).reshape(NZ,NX); a,b,c,d=i[:-1,:-1].ravel(),i[:-1,1:].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(); wet=(land<top+.25).ravel(); I=np.r_[np.c_[a,c,b],np.c_[b,c,d]]; I=I[wet[I].any(1)]
+top=-2.35-.045*(gz+15)-.05*np.abs(gx-1.2)*.4; i=np.arange(NX*NZ).reshape(NZ,NX); a,b,c,d=i[:-1,:-1].ravel(),i[:-1,1:].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(); wet=nd.binary_dilation(land<top+.25,iterations=1).ravel(); I=np.r_[np.c_[a,c,b],np.c_[b,c,d]]; I=I[wet[I].any(1)]
 add('flood','ledge',np.c_[gx.ravel(),top.ravel(),gz.ravel()],I); add('flood-of','ledge',np.c_[gx.ravel(),land.ravel(),gz.ravel()],np.zeros(3)); print('land',land.min(),land.max(),'water',top.min(),top.max())
 def write(path,head,parts):
     slots,listed={},[]

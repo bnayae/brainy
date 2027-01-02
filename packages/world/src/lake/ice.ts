@@ -23,12 +23,20 @@ export interface Now {
   knock: T.IUniform<T.Vector3>;
   /** Where the player stands, and whether it is there. */
   feet: T.IUniform<T.Vector3>;
+  /** Where it didn't carry: the place, how many seconds ago, and how: 1 it cracked, 2 it opened, and 0 nothing. */
+  hurt: T.IUniform<T.Vector4[]>;
+  /** How many of the twelve squares of water in the hole are frozen, and whether they are counted now. */
+  frozen: T.IUniform<number>;
+  counts: T.IUniform<number>;
 }
 export const began = (): Now => ({
   time: { value: 0 },
   warm: { value: 0.5 },
   knock: { value: new T.Vector3(0, 0, 99) },
   feet: { value: new T.Vector3() },
+  hurt: { value: [new T.Vector4(), new T.Vector4()] },
+  frozen: { value: 0 },
+  counts: { value: 0 },
 });
 const f = (v: number) => `(${v.toFixed(4)})`;
 
@@ -54,8 +62,8 @@ float slushAt(vec2 p){float w=vn(p*.8+3.7)-.5,w2=vn(p*2.3+9.)-.5,w3=vn(p*6.)-.5;
  * The ice itself is drawn and not painted, so that it stays sharp wherever one stands: what is frozen into it lies deep,
  * and moves as it should when one walks over it.
  */
-const ICE = `precision highp float;varying vec3 vP;uniform sampler2D frozen;uniform float time;uniform vec3 knock,feet;${NOISE}${EVENING}${SEEN}${KINDS}
-vec3 deep(vec2 p){return texture2D(frozen,p/6.).rgb;}
+const ICE = `precision highp float;varying vec3 vP;uniform sampler2D inside;uniform float time,counts;uniform vec3 knock,feet;uniform vec4 hurt[2];${NOISE}${EVENING}${SEEN}${KINDS}
+vec3 deep(vec2 p){return texture2D(inside,p/6.).rgb;}
 float line(float v,float wide,float soft){float e=fwidth(v)*.75+soft;return smoothstep(.5-wide-e,.5-wide+e,v);}
 // What stands on the other shore, turned over: the trees are near, and the mountains far.
 vec3 turned(vec3 r){float a=(-22.-vP.z)/min(-.04,r.z);float y=r.y*a;a=mix(a,(-88.-vP.z)/min(-.04,r.z),smoothstep(4.,9.,y));vec2 q=at(vP+r*a);q.y=min(q.y,.985);return look(q);}
@@ -70,7 +78,7 @@ float body=vn((p+down*.8)*.42+2.)*.58+vn((p+down*.55)*1.05)*.30+vn((p+down*.35)*
 vec3 c=mix(vec3(.012,.055,.185),vec3(.035,.21,.41),smoothstep(.30,.52,body));c=mix(c,vec3(.13,.45,.60),smoothstep(.48,.72,body)*.85);
 float sheet=0.;for(int i=0;i<10;i++){float d=float(i)*.016;sheet=max(sheet,line(deep((p+down*d)*.62+2.3).r,.05,.09)*(1.-float(i)/10.5));}c=mix(c,vec3(.24,.58,.76),sheet*.34*near);
 // Bubbles that froze on their way up stand over one another, and grow fainter below.
-float some=smoothstep(.36,.50,vn(p*.8+4.4))*smoothstep(11.,5.5,away);if(some>0.)for(int i=2;i>=0;i--){vec3 t=deep((p+down*float(i)*.040)*.72);c=mix(c,mix(vec3(.38,.66,.84),vec3(.95,.98,1.),1.-float(i)/2.6),line(t.g,.06,.015)*some*(1.-.24*float(i)));}
+float some=smoothstep(.40,.62,vn(p*1.3+4.4))*smoothstep(11.,5.5,away);if(some>0.)for(int i=2;i>=0;i--){vec3 t=deep((p+down*float(i)*.026)*1.45);c=mix(c,mix(vec3(.38,.66,.84),vec3(.95,.98,1.),1.-float(i)/2.6),line(t.g,-.10+.20*vn(p*1.9+8.),.015)*some*(1.-.24*float(i)));}
 vec3 r=vec3(see.x,-see.y,see.z);r.x+=(vn(p*vec2(1.3,.22)+3.)-.5)*.018;vec3 back=(turned(r)*2.+turned(r+vec3(.004,.022,0.))+turned(r+vec3(-.004,-.018,0.)))*.25;
 back=mix(back,back*vec3(.90,1.02,1.20)+vec3(.02,.05,.09),.85);c=mix(c,back,shines);
 // The two lamps at the far gate lie on it as long strips of light.
@@ -84,16 +92,25 @@ float m=vn(p*vec2(.50,.85)+1.7)*.56+vn(p*vec2(1.3,2.3)+4.)*.30+vn(p*5.)*.14,grai
 vec3 w=mix(vec3(.66,.68,.89),vec3(.80,.80,.93),smoothstep(.34,.52,m+grain*.05));w=mix(w,vec3(.91,.885,.96),smoothstep(.48,.70,m+grain*.06));
 w=mix(w,vec3(.57,.63,.90),smoothstep(.56,.62,vn(p*vec2(.62,1.25)+11.)*.7+vn(p*vec2(2.1,3.3)+6.)*.3)*.42);w*=1.+grain*.035*near;
 vec3 air=deep(p*2.1+1.1);w=mix(w,vec3(.66,.72,.90),line(air.g,-.01,.02)*.45*near);
-w*=mix(vec3(.96,.95,1.02),vec3(1.06,.99,.96),sunny);w=mix(w,vec3(.54,.66,.90),crack*.8);w=mix(w,back,shines*.10);
+vec2 by=p-vec2(${f(LANTERN.x)},${f(LANTERN.z)});w=mix(w,vec3(.845,.825,.935),exp(-dot(by,by)*.55)*.88);w*=mix(vec3(.96,.95,1.02),vec3(1.06,.99,.96),sunny);w=mix(w,vec3(.54,.66,.90),crack*.8);w=mix(w,back,shines*.10);
 // From the white into the clear it thins out: milk first, then glass.
 float brush=(vn(p*vec2(2.2,4.2)+5.)-.5)*.30+(vn(p*vec2(6.,11.))-.5)*.14,t_=k+brush;
 c=mix(c,vec3(.34,.60,.76),smoothstep(.85,.10,t_)*.72);c=mix(c,w,smoothstep(.20,-.16,t_));
 // Here and there the wind left a little snow on it.
 float dust=vn(p*vec2(.62,1.05)+5.)*.60+vn(p*vec2(1.9,2.9))*.28+vn(p*vec2(6.,9.))*.12;c=mix(c,vec3(.84,.86,.97),smoothstep(.74,.78,dust)*.8*step(0.,k)*smoothstep(13.,8.,away));
 // Slush: crumbs of ice that swim in cold water. It is grey and wet, and nothing in it shines.
-if(s>-.3){vec2 v=p*vec2(6.5,9.)+.12*sin(time*.7+p.yx*3.);vec2 ci=floor(v);float f1=9.,f2=9.;vec2 id=ci,mid=v;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 g=ci+vec2(i,j),o=g+.5+(vec2(h2(g),h2(g+17.))-.5)*.8;float d=length(v-o);if(d<f1){f2=f1;f1=d;mid=o;id=g;}else if(d<f2)f2=d;}
-float gap=f2-f1,eg=fwidth(gap)*.8+.05,big=.05+.22*h2(id+5.)+.35*smoothstep(.5,.0,s);vec3 wet=mix(vec3(.27,.38,.56),back,shines*.2);
-vec3 z=mix(wet,mix(vec3(.46,.56,.74),vec3(.72,.78,.91),h2(id)*.7+.3*smoothstep(-.3,.4,mid.y-v.y)),smoothstep(big-eg,big+eg,gap)*.8);c=mix(c,z,smoothstep(-.14,.16,s+grain*.2));}
+if(s>-.3){vec2 v=p*vec2(3.5,5.)+.07*sin(time*.8+p.yx*2.3);v+=(vec2(vn(p*7.),vn(p*7.+9.))-.5)*.55;vec2 ci=floor(v);float f1=9.,f2=9.;vec2 id=ci,mid=v;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 g=ci+vec2(i,j),o=g+.5+(vec2(h2(g),h2(g+17.))-.5)*.75;float d=length(v-o)*(.80+.55*h2(g+3.));if(d<f1){f2=f1;f1=d;mid=o;id=g;}else if(d<f2)f2=d;}
+// Lumps that swim: wet and dark between them, pale and half clear on top, and the sky shines in the water.
+float lump=min(f2-f1-.10-.16*h2(id+5.),(.56-f1)*1.1)-.30*smoothstep(.42,.0,s),el=fwidth(lump)*.9+.015,wave=vn(p*vec2(5.,15.)+vec2(time*.4,-time*.25));vec3 wet=mix(vec3(.035,.115,.26),vec3(.10,.27,.45),wave);wet=mix(wet,back*1.1,shines*.55+.12);
+wet=mix(wet,vec3(.80,.90,1.),smoothstep(.70,.78,wave)*.75);wet=mix(wet,vec3(.42,.63,.80),smoothstep(-.16,.0,lump)*.55);vec2 up=v-mid;float top=clamp(.55-up.x*.55-up.y*.75+(vn(p*19.)-.5)*.35,0.,1.);
+vec3 z=mix(vec3(.43,.55,.76),vec3(.86,.88,.96),top);z=mix(z,vec3(.58,.78,.90),smoothstep(.13,.02,lump)*.75);z=mix(wet,z,smoothstep(-el,el,lump)*(.80+.20*h2(id)));c=mix(c,z,smoothstep(-.14,.16,s+grain*.2));}
+// Where it didn't carry: white ice cracks like a star, and slush opens and shows the dark water under it.
+for(int i=0;i<2;i++){vec2 o=p-hurt[i].xy;float R=length(o),ago=hurt[i].z,how=hurt[i].w;if(how<.5||R>3.4)continue;float grows=1.-exp(-ago*4.5);
+if(how<1.5){float w1=vn(o*1.9+hurt[i].xy)-.5,w2=vn(o*6.3)-.5,a=(atan(o.y,o.x)+w1*.85+w2*.22)/6.2831853*11.,id=mod(floor(a),11.),far=2.5*grows*(.42+.58*h2(vec2(id,3.7))),u=abs(fract(a)-.5)*.571*R,wide=.030*max(0.,1.-R/far),e=fwidth(u)+.002;
+float ray=smoothstep(wide+e,wide*.35,u)*step(R,far),lip=smoothstep(wide*2.6+e*2.,wide,u)*step(R,far);float ring=0.;for(int j=0;j<3;j++){float q=(.30+.42*float(j))*(1.+w1*.55)+.07*w2;ring=max(ring,smoothstep(.013+e,.004,abs(R-q))*step(q,2.1*grows)*step(.34,h2(vec2(id,float(j)))));}
+c=mix(c,vec3(.95,.97,1.),lip*.75);c=mix(c,vec3(.045,.17,.33),max(ray,ring*.85));c=mix(c,c*vec3(.80,.87,.98),smoothstep(1.1*grows,.1,R)*.5);}
+else{float open=(.86+.20*(vn(o*3.1+4.)-.5)+.10*(vn(o*9.)-.5))*grows-R,wave=vn(o*vec2(5.,9.)+vec2(time*.5,-time*.3));vec3 dark=mix(vec3(.018,.085,.20),vec3(.07,.24,.42),wave);dark=mix(dark,back*1.1,shines*.5+.10);dark=mix(dark,vec3(.72,.86,.97),smoothstep(.055,.0,abs(fract(R*3.2-time*.55)-.5)-.10)*.30*smoothstep(.0,.25,open));
+c=mix(c,vec3(.90,.94,.99),smoothstep(-.10,-.02,open)*.8);c=mix(c,dark,smoothstep(-.015,.03,open));}}
 c*=mix(vec3(1.),lit,.85);
 // Whoever stands here throws a shade away from the low sun, and another away from the lantern.
 vec2 o=p-feet.xy;vec2 sw=normalize(vec2(.86,-.36));float al=dot(o,sw),ac=dot(o,vec2(-sw.y,sw.x));float shadow=smoothstep(.20+.05*al,.10,abs(ac))*smoothstep(-.08,.10,al)*smoothstep(2.1,1.3,al);c=mix(c,c*vec3(.60,.64,.86),shadow*.62*feet.z);
@@ -101,6 +118,8 @@ c=evening(c);
 // The warm light of the lantern on the ice around it.
 vec2 l=p-vec2(${f(LANTERN.x)},${f(LANTERN.z)});float ld=length(l),glow=warm*(exp(-ld*ld*2.6)*.75+exp(-ld*ld*.62)*.42);vec2 fl=feet.xy-vec2(${f(LANTERN.x)},${f(LANTERN.z)});float fd=length(fl);vec2 fn=fl/fd;float behind=smoothstep(.17+.10*(dot(l,fn)-fd),.07,abs(dot(l,vec2(-fn.y,fn.x))))*smoothstep(fd-.05,fd+.15,dot(l,fn));glow*=1.-.6*behind*feet.z;
 c=c*(1.+glow*vec3(.44,.13,-.24))+vec3(.20,.10,.02)*glow*(.35+.65*smoothstep(.2,-.2,t_));c*=1.-.40*smoothstep(.26,.10,ld);
+// Twelve marks lie around the lantern, and as many of them are lit as there is heat in it.
+if(counts>.0&&ld<.8){float a=fract(atan(l.x,-l.y)/6.2831853+1./24.)*12.,i=floor(a),u=(fract(a)-.5)*.5235988*ld,d=length(vec2(u,max(0.,abs(ld-.40)-.055))),e=fwidth(ld),on=smoothstep(i,i+.35,warm*12.);c=mix(c,vec3(.10,.10,.20),smoothstep(.040+e,.034,d)*counts*.9);c=mix(c,mix(vec3(.42,.47,.64),mix(vec3(1.,.66,.20),vec3(1.,.94,.66),smoothstep(.026,.0,abs(u))),on),smoothstep(.024+e,.020,d)*counts);c+=vec3(1.,.58,.16)*exp(-d*d*260.)*on*.30*counts;}
 // The rings of a knock go out from the very end of the pole.
 float kr=length(p-knock.xy),t=knock.z;if(t<2.){for(int i=0;i<3;i++){float R=.05+.62*max(0.,t-.16*float(i)),on=step(.16*float(i),t)*smoothstep(1.55,.35,t+.10*float(i));float hw=.009+.006*t;c=mix(c,mix(vec3(.66,.94,1.),vec3(.26,.60,.80),smoothstep(.2,-.2,t_)),smoothstep(hw+fwidth(kr),hw*.5,abs(kr-R))*on*.9);}c=mix(c,vec3(.92,1.,1.),exp(-kr*kr*420.)*smoothstep(.5,.0,t));}
 // Where the hole was cut the ice is white with small cracks, and a little wet.
@@ -128,7 +147,7 @@ export function ice({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data">,
     seen: { value: eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse) },
     land: { value: tex.land },
     core: { value: tex["land-core"] },
-    frozen: { value: tex.frozen },
+    inside: { value: tex.frozen },
     box: { value: new T.Vector4(...o.box.core) },
   };
   const part = parts.find((p) => p.name === "land");

@@ -6,10 +6,11 @@ import type { Sound } from "../street/sound";
 import type { Live, Stage } from "../town/live";
 import { Gauge } from "./gauge";
 import { Lens } from "./lens";
+import { laid } from "./place";
 import { Circles } from "./rings";
 import { spray } from "./spray";
 import { type Stands, stands } from "./stand";
-import { began, type Now, type Valley, valley } from "./valley";
+import { began, CRACKS, type Now, type Valley, valley } from "./valley";
 import { Voice } from "./voice";
 import { type Turned, Turns, Wheel } from "./wheel";
 
@@ -145,13 +146,17 @@ export class States implements Live {
       const now = heat * k;
       this.#sun(now, scene);
       this.#turned.heat = mix(was, left, k);
-      say(now - holds >= top ? "breaks" : now > holds ? "runs" : "drinks");
+      say(now > holds ? "runs" : "drinks");
       if (now - holds >= top && !this.#flood) {
         this.#flood = true;
-        this.#now.broke.value = 0;
+        this.#now.broke.value = CRACKS;
       }
     });
-    await this.#moves.add(this.#flood ? 3.2 : 1.2, () => {});
+    // First the cracks run, and then it breaks.
+    const rest = this.#flood ? 3.9 : 1.2;
+    await this.#moves.add(rest, (k) => {
+      if (this.#flood && k * rest >= -CRACKS) say("breaks");
+    });
   }
   /** Night comes, and all of it freezes again. */
   async freeze(to: Scene) {
@@ -182,9 +187,10 @@ export class States implements Live {
     const { time, broke, level, feet } = this.#now;
     if (!calm) time.value += dt;
     this.#moves.step(dt, calm);
-    if (broke.value >= 0) broke.value = calm ? 30 : broke.value + dt;
+    if (broke.value >= CRACKS) broke.value = calm ? 30 : broke.value + dt;
     this.#spray.visible = broke.value >= 0;
     this.#voice?.step(level.value, calm && broke.value >= 0 ? 30 : broke.value);
+    this.#land.snowy.visible = this.#now.melt.value < 0.6;
     for (const m of this.#land.flying) m.visible = broke.value >= 0 && broke.value < 4;
     for (const m of this.#land.after) m.visible = broke.value >= 0;
     if (this.#turns) feet.value.set(this.#turns.feet.x, this.#turns.feet.z, 1);
@@ -199,12 +205,15 @@ export class States implements Live {
     const words: Word[] = [];
     const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
     const wall = Number(broke.value < 0);
+    // Lying down the words of the exercise are over its top, so it stands beside it.
+    const beside = along(GAUGE - 1.6, 1.62);
     words.push({
       key: "top",
-      text: String(this.#now.marks.value),
+      text: `${this.#now.marks.value} סימנים`,
       size: 15,
-      at: at(gx, lake(1) + 0.52, gz),
-      show: 1,
+      at: laid.tall ? at(gx, lake(1) + 0.52, gz) : at(beside[0], lake(1) - 0.45, beside[1]),
+      // And when it is told how it came out, there are more words.
+      show: laid.tall ? 1 : wall,
     });
     words.push({
       key: "h2o",

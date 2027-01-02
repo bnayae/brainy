@@ -5,14 +5,28 @@ import { Words } from "../physics/words";
 import { Circles } from "../states/rings";
 import type { Live, Stage } from "../town/live";
 import { began, type Ice, ice, type Now } from "./ice";
-import { HOLE, only, sizes, spots } from "./place";
+import { ground, HOLE, LANTERN, lay, only, sizes, spots } from "./place";
 import { type Knock, Pole } from "./pole";
-import { things } from "./things";
+import { square, type Things, things } from "./things";
+
+/** What is seen when nothing moves. */
+export interface Seen {
+  /** Whether one walks out and chooses a way, lets the water freeze, or chooses between words. */
+  does: "way" | "fill" | "why";
+  /** How many marks of heat are in the lantern, and how many squares of the water are frozen. */
+  heat: number;
+  frozen: number;
+  /** Which ways didn't carry. */
+  broke: readonly { at: number; how: "cracks" | "opens" }[];
+}
+/** All the heat that the lantern holds, in marks. */
+const FULL = 12;
+const ease = (k: number) => k * k * (3 - 2 * k);
 
 /** The frozen lake. It knows nothing about right and wrong: the game says what to show. */
 export class Lake implements Live {
   readonly glows: T.Object3D[] = [];
-  readonly rings = new Circles({ spots, sizes, only, below: true });
+  readonly rings = new Circles({ spots, sizes, only, below: () => ground.below });
   readonly now: Now = began();
   readonly #knock: Knock = { held: 1, up: 0 };
   readonly #moves = new Moves();
@@ -22,7 +36,9 @@ export class Lake implements Live {
   readonly #o: Stage;
   readonly #words = new Words();
   readonly #ice: Ice;
-  readonly #things: ReturnType<typeof things>;
+  readonly #things: Things;
+  /** Told at every picture, for whoever has to look where the player is. */
+  every: (() => void) | null = null;
 
   constructor(o: Stage) {
     this.#o = o;
@@ -36,6 +52,76 @@ export class Lake implements Live {
     this.#pole = new Pole(o, this.#knock, this.now.warm);
     return this.#pole;
   };
+  /** At once, without any motion. */
+  set({ does, heat, frozen, broke }: Seen) {
+    this.#moves.halt();
+    lay(does === "way" ? "far" : "near");
+    const { now } = this;
+    now.warm.value = heat / FULL;
+    now.frozen.value = frozen;
+    now.counts.value = does === "way" ? 0 : 1;
+    this.#things.block.visible = does === "way";
+    this.#things.spark.visible = false;
+    this.#knock.held = Number(does === "way");
+    for (const [i, h] of now.hurt.value.entries()) {
+      const b = broke[i];
+      const s = b && spots[b.at];
+      if (b && s) h.set(s.x, s.z, 99, b.how === "cracks" ? 1 : 2);
+      else h.w = 0;
+    }
+  }
+  /** It didn't carry: the white cracks like a star, and the slush opens. */
+  async breaks(at: number, how: "cracks" | "opens") {
+    const { value } = this.now.hurt;
+    const free = value.find((h) => !h.w) ?? value[0];
+    const s = spots[at];
+    if (s) free?.set(s.x, s.z, 0, how === "cracks" ? 1 : 2);
+    await this.#moves.add(1.5, () => {});
+  }
+  /**
+   * So many squares of water freeze, one after another, and each gives its mark of heat to the lantern. When that is full
+   * the heat has nowhere to go, and what is left stays water.
+   */
+  async freeze(many: number, has: number, each?: () => void) {
+    const { warm, frozen } = this.now;
+    const { spark } = this.#things;
+    const fits = Math.min(many, FULL - has);
+    const to = new T.Vector3(LANTERN.x, 0.3, LANTERN.z);
+    for (let i = 0; i < fits; i++) {
+      const from = square(i);
+      let told = false;
+      await this.#moves.add(0.5, (k) => {
+        frozen.value = i + ease(Math.min(1, k * 1.5));
+        const t = Math.min(1, Math.max(0, (k - 0.25) / 0.65));
+        spark.visible = t > 0 && t < 1 && !this.#o.calm;
+        spark.position.lerpVectors(from, to, ease(t)).y += 0.42 * Math.sin(Math.PI * t);
+        warm.value = (has + ease(Math.min(1, Math.max(0, (k - 0.8) / 0.2)))) / FULL + i / FULL;
+        if (t === 1 && !told) {
+          told = true;
+          each?.();
+        }
+      });
+    }
+    spark.visible = false;
+    // The next one begins, and can't.
+    if (many > fits)
+      await this.#moves.add(1.6, (k) => {
+        frozen.value = fits + 0.34 * Math.sin(Math.PI * Math.min(1, k * 1.2)) ** 2;
+      });
+    await this.#moves.add(0.7, () => {});
+  }
+  /** The heat goes back into the water, for another try. */
+  async thaws(has: number) {
+    const { warm, frozen } = this.now;
+    const was = [warm.value, frozen.value] as const;
+    await this.#moves.add(0.9, (k) => {
+      warm.value = was[0] + (has / FULL - was[0]) * ease(k);
+      frozen.value = was[1] * (1 - ease(k));
+    });
+  }
+  halt() {
+    this.#moves.halt();
+  }
   /** The pole goes up and comes down on the ice, and its sound goes out in rings from its tip. */
   async knock(heard?: () => void) {
     const k = this.#knock;
@@ -65,8 +151,10 @@ export class Lake implements Live {
     const { time, knock } = this.now;
     this.#moves.step(dt, this.#o.calm);
     knock.value.z += dt;
+    for (const s of this.now.hurt.value) s.z += dt;
     if (this.#hit && this.#pole) knock.value.set(this.#pole.tip.x, this.#pole.tip.z, 0);
     this.#hit = false;
+    this.every?.();
     if (this.#o.calm) return;
     time.value += dt;
     this.#things.step();

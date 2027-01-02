@@ -25,9 +25,9 @@ if FAR:
     def shape(x,z):
         """A valley between two rows of rocky shoulders. They rise in steps, so that there is a face to light and a top to lie on."""
         w=4.6+.9*n2(x*0,z,.16,2,7)-.8*ss(-24,-40,z); d=np.abs(x-gx(z)); L_=x<gx(z); b=bed(z); far=ss(-17,-25,z)
-        h=np.clip((d-w*.55)/1.0,0,None); up=(1-np.exp(-h/4.6))*(5.0+1.3*np.sin(z*.21+np.where(L_,.4,2.6)))+.10*h+2.6*n2(x,z,.075,3,3)*ss(1.,6,h)+ss(20,46,d)*6
-        st=2.1+.5*np.sin(z*.13); q=(up+.9*n2(x,z,.16,3,21)*ss(.5,3,h)+.35*n2(x,z,.6,3,23)*ss(.3,1.5,h))/st; f=np.floor(q); t=q-f; step=st*(f+ss(.50,.96,t)*.86+.14*t)
-        y=b+np.where(h>0,step,0)*far+(1-far)*(ss(0,3.4,d-7.2+1.2*n2(x,z,.3,3,91))*3.9+.30*np.clip(d-8,0,9)); return y-.35*(1-ss(0,1.,h))*(1-np.clip((d/(w*.55)),0,1)**2)
+        W=w*.55*far+(1-far)*(6.5+.5*ss(-12,-4,z)*(~L_)+.75*n2(x*.6,z,.35,2,91)); h=np.clip((d-W)/1.0,0,None); up=(1-np.exp(-h/4.6))*(5.0+1.3*np.sin(z*.21+np.where(L_,.4,2.6)))*(.72+.28*far)+.10*h*far+2.6*n2(x,z,.075,3,3)*ss(1.,6,h)*(.35+.65*far)+ss(20,46,d)*6+(1-far)*(3.0*ss(8.2,10.2,d+.5*n2(x,z,.5,2,77))*ss(-4.5,-8.5,z)+.5*ss(9,12,d))
+        st=(2.1+.5*np.sin(z*.13))*far+(1-far)*1.35; q=(up+.9*n2(x,z,.16,3,21)*ss(.5,3,h)+.35*n2(x,z,.6,3,23)*ss(.3,1.5,h))/st; f=np.floor(q); t=q-f; step=st*(f+ss(.50,.96,t)*.86+.14*t)
+        y=b+np.where(h>0,step,0); return y-.35*far*(1-ss(0,1.,h))*(1-np.clip(d/np.maximum(W,.1),0,1)**2)
     RK=painted('forge/cave.avif',(0,1150,2048,1536),1,3.0,'#d8c0b0')
     def piece(x0,x1,z0,z1,nx,nz):
         k_=float(os.environ.get('QUICK','1')); nx,nz=max(40,int(nx*k_)),max(40,int(nz*k_)); X_,Z_=np.meshgrid(np.linspace(x0,x1,nx),np.linspace(z0,z1,nz)); x,z=X_.ravel(),Z_.ravel(); hx,hz=(x1-x0)/(nx-1),(z1-z0)/(nz-1)
@@ -43,17 +43,18 @@ if FAR:
         V=np.c_[x,y,z]; i=np.arange(nx*nz).reshape(nz,nx); A_,B_,E_,D_=i[:-1,:-1].ravel(),i[:-1,1:].ravel(),i[1:,:-1].ravel(),i[1:,1:].ravel(); U=np.c_[(x-x0)/(x1-x0)*(nx-1)/nx+.5/nx,(z-z0)/(z1-z0)*(nz-1)/nz+.5/nz]
         mesh(V,np.r_[np.c_[A_,E_,B_],np.c_[B_,E_,D_]],U,{'type':'twosided','b':{'type':'principled','base_color':{'type':'bitmap','data':mi.TensorXf(np.clip(c,0,1).reshape(nz,nx,3).astype('f4')),'raw':True,'wrap_mode':'clamp'},'roughness':.85,'specular':.2}},None,True); print('land',nx,nz,flush=True)
         return lambda a,b:float(y[min(nz-1,max(0,int(round((b-z0)/hz))))*nx+min(nx-1,max(0,int(round((a-x0)/hx))))])
-    Yf=piece(-64,64,-72,-22.9,1500,640); Yn=piece(-34,34,-23,-11,1200,260); piece(-34,34,-11,3,500,200); Y=lambda a,b:Yf(a,b) if b<-22.9 else Yn(a,b)
+    Yf=piece(-64,64,-72,-22.9,1500,640); Yn=piece(-34,34,-23,-11,1200,260); piece(-19,21,-11,3,900,360); Y=lambda a,b:Yf(a,b) if b<-22.9 else Yn(a,b)
     GREYROCK=(lambda g:np.clip(g.mean(-1,keepdims=True)*np.array([1.02,.97,1.05])*.95+g*.12,0,1))(GREY())
     BM=[rock(*c,70+i,.85,.25,.8) for i,c in enumerate((('#5d5a68','#aba4a8'),('#6a6068','#b8aaa4')))]; bb=np.random.default_rng(4); T_=[]
     for k_ in range(170):
-        z=bb.uniform(-46,-20) if k_<110 else bb.uniform(-13.5,-2); a=bb.choice([-1,1])*bb.uniform(2.2 if k_<110 else .3,15 if k_<110 else 9.5); x=float(gx(z))+a; r_=bb.uniform(.25,.75); y=Y(x,z); boulder((x,y+r_*.2,z),(r_*1.15,r_*.8,r_),BM[int(bb.integers(2))],int(bb.integers(99)),.32)
+        z=bb.uniform(-46,-20) if k_<110 else bb.uniform(-13.5,-2); a=bb.choice([-1,1])*bb.uniform(2.2 if k_<110 else .3,15 if k_<110 else 9.5); x=float(gx(z))+a; r_=bb.uniform(.25,.75); y=Y(x,z)
+        if k_>=110 and abs(Y(x+.4,z)-Y(x-.4,z))+abs(Y(x,z+.4)-Y(x,z-.4))>.55: continue
+        boulder((x,y+r_*.2,z),(r_*1.15,r_*.8,r_),BM[int(bb.integers(2))],int(bb.integers(99)),.32)
         if SNOW: boulder((x,y+r_*.72,z),(r_*.98,r_*.36,r_*.86),paint('#eef1fb'),int(bb.integers(99)),.14)
     for _ in range(700):
         x,z=bb.uniform(-44,46),bb.uniform(-58,-19); d=abs(x-gx(z)); e=.5; sl=abs(Y(x+e,z)-Y(x-e,z))+abs(Y(x,z+e)-Y(x,z-e))
         if d>4.6 and sl<.95 and n2(np.array([x]),np.array([z]),.10,2,81)[0]>-.12: T_.append((x,Y(x,z)-.15,z,bb.uniform(2.4,4.8)*(1+.012*(-z-20))))
-    for a_,b_,h_,sd in (((-8.0,2.0),(-7.4,-12.6),4.6,3),((11.4,-12.6),(9.6,2.5),4.6,5)): cliff(a_,b_,h_-(1.1 if a_[0]<0 else 0),GREYROCK,.9,260,200,sd,-3.9,4.2,.62,.16,.3)
-    pines(T_,('#1d3f3c','#2a544a','#163232'),.44 if SNOW else .10,sn='#eaf0ff')
+    pines(T_,('#3a7060','#4f8a6c','#2b5c55'),.44 if SNOW else .10,sn='#eaf0ff')
 # ---- the dam: cut stones in an arch, thicker below, with two towers beside the place where it is weak
 SC=(('#77717c','#b3aaa6'),('#827a80','#bdb2ab'),('#6c6b7a','#a6a2aa'))
 def stones():

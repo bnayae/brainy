@@ -28,21 +28,54 @@ const over = {
   wide: { from: [0, 2.6, 6.35], to: [0, 0.98, -3.5], fov: 38 },
   tall: { from: [0, 2.75, 6.2], to: [0.05, 0.72, -3.5], fov: 54 },
 } satisfies View;
+const turn = Math.PI;
 export const views = {
   /** One walks on the ice and chooses. */
   lake: { ...over, free: true, circles: true },
+  /** One kneels over the hole and lets its water freeze, and the lantern beside it fills. */
+  hole: {
+    wide: { from: [-0.1, 2.3, 4.0], to: [-0.1, 0.42, -0.1], fov: 38 },
+    tall: { from: [-0.2, 2.95, 4.7], to: [-0.22, 0.42, 0], fov: 46 },
+    stand: { wide: [0.5, 0.35, turn], tall: [0.5, 0.35, turn] },
+  },
 } satisfies Record<string, View>;
 
-/** Three circles, each on its own kind of ice: slush, white and clear. */
+type Lies = readonly [x: number, z: number, r: number];
+/** Far out each circle lies on its own kind of ice: slush, white and clear. Near the shore they only stand for words. */
+const LIE: Record<"far" | "near", readonly Lies[]> = {
+  far: [
+    [-1.85, -6.8, 0.74],
+    [-1.45, -3.6, 0.62],
+    [1.62, -3.6, 0.62],
+  ],
+  near: [
+    [1.28, -1.75, 0.5],
+    [0.02, -1.75, 0.5],
+    [-1.24, -1.75, 0.5],
+  ],
+};
+/** Three circles to choose from, and the one beside the hole. */
 export const spots: readonly (Spot & { id: string; r: number })[] = [
-  { id: "choice-0", x: -1.85, z: -6.8, r: 0 },
-  { id: "choice-1", x: -1.45, z: -3.6, r: 0 },
-  { id: "choice-2", x: 1.62, z: -3.6, r: 0 },
+  ...[0, 1, 2].map((i) => ({ id: `choice-${i}`, x: 0, z: 0, r: -1 })),
+  { id: "wheel", x: 0.5, z: 0.35, r: -1 },
 ];
 /** How wide each of them is when it is there. */
-export const sizes: readonly number[] = [0.74, 0.62, 0.62];
+export const sizes: number[] = [0, 0, 0, 0.42];
+let there: readonly boolean[] = [];
 /** Nobody stands in a circle that isn't there now. */
 export function only(now: readonly boolean[]) {
+  there = now;
   for (const [i, s] of spots.entries()) s.r = now[i] ? (sizes[i] ?? 0) : -1;
 }
-only([]);
+/** Far away and flat, they have their words below them. */
+export const ground = { below: true };
+/** Where the three of them lie now. */
+export function lay(where: "far" | "near") {
+  for (const [i, [x, z, r]] of LIE[where].entries()) {
+    const s = spots[i];
+    if (s) [s.x, s.z, sizes[i]] = [x, z, r];
+  }
+  ground.below = where === "far";
+  only(there);
+}
+lay("far");

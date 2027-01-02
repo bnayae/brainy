@@ -51,8 +51,26 @@ const THICK = 0.42;
 /** Ice swims with one part of ten over the water, so that is how low the water stands in the hole. */
 const WATER = -THICK / 10;
 
+export interface Things {
+  group: T.Group;
+  pole: T.Group;
+  /** The block that was cut out and swims in the hole. */
+  block: T.Group;
+  /** Heat on its way. */
+  spark: T.Mesh;
+  step(): void;
+  dispose(): void;
+}
+/** Where a square of the water is, one of twelve: from the far left, as the water freezes. */
+export const square = (i: number) =>
+  new T.Vector3(
+    HOLE.x + ((i % 4) / 2 - 0.75) * HOLE.w,
+    0,
+    HOLE.z + ((Math.floor(i / 4) * 2 + 1) / 3 - 1) * HOLE.l,
+  );
+
 /** What stands on the ice: the hole that was cut, with its block and the measure, and the lantern that holds the heat. */
-export function things(now: Now): { group: T.Group; pole: T.Group; step(): void; dispose(): void } {
+export function things(now: Now): Things {
   const group = new T.Group();
   const all: T.Mesh<T.BufferGeometry, T.Material>[] = [];
   const add = (g: T.BufferGeometry, m: T.Material, into: T.Object3D = group) => {
@@ -120,19 +138,26 @@ c=evening(c);c+=c*vec3(1.25,.55,.0)*lantern(vP,n)*(1.-.6*low);gl_FragColor=vec4(
     0.0045,
     block,
   );
+  // Its water freezes square by square, twelve of them, and each grows from crystals.
   const water = add(
     new T.PlaneGeometry(2 * w, 2 * l).rotateX(-Math.PI / 2).translate(x, WATER, z),
     paint(
-      `uniform float time;void main(){vec2 q=vP.xz-vec2(${put(x)},${put(z)}),p=q/vec2(${put(w)},${put(l)});float side=(1.-abs(p.x))*${put(w)};side=min(side,(1.-abs(p.y))*${put(l)});
+      `uniform float time,frozen,counts;void main(){vec2 q=vP.xz-vec2(${put(x)},${put(z)}),p=q/vec2(${put(w)},${put(l)});float side=(1.-abs(p.x))*${put(w)};side=min(side,(1.-abs(p.y))*${put(l)});
 float v=vn(q*vec2(7.,13.)+time*.35)*.6+vn(q*vec2(16.,27.)-time*.5)*.4;vec3 see=normalize(vP-cameraPosition);float sky=pow(1.+see.y,2.2);
-vec3 c=mix(vec3(.02,.20,.34),vec3(.34,.52,.72),sky*.7);float shine=smoothstep(.66,.76,v)*.35+smoothstep(.022,.006,side+.008*(v-.5))*.7;vec3 warmly=vec3(1.,.66,.28)*lantern(vP,vec3(0.,1.,0.))*smoothstep(.45,.75,v)*1.1;gl_FragColor=vec4(evening(mix(c,vec3(.82,.93,1.),shine))+warmly,clamp(.24+sky*.20+shine*.6,0.,1.));}`,
+vec3 c=mix(vec3(.02,.20,.34),vec3(.34,.52,.72),sky*.7);float shine=smoothstep(.66,.76,v)*.35+smoothstep(.022,.006,side+.008*(v-.5))*.7;vec3 warmly=vec3(1.,.66,.28)*lantern(vP,vec3(0.,1.,0.))*smoothstep(.45,.75,v)*1.1;vec4 o=vec4(evening(mix(c,vec3(.82,.93,1.),shine))+warmly,clamp(.24+sky*.20+shine*.6,0.,1.));
+if(counts>0.){vec2 g=(p*.5+.5)*vec2(4.,3.),id=floor(g),f=fract(g);float n=id.x+4.*id.y,k=clamp(frozen-n,0.,1.),edge=min(min(f.x,1.-f.x)*${put(w / 2)},min(f.y,1.-f.y)*${put((2 * l) / 3)}),e=fwidth(edge);
+float grain=vn(q*46.)*.55+vn(q*119.)*.45,needle=abs(sin(atan(f.y-.5,f.x-.5)*3.+n)),ice=smoothstep(grain*.8+.1,grain*.8-.06,1.05-k*1.25+length(f-.5)*.30*(1.-k)*needle);
+o.rgb=mix(o.rgb,evening(vec3(.62,.82,.95)),smoothstep(.0045+e,.002,edge)*counts*.55*(1.-ice));o.a=max(o.a,smoothstep(.0045+e,.002,edge)*counts*.7);
+float bevel=smoothstep(.004,.022,edge),lit=dot(normalize(vec2(-.7,-.7)),f-.5)*(1.-bevel)*1.6;vec3 cube=mix(vec3(.60,.79,.94),vec3(.90,.95,1.),smoothstep(.30,.72,vn(q*19.+n)*.6+grain*.4));cube+=lit*.22;cube=mix(cube,vec3(.98,1.,1.),smoothstep(.62,.70,vn(q*vec2(60.,24.)+n*3.))*.5);cube=mix(vec3(.10,.34,.52),cube,smoothstep(.003,.003+e+.003,edge));
+cube=evening(cube);cube+=cube*vec3(1.1,.55,.05)*lantern(vP,vec3(0.,1.,0.))*1.2;o=mix(o,vec4(cube,1.),ice*counts);}
+gl_FragColor=o;}`,
       { transparent: true },
     ),
   );
   water.renderOrder = 1;
 
   // Crumbs of ice swim in the slush: small, grey and wet, and most of each is under the water.
-  const many = 620;
+  const many = 170;
   const crumb = new T.IcosahedronGeometry(1, 0);
   const crumbs = new T.InstancedMesh(
     crumb,
@@ -155,8 +180,8 @@ vec3 c=mix(vec3(.02,.20,.34),vec3(.34,.52,.72),sky*.7);float shine=smoothstep(.6
     const r = chance() ** 0.55 * 0.94;
     by.position.set(SLUSH.x + Math.cos(a) * r * SLUSH.w, 0, SLUSH.z + Math.sin(a) * r * SLUSH.l);
     by.rotation.set(chance() * 6, chance() * 6, chance() * 6);
-    const big = 0.028 + 0.062 * chance() ** 2 * (1.2 - r);
-    by.scale.set(big * 1.5, big * 0.8, big * 1.1);
+    const big = 0.03 + 0.055 * chance() ** 2 * (1.2 - r);
+    by.scale.set(big * 1.6, big * 0.55, big * 1.2);
     by.updateMatrix();
     crumbs.setMatrixAt(i, by.matrix);
   }
@@ -250,6 +275,22 @@ c+=vec3(.85,.90,1.)*smoothstep(.90,.985,dot(r,normalize(vec3(-.62,.10,.78))))*.3
   );
   halo.frustumCulled = false;
   halo.renderOrder = 4;
+  // What goes from the water into the lantern when a square of it freezes.
+  const spark = add(
+    new T.PlaneGeometry(0.34, 0.34),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: T.AdditiveBlending,
+      vertexShader:
+        "varying vec2 q;void main(){q=uv*2.-1.;vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);p.xy+=position.xy;gl_Position=projectionMatrix*p;}",
+      fragmentShader:
+        "varying vec2 q;void main(){float r=length(q);gl_FragColor=vec4(mix(vec3(1.,.50,.12),vec3(1.,.95,.72),smoothstep(.30,.0,r))*(exp(-r*r*34.)*1.2+exp(-r*5.)*.55)*smoothstep(1.,.5,r),1.);}",
+    }),
+  );
+  spark.renderOrder = 5;
+  spark.visible = false;
   const float = () => {
     const t = now.time.value;
     // Its top is as high over the water as a tenth of it, and it rocks a little.
@@ -260,6 +301,8 @@ c+=vec3(.85,.90,1.)*smoothstep(.90,.985,dot(r,normalize(vec3(-.62,.10,.78))))*.3
   return {
     group,
     pole,
+    block,
+    spark,
     step: float,
     dispose() {
       for (const m of new Set(all)) {

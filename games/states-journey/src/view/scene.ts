@@ -97,7 +97,12 @@ export class Scene {
     // Another slope of snow comes only with a night, when what had melted freezes again.
     if (this.#valley && to.heat < this.#valley.heat) await this.#valley.freeze(to);
     else this.#valley?.set(to);
-    if (turn === this.#turn) this.#signs();
+    if (turn !== this.#turn) return;
+    this.#signs();
+    // Whoever still stands where the last answer was goes back a little, and sees all three.
+    if (!this.#session.state.round.choices.length) return;
+    this.#town?.look(views.ledge);
+    this.#town?.look(views.choices);
   }
   /** The circles of this round, and once it is solved there are none. */
   #signs() {

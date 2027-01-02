@@ -20,7 +20,7 @@ export const states: TownPlace = {
     "back-bare": new URL("../../assets/town/states/back-bare.avif", import.meta.url).href,
     ledge: new URL("../../assets/town/states/ledge.avif", import.meta.url).href,
   },
-  size: 1_700_000,
+  size: 1_755_000,
   people: { sun: "#fff0d2", shade: "#a3aed8", edge: "#ffe9b8", bright: 1.08, from: [-0.58, 0.5, 0.5] },
 };
 
@@ -40,6 +40,13 @@ const turn = Math.PI;
 export const views = {
   /** One walks on the ledge and chooses. */
   ledge: { ...over, free: true, circles: true },
+  /** Before one chooses one stands behind the circles, so that all that is written in them is seen. */
+  choices: {
+    ...over,
+    free: true,
+    circles: true,
+    stand: { wide: [0.7, -2.27, turn], tall: [0.7, -2.27, turn] },
+  },
   /** One holds the wheel, or looks at what comes of it. */
   wheel: {
     ...over,
@@ -65,8 +72,11 @@ const WHEEL_RING = 0.42;
 /** How wide each of them is when it is there. */
 export const sizes = [0, 0, 0, WHEEL_RING];
 let there = [false, false, false, false];
+/** How the screen is held. */
+export const laid = { tall: false };
 /** In a tall picture they stand closer, so that all of them are seen. */
 export function arrange(tall: boolean) {
+  laid.tall = tall;
   const way = tall ? "tall" : "wide";
   for (const [i, s] of spots.entries())
     if (i < 3) [s.x, sizes[i]] = [MIDDLE[way] + (1 - i) * APART[way], RING[way]];
