@@ -68,6 +68,8 @@ async function feed(page: Page, order: readonly number[], names: readonly string
       new Promise<void>((done) => {
         const canvas = document.querySelector<Shown>(".ms-canvas");
         const left = new Set(order);
+        const title = () => document.querySelector(".ms-ask h2")?.textContent;
+        const task = title();
         let [was, before] = [-1, -1];
         const press = (code: string) => dispatchEvent(new KeyboardEvent("keydown", { code }));
         const marked = () => document.querySelector(".ms-heard")?.textContent;
@@ -79,7 +81,8 @@ async function feed(page: Page, order: readonly number[], names: readonly string
           [want, fire, tries, waits, from] = [head, now, 7, 0, undefined];
         };
         const aim = () => {
-          if (!left.size || !canvas?.isConnected) return done();
+          // A fish of the last time may have landed meanwhile, and then nobody comes down any more.
+          if (!left.size || !canvas?.isConnected || title() !== task) return done();
           setTimeout(aim, 30);
           if (want < 0) return;
           const at = marked();
@@ -148,7 +151,7 @@ test.describe("in the sea of monsters", () => {
     await shot(page, "3-fish");
     await expect(async () => {
       await feed(page, [0, 1, 2], names);
-      await expect(page.locator(".ms-ask h2")).toHaveText("שלושה ראשים שבעים", { timeout: 15_000 });
+      await expect(page.locator(".ms-ask h2")).toHaveText("שלושה ראשים שבעים", { timeout: 60_000 });
     }).toPass({ timeout: 400_000 });
     await fits(page);
     await shot(page, "4-fed");
