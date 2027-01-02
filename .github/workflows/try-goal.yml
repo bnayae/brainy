@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/project-thread-9iqr1r] } }
 permissions: { contents: read }
-concurrency: { group: try-goal, cancel-in-progress: true }
+concurrency: { group: try-goal-2, cancel-in-progress: true }
 jobs:
   try-goal:
     runs-on: ubuntu-24.04
@@ -10,12 +10,6 @@ jobs:
       matrix:
         include:
           - { what: forge, size: galaxy-a16 }
-          - { what: forge, size: galaxy-a16-sideways }
-          - { what: forge, size: desktop }
-          - { what: garden, size: galaxy-a16 }
-          - { what: streets, size: galaxy-a16 }
-          - { what: fractions, size: galaxy-a16 }
-          - { what: others, size: galaxy-a16 }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
