@@ -15,6 +15,8 @@ export interface Coat {
   inner: number;
   tail: string;
   collar: string;
+  /** The top of its head, and around its eye. */
+  crown: string;
   /** At the neck, and towards the beak. */
   head: readonly [neck: string, face: string];
   beak: string;
@@ -34,7 +36,8 @@ export interface Bird {
 const VULTURE: Build = {
   arm: [0.2, 0.31, 0.14],
   ahead: [0.22, -0.1, -0.3],
-  broad: [0.315, 0.05, 0.15],
+  broad: [0.37, 0.05, 0.17],
+  arms: 14,
   fingers: {
     long: [0.33, 0.385, 0.405, 0.4, 0.37, 0.33, 0.29, 0.255, 0.23],
     wide: 0.064,
@@ -73,13 +76,13 @@ const VULTURE: Build = {
     [0.353, -0.017, 0.002, 0.003],
   ],
   leg: [
-    [-0.13, -0.07, 0.011, 0.01],
-    [-0.19, -0.064, 0.008, 0.007],
-    [-0.25, -0.056, 0.013, 0.007],
     [-0.285, -0.051, 0.004, 0.003],
+    [-0.25, -0.056, 0.013, 0.007],
+    [-0.19, -0.064, 0.008, 0.007],
+    [-0.13, -0.07, 0.011, 0.01],
   ],
   neck: [0.2, 0.012, 0],
-  root: [0.078, 0.034, 0.036],
+  root: [0.078, 0.029, 0.022],
 };
 /** It soars for a very long time with its wings nearly flat and still, and beats them slowly and deep. */
 const SOARS: Ride = {
@@ -109,18 +112,19 @@ export const birds = {
       back: "#2a272e",
       belly: "#2a272e",
       above: "#2a272e",
-      behind: "#46414a",
-      below: "#2a272e",
-      ends: "#332f38",
+      behind: "#4b3e38",
+      below: "#54413a",
+      ends: "#3d3232",
       inner: 0,
       tail: "#332f38",
       collar: "#1c191f",
-      head: ["#d6634a", "#f19a4a"],
+      crown: "#2b1d1c",
+      head: ["#d98a86", "#e8862c"],
       beak: "#e9dfc8",
       leg: "#bca59e",
       eye: "#380407",
-      patch: { color: "#ece9e7", root: 0.6, hand: 0.2 },
-      band: { color: "#9e9c9e", from: 0.505, to: 0.545, out: 0.72 },
+      patch: { color: "#e0d2a8", root: 1, hand: 0.68 },
+      band: { color: "#8d837d", from: 0.9, to: 1, out: 0.5 },
     },
   },
   /** The Andean condor: black, with a white collar, and white over the back half of its wings. */
@@ -137,19 +141,20 @@ export const birds = {
       inner: 0,
       tail: "#2b272e",
       collar: "#f5f1ec",
+      crown: "#3a2b2b",
       head: ["#9a5a50", "#6d4745"],
       beak: "#e4d9bf",
       leg: "#6f6667",
       eye: "#38201c",
       patch: { color: "#000000", root: 0, hand: 0 },
-      band: { color: "#eeebe8", from: 0.47, to: 1.2, out: 0.86 },
+      band: { color: "#eeebe8", from: 0.6, to: 1, out: 0.88 },
     },
   },
   /** A golden eagle: brown, with gold at its neck. It holds its wings a little up, and has a longer tail. */
   eagle: {
     build: {
       ...VULTURE,
-      broad: [0.28, 0.07, 0.13],
+      broad: [0.32, 0.07, 0.14],
       fingers: {
         long: [0.31, 0.375, 0.4, 0.39, 0.35, 0.3, 0.255, 0.23, 0.21],
         wide: 0.062,
@@ -183,11 +188,12 @@ export const birds = {
       inner: 0,
       tail: "#54402f",
       collar: "#a87a42",
+      crown: "#8f6636",
       head: ["#b98745", "#7d5a38"],
       beak: "#3b3637",
       leg: "#d9a83c",
       eye: "#3a1d08",
-      patch: { color: "#765a41", root: 0.5, hand: 0.3 },
+      patch: { color: "#7a5c40", root: 1, hand: 0.68 },
       band: NONE,
     },
   },
@@ -196,7 +202,8 @@ export const birds = {
     build: {
       arm: [0.19, 0.29, 0.19],
       ahead: [0.42, -0.24, -0.5],
-      broad: [0.215, 0.025, 0.08],
+      broad: [0.225, 0.025, 0.08],
+      arms: 14,
       fingers: {
         long: [0.37, 0.355, 0.325, 0.29, 0.255, 0.225, 0.2, 0.18, 0.165],
         wide: 0.05,
@@ -235,13 +242,13 @@ export const birds = {
         [0.485, -0.012, 0.003, 0.004],
       ],
       leg: [
-        [-0.2, -0.066, 0.011, 0.01],
-        [-0.27, -0.052, 0.008, 0.007],
-        [-0.33, -0.04, 0.016, 0.006],
         [-0.37, -0.034, 0.006, 0.003],
+        [-0.33, -0.04, 0.016, 0.006],
+        [-0.27, -0.052, 0.008, 0.007],
+        [-0.2, -0.066, 0.011, 0.01],
       ],
       neck: [0.26, 0.014, 0],
-      root: [0.1, 0.036, 0.045],
+      root: [0.1, 0.03, 0.03],
     },
     ride: {
       wide: 1.5,
@@ -265,12 +272,13 @@ export const birds = {
       inner: 1,
       tail: "#f7f5f2",
       collar: "#f7f5f2",
+      crown: "#e9e6e4",
       head: ["#fbf9f6", "#fbf9f6"],
       beak: "#f0b32e",
       leg: "#e7a08f",
       eye: "#26201c",
       patch: { color: "#000000", root: 0, hand: 0 },
-      band: { color: "#f7f5f2", from: 0.9, to: 1.2, out: 0.95 },
+      band: NONE,
     },
   },
 } satisfies Record<string, Bird>;

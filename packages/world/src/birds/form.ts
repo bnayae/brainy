@@ -1,6 +1,7 @@
 /**
- * A large bird that soars, in its own measure: half of its open wings is about 1. It looks along x, up is y, and z is to its
- * right. Everything that bends is counted anew for each picture, out of a few angles (`Bent`), and the feathers follow.
+ * A large bird, in its own measure: half of its open wings is about 1. It looks along x, up is y, and z is to its right.
+ * Here is what it is made of, once. What bends is a few lines: one along each arm, and the tail. They are counted anew for
+ * each picture (`lines`), and the graphics chip puts every feather where it belongs on them (wing.glsl.ts).
  */
 export type P = [x: number, y: number, z: number];
 /** How one wing is bent now. Angles in radians: up is more than nought. */
@@ -25,10 +26,6 @@ export interface Bent {
   /** The head: to its right, and down. */
   head: { yaw: number; pitch: number };
 }
-
-const ALONG = 26;
-const ROUND = 7;
-const PIECES = 9;
 /** Where a round part is, how high its middle, and half of how wide and how high it is. */
 export type Ring = readonly [x: number, y: number, wide: number, high: number];
 /** How a kind of bird is built. Half of its open wings is about 1, and it looks along x. */
@@ -39,6 +36,8 @@ export interface Build {
   ahead: readonly [upper: number, fore: number, hand: number];
   /** From its front edge to its back: at the body, how much more behind the elbow, and how much less at its end. */
   broad: readonly [root: number, more: number, less: number];
+  /** How many long feathers the arm has, from the body to where those of the hand begin. */
+  arms: number;
   /**
    * The long feathers at the end of a wing, from the outermost: how long each is, how wide, how far they fan out, and how
    * much of their width is left at their ends. A bird that soars over land has gaps there, and one over the sea a point.
@@ -56,16 +55,31 @@ export interface Build {
   /** Where a wing begins. */
   root: P;
 }
-/** The innermost finger has so much added to its kind, and the others less. */
-export const INNER = 0.3;
+
+const ALONG = 26;
+const ACROSS = 7;
+const PIECES = 9;
+/** The small feathers cover so much of the wing from its front, and the long ones of the arm come out from under them. */
+const COVERS = 0.6;
+/** So many points has the line along an arm. */
+export const POINTS = 18;
 /** What a point belongs to, for its colour. */
-export const KINDS = { body: 0, wing: 1, finger: 2, tail: 3, head: 4, beak: 5, ruff: 6, leg: 7 } as const;
+export const KINDS = {
+  body: 0,
+  wing: 1,
+  finger: 2,
+  arm: 3,
+  tail: 4,
+  head: 5,
+  beak: 6,
+  ruff: 7,
+  leg: 8,
+} as const;
 
 const step = (a: number, b: number, x: number) => {
   const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
 };
-const add = (a: P, b: P, k = 1): P => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const cross = (a: P, b: P): P => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
@@ -75,7 +89,6 @@ const unit = (a: P): P => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-
 /** Softly through all of the rings. */
 function ringAt(r: readonly Ring[], t: number): Ring {
   const at = Math.min(r.length - 1.0001, t * (r.length - 1));
@@ -88,327 +101,317 @@ function ringAt(r: readonly Ring[], t: number): Ring {
     return x + (k / 2) * (y - w + k * (2 * w - 5 * x + 4 * y - z + k * (3 * (x - y) + z - w)));
   }) as unknown as Ring;
 }
+/** From the front edge of a wing to its back, at a part of the way out. */
+const broadAt = ({ broad: [root, more, less] }: Build, s: number) =>
+  root + more * Math.sin(Math.min(1, s * 1.25) * Math.PI) - less * step(0.72, 1.02, s);
+/** How far in front of the line of the arm the wing begins, in parts of how broad it is. */
+const BEFORE = 0.12;
 
-/** The points of a bird, and what each of them is. Its places are written anew by `bends`, all else stays. */
+/** One long feather: on which line, where its base is, where it goes, and how it is made. */
+interface Quill {
+  kind: number;
+  /** Which line it is on: 0 is the left arm, 1 the right one, 2 the tail. */
+  line: 0 | 1 | 2;
+  /** Where on the line its base is, and where the line says what is out and what is back for it. From 0 to 1. */
+  base: number;
+  from: number;
+  /** How far behind the line, and above it. */
+  back: number;
+  over: number;
+  /** To where it goes: 0 is out along the line, a right angle is back. At rest, and what spreading and folding add. */
+  angle: readonly [rest: number, spread: number, fold: number];
+  long: number;
+  wide: number;
+  /** How much of the curl of its wing it takes, how far it leans to its side, and how much of its width is left at its end. */
+  curl: number;
+  lean: number;
+  narrow: number;
+  /** Its end is broad and round, and not a point. */
+  blunt: boolean;
+  /** Which one of its row it is, from the outermost (0) to the innermost (1). */
+  order: number;
+}
+
+/** The points of a bird. */
 export class Form {
-  readonly position: Float32Array;
-  /** To where the light meets it, and to where its line of ink goes out. */
-  readonly normal: Float32Array;
-  readonly edge: Float32Array;
-  /** Along and across whatever it belongs to, both from 0 to 1, and 1 where it looks down. */
-  readonly skin: Float32Array;
-  readonly kind: Float32Array;
+  /** What doesn't bend stands where it is. Of a wing: how far behind the line of its arm, and above it. */
+  readonly position: number[] = [];
+  readonly normal: number[] = [];
+  /** Along and across whatever it belongs to, and 1 where it looks down. */
+  readonly skin: number[] = [];
+  /** Its kind, and which one of a row it is. */
+  readonly kind: number[] = [];
+  /** How it moves: 0 stands still, 1 turns with the head, 2 is on a wing, 3 is a feather. Then the line, and where on it. */
+  readonly rides: number[] = [];
+  /** Only for feathers: how far along it, how far to its side, which side of it, and how far it leans. */
+  readonly blade: number[] = [];
+  /** Only for feathers: to where it goes at rest, what spreading and folding add, and how long it is. */
+  readonly goes: number[] = [];
   readonly index: number[] = [];
-  #n = 0;
-  readonly #fixed: number;
-  /** From here on there are only feathers, which know by themselves to where they look. */
-  readonly #flat: number[] = [];
-  readonly #skin: number[] = [];
-  readonly #kind: number[] = [];
-  readonly #first: number[] = [];
-
   readonly #b: Build;
+
   constructor(build: Build) {
     this.#b = build;
     this.#body();
-    this.#fixed = this.#first.length;
-    for (const w of [-1, 1]) this.#wing(w);
+    for (const line of [0, 1] as const) this.#wing(line);
     this.#tail();
-    this.position = new Float32Array(this.#kind.length * 3);
-    this.position.set(this.#first.slice(0, this.#fixed));
-    this.normal = new Float32Array(this.position.length);
-    this.edge = new Float32Array(this.position.length);
-    this.skin = new Float32Array(this.#skin);
-    this.kind = new Float32Array(this.#kind);
   }
   get many() {
-    return this.kind.length;
+    return this.kind.length / 2;
   }
-
-  // ---- What belongs to what, once
-
-  #ring(from: number, rings: number, round: number, turn: boolean) {
-    for (let i = 0; i < rings - 1; i++)
-      for (let j = 0; j < round; j++) {
-        const k = (j + 1) % round;
-        const [a, b, c, d] = [from + i * round + j, from + i * round + k, from + (i + 1) * round + j, from + (i + 1) * round + k]; // biome-ignore format: four corners
+  #add(o: {
+    p: P;
+    n?: P;
+    skin: P;
+    kind: number;
+    order?: number;
+    rides: readonly [number, number, number, number];
+    blade?: readonly [number, number, number, number];
+    goes?: readonly [number, number, number, number];
+  }) {
+    this.position.push(...o.p);
+    this.normal.push(...(o.n ?? [0, 1, 0]));
+    this.skin.push(...o.skin);
+    this.kind.push(o.kind, o.order ?? 0);
+    this.rides.push(...o.rides);
+    this.blade.push(...(o.blade ?? [0, 0, 0, 0]));
+    this.goes.push(...(o.goes ?? [0, 0, 0, 0]));
+  }
+  #grid(from: number, rows: number, columns: number, turn: boolean) {
+    for (let i = 0; i < rows - 1; i++)
+      for (let j = 0; j < columns - 1; j++) {
+        const a = from + i * columns + j;
+        const [b, c, d] = [a + 1, a + columns, a + columns + 1];
         if (turn) this.index.push(a, b, c, b, d, c);
         else this.index.push(a, c, b, b, c, d);
       }
-    // Both of its ends are closed.
-    for (const i of [0, rings - 1])
-      for (let j = 1; j < round - 1; j++) {
-        const s = from + i * round;
-        const out = (i === 0) === turn;
-        this.index.push(s, out ? s + j + 1 : s + j, out ? s + j : s + j + 1);
-      }
   }
-  /** A round thing along x, through a few rings: where each is, how high its middle, and half of how wide and how high it is. */
-  #tube(kind: number, rings: number, round: number, through: readonly Ring[], z = 0) {
-    const from = this.#kind.length;
-    for (let i = 0; i < rings; i++) {
-      const [x, y, wide, high] = ringAt(through, i / (rings - 1));
-      for (let j = 0; j < round; j++) {
-        const a = (j / round) * Math.PI * 2;
-        this.#first.push(x, y + Math.cos(a) * high, z + Math.sin(a) * wide);
-        this.#skin.push(i / (rings - 1), j / round, Math.cos(a) < 0 ? 1 : 0);
-        this.#kind.push(kind);
+  /** A round thing along x, through a few rings. Its seam is on its back, where the painting of it meets itself. */
+  #tube(kind: number, rings: number, round: number, through: readonly Ring[], head: boolean, z = 0) {
+    const from = this.many;
+    const at = Array.from({ length: rings }, (_, i) => ringAt(through, i / (rings - 1)));
+    at.forEach(([x, y, wide, high], i) => {
+      const [a, b] = [at[Math.max(0, i - 1)] as Ring, at[Math.min(rings - 1, i + 1)] as Ring];
+      const long = b[0] - a[0] || 1;
+      // How fast it gets narrower tells how far it looks back or ahead.
+      const slope = (b[2] + b[3] - a[2] - a[3]) / 2 / long;
+      const end = i === 0 || i === rings - 1;
+      for (let j = 0; j <= round; j++) {
+        const q = (j / round) * Math.PI * 2;
+        const [c, s] = [Math.cos(q), Math.sin(q)];
+        // The last ring closes to a point.
+        const k = end ? 0.02 : 1;
+        this.#add({
+          p: [x, y + c * high * k, z + s * wide * k],
+          n: unit([-slope, c / Math.max(high, 1e-3) / 20, s / Math.max(wide, 1e-3) / 20].map((v, n) => (n ? v * ((wide + high) / 2) * 20 : v)) as P), // biome-ignore format: one turn
+          skin: [i / (rings - 1), j / round, c < 0 ? 1 : 0],
+          kind,
+          rides: [head ? 1 : 0, 0, 0, 0],
+        });
       }
-    }
-    this.#ring(from, rings, round, true);
+    });
+    this.#grid(from, rings, round + 1, true);
   }
-  /** Where the points of the head are. */
-  head: [from: number, to: number] = [0, 0];
   #body() {
     const b = this.#b;
-    this.#tube(KINDS.body, 22, 20, b.body);
-    const from = this.#kind.length;
-    this.#tube(KINDS.ruff, 9, 20, b.collar);
-    this.#tube(KINDS.head, 16, 16, b.head);
-    this.#tube(KINDS.beak, 9, 10, b.beak);
-    this.head = [from, this.#kind.length];
+    this.#tube(KINDS.body, 24, 22, b.body, false);
+    this.#tube(KINDS.ruff, 11, 22, b.collar, true);
+    this.#tube(KINDS.head, 18, 18, b.head, true);
+    this.#tube(KINDS.beak, 10, 10, b.beak, true);
     // Its feet lie under the tail.
-    for (const w of [-1, 1]) this.#tube(KINDS.leg, 8, 7, b.leg, w * 0.032);
+    for (const w of [-1, 1]) this.#tube(KINDS.leg, 8, 7, b.leg, false, w * 0.032);
   }
-  #wing(w: number) {
-    const round = ROUND * 2;
-    const from = this.#kind.length;
-    for (let i = 0; i <= ALONG; i++)
-      for (let j = 0; j < round; j++) {
-        const under = j >= ROUND;
-        const v = under ? 1 - (j - ROUND) / (ROUND - 1) : j / (ROUND - 1);
-        this.#skin.push(i / ALONG, v, under ? 1 : 0);
-        this.#kind.push(KINDS.wing);
-      }
-    this.#ring(from, ALONG + 1, round, w > 0);
-    for (let f = 0; f < this.#b.fingers.long.length; f++)
-      this.#feather(KINDS.finger + (INNER * f) / (this.#b.fingers.long.length - 1), w < 0);
-  }
-  #tail() {
-    for (let f = 0; f < this.#b.tail.many; f++) this.#feather(KINDS.tail, false);
-  }
-  /** A flat strip that has an upper and a lower side: four points to each of its pieces. */
-  #feather(kind: number, turn: boolean) {
-    const from = this.#kind.length;
-    for (let i = 0; i <= PIECES; i++)
-      for (const [v, under] of [
-        [0, 0],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-      ] as const) {
-        // biome-ignore format: four corners
-        this.#skin.push(i / PIECES, v, under);
-        this.#flat[this.#kind.length] = 1;
-        this.#kind.push(kind);
-      }
-    this.#ring(from, PIECES + 1, 4, turn);
-  }
-
-  // ---- Where it all is now
-
-  #put(p: P) {
-    this.position[this.#n++] = p[0];
-    this.position[this.#n++] = p[1];
-    this.position[this.#n++] = p[2];
-  }
-  bends(b: Bent) {
-    this.position.set(this.#first.slice(0, this.#fixed));
-    this.#turns(b.head);
-    this.#n = this.#fixed;
-    this.#spreads(-1, b.left);
-    this.#spreads(1, b.right);
-    this.#steers(b.tail);
-    this.#looks();
-  }
-  /** To where everything looks now. */
-  #looks() {
-    const { position: p, edge, normal, index } = this;
-    for (let q = 0; q < this.many; q++) if (!this.#flat[q]) edge.fill(0, q * 3, q * 3 + 3);
-    for (let i = 0; i < index.length; i += 3) {
-      if (this.#flat[index[i] as number]) continue;
-      const [a, b, c] = [index[i] as number, index[i + 1] as number, index[i + 2] as number];
-      const d = (q: number, k: number) => (p[q * 3 + k] as number) - (p[a * 3 + k] as number);
-      const n = cross([d(b, 0), d(b, 1), d(b, 2)], [d(c, 0), d(c, 1), d(c, 2)]);
-      for (const q of [a, b, c]) for (let k = 0; k < 3; k++) (edge[q * 3 + k] as number) += n[k] as number;
-    }
-    for (let q = 0; q < this.many; q++) {
-      if (this.#flat[q]) continue;
-      const at = q * 3;
-      const n = unit([edge[at] as number, edge[at + 1] as number, edge[at + 2] as number]);
-      edge.set(n, at);
-      normal.set(n, at);
-    }
-  }
-  #turns({ yaw, pitch }: Bent["head"]) {
-    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
-    const [x0, y0] = this.#b.neck;
-    for (let i = this.head[0]; i < this.head[1]; i++) {
-      // What is near the neck hardly turns, so that nothing tears there.
-      const x = (this.position[i * 3] as number) - x0;
-      const y = (this.position[i * 3 + 1] as number) - y0;
-      const z = this.position[i * 3 + 2] as number;
-      const k = step(-0.01, 0.05, x);
-      const [a, h] = [x * cp + y * sp, y * cp - x * sp];
-      const [u, v] = [a * cy - z * sy, z * cy + a * sy];
-      this.position[i * 3] = x0 + x + (u - x) * k;
-      this.position[i * 3 + 1] = y0 + y + (h - y) * k;
-      this.position[i * 3 + 2] = z + (v - z) * k;
-    }
-  }
-  #spreads(w: number, a: Arm) {
-    // The arm goes out from the shoulder. Its angles go over into each other, so that it bends and never breaks.
+  /** The arm with its small feathers, and then the long ones. */
+  #wing(line: 0 | 1) {
     const b = this.#b;
-    const [upper, fore, hand] = b.arm;
-    const reach = upper + fore + hand;
-    const [A, B] = [upper / reach, (upper + fore) / reach];
-    const up = (s: number) =>
-      a.shoulder + a.elbow * step(A - 0.16, A + 0.16, s) + a.wrist * step(B - 0.13, B + 0.13, s);
-    /** To the front is more than nought. */
-    const ahead = (s: number) =>
-      b.ahead[0] - 0.5 * a.fold + (b.ahead[1] + 1.05 * a.fold) * step(A - 0.14, A + 0.14, s) + (b.ahead[2] - 1.15 * a.fold) * step(B - 0.12, B + 0.12, s); // biome-ignore format: one sum
-    let at: P = [b.root[0], b.root[1], w * b.root[2]];
-    const line: { at: P; out: P; back: P; over: P }[] = [];
-    for (let i = 0; i <= ALONG; i++) {
-      const s = i / ALONG;
-      const [e, f] = [up(s), ahead(s)];
-      const out: P = [Math.sin(f) * Math.cos(e), Math.sin(e), w * Math.cos(f) * Math.cos(e)];
-      if (i) at = add(at, out, reach / ALONG);
-      // Behind it is the wing, turned a little around the arm.
-      const t = a.twist * (0.35 + 0.65 * s) - 0.05;
-      const level = unit(add([-1, 0, 0], out, out[0]));
-      const over = w > 0 ? unit(cross(level, out)) : unit(cross(out, level));
-      const back = unit(
-        add([level[0] * Math.cos(t), level[1] * Math.cos(t), level[2] * Math.cos(t)], over, Math.sin(t)),
-      );
-      line.push({ at, out, back, over: w > 0 ? unit(cross(back, out)) : unit(cross(out, back)) });
-    }
-    for (let i = 0; i <= ALONG; i++) {
-      const s = i / ALONG;
-      const l = line[i] as (typeof line)[number];
-      // It is broad, and a little broader behind the elbow. At the hand it gives way to the long feathers.
-      const wide =
-        (b.broad[0] +
-          b.broad[1] * Math.sin(Math.min(1, s * 1.25) * Math.PI) -
-          b.broad[2] * step(0.72, 1.02, s)) *
-        (1 - 0.1 * a.fold);
-      const lobe = 1 + 0.035 * Math.abs(Math.sin(s * Math.PI * 9));
-      const thick = 0.036 * (1 - 0.55 * s) * (1 - 0.92 * step(0.8, 1, s));
-      for (let j = 0; j < ROUND * 2; j++) {
-        const under = j >= ROUND;
-        const v = under ? 1 - (j - ROUND) / (ROUND - 1) : j / (ROUND - 1);
-        const arch = 0.03 * Math.sin(Math.min(1, v * 1.15) * Math.PI) - 0.02 * v * v;
-        const half = thick * Math.sqrt(Math.max(0, v)) * (1 - v) ** 0.8 * 2.1 + 0.0016;
-        const front = v < 0.001 ? 0 : half * (under ? -0.55 : 1);
-        this.#put(add(add(l.at, l.back, (v * lobe - 0.12) * wide), l.over, arch + front));
+    for (const under of [0, 1]) {
+      const from = this.many;
+      for (let i = 0; i <= ALONG; i++) {
+        const s = i / ALONG;
+        const wide = broadAt(b, s);
+        const thick = 0.036 * (1 - 0.55 * s) * (1 - 0.8 * step(0.8, 1, s));
+        const shape = (v: number): [back: number, over: number] => {
+          const arch = 0.03 * Math.sin(Math.min(1, v * 1.15) * Math.PI) - 0.02 * v * v;
+          const k = v / COVERS;
+          const half = thick * Math.sqrt(k) * Math.max(0, 1 - k) ** 0.8 * 2.1 + 0.0032;
+          return [(v - BEFORE) * wide, arch + (v === 0 ? 0 : half * (under ? -0.55 : 1))];
+        };
+        for (let j = 0; j < ACROSS; j++) {
+          // Closer together at its front edge, where it is round.
+          const v = COVERS * (j / (ACROSS - 1)) ** 1.35;
+          const [back, over] = shape(v);
+          const [p, q] = [shape(Math.max(0, v - 0.02)), shape(v + 0.02)];
+          const along = unit([0, q[0] - p[0], q[1] - p[1]]);
+          this.#add({
+            p: [0, back, over],
+            n: under ? [0, along[2], -along[1]] : [0, -along[2], along[1]],
+            skin: [s, v / COVERS, under],
+            kind: KINDS.wing,
+            rides: [2, line, s, s],
+          });
+        }
       }
+      this.#grid(from, ALONG + 1, ACROSS, (line === 1) === (under === 0));
     }
     const { long, wide, fan, narrow } = b.fingers;
-    const many = long.length;
-    const end = line[ALONG] as (typeof line)[number];
+    long.forEach((l, f) => {
+      const k = f / (long.length - 1);
+      this.#quill({
+        kind: KINDS.finger,
+        line,
+        // The first one goes on along the wing, and the last one lies beside the feathers of the arm.
+        base: 1 - 0.27 * k,
+        from: 1,
+        back: (0.05 + 0.44 * k) * b.broad[0] * 0.8,
+        over: 0.003 - f * 0.0016,
+        angle: [0.0124 + k * fan * 0.62, 0.0076 + k * (fan * 0.38 - 0.12), 0.5 - 0.25 * k],
+        long: l,
+        wide: wide * (1 - 0.1 * k),
+        // The air bends the outer ones up, and each lies a little under the one before it.
+        curl: 1 - 0.72 * k,
+        lean: -0.1 + 0.16 * k,
+        narrow,
+        blunt: false,
+        order: k,
+      });
+    });
+    const many = b.arms;
     for (let f = 0; f < many; f++) {
       const k = f / (many - 1);
-      // The first one goes on along the wing, and the last one lies beside the feathers of the arm.
-      const s = 1 - 0.27 * k;
-      const l = line[Math.round(s * ALONG)] as (typeof line)[number];
-      const open =
-        (0.02 + k * (fan - 0.12 * a.spread)) * (0.62 + 0.38 * a.spread) + 0.5 * a.fold * (1 - k * 0.5);
-      const way = unit(
-        add(
-          [end.out[0] * Math.cos(open), end.out[1] * Math.cos(open), end.out[2] * Math.cos(open)],
-          end.back,
-          Math.sin(open),
-        ),
-      );
-      const base = add(add(l.at, l.back, (0.05 + 0.44 * k) * b.broad[0] * 0.8), l.over, 0.003 - f * 0.0016);
-      // The air bends the outer ones up, and each lies a little under the one before it.
-      const curl = a.curl * (1 - 0.72 * k);
-      this.#strip(
-        base,
-        way,
-        end.over,
-        (long[f] as number) * (1 - 0.1 * a.fold),
-        wide * (1 - 0.1 * k),
-        curl,
-        w,
-        narrow,
-        -0.1 + 0.16 * k,
-      );
+      const s = 0.735 * (1 - k) + 0.01 * k;
+      const broad = broadAt(b, s);
+      const back = 0.36 * broad;
+      // Those near the hand go on into it, and those at the body go straight back.
+      const rest = 1.2 + 0.42 * step(0, 0.75, k);
+      this.#quill({
+        kind: KINDS.arm,
+        line,
+        base: s,
+        from: s,
+        back,
+        // It comes out from under the small feathers, and the wing is arched there.
+        over: 0.019 - 0.0003 * f,
+        angle: [rest, 0.02, 0.1 * (1 - k)],
+        long: ((1 - BEFORE) * broad - back) * (1.02 + 0.05 * Math.sin(f * 2.4) * (narrow < 0.8 ? 1 : 0.4)),
+        wide: ((b.arm[0] + b.arm[1] + b.arm[2]) * 0.73 * 2) / many,
+        curl: -0.35,
+        lean: 0.07,
+        narrow: 1,
+        blunt: true,
+        order: k,
+      });
     }
   }
-  #steers({ spread, roll, pitch }: Bent["tail"]) {
-    const over = unit([Math.sin(pitch), Math.cos(pitch) * Math.cos(roll), Math.cos(pitch) * Math.sin(roll)]);
-    const side = unit(cross([1, 0, 0], over));
-    const back = unit(cross(over, side));
-    const { long, wide, many, fan, from } = this.#b.tail;
+  #tail() {
+    const { long, wide, many, fan } = this.#b.tail;
     for (let f = 0; f < many; f++) {
       const k = (f / (many - 1)) * 2 - 1;
-      const a = k * fan * (0.38 + spread);
-      const way = unit(
-        add([-back[0] * Math.cos(a), -back[1] * Math.cos(a), -back[2] * Math.cos(a)], side, Math.sin(a)),
-      );
-      // The middle one lies on top.
-      const base = add(add([from, 0, 0], side, k * 0.036), over, 0.004 - Math.abs(k) * 0.01);
-      const ahead = way[0] * back[0] + way[1] * back[1] + way[2] * back[2] > 0 ? -1 : 1;
-      this.#strip(
-        base,
-        [way[0] * ahead, way[1] * ahead, way[2] * ahead],
-        over,
-        long - 0.02 * k * k,
+      this.#quill({
+        kind: KINDS.tail,
+        line: 2,
+        base: 0,
+        from: 0,
+        // The middle one lies on top.
+        back: k * 0.036,
+        over: 0.004 - Math.abs(k) * 0.01,
+        angle: [k * fan * 0.38, k * fan, 0],
+        long: long - 0.02 * k * k,
         wide,
-        0.1,
-        1,
-        0.9,
-        0,
-      );
+        curl: 1,
+        lean: 0,
+        narrow: 1,
+        blunt: true,
+        order: Math.abs(k),
+      });
     }
   }
-  /** One feather from its base. `narrow`: how much of its width is left behind its middle, where it gives way to its neighbour. */
-  #strip(
-    base: P,
-    way: P,
-    over: P,
-    long: number,
-    wide: number,
-    curl: number,
-    w: number,
-    narrow: number,
-    lean: number,
-  ) {
-    let at = base;
-    for (let i = 0; i <= PIECES; i++) {
-      const s = i / PIECES;
-      const a = curl * s ** 1.3;
-      const go: P = add(
-        [way[0] * Math.cos(a), way[1] * Math.cos(a), way[2] * Math.cos(a)],
-        over,
-        Math.sin(a),
-      );
-      if (i) at = add(at, go, long / PIECES);
-      const up = add(
-        [over[0] * Math.cos(a), over[1] * Math.cos(a), over[2] * Math.cos(a)],
-        way,
-        -Math.sin(a),
-      );
-      const flat = w > 0 ? unit(cross(up, go)) : unit(cross(go, up));
-      const side = unit(add(flat, up, lean));
-      const full =
-        (1 - (1 - narrow) * step(0.34, 0.6, s)) *
-        (1 - step(0.8, 1.02, s) * 0.86) *
-        (0.6 + 0.4 * step(0, 0.15, s));
-      const half = (wide * full) / 2;
-      for (const [q, t] of [
-        [-1, 1],
-        [1, 1],
-        [1, -1],
-        [-1, -1],
-      ] as const) {
-        // biome-ignore format: four corners
-        const face = unit(add([up[0] * t, up[1] * t, up[2] * t], side, q * 0.22));
-        this.normal.set(face, this.#n);
-        this.edge.set(unit(add([side[0] * q, side[1] * q, side[2] * q], up, t * 0.5)), this.#n);
-        this.#put(add(add(at, side, q * half), up, t * 0.0017));
+  /** A flat strip that has an upper and a lower side. */
+  #quill(o: Quill) {
+    const first = this.many;
+    for (const face of [1, -1]) {
+      const from = this.many;
+      for (let i = 0; i <= PIECES; i++) {
+        const t = (i / PIECES) ** 0.9;
+        const full =
+          (1 - (1 - o.narrow) * step(0.34, 0.6, t)) *
+          (1 - step(o.blunt ? 0.88 : 0.8, 1.02, t) * (o.blunt ? 0.62 : 0.86)) *
+          (0.6 + 0.4 * step(0, 0.15, t));
+        for (const q of [-1, 1])
+          this.#add({
+            p: [o.curl, o.back, o.over],
+            skin: [t, (q + 1) / 2, face < 0 ? 1 : 0],
+            kind: o.kind,
+            order: o.order,
+            rides: [3, o.line, o.base, o.from],
+            blade: [t, (q * o.wide * full) / 2, face, o.lean],
+            goes: [...o.angle, o.long],
+          });
       }
+      this.#grid(from, PIECES + 1, 2, (o.line !== 1) === face > 0);
     }
+    // Its two edges are closed too, so that one sees it also when it comes straight at us.
+    const under = first + (PIECES + 1) * 2;
+    for (let i = 0; i < PIECES; i++)
+      for (const q of [0, 1]) {
+        const [a, b, c, d] = [0, 2, 0, 2].map((n, k) => (k < 2 ? first : under) + i * 2 + q + n) as [number, number, number, number]; // biome-ignore format: four corners
+        if ((o.line !== 1) === (q === 0)) this.index.push(a, b, c, b, d, c);
+        else this.index.push(a, c, b, b, c, d);
+      }
   }
+}
+
+/** So many points have all lines together: two arms, and the tail. */
+export const LINES = POINTS * 2 + 1;
+/** Writes where the lines are now: for each point its place, what is out from there, and what is back. */
+export function lines(b: Build, bent: Bent, at: Float32Array, out: Float32Array, back: Float32Array) {
+  const [upper, fore, hand] = b.arm;
+  const reach = upper + fore + hand;
+  const [A, B] = [upper / reach, (upper + fore) / reach];
+  const put = (to: Float32Array, n: number, [x, y, z]: P) => {
+    to[n * 3] = x;
+    to[n * 3 + 1] = y;
+    to[n * 3 + 2] = z;
+  };
+  [bent.left, bent.right].forEach((a, side) => {
+    const w = side ? 1 : -1;
+    let [x, y, z]: P = [b.root[0], b.root[1], w * b.root[2]];
+    for (let i = 0; i < POINTS; i++) {
+      const s = i / (POINTS - 1);
+      // The arm goes out from the shoulder. Its angles go over into each other, so that it bends and never breaks.
+      const e = a.shoulder + a.elbow * step(A - 0.16, A + 0.16, s) + a.wrist * step(B - 0.13, B + 0.13, s);
+      const f =
+        b.ahead[0] -
+        0.5 * a.fold +
+        (b.ahead[1] + 1.05 * a.fold) * step(A - 0.14, A + 0.14, s) +
+        (b.ahead[2] - 1.15 * a.fold) * step(B - 0.12, B + 0.12, s);
+      const o: P = [Math.sin(f) * Math.cos(e), Math.sin(e), w * Math.cos(f) * Math.cos(e)];
+      if (i) {
+        const long = reach / (POINTS - 1);
+        x += o[0] * long;
+        y += o[1] * long;
+        z += o[2] * long;
+      }
+      // Behind it is the wing, turned a little around the arm.
+      const t = a.twist * (0.35 + 0.65 * s) - 0.05;
+      const level = unit([-1 + o[0] * o[0], o[1] * o[0], o[2] * o[0]]);
+      const over = unit(w > 0 ? cross(level, o) : cross(o, level));
+      const [c, n] = [Math.cos(t), Math.sin(t)];
+      const k = side * POINTS + i;
+      put(at, k, [x, y, z]);
+      put(out, k, o);
+      put(
+        back,
+        k,
+        unit([level[0] * c + over[0] * n, level[1] * c + over[1] * n, level[2] * c + over[2] * n]),
+      );
+    }
+  });
+  const { roll, pitch } = bent.tail;
+  const over = unit([Math.sin(pitch), Math.cos(pitch) * Math.cos(roll), Math.cos(pitch) * Math.sin(roll)]);
+  const side = unit(cross([1, 0, 0], over));
+  const rear = unit(cross(side, over));
+  const last = POINTS * 2;
+  put(at, last, [b.tail.from, 0, 0]);
+  put(out, last, rear[0] > 0 ? [-rear[0], -rear[1], -rear[2]] : rear);
+  put(back, last, side);
 }

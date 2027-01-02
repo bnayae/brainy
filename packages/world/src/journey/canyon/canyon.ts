@@ -1,5 +1,6 @@
 import * as T from "three";
 import { type Air, Bird } from "../../birds/bird";
+import { plumage } from "../../birds/plumage";
 import { pieces } from "../../town/lab/elements";
 import {
   Country,
@@ -25,6 +26,7 @@ const files = {
   left: picture("canyon/left"),
   right: picture("canyon/right"),
   who: picture("canyon/who"),
+  plumage,
   planks: picture("sea/floor"),
   wall: picture("canyon/wall"),
   shell: picture("canyon/shell"),
@@ -219,6 +221,7 @@ export class Canyon extends Country<typeof files> {
       new Bird("condor", { sun, air: AIR, size: ROUNDS.tall.size, order: -8.5, thick: 0.0075 }),
     );
     this.#scope = this.own(new Scope(sun, AIR));
+    for (const b of [this.#condor, this.#scope.bird]) b.plumage = this.tex.plumage as T.Texture;
     this.group.add(this.#condor.group, this.#scope.group);
     this.#models();
     this.#lenses();

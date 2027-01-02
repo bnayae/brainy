@@ -29,7 +29,7 @@ void main(){vec2 p=(v-.5)*vec2(1.,${SHAPE.toFixed(4)});vec2 q=abs(p)-vec2(.4925,
 /** The condor through the telescope: one follows it on its way round, and the canyon goes by behind it. */
 export class Scope {
   readonly group = new T.Group();
-  readonly #bird: Bird;
+  readonly bird: Bird;
   readonly #sheet: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   readonly #u = {
     map: { value: null as T.Texture | null },
@@ -38,7 +38,7 @@ export class Scope {
   };
   #closer = 0;
   constructor(sun: T.Vector3, air: Air) {
-    this.#bird = new Bird("condor", { sun, air, size: LARGE, order: 9.2, thick: 0.0034 });
+    this.bird = new Bird("condor", { sun, air, size: LARGE, order: 9.2, thick: 0.0034 });
     this.#sheet = new T.Mesh(
       new T.PlaneGeometry(1, SHAPE),
       new T.ShaderMaterial({
@@ -52,7 +52,7 @@ export class Scope {
     this.#sheet.renderOrder = 9;
     // It lies over all of the place, so nothing that is there may hide a wing.
     this.#sheet.onAfterRender = (gl) => gl.clearDepth();
-    this.group.add(this.#sheet, this.#bird.group);
+    this.group.add(this.#sheet, this.bird.group);
     this.group.visible = false;
   }
   step(dt: number, time: number, calm: boolean, on: boolean, far: T.Texture, crop: Crop) {
@@ -74,12 +74,12 @@ export class Scope {
       high,
     );
     this.#u.seen.value = seen;
-    this.#bird.step(t, true);
-    this.#bird.seen = seen;
+    this.bird.step(t, true);
+    this.bird.seen = seen;
     // A hand never follows it quite so well that it stays in the middle, and near it is larger than far away.
     const size = 1 + (z / CONDOR.deep) * 0.13;
-    this.#bird.group.scale.setScalar(size);
-    this.#bird.group.position.set(
+    this.bird.group.scale.setScalar(size);
+    this.bird.group.position.set(
       calm ? 0 : 0.03 * Math.sin(time * 0.7) + 0.014 * Math.sin(time * 1.9),
       0.02 + (calm ? 0 : 0.014 * Math.sin(time * 0.9 + 1) + 0.008 * Math.sin(time * 2.3)),
       0.5,
@@ -87,7 +87,7 @@ export class Scope {
     return seen;
   }
   dispose() {
-    this.#bird.dispose();
+    this.bird.dispose();
     this.#sheet.geometry.dispose();
     this.#sheet.material.dispose();
   }

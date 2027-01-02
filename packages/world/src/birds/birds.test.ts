@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { Form } from "./form";
+import { Form, LINES, lines, POINTS } from "./form";
 import { type BirdKind, birds } from "./kinds";
 import { flightAt } from "./soar";
 
@@ -8,23 +8,40 @@ const kinds = Object.keys(birds) as BirdKind[];
 
 const times = Array.from({ length: 400 }, (_, i) => i * 0.1);
 
-test.each(kinds)("a %s flies on without a jump, and everything stays where it belongs", (kind) => {
+test.each(kinds)("a %s flies on without a jump, and its wings stay as long as they are", (kind) => {
   const { build, ride } = birds[kind];
-  const form = new Form(build);
-  form.bends(flightAt(ride, 0).bent);
-  let was = form.position.slice();
-  for (let t = 1 / 30; t < 15; t += 1 / 30) {
-    form.bends(flightAt(ride, t).bent);
-    let [most, far] = [0, 0];
-    form.position.forEach((v, i) => {
-      most = Math.max(most, Math.abs(v - (was[i] as number)));
-      far = Math.max(far, Math.abs(v));
-    });
-    expect(far).toBeLessThan(1.2);
-    // The tip of a wing goes the furthest: also in a beat never far from one picture to the next.
-    expect(most).toBeLessThan(0.3);
-    was = form.position.slice();
+  const at = new Float32Array(LINES * 3);
+  const rest = () => new Float32Array(LINES * 3);
+  const long = build.arm[0] + build.arm[1] + build.arm[2];
+  let was: Float32Array | null = null;
+  for (let t = 0; t < 20; t += 1 / 30) {
+    lines(build, flightAt(ride, t).bent, at, rest(), rest());
+    let gone = 0;
+    for (let i = 1; i < POINTS; i++)
+      gone += Math.hypot(...[0, 1, 2].map((k) => (at[i * 3 + k] as number) - (at[i * 3 - 3 + k] as number)));
+    expect(gone).toBeCloseTo(long, 3);
+    // The wrist goes the furthest of the arm: also in a beat never far from one picture to the next.
+    if (was) expect(Math.max(...at.map((v, i) => Math.abs(v - (was?.[i] as number))))).toBeLessThan(0.2);
+    was = at.slice();
   }
+});
+test.each(kinds)("every point of a %s has all it needs", (kind) => {
+  const f = new Form(birds[kind].build);
+  for (const [a, n] of [
+    [f.position, 3],
+    [f.normal, 3],
+    [f.skin, 3],
+    [f.rides, 4],
+    [f.blade, 4],
+    [f.goes, 4],
+  ] as const) {
+    // biome-ignore format: pairs
+    expect(a.length).toBe(f.many * n);
+    expect(a.every(Number.isFinite)).toBe(true);
+  }
+  expect(Math.max(...f.index)).toBe(f.many - 1);
+  // The chip counts with no more than this.
+  expect(f.many).toBeLessThan(5000);
 });
 test("it soars most of the time, with its wings nearly flat and still", () => {
   const lifts = times.map((t) => flightAt(CONDOR, t).bent.left.shoulder);
