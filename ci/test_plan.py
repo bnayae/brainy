@@ -129,7 +129,7 @@ class Proof(unittest.TestCase):
 
 
 class Nearly(unittest.TestCase):
-    """A full round in which nothing failed but parts of the browser tests."""
+    """A round in which nothing failed but parts of the browser tests."""
 
     def answered(self, **more):
         ends = {"plan": "success", "release": "skipped", "android-later (34)": "success", "android-later (36)": "success"}
@@ -140,21 +140,37 @@ class Nearly(unittest.TestCase):
         return [(name, how) for name, how in self.answered() if name != job]
 
     def test_what_is_left_is_the_parts_that_failed(self):
-        self.assertEqual(p.unplayed(self.answered(), ALL), ([2, 4], 5))
+        self.assertEqual(p.unplayed(self.answered(), ALL), [2, 4])
 
     def test_anything_else_that_did_not_pass_asks_for_everything(self):
         for job in ("check", "android", "android-later (36)", "play-speed", "play-through", "plan"):
-            for how in ("failure", "cancelled", "skipped", None):
+            for how in ("failure", "cancelled", None, *(["skipped"] if job in ("check", "plan", "android-later (36)") else [])):
                 self.assertIsNone(p.unplayed(self.answered(**{job: how}), ALL), (job, how))
         for job in ("check", "android", "play-speed", "play-through", "plan", "play (3)"):
             self.assertIsNone(p.unplayed(self.without(job), ALL), f"nobody heard of {job}")
         self.assertIsNone(p.unplayed([one for one in self.answered() if "play (" not in one[0]], ALL))
 
+    def test_a_short_round_counts_too(self):
+        """It stood on an older one, and what its plan left out was skipped."""
+        left_out = {job: "skipped" for job in ("android", "play-speed", "play-through")}
+        short = [(n, left_out.get(n, h)) for n, h in self.answered() if not n.startswith("android-later")]
+        self.assertEqual(p.unplayed([*short, ("android-later", "skipped")], ALL), [2, 4])
+
+    def test_the_tests_of_a_part_are_read_from_its_log(self):
+        log = "\ufeff2027-01-02T15:16:06.1Z Part 2 of 5: 2 tests.\n2027-01-02T15:16:06.2Z Asked 1 of 2: [desktop] › a.spec.ts › b › 1, 2\n"
+        both = log + "2027-01-02T15:16:06.2Z Asked 2 of 2: [galaxy-a16] › ב.spec.ts › d\r\n2027-01-02T15:16:06.3Z Running 2 tests\n"
+        self.assertEqual(p.asked_in(both), ["[desktop] › a.spec.ts › b › 1, 2", "[galaxy-a16] › ב.spec.ts › d"])
+        # Cut off in the middle, or from before parts wrote it: nobody knows what is left.
+        for other in (log, "", "2027-01-02T15:16:06.1Z Running 8 tests using 1 worker\n", both + both):
+            self.assertEqual(p.asked_in(other), [], other)
+
     def go(self, files, jobs=None, tests=("[desktop] › sea.spec.ts › a", "[desktop] › mine.spec.ts › b")):
         run_ = {**Proof.good, "head_sha": OLD, "conclusion": "failure", "id": 7}
-        pages = {1: [{"name": n, "conclusion": h} for n, h in jobs or self.answered()]}
+        pages = {1: [{"name": n, "conclusion": h, "id": n} for n, h in jobs or self.answered()]}
+        logs = {"a/b/actions/jobs/play (2)/logs": tests[:1], "a/b/actions/jobs/play (4)/logs": tests[1:]}
+        log = lambda path: "".join(f"2027-01-02T15:16:06.2Z Asked {i} of {len(logs[path])}: {t}\n" for i, t in enumerate(logs[path], 1))
         answer = lambda path, page=0, **_: {"jobs": pages.get(page, [])} if path.endswith("/runs/7/jobs") else {"workflow_runs": [run_]}
-        with mock.patch.object(p, "ask", answer), mock.patch.object(p, "tests_of", lambda sha, which, parts: list(tests)):
+        with mock.patch.object(p, "ask", answer), mock.patch.object(p, "read", log):
             return p.nearly("a/b", (OLD, OLDER), {OLD: files, OLDER: files}.get, JOBS)
 
     def test_a_mended_test_plays_with_those_whose_part_failed(self):
@@ -166,7 +182,8 @@ class Nearly(unittest.TestCase):
     def test_once_the_app_changed_everything_is_checked(self):
         for file in ("packages/ui/src/Help.tsx", "apps/web/e2e/gate.ts", "ci/plan.py", "ci/browser.sh"):
             self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts", file]), file)
-        self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], tests=()), "it wasn't a full round")
+        self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], tests=()), "no part says what it played")
+        self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], tests=("[desktop] › sea.spec.ts › a",)), "one of them doesn't")
         self.assertIsNone(self.go(["apps/web/e2e/run.spec.ts"], jobs=self.answered(check="failure")))
 
 
