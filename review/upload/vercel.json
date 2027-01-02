@@ -4,6 +4,7 @@
   "installCommand": "echo none",
   "buildCommand": "bash build.sh",
   "outputDirectory": "public",
+  "trailingSlash": true,
   "headers": [
     {
       "source": "/(.*)",
@@ -32,6 +33,15 @@
     },
     {
       "source": "/(kit|sound|thumbs|pics)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/round-2/(kit|sound|thumbs|pics)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
