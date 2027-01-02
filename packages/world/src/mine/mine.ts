@@ -16,6 +16,7 @@ import { arrange, type HallName, mine, PLAN, ROOMS, STANDS, spots } from "./plac
 import { Passing } from "./ride";
 import { Dust, Gas, Glows, Hearth, Shaft } from "./shine";
 import { Song } from "./song";
+import { thinner } from "./thinner";
 import { views } from "./views";
 import { airWay, songWay } from "./ways";
 import { Wind } from "./wind";
@@ -57,7 +58,7 @@ const BIG = 1.3;
 const HANDLE = 0.655;
 const PERCH = 0.137;
 /** From how far one sees those who dig, in metres. */
-const SEES = 9;
+const SEES = 8.6;
 const DEEP = { from: 200, to: 240 };
 
 /** What happens in the mine. It knows nothing about right and wrong: the game says what to show. */
@@ -242,6 +243,7 @@ export class Mine implements Live {
         // Nobody sees them from so close that the ink around them, or their shadow, would be missed.
         who.group.traverse((o) => {
           if (o.name.endsWith("-line") || (o as T.Mesh).renderOrder === 2) o.layers.disableAll();
+          else if (o instanceof T.SkinnedMesh) o.geometry = thinner(o.geometry, 0.031);
         });
         const blow: Blow = { at: new T.Vector3(), there: 0, swing: 0, up: 0, flash: 0 };
         const pick = new Thing(this.#o.parts, ["pick"], this.#o.tex);
@@ -739,6 +741,7 @@ export class Mine implements Live {
       glows.set(i, this.lights.is[kind]);
     });
     glows.step(high);
+    this.#halls[hall].seen(camera);
     this.#dust[hall].step(calm ? 0 : dt, high);
     this.#hearths.near.step(high);
     this.#hearths.far.step(high);
@@ -795,7 +798,7 @@ export class Mine implements Live {
     this.bird.step(dt, this.lights);
     const from = this.bird.beak(v1);
     const far = eye.distanceTo(from);
-    this.#notes.step(dt, from, Math.min(2.4, (far / 2.6) * (camera.aspect < 1 ? 1 : 0.85)));
+    this.#notes.step(dt, from, Math.min(2.4, (far / 2.6) * (camera.aspect < 1 ? 1 : 1.1)));
   }
   /** Those who dig: with fresh air they swing their picks, and without it they have no strength. */
   #digs(dt: number, camera: T.PerspectiveCamera, high: number) {
@@ -812,11 +815,12 @@ export class Mine implements Live {
       b.swing = b.there;
       // Up slowly, and down fast.
       b.up = t < 0.55 ? ease(t / 0.55) : t < 0.66 ? 1 : t < 0.78 ? 1 - ((t - 0.66) / 0.12) ** 2 : 0;
-      b.at.set(c.x + Math.sin(c.turn) * 0.95, 0.52, c.z + Math.cos(c.turn) * 0.95);
+      b.at.set(c.x + Math.sin(c.turn) * 0.9, 0.66, c.z + Math.cos(c.turn) * 0.9);
       c.who.move(dt, { x: c.x, y: 0.02, z: c.z, facing: c.turn, speed: 0, turn: 0 }, { upright: false });
       c.who.spare(camera, high);
       // They are seen from their own chamber. From the hall one sees only their lamps.
-      const near = Math.hypot(camera.position.x - c.x, camera.position.z - c.z) < SEES;
+      const from = camera.position;
+      const near = Math.hypot(from.x - c.x, from.z - c.z) < (c.kind === "digs" || from.z < -7 ? SEES : 0);
       c.who.group.visible = near;
       c.lit.step(this.lights, c);
       const p = c.pick.group;
@@ -840,7 +844,9 @@ export class Mine implements Live {
     const { lift, near, far, tunnels } = PLAN;
     if (this.#depth !== null) {
       const at = lift[this.#hall];
-      say(`${this.#depth} מטר`, [at.x + (this.#hall === "air" ? -0.9 : 0.9), 2.42, at.z], {
+      const x = at.x + (this.#hall === "air" ? -0.9 : 0.9);
+      // In a wide picture the words are over the lift, so it stands beside it.
+      say(`${this.#depth} מטר`, [x, tall ? 2.42 : 1.9, at.z + (tall ? 0 : 2.05)], {
         gold: true,
         size: tall ? 27 : 30,
       });

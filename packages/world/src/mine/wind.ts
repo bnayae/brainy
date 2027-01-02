@@ -3,7 +3,7 @@ import type { Way } from "./ways";
 
 /** As many parts of wind as can be seen at once: twelve, and twice as many over a bigger fire. */
 const MOST = 24;
-const STEPS = 64;
+const STEPS = 52;
 /** How far the parts are from each other, in metres. */
 const WIDE = 0.46;
 

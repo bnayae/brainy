@@ -24,7 +24,7 @@ def picture(im, name, size, quality, sub='4:2:0'):
     im = Image.fromarray((np.clip(im, 0, 1) * 255).round().astype('u1'))
     if size != im.width:
         im = im.resize((size, size), Image.BOX if im.width % size == 0 else Image.LANCZOS)
-    im.save(f'{TO}/{name}.avif', quality=quality, subsampling=sub, speed=4)
+    im.save(f'{TO}/{name}.avif', quality=quality, subsampling=sub, speed=3)
     print(f'  {name:14}{size:5} {os.path.getsize(f"{TO}/{name}.avif") // 1000:5} KB')
 
 
@@ -90,15 +90,15 @@ def main():
         parts += part(f'{low}-things', things['v'], things['n'], things['f'], things['uv'], things['m'])
         for k, sizes in (('rock', (2048, 1024, 1024)), ('things', (1024, 1024, 2048))):
             paint = np.load(f'{OUT}/{name}-{k}-paint.npz')['im'].astype('f4')
-            for lights, tail, size, q in ((first, 'a', sizes[0], 62), (second, 'b', sizes[1], 58)):
+            for lights, tail, size, q in ((first, 'a', sizes[0], 53), (second, 'b', sizes[1], 52)):
                 im = np.stack([squeezed(np.load(f'{OUT}/{name}-{k}-{g}.npy').astype('f4')) if os.path.exists(f'{OUT}/{name}-{k}-{g}.npy') else np.zeros(paint.shape[:2]) for g in lights], -1)
                 picture(im, f'{low}-{k}-{tail}', size, q, '4:4:4')
-            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 58)
+            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 51)
     picture(grain(), 'grain', 512, 55, '4:4:4')
     for k in ('moving', 'bird'):
         d = np.load(f'{MOVE}/{k}-sheet.npz')
         picture((np.clip(d['im'] * (.25 + .75 * np.clip(d['open'], 0, 1)), 0, 1))**(1 / 2.2), k, 1024, 62, '4:4:4')
-        picture(d['way'] * .5 + .5, f'{k}-way', 1024, 62, '4:4:4')
+        picture(d['way'] * .5 + .5, f'{k}-way', 1024, 56, '4:4:4')
     m = np.load(f'{MOVE}/moving.npz')
     for i, name in enumerate(m['names']):
         on = m['who'] == i

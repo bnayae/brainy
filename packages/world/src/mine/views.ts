@@ -30,7 +30,7 @@ export const views = {
   }),
   /** It begins with those who wait for air. */
   opens: both(
-    shot([2.5, 1.75, -9.6], [4.15, 1.3, -13.2], 50),
+    shot([3.0, 1.7, -9.3], [4.1, 1.42, -13.2], 46),
     shot([2.75, 1.7, -9.2], [4.05, 1.5, -13.2], 54),
   ),
   /** Under the shaft, where the feather falls. */
@@ -53,7 +53,7 @@ export const views = {
   door: both(shot([3.3, 2.0, -3.7], [0.3, 1.3, -7.2], 50), shot([2.9, 2.05, -2.9], [0.55, 1.5, -7.2], 58)),
   /** Through the long arch, to those who dig. */
   crew: both(
-    shot([2.7, 1.85, -9.0], [4.05, 1.3, -13.2], 50),
+    shot([3.05, 1.8, -9.2], [4.05, 1.42, -13.2], 46),
     shot([2.9, 1.85, -8.5], [3.95, 1.6, -13.2], 56),
     {
       stand: { wide: [1.9, -5.7, Math.PI - 0.5], tall: [1.9, -5.7, Math.PI - 0.5] },
@@ -113,7 +113,7 @@ export const views = {
   second: before(1),
   third: before(2),
   /** Close to her, back in the hall where the air is good. */
-  near: both(shot([1.5, 1.5, 3.3], [0.15, 1.2, 1.2], 40), shot([1.05, 1.42, 3.75], [0.05, 1.22, 1.2], 47), {
+  near: both(shot([1.55, 1.5, 3.9], [0.15, 1.42, 1.2], 40), shot([1.05, 1.42, 3.75], [0.05, 1.22, 1.2], 47), {
     stand: { wide: [0.35, 1.0, 0.45], tall: [0.3, 1.0, 0.45] },
   }),
   /** All three tunnels, for the doors and the wind. */

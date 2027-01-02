@@ -77,6 +77,7 @@ export class Hall {
   /** The cage of the lift stays while the hall goes up past it. */
   readonly lift = new T.Group();
   readonly #materials: T.ShaderMaterial[];
+  readonly #pieces: T.Mesh<T.BufferGeometry>[] = [];
 
   constructor(
     name: HallName,
@@ -107,18 +108,36 @@ export class Hall {
       });
     const [stone, wood] = [wears("rock"), wears("things")];
     this.#materials = [stone, wood];
-    const all = shaped(parts, `${name}-things`);
-    const [inside, rest] = split(
-      all,
-      ([x, y, z]) => Math.abs(z - lift.z) < 1.35 && Math.abs(x) > (y < 0.25 ? 6.02 : 5.72) && y > -1,
+    // In pieces, from the deep to the front and from side to side, and only those that are in the picture are drawn.
+    const piece = (x: number, z: number) =>
+      (z < -8.3 ? 0 : z < -4.6 ? 1 : z < 0.5 ? 2 : 3) * 3 + (x < -1.4 ? 0 : x < 2.2 ? 1 : 2);
+    const LIFT = 12;
+    const isLift = (x: number, y: number, z: number) =>
+      Math.abs(z - lift.z) < 1.35 && Math.abs(x) > (y < 0.25 ? 6.02 : 5.72) && y > -1;
+    const stands = apart(shaped(parts, `${name}-things`), LIFT + 1, (x, y, z) =>
+      isLift(x, y, z) ? LIFT : piece(x, z),
     );
-    // What is behind the arches is drawn only by whoever looks there.
-    const [deep, front] = split(rest, ([, , z]) => z < -8.3);
-    this.group.add(
-      ...[deep, front].map((g) => new T.Mesh(g, wood)),
-      new T.Mesh(shaped(parts, `${name}-rock`), stone),
-    );
-    this.lift.add(new T.Mesh(inside, wood));
+    const inside = stands.pop();
+    for (const [all, m] of [
+      [stands, wood],
+      [apart(shaped(parts, `${name}-rock`), LIFT, (x, _, z) => piece(x, z)), stone],
+    ] as const)
+      for (const one of all) {
+        if (!one) continue;
+        const mesh = new T.Mesh(one, m);
+        mesh.frustumCulled = false;
+        this.#pieces.push(mesh);
+      }
+    this.group.add(...this.#pieces);
+    if (inside) this.lift.add(new T.Mesh(inside, wood));
+  }
+  /** Only what is in the picture is drawn. */
+  seen(camera: T.PerspectiveCamera) {
+    sight.setFromProjectionMatrix(space.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const p of this.#pieces) {
+      const box = p.geometry.boundingBox;
+      p.visible = !box || sight.intersectsBox(where.copy(box).translate(this.group.getWorldPosition(at)));
+    }
   }
   get visible() {
     return this.group.visible;
@@ -133,24 +152,30 @@ export class Hall {
   }
 }
 const at = new T.Vector3();
-/** The same points, and the triangles in two halves. */
-function split(g: T.BufferGeometry, is: (middle: [number, number, number]) => boolean) {
-  const index = g.getIndex() as T.BufferAttribute;
-  const p = g.getAttribute("position");
-  const halves: [number[], number[]] = [[], []];
-  for (let i = 0; i < index.count; i += 3) {
-    const three = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-    const middle = [0, 1, 2].map((k) => three.reduce((s, v) => s + p.getComponent(v, k) / 3, 0));
-    halves[is(middle as [number, number, number]) ? 0 : 1].push(...three);
+const where = new T.Box3();
+const sight = new T.Frustum();
+const space = new T.Matrix4();
+/** The same points, and the triangles in `many` pieces: `which` says to which of them the middle of a triangle belongs. */
+function apart(g: T.BufferGeometry, many: number, which: (x: number, y: number, z: number) => number) {
+  const index = (g.getIndex() as T.BufferAttribute).array;
+  const p = g.getAttribute("position").array;
+  const lists = Array.from({ length: many }, (): number[] => []);
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [index[i] as number, index[i + 1] as number, index[i + 2] as number];
+    const mid = (k: number) =>
+      ((p[a * 3 + k] as number) + (p[b * 3 + k] as number) + (p[c * 3 + k] as number)) / 3;
+    lists[which(mid(0), mid(1), mid(2))]?.push(a, b, c);
   }
-  return halves.map((ix) => {
-    const half = new T.BufferGeometry();
-    for (const [k, a] of Object.entries(g.attributes)) half.setAttribute(k, a);
-    half.setIndex(ix);
+  return lists.map((ix) => {
+    if (!ix.length) return null;
+    const one = new T.BufferGeometry();
+    for (const [k, a] of Object.entries(g.attributes)) one.setAttribute(k, a);
+    one.setIndex(ix);
     // Its points are those of the whole, so how far it reaches is asked only of its own.
     const box = new T.Box3();
-    for (const i of ix) box.expandByPoint(at.fromBufferAttribute(p, i));
-    half.boundingSphere = box.getBoundingSphere(new T.Sphere());
-    return half;
-  }) as [T.BufferGeometry, T.BufferGeometry];
+    for (const i of ix) box.expandByPoint(at.fromArray(p, i * 3));
+    one.boundingBox = box;
+    one.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    return one;
+  });
 }

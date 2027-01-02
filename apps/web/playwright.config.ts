@@ -48,6 +48,7 @@ export default defineConfig({
         "sea.spec.ts",
         "sailing.spec.ts",
         "vessel.spec.ts",
+        "mine.spec.ts",
         "physics.spec.ts",
         "mirrors.spec.ts",
         "bag.spec.ts",
