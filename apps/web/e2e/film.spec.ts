@@ -6,7 +6,11 @@ import { showStick, slow, where } from "./walk";
 // smoothly also where a picture takes a second to draw. Only when FILM says which scene (docs/languages.md).
 const scene = process.env.FILM;
 test.skip(!scene, "nobody asked for a film");
-test.use({ locale: "en-US", timezoneId: scene === "opens" ? "Asia/Jerusalem" : "America/New_York" });
+test.use({
+  deviceScaleFactor: 2,
+  locale: "en-US",
+  timezoneId: scene === "opens" ? "Asia/Jerusalem" : "America/New_York",
+});
 test.setTimeout(3_000_000);
 
 const STEP = 50;

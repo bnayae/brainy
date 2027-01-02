@@ -491,7 +491,7 @@ export default function Town({
                 {/* A pin on the map, the way back, and a tick under a guess. */}
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
                   {globe.act === "back" ? (
-                    <path d="M4 12h15M13 6l6 6-6 6" />
+                    <path data-turns d="M4 12h15M13 6l6 6-6 6" />
                   ) : guesses ? (
                     <path d="M5 12.500l4.700 4.700L19 7.500" />
                   ) : (

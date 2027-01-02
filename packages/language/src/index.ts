@@ -131,6 +131,9 @@ const plain = new Map<string, string>();
 
 /** Chooses the words that go with a number: `{0, plural, one {# apple} other {# apples}}`. */
 const rules = source ? undefined : new Intl.PluralRules(language);
+/** "To The Forge" is "To the Forge": the small word of a name is large only where a line begins with it. */
+const inLine = (value: unknown, before: string) =>
+  /[\p{L},] $/u.test(before) ? String(value).replace(/^The (?=\p{L})/u, "the ") : String(value);
 const MANY = /\{(\d+), plural, ((?:\s*(?:=\d+|\w+) \{[^{}]*\})+)\s*\}/g;
 export function fill(text: string, values: readonly unknown[], by = rules): string {
   return text
@@ -140,7 +143,7 @@ export function fill(text: string, values: readonly unknown[], by = rules): stri
       const way = all[`=${n}`] ?? all[by?.select(n) ?? "other"] ?? all.other ?? "";
       return way.replaceAll("#", String(values[i]));
     })
-    .replace(/\{(\d+)\}/g, (_, i) => String(values[i]));
+    .replace(/\{(\d+)\}/g, (_, i, at: number, all: string) => inLine(values[i], all.slice(0, at)));
 }
 
 /**

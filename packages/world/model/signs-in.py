@@ -94,22 +94,29 @@ def planks(im):
         paint(im, WORDS[name], (box[0] + 40, box[1], box[2] - 40, box[3] - 2), 62, CREAM, shade, (3, 3))
 
 
-def countries(im):
+def countries(im, xs=(92, 186, 280, 374, 467), flap=(84, 345, 450), line=(396, 400), high=62, at=(108, 248, 389, 529), down=474, small=15, half=63):
     """A board of flaps, a letter on each, and the clocks of four cities."""
+    wide, top, low = flap
     for i, letter in enumerate(WORDS["flaps"]):
-        x0 = (92, 186, 280, 374, 467)[i]
-        box = (x0 + 12, 350, x0 + 74, 450)
+        x0 = xs[i]
+        box = (x0 + wide // 7, top + 5, x0 + wide - wide // 8, low)
         a = np.asarray(im.crop(box)).astype(float)
         edge = (a[:, :3].mean(1, keepdims=True) + a[:, -3:].mean(1, keepdims=True)) / 2
         a[:] = edge + np.random.default_rng(i).normal(0, 2, (*a.shape[:2], 1))
         im.paste(Image.fromarray(a.clip(0, 255).astype(np.uint8)), box[:2])
         was = im.copy()
-        paint(im, letter, (x0, 345, x0 + 84, 450), 62, (232, 200, 122))
+        paint(im, letter, (x0, top, x0 + wide, low), high, (232, 200, 122))
         # The flap is in two halves, and the line between them goes over the letter.
-        im.paste(was.crop((x0, 396, x0 + 84, 400)), (x0, 396))
-    for name, x in zip(WORDS["cities"], (108, 248, 389, 529)):
-        clear(im, (x - 42, 462, x + 46, 486), lambda a: a.min(-1) > 95, 5, 3, 1.5)
-        paint(im, name, (x - 62, 461, x + 64, 487), 15, (236, 232, 220), weight=500)
+        im.paste(was.crop((x0, line[0], x0 + wide, line[1])), (x0, line[0]))
+    for name, x in zip(WORDS["cities"], at):
+        clear(im, (x - half * 2 // 3, down - 12, x + half * 2 // 3 + 4, down + 12), lambda a: a.min(-1) > 95, 5, 3, 1.5)
+        paint(im, name, (x - half, down - 13, x + half, down + 13), small, (236, 232, 220), weight=500)
+
+
+def travel(im):
+    """The same board again as it stands in the street of the countries, and its four lines of latitude."""
+    countries(im, (91, 155, 219, 283, 347), (58, 489, 558), (522, 525), 42, (104, 200, 295, 390), 573, 11, 42)
+    lines(im)
 
 
 def myths(im):
@@ -372,7 +379,7 @@ def main():
     for street in ("fractions", "harbour", "geometry", "biology", "chemistry", "forge"):
         shutil.copy(f"{TOWN}times/boards.{LANGUAGE}.avif", f"{TOWN}{street}/boards.{LANGUAGE}.avif")
     make("countries/boards", boards, rain)
-    make("countries/travel", lines)
+    make("countries/travel", travel)
     make("body/boards", hall)
     make("biology/cells", grown)
     make("harbour/dock", divided)

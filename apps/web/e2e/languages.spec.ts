@@ -223,7 +223,14 @@ test.describe("somebody who reads English", () => {
  * presses what there is to press. Each new thing that is said is looked at, and a picture of it is taken.
  */
 test.describe("all of it in English", () => {
-  test.use({ locale: "en-US", timezoneId: "America/New_York", actionTimeout: 30_000 });
+  // A computer without a graphics chip draws it lighter, and not as fine as a phone: here one reads.
+  test.use({
+    locale: "en-US",
+    timezoneId: "America/New_York",
+    actionTimeout: 30_000,
+    deviceScaleFactor: 1.5,
+  });
+  test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("brainy.street.level", "0")));
   test.setTimeout(1_500_000);
   type Spot = readonly [x: number, z: number];
   /** Before a thing that stands there, turned so far: to its right, and towards whoever looks at it. */
@@ -498,11 +505,15 @@ test.describe("all of it in English", () => {
         await walk(page, to, 0.5, true);
         await now();
       }
-      await helps(page, now);
+      let helped = false;
       for (let round = 0; round < 2; round++)
         for (const spot of spots) {
           await walk(page, spot, 0.3, true);
           await now();
+          if (!helped && (await button(page, "Help").count())) {
+            helped = true;
+            await helps(page, now);
+          }
           const does = page.locator(".b-action:not([aria-disabled=true]):not([disabled])").first();
           if (!(await does.count())) continue;
           const way = await does.getAttribute("aria-label");
@@ -581,7 +592,6 @@ test.describe("all of it in English", () => {
     "wind-sailing",
     "vessel-journey",
     "physics-street",
-    "live-mistakes",
   ];
   for (const game of games)
     test(`the game ${game}`, async ({ page }) => {

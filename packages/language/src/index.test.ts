@@ -28,6 +28,8 @@ test("values take their places, and a number chooses its words", () => {
   const text = "{0, plural, one {# apple} other {# apples}} in {1}";
   expect(fill(text, [1, "a box"], by)).toBe("1 apple in a box");
   expect(fill(text, [5, "a box"], by)).toBe("5 apples in a box");
+  expect(fill("To {0}", ["The Forge"], by)).toBe("To the Forge");
+  expect(fill("{0}: closed", ["The Forge"], by)).toBe("The Forge: closed");
   // What comes in is never read as a place of its own.
   expect(fill("{0} {1}", ["{1}", "x"], by)).toBe("{1} x");
 });

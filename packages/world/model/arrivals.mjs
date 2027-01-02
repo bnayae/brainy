@@ -10,7 +10,9 @@
 // `view:NAME` is the street as it is seen through a gate, assets/town/views/NAME.webp, and `map:NAME` is the one from high
 // up, assets/town/maps/NAME.webp. Where things stand on that one is in maps.json, and it stays as it is.
 //
+// `view:square@-0.9,2.5,20,0.7,2.9,0` looks from elsewhere: from where, and to where.
 // VITE_LANGUAGES=he,en LANGUAGE=en takes them with the signs in English, and they stand beside the others as NAME.en.webp.
+// pictures-in.py puts them in after that.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,12 +48,13 @@ const list = join(root, "src/ways/arrivals.json");
 const all = JSON.parse(readFileSync(list, "utf8"));
 const round = (v) => Math.round(v * 1e4) / 1e4;
 for (const word of process.argv.slice(2)) {
-  const [id, kind] = word.split(":").reverse();
+  const [way, eye] = word.split("@");
+  const [id, kind] = way.split(":").reverse();
   const page = await browser.newPage({ viewport: { width: 180, height: 390 } });
   page.on("pageerror", (e) => console.error(e.message));
   await page.addInitScript((l) => localStorage.setItem("brainy.language-of-app", l), language ?? "he");
   await page.goto(
-    `http://localhost:4177/model/arrivals.html?place=${id === "mirror" ? "square&mirror=geometry" : id}${kind ? `&kind=${kind}` : ""}`,
+    `http://localhost:4177/model/arrivals.html?place=${id === "mirror" ? "square&mirror=geometry" : id}${kind ? `&kind=${kind}` : ""}${eye ? `&eye=${eye}` : ""}`,
   );
   await page.waitForFunction(() => window.arrival, null, { timeout: 120_000 });
   const { picture, seen } = await page.evaluate(() => window.arrival());
