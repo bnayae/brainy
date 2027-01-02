@@ -43,8 +43,8 @@ export const POSTS = {
   leads: [-0.5, 12.1, 0.62],
   home: [ahead(3.6, 0, -2.7)[0], ahead(3.6, 0, -2.7)[2], 0.75],
   bench: [BENCH.x - 0.4, BENCH.z - 1.9, 0.2],
-  /** Between two plates that lie on the bench, so that nothing that is written over them is on his face. */
-  pair: [BENCH.x + 0.42, BENCH.z - 1.9, 0.1],
+  /** Beside the scales, in front of the bench: from there he never walks over the circles of the two plates. */
+  pair: [BENCH.x - 2.3, BENCH.z + 1.9, 1.9],
   anvil: [ANVIL.x - 1.33, ANVIL.z - 0.88, 0.9],
 } as const satisfies Record<string, readonly [number, number, number]>;
 /** How big the plate is while one works on it, next to when it was made. */

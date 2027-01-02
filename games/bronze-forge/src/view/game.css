@@ -391,8 +391,18 @@ button.bf-part[aria-pressed="true"] {
   }
 }
 
+/* A large screen has room to see the atoms from further away. */
+@container (min-width: 900px) and (min-height: 600px) {
+  .bf-bench > .bf-glass,
+  .bf-both .bf-glass {
+    width: 280px;
+    height: 317px;
+  }
+}
+
 /* What one looks into says more, and it is said without his face. */
 @container (max-height: 420px) {
+  .bf-bench[data-phase="trial"]:has(.b-next) .bf-ask img,
   .bf-bench:has(> .bf-glass) .bf-ask img {
     display: none;
   }

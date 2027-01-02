@@ -72,7 +72,7 @@ function trialWords({ trial: { at, guess } }: State): { title: string; text: str
     case "seen":
       return {
         title: "הלוח שהוכה כמעט לא זז",
-        text: `${guess === "cooled" ? "בדיוק כמו שניחשתם" : "מפתיע"}: הלוח שרק התקרר התכופף. המכות הקשו את השני.`,
+        text: `${guess === "cooled" ? "כמו שניחשתם" : "מפתיע"}: רק הלוח שלא הוכה התכופף. המכות מקשות.`,
       };
     case "look":
       return {

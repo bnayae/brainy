@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/project-thread-9iqr1r] } }
 permissions: { contents: read }
-concurrency: { group: try-goal-3, cancel-in-progress: true }
+concurrency: { group: try-goal-4, cancel-in-progress: true }
 jobs:
   try-goal:
     runs-on: ubuntu-24.04
@@ -9,14 +9,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: forge, size: galaxy-a16 }
-          - { what: forge, size: galaxy-a16-sideways }
-          - { what: forge, size: desktop }
           - { what: plates, size: galaxy-a16 }
           - { what: plates, size: galaxy-a16-sideways }
           - { what: plates, size: desktop }
-          - { what: chemistry, size: galaxy-a16 }
-          - { what: hints, size: galaxy-a16 }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
