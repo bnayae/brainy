@@ -19,6 +19,8 @@ const MEANT = 0.7;
 const IDLE = 0.35;
 /** No way through reaches further than this from the middle of its opening, with its lights. */
 const TALLEST = 4.4;
+/** From how far away on the wet ground doesn't show it any more, in metres. */
+const SHOWN = 16;
 /** How far before its opening its light stands, in metres. */
 const SHINES = 0.6;
 /** Who walks against it for so long is in a hurry, in seconds. */
@@ -435,6 +437,13 @@ export class Ways {
   camera(eye: T.PerspectiveCamera) {
     this.#view(eye);
     this.#seen(eye);
+  }
+  /** Those that are far away. Wet ground hardly shows them, so they aren't drawn a second time for it. */
+  far(eye: T.Camera): T.Object3D[] {
+    const { elements: m } = eye.matrixWorld;
+    return this.#all
+      .filter(({ mid }) => Math.hypot(mid.x - (m[12] ?? 0), mid.z - (m[14] ?? 0)) > SHOWN)
+      .map((s) => s.way.group);
   }
   /** What is out of the picture isn't drawn at all. */
   #seen(eye: T.PerspectiveCamera) {
