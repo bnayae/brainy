@@ -14,9 +14,16 @@ const digits = (s) =>
   s
     .replace(/\{\d+, plural,[^{}]*(\{[^{}]*\}[^{}]*)+\}/g, "")
     .replace(/\{\d+\}/g, "")
+    .replace(/\b3D\b/g, "")
     .match(/\d+/g)
     ?.sort()
     .join() ?? "";
+
+/** The most letters that a text takes: of each plural, its longest way. */
+const longest = (s) =>
+  s.replace(/\{\d+, plural,((?:[^{}]*\{[^{}]*\})+)\s*\}/g, (_, ways) =>
+    [...ways.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).reduce((a, b) => (b.length > a.length ? b : a)),
+  ).length;
 
 /** What is wrong with one translation, in words, or nothing. */
 export function faults(he, said, { terms = {} } = {}) {
@@ -28,12 +35,21 @@ export function faults(he, said, { terms = {} } = {}) {
   if (digits(he) !== digits(said))
     out.push(`the numbers are ${digits(he) || "none"} and not ${digits(said) || "none"}`);
   // English needs about a third more letters than Hebrew. Much more than that was explained and not translated.
-  if (said.length > he.length * 1.6 + 10)
-    out.push(`it is ${said.length} letters long, and the Hebrew ${he.length}`);
-  for (const [word, { is, not = [] }] of Object.entries(terms))
-    if (he.includes(word))
-      for (const bad of not)
-        if (new RegExp(`\\b${bad}\\b`, "i").test(said)) out.push(`"${word}" is "${is}", and not "${bad}"`);
+  // Of a plural only one way is on the screen at a time.
+  const shown = longest(said);
+  if (shown > he.length * 1.6 + 10) out.push(`it is ${shown} letters long, and the Hebrew ${he.length}`);
+  // The longer word first, so that what is inside another word isn't taken for it.
+  let left = he;
+  const here = Object.entries(terms)
+    .sort(([a], [b]) => b.length - a.length)
+    .filter(([word]) => left.includes(word) && (left = left.replaceAll(word, " ")));
+  for (const [word, { is, not = [] }] of here)
+    for (const bad of not) {
+      // "Not a row" holds only where nothing else in the text is a row.
+      const rightful = here.some(([other, term]) => other !== word && term.is === bad);
+      if (!rightful && new RegExp(`\\b${bad}\\b`, "i").test(said))
+        out.push(`"${word}" is "${is}", and not "${bad}"`);
+    }
   return out;
 }
 const own = (language, name) => {

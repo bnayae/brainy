@@ -1,5 +1,14 @@
 {
   "העולם התלת-ממדי לא נפתח במכשיר הזה, אז עוברים מכאן.": "3D is how it is said",
   "חצי, ופי 2": "double is 2 times",
-  "הקפיצה גדלה, אבל לא פי 2": "double is 2 times"
+  "הקפיצה גדלה, אבל לא פי 2": "double is 2 times",
+  " ו-": "Hebrew joins it to the next word, and English needs a space",
+  " ו": "Hebrew joins it to the next word, and English needs a space",
+  "ו": "Hebrew joins it to the next word, and English needs a space",
+  "ו-": "Hebrew joins it to the next word, and English needs a space",
+  "מותחים קו אחרי עשרה טורים.": "here the line is a drawn line",
+  "חמש": "the Hebrew is one word, and English explains the Greek number",
+  "שש": "the Hebrew is one word, and English explains the Greek number",
+  "שבע": "the Hebrew is one word, and English explains the Greek number",
+  "הצהוב {0}, והישר {1}": "read on the phone, it fits"
 }

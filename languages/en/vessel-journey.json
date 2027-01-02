@@ -1,6 +1,92 @@
 {
+  "games/vessel-journey/src/index.ts": {
+    "ביולוגיה": "Biology",
+    "מדעים": "Science",
+    "הדם זורם במעגל ונושא תאים": "Blood flows in a loop and carries cells",
+    "הגוף מסמן איפה נפצעו": "The body signals where it was hurt",
+    "כלי הדם נעשים צרים עד הנימים": "Blood vessels get narrower, down to the capillaries",
+    "תא דם לבן יוצא בין תאי הדופן": "A white blood cell gets out between the wall's cells"
+  },
+  "games/vessel-journey/src/packs/guide.json": {
+    "הלב דוחף את הדם בפעימות. הדם זורם בכלי הדם בכיוון אחד, במעגל, ונושא איתו כדוריות אדומות ותאי דם לבנים.": "The heart pushes the blood in beats. The blood flows through the blood vessels in one direction, in a loop, and carries red blood cells and white blood cells.",
+    "כשחיידקים נכנסים, תאים שליד הפצע משחררים חומרי סימון. הנויטרופיל מרגיש אותם, ופונה אל המקום שבו יש יותר.": "When bacteria get in, cells near the wound release signal chemicals. The neutrophil senses them, and turns toward the place that has more.",
+    "כלי הדם מתפצלים ונעשים צרים, עד הנימים. הם צרים כל כך, שהכדוריות עוברות בהם אחת אחרי השנייה.": "The blood vessels branch and get narrower, down to the capillaries. These are so narrow that the red blood cells go through one after another.",
+    "אחרי הנימים, ליד הפצע, הדופן נעשית דביקה. הנויטרופיל נאחז בה, מתכווץ ונדחק החוצה בין שני תאים.": "After the capillaries, near the wound, the wall gets sticky. The neutrophil grabs it, makes itself thin, and squeezes out between two cells.",
+    "מה פישטנו? בגוף הסימנים מורגשים רק קרוב לפצע, ותא לא בוחר לאן לפנות בכלי דם גדול. גם הגדלים והצבעים לא אמיתיים.": "What did we simplify? In the body the signals are felt only close to the wound, and a cell doesn't choose where to turn in a large blood vessel. The sizes and colors aren't real either."
+  },
+  "games/vessel-journey/src/packs/journeys.json": {
+    "המסע בכלי הדם": "Journey Through the Blood"
+  },
+  "games/vessel-journey/src/packs/words.json": {
+    "שוחים עם הדם": "Swim with the blood",
+    "אתם נויטרופיל, תא דם לבן. מחפשים איפה החיידקים נכנסו.": "You are a neutrophil, a white blood cell. Look for where the bacteria got in.",
+    "באיזה צד יש יותר ניצוצות?": "Which side has more sparks?",
+    "הניצוצות הם סימנים שהגוף שולח מהפצע.": "The sparks are signals that the body sends from the wound.",
+    "נכון, כאן יש יותר סימנים": "Right, there are more signals here",
+    "ככל שמתקרבים לפצע יש יותר מהם.": "The closer to the wound, the more of them there are.",
+    "שוב מזלג. איפה יש יותר ניצוצות?": "Another fork. Where are there more sparks?",
+    "הפעם צד אחד רחב יותר. מה באמת מראה את הדרך?": "This time one side is wider. What really shows the way?",
+    "כאן הסימנים נחלשים": "The signals get weaker here",
+    "הדם זורם במעגל, ומביא אתכם שוב אל המזלג.": "The blood flows in a loop, and brings you back to the fork.",
+    "כלי הדם נעשה צר": "The blood vessel gets narrow",
+    "אלה הנימים. כדוריות הדם האדומות עוברות כאן כמעט אחת אחת.": "These are the capillaries. Red blood cells go through here almost one by one.",
+    "מגיעים אל הפצע": "You are getting to the wound",
+    "הדופן מאירה במקום שבו אפשר לצאת.": "The wall glows in the place where you can get out.",
+    "להיאחז בדופן": "Grab the wall",
+    "הפצע ממש מעבר לה. לוחצים על הכפתור לפני שהדם סוחף הלאה.": "The wound is right behind it. Tap the button before the blood sweeps you on.",
+    "הדם סחף אתכם הלאה": "The blood swept you on",
+    "עוד סיבוב קטן, והדופן שוב לידכם.": "One more little loop, and the wall is beside you again.",
+    "להידחק בין שני תאים": "Squeeze between two cells",
+    "החיידקים בצד השני. לוחצים שוב ושוב, והרווח נפתח.": "The bacteria are on the other side. Tap again and again, and the gap opens.",
+    "יוצאים מכלי הדם": "Out of the blood vessel",
+    "ככה בדיוק תאי דם לבנים מגיעים לפצע.": "This is exactly how white blood cells get to a wound.",
+    "מצאתם את הכנופייה": "You found the gang",
+    "חיידקים עגולים, צמודים כמו אשכול. כאן המסע נגמר, והדגל מחזיר להיכל.": "Round bacteria, packed like a bunch of grapes. The journey ends here, and the flag takes you back to the hall."
+  },
   "games/vessel-journey/src/sign.ts": {
     "המסע בכלי הדם": "Journey Through the Blood",
     "ביולוגיה: שוחים עם הדם אל המקום שבו החיידקים נכנסו": "Biology: swim with the blood to the place where the bacteria got in"
+  },
+  "games/vessel-journey/src/view/Game.tsx": {
+    "מהתחלה": "From the start",
+    "כלי הדם הרחב": "The wide blood vessel",
+    "לפני המזלג השני": "Before the second fork",
+    "להשוות שוב": "Compare again",
+    "ליד הפצע": "Near the wound",
+    "לצאת דרך הדופן": "Get out through the wall",
+    "מחכים רגע לפני המזלג, וסופרים את הנקודות הזוהרות בכל צד.": "Wait a moment before the fork, and count the glowing dots on each side.",
+    "להיאחז בדופן": "Grab the wall",
+    "להידחק החוצה": "Squeeze out",
+    "לשחות מהר": "Swim fast",
+    "הדגל מחזיר אל ההיכל, והחץ העגול יוצא למסע חדש.": "The flag takes you back to the hall, and the round arrow starts a new journey.",
+    "הסטיק משמאל מזיז לכל הצדדים. הכפתור מימין דוחף קדימה.": "The stick on the left moves you every way. The button on the right pushes you forward.",
+    "לוחצים על הכפתור מימין: {0}.": "Tap the button on the right: {0}.",
+    "המסע בכלי הדם": "Journey Through the Blood",
+    "לחזור להיכל השלדים": "Back to the Hall of Skeletons",
+    "למסע חדש": "A new journey",
+    "לימוד": "Learn",
+    "מאיפה ממשיכים?": "Where do we go on from?",
+    "ללמוד": "study",
+    "דם": "blood",
+    "חיסון": "immunity",
+    "מסע": "journey",
+    ". תוכן:": ". Content:"
+  },
+  "games/vessel-journey/src/view/Guide.tsx": {
+    "מה קורה כאן באמת?": "What really happens here?",
+    "לסגור": "Close",
+    "הקודם": "Previous",
+    "הבנתי": "Got it",
+    "הבא": "Next"
+  },
+  "games/vessel-journey/src/view/flat.ts": {
+    "{0}: {1} ניצוצות": "{0}: {1} sparks",
+    "שמאלה": "Left",
+    "ימינה": "Right",
+    "הרבה": "many",
+    "מעט": "few",
+    "לשחות הלאה": "Swim on",
+    "להיאחז בדופן": "Grab the wall",
+    "להידחק החוצה": "Squeeze out"
   }
 }

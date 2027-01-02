@@ -47,6 +47,14 @@
     "קוד מחבר": "Code from a friend",
     "להצטרף": "Join"
   },
+  "apps/web/src/Stuck.tsx": {
+    "המקום לא הגיע": "The place didn't load",
+    "המקום הזה עוד לא הגיע": "This place hasn't loaded yet",
+    "לוחצים, וממשיכים מכאן.": "Tap to go on from here.",
+    "אין עכשיו אינטרנט. כשהוא חוזר, ממשיכים מכאן לבד.": "There is no internet right now. When it is back, this goes on by itself.",
+    "לנסות שוב": "Try again",
+    "לכיכר": "To the square"
+  },
   "apps/web/src/TaskGuide.tsx": {
     "לסגור את ההסבר": "Close the explanation",
     "לחזור צעד": "One step back"
