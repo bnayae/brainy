@@ -34,7 +34,7 @@ export const spots: readonly (Spot & { id: "switch" })[] = [
 export const views = {
   circuit: {
     wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
-    tall: { from: [4.4, 1.9, 9.6], to: [-6, 4.1, -3.9], fov: 60 },
+    tall: { from: [4.5, 1.9, 10.1], to: [-6, 4.1, -3.6], fov: 60 },
     stand: { wide: [STAND.x, STAND.z, -2.05], tall: [STAND.x, STAND.z, -2.05] },
   },
   /** What one chooses from lies on the pavement before the wall. */
@@ -45,7 +45,7 @@ export const views = {
   },
   lamp: {
     wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
-    tall: { from: [4.4, 1.9, 9.6], to: [-6, 4.1, -3.9], fov: 60 },
+    tall: { from: [4.5, 1.9, 10.1], to: [-6, 4.1, -3.6], fov: 60 },
   },
   street: {
     wide: { from: [1.3, 1.75, 8.6], to: [-2.1, 3.2, -14], fov: 58 },
@@ -55,13 +55,13 @@ export const views = {
 /** Where so many circles lie on the pavement, from left to right, and where one waits before choosing. */
 export const picks = (count: number): Omit<Offer, "draw"> => {
   const apart = count > 3 ? 1.34 : 1.6;
-  const all = Array.from({ length: count }, (_, i) => [-4.5, -0.2 + ((count - 1) / 2 - i) * apart] as const);
+  const all = Array.from({ length: count }, (_, i) => [-4.5, -0.1 + ((count - 1) / 2 - i) * apart] as const);
   return {
     at: { wide: all, tall: all },
     size: 0.62,
     turn: Math.PI / 2,
     reach: 4.6,
     floor: RISE,
-    start: [-4.3, -3.05],
+    start: [-4.3, -3.2],
   };
 };

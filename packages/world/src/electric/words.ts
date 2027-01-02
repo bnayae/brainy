@@ -71,7 +71,7 @@ export class Words {
         c.lineWidth = 0.075 * u;
         c.strokeStyle = INK;
         c.stroke();
-        const px = (name.length > 6 ? 0.28 : 0.38) * u;
+        const px = (name.length > 7 ? 0.25 : name.length > 5 ? 0.3 : 0.38) * u;
         c.font = `700 ${px}px "Rubik Variable", sans-serif`;
         c.lineWidth = px * 0.24;
         c.strokeText(name, 0, px * 0.06);
