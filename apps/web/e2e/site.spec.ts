@@ -59,8 +59,13 @@ test("every place and every game opens on the site, with nothing missing", async
   page.on("pageerror", (e) => wrong.push(e.message));
   page.on("console", (m) => /Content Security Policy|can't be shown/.test(m.text()) && wrong.push(m.text()));
   page.on("response", (r) => r.status() >= 400 && wrong.push(`${r.status()} ${r.url()}`));
-  await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
-  const opens = async (at: string, title: string) => {
+  // Between one address and the next there is an empty page, which keeps nothing.
+  await page.addInitScript(
+    () => location.protocol === "about:" || localStorage.setItem("brainy.street.level", "0"),
+  );
+  const square = places[0].title;
+  /** `title`: what it is called, or what it isn't: a game may have a heading of its own. */
+  const opens = async (at: string, title: string | RegExp) => {
     await page.goto("about:blank");
     await page.goto(`/${at}`);
     await expect.soft(page.locator(".b-frame h1").first(), at).toHaveText(title, slow);
@@ -68,12 +73,15 @@ test("every place and every game opens on the site, with nothing missing", async
     await expect.soft(page.locator("canvas").first(), at).toBeVisible(slow);
     await shot(page, at.replace(/\W+/g, "-"));
   };
-  await opens("", places[0].title);
+  await opens("", square);
   for (const place of places) await opens(`#/place/${place.id}`, place.title);
   for (const sign of signs.flat()) {
     if (!sign.id || !sign.title) continue;
     // What an owner didn't approve yet isn't there: its address opens the square.
-    await opens(`#/game/${sign.id}`, waiting.includes(sign.folder) ? places[0].title : sign.title);
+    await opens(
+      `#/game/${sign.id}`,
+      waiting.includes(sign.folder) ? square : new RegExp(`^(?!${square}$).+`),
+    );
   }
   expect(wrong).toEqual([]);
 });
