@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Stage } from "../live";
 import { Craft } from "./craft";
 import { Friend, type Troupe } from "./feat";
-import { appleHand, FruitHands } from "./hands";
+import { appleHand, berryHand, FruitHands } from "./hands";
 import { Lately, Medley } from "./medley";
 import { Monkey } from "./monkey";
 import type { ByHand, Does } from "./steps";
@@ -30,15 +30,15 @@ class Somebody implements Troupe {
     this.at = [x, z];
   }
 }
-type Kind = "apple" | "orange" | "melon";
+type Kind = "apple" | "berry" | "orange" | "melon";
 function stand(kind: Kind) {
   const s = stage();
   const me = new Somebody();
   const craft = new Craft(s, 0, 0, 0);
-  if (kind !== "apple") return { me, hand: new FruitHands(s, me).of(kind, craft) };
+  if (kind === "orange" || kind === "melon") return { me, hand: new FruitHands(s, me).of(kind, craft) };
   const friend = new Friend();
   friend.monkey = new Monkey(craft, false);
-  return { me, hand: appleHand(craft, false, me, friend) };
+  return { me, hand: (kind === "apple" ? appleHand : berryHand)(craft, false, me, friend) };
 }
 const wait = (hand: ByHand, me: Somebody | null, seconds: number) => {
   for (let i = 0; i < seconds * 30; i++) hand.step(1 / 30, cam, me?.at ?? null);
@@ -56,6 +56,9 @@ const feats: [Kind, string, Does[]][] = [
   ["apple", "toss", ["take", "toss"]],
   ["apple", "star", ["take", "twist", "toss"]],
   ["apple", "catch", ["catch"]],
+  ["berry", "dip", ["take", "dip"]],
+  ["berry", "toss", ["take", "toss"]],
+  ["berry", "catch", ["catch"]],
   ["orange", "juice", ["take", "press", "press", "press", "serve"]],
   ["orange", "spin", ["take", "toss"]],
   ["orange", "five", ["five"]],

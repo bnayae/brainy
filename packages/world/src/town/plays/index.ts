@@ -3,6 +3,7 @@ export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export type { LightName } from "./beads";
+export { type BerryLook, BerryStand } from "./berries";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -32,7 +33,7 @@ export type { PlantsPicture } from "./flora/look";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
-export { appleHand, FruitHands } from "./hands";
+export { appleHand, berryHand, FruitHands } from "./hands";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
@@ -85,6 +86,7 @@ export { DEPTHS } from "./scenes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export {
   APPLE_CART,
+  BERRY_STAND,
   DOORWAYS,
   FERRY_QUAY,
   FRUIT,

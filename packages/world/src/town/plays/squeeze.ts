@@ -1,4 +1,5 @@
 import * as T from "three";
+import { around } from "./bowl";
 import { BARREL, type Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { arc, Feat, LIFT, mix, put, REACH, type Troupe } from "./feat";
@@ -39,12 +40,6 @@ const TIP = [-0.0496, 0.4286, 0] as const;
 const LEANS = 0.24;
 /** The straw goes so far into the mouth. */
 const IN = 0.022;
-
-const around = (points: readonly (readonly [number, number])[], n = 32) =>
-  new T.LatheGeometry(
-    points.map(([r, y]) => new T.Vector2(r, y)),
-    n,
-  );
 
 export class Squeeze extends Feat {
   readonly feat = "juice";

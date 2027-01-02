@@ -52,6 +52,12 @@ const HANDS: Readonly<Record<Does, Act>> = {
     drawing:
       "M9 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3.500 12.500c.5 4.500 3.500 7.500 7 8M20.500 12.500c-.5 4.500-3.500 7.500-7 8M7.500 12.500c.5 2 2 3.200 4.500 3.200s4-1.200 4.500-3.200",
   },
+  // A strawberry over a bowl.
+  dip: {
+    name: "לטבול בשוקולד",
+    drawing:
+      "M12 13c-2.500-1.500-4-3.800-4-6 0-1.800 1.700-2.800 4-2.800s4 1 4 2.800c0 2.200-1.500 4.500-4 6zM12 4.200V2M9.500 3l2.500 1.200L14.500 3M3.500 14.500h17c0 4-3.500 7-8.500 7s-8.500-3-8.500-7z",
+  },
   // An open hand, and what flies off it.
   five: {
     name: "כיף",
@@ -60,7 +66,22 @@ const HANDS: Readonly<Record<Does, Act>> = {
   },
 };
 /** And what is said meanwhile. */
-const FEATS: Readonly<Record<string, { said: Partial<Record<Does, string>>; got(many: number): string }>> = {
+interface Said {
+  said: Partial<Record<Does, string>>;
+  got(many: number): string;
+}
+/** Where the strawberries are it is said about them. */
+const BERRIES: Readonly<Record<string, Said>> = {
+  dip: {
+    said: { take: "מגיע לך אחד. לוקחים תות", dip: "טובלים אותו בשוקולד" },
+    got: () => "תות בשוקולד. ממש טעים!",
+  },
+  toss: {
+    said: { take: "הקוף רעב. לוקחים תות אחד", toss: "זורקים לו אותו לפה!" },
+    got: (n) => `${n} באוויר: בדיוק היחידות!`,
+  },
+};
+const FEATS: Readonly<Record<string, Said>> = {
   toss: {
     said: { take: "הקוף רעב. לוקחים תפוח אחד", toss: "זורקים לו אותו לפה!" },
     got: (n) => `${n} באוויר, בדיוק כמו שלקח!`,
@@ -99,8 +120,8 @@ const FEATS: Readonly<Record<string, { said: Partial<Record<Does, string>>; got(
   },
 };
 /** What is said about it now, or nothing. */
-export const saidOf = ({ hand: { does, got, feat, many } }: Crate) => {
-  const it = FEATS[feat];
+export const saidOf = ({ kind, hand: { does, got, feat, many } }: Crate) => {
+  const it = (kind === "berry" && BERRIES[feat]) || FEATS[feat];
   return got ? it?.got(many) : does && it?.said[does];
 };
 /** What the button does with it, or null when there is nothing to do. */

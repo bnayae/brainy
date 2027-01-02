@@ -1,5 +1,6 @@
 import {
   APPLE_CART,
+  BERRY_STAND,
   DOORWAYS,
   FERRY_QUAY,
   FRUIT,
@@ -64,6 +65,15 @@ export const reach = {
     return (
       close([0, APPLE_CART.line], side, near) < 1.35 ||
       (Math.abs(side) < 2.9 && Math.abs(near - APPLE_CART.pads) < 0.9)
+    );
+  },
+  /** Before the stand with the strawberries, across from the apples. It begins in its circle. */
+  berries: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(BERRY_STAND.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.2;
+    return (
+      close([0, BERRY_STAND.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - BERRY_STAND.pads) < 0.9)
     );
   },
   /** On the quay before the canal in the west. It begins in its circle. */

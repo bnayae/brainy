@@ -190,6 +190,109 @@ export function starred(craft: Craft): T.Texture {
   map.anisotropy = 4;
   return map;
 }
+const BERRY = [
+  [0, -0.58],
+  [0.09, -0.55],
+  [0.22, -0.41],
+  [0.37, -0.15],
+  [0.48, 0.12],
+  [0.47, 0.3],
+  [0.34, 0.41],
+  [0.14, 0.43],
+  [0, 0.42],
+] as const;
+/** The green star on top of it, a little bent, and its short stem. */
+const star = () =>
+  joined([
+    ...Array.from({ length: 7 }, (_, i) =>
+      put(
+        new T.SphereGeometry(0.2, 7, 4).scale(1, 0.16, 0.42).rotateZ(-0.42).translate(0.2, 0.44, 0),
+        i % 2 ? "#4f9a3a" : "#64ad47",
+        [0, 0, 0],
+        [0, (i / 7) * Math.PI * 2, 0],
+      ),
+    ),
+    put(new T.CylinderGeometry(0.022, 0.03, 0.2, 5), "#6a9a45", [0.02, 0.54, 0], [0, 0, -0.25]),
+  ]);
+/** So much of the sheet, at its left, is for what has a colour of its own. */
+const OWN = 0.08;
+const onSheet = (g: T.BufferGeometry, skin: boolean) => {
+  const uv = g.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, skin ? OWN + uv.getX(i) * (1 - OWN) : OWN * 0.4, skin ? uv.getY(i) : 0.5);
+  return g;
+};
+/** A strawberry, as wide as 1, with its leaves up. Its skin is painted with `seeded`. */
+export const berry = (round = 11) =>
+  joined([
+    onSheet(
+      toned(
+        lathe(
+          new T.SplineCurve(BERRY.map(([r, y]) => new T.Vector2(r, y)))
+            .getPoints(round > 20 ? 26 : 9)
+            .map(({ x, y }) => [Math.max(0, x), y] as const),
+          round,
+        ),
+        "#ffffff",
+      ),
+      true,
+    ),
+    onSheet(star(), false),
+  ]);
+/** What is left of it when it was eaten. */
+export const green = () => star();
+/** What one dips it into stays on it, up to a soft edge. */
+export const coat = () =>
+  toned(
+    lathe(
+      [
+        ...new T.SplineCurve(BERRY.slice(0, 6).map(([r, y]) => new T.Vector2(r, y)))
+          .getPoints(12)
+          .map(({ x, y }) => [Math.max(0, x) * 1.045 + 0.006, y - 0.012] as const),
+        [0.44, 0.32] as const,
+      ],
+      24,
+    ),
+    "#4a2413",
+  );
+/** Red skin, paler at its shoulders, and its seeds in rows that are moved by half. */
+export function seeded(craft: Craft): T.Texture {
+  const [w, h] = [256, 128];
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [w, h];
+  const c = canvas.getContext("2d");
+  if (c) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    for (const [at, color] of [
+      [0, "#f0a890"],
+      [0.16, "#ea4a42"],
+      [0.5, "#dd2733"],
+      [1, "#c0182c"],
+    ] as const)
+      g.addColorStop(at, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    const rows = 6;
+    for (let r = 0; r < rows; r++)
+      for (let i = 0; i < 11; i++) {
+        const x = w * (OWN + ((i + (r % 2) / 2 + 0.25) / 11) * (1 - OWN));
+        const y = h * (0.2 + (r / rows) * 0.76);
+        c.fillStyle = "rgb(110 6 22 / 0.55)";
+        c.beginPath();
+        c.ellipse(x, y + 1, 4.2, 4.6, 0, 0, 7);
+        c.fill();
+        c.fillStyle = "#f7d978";
+        c.beginPath();
+        c.ellipse(x, y, 2.3, 3.2, 0, 0, 7);
+        c.fill();
+      }
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, w * OWN, h);
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.NoColorSpace;
+  return map;
+}
 /** The stripes around a watermelon. */
 export function stripes(craft: Craft): T.Texture {
   const canvas = document.createElement("canvas");

@@ -10,7 +10,8 @@ import type { Mood } from "./monkey";
 
 export type Point = readonly [x: number, y: number, z: number];
 /** What a press does now. */
-export type Does = "take" | "toss" | "twist" | "catch" | "split" | "give" | "press" | "serve" | "five";
+export type Does =
+  "take" | "toss" | "twist" | "catch" | "split" | "give" | "press" | "serve" | "five" | "dip";
 /** Something that is done by hand with what lies in the box. */
 export interface ByHand {
   /** Which of them it is. */

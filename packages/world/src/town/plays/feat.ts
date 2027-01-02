@@ -2,6 +2,7 @@ import * as T from "three";
 import { Carry, type Load, newLoad } from "../../characters/carry";
 import type { Doer, Doing } from "../../characters/strike";
 import type { Craft } from "./craft";
+import type { Paint } from "./inked";
 import type { Monkey } from "./monkey";
 import { type ByHand, type Does, type Lies, type Point, Steps, upto1 } from "./steps";
 
@@ -24,6 +25,14 @@ export class Friend {
 export interface Troupe {
   over(make: ((o: Doer) => Doing) | null): void;
   come(x: number, z: number): void;
+}
+/** What is taken, thrown and caught at a stand: how it looks, and how wide it is in a hand. */
+export interface Fruit {
+  shape(round?: number): T.BufferGeometry;
+  skin(craft: Craft): Paint;
+  wide: number;
+  /** The monkey sits so much higher there, and where the picture is low one looks up to it. */
+  up?: number;
 }
 /** So near it is where it should be, and looks where it should. */
 const NEAR = 0.5;

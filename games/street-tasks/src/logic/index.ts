@@ -1,5 +1,7 @@
 export * as apples from "./apples";
 export { type AppleAsk, type ApplesTask, applesTask } from "./apples-item";
+export * as berries from "./berries";
+export { type BerriesTask, type BerryAsk, berriesTask } from "./berries-item";
 export * from "./bones";
 export * from "./bones-item";
 export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";

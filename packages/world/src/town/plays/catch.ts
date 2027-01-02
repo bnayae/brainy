@@ -1,7 +1,6 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { AWAY_WITH_IT, arc, Feat, type Friend, mix, type Troupe } from "./feat";
-import { apple, blush } from "./fruits";
+import { AWAY_WITH_IT, arc, Feat, type Friend, type Fruit, mix, type Troupe } from "./feat";
 import { thing } from "./inked";
 import { type Point, upto1 } from "./steps";
 import { BOTH, SIDE } from "./toss";
@@ -9,7 +8,6 @@ import { BOTH, SIDE } from "./toss";
 // The monkey has more than it can eat: it takes one out of its basket, and waits until somebody is ready. Whoever plays
 // holds up both hands and catches it.
 
-const WIDE = 0.2;
 const SWINGS = 0.34;
 const FLIES = 0.66;
 const KEEPS = 2.4;
@@ -27,13 +25,18 @@ export class Catch extends Feat {
   protected override readonly first = "ready";
   protected readonly next = { ready: "flies" };
   readonly #friend: Friend;
+  /** How wide it is in a hand, and in the air. */
+  readonly #wide: number;
+  readonly #up: number;
   readonly #one: T.Group;
   #caught = false;
 
-  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend, fruit: Fruit) {
     super(craft, calm, troupe);
     this.#friend = friend;
-    this.#one = thing(craft, apple(24), { shine: 0.9, map: blush(craft), line: 0.0012 });
+    this.#wide = fruit.wide;
+    this.#up = fruit.up ?? 0;
+    this.#one = thing(craft, fruit.shape(24), fruit.skin(craft));
     this.b.group.add(this.#one);
     this.pose(0);
   }
@@ -48,7 +51,7 @@ export class Catch extends Feat {
     return null;
   }
   shot(upright: boolean) {
-    return BOTH(upright);
+    return BOTH(upright, this.#up);
   }
   protected goes() {
     const { b } = this;
@@ -95,7 +98,7 @@ export class Catch extends Feat {
       side: -0.25,
       tilt: 0.08,
     };
-    one.scale.setScalar(WIDE);
+    one.scale.setScalar(this.#wide);
     const from = up(hand.clone().add(v(0, 0.1, 0.03)));
     const after = now === "flies" ? b.t - SWINGS - FLIES : 0;
     const bites =
@@ -115,7 +118,7 @@ export class Catch extends Feat {
     if (now === "gone") return;
     // Both hands are open until it is there, and then they close on it.
     const shut = this.part(SWINGS + FLIES - 0.07, 0.1) * (now === "flies" ? 1 : 0);
-    const wide = WIDE + (1 - shut) * 0.13;
+    const wide = this.#wide + (1 - shut) * 0.13;
     const there = flown < 1 ? this.mine(CATCH) : at;
     const much = now === "ready" ? this.part(0.35, 0.45) : 1;
     for (const [side, e] of [

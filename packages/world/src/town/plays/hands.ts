@@ -3,8 +3,10 @@ import { Catch } from "./catch";
 import { Cleave } from "./cleave";
 import { Corner } from "./corner";
 import { Craft } from "./craft";
-import type { Friend, Troupe } from "./feat";
+import { Dip } from "./dip";
+import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
+import { apple, berry, blush, seeded } from "./fruits";
 import { Lately, Medley } from "./medley";
 import { Spin } from "./spin";
 import { Squeeze } from "./squeeze";
@@ -18,17 +20,40 @@ import { Toss } from "./toss";
 const LATELY = new Lately();
 /** One can't see that the monkey gives one of them back when that was all it had. */
 const SHARES = 2;
+const APPLE: Fruit = {
+  shape: apple,
+  skin: (craft) => ({ shine: 0.9, map: blush(craft), line: 0.0012 }),
+  wide: 0.2,
+};
+const BERRY: Fruit = {
+  shape: berry,
+  skin: (craft) => ({ shine: 0.8, map: seeded(craft), line: 0.0012 }),
+  wide: 0.13,
+  up: 0.3,
+};
 
 /** At the cart with the apples. Whoever builds the cart says who the friend is. */
 export const appleHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
   new Medley(
     [
-      new Toss(craft, calm, troupe, friend),
+      new Toss(craft, calm, troupe, friend, APPLE),
       new Star(craft, calm, troupe, friend),
-      new Catch(craft, calm, troupe, friend),
+      new Catch(craft, calm, troupe, friend, APPLE),
     ],
     LATELY,
     (feat, many) => feat !== "catch" || many >= SHARES,
+  );
+
+/** At the stand with the strawberries. */
+export const berryHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
+  new Medley(
+    [
+      new Dip(craft, calm, troupe, BERRY),
+      new Toss(craft, calm, troupe, friend, BERRY),
+      new Catch(craft, calm, troupe, friend, BERRY),
+    ],
+    LATELY,
+    (feat, many) => feat === "dip" || many >= SHARES,
   );
 
 /** At the fruit stand: a corner beside the box, which is the same for the oranges and for the watermelons. */

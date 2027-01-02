@@ -14,6 +14,8 @@ export const FERRY_QUAY = { ground: [-13, 11.3, 0], line: 5.6, pads: 3.75 } as c
 export const FRUIT = { ground: [9.4, 1.2, -0.62], line: 7.7, pads: 5.2 } as const;
 /** The cart with the apples stands on the other side of the street, where there is room. */
 export const APPLE_CART = { ground: [-9.6, 15.8, 1.2], line: FRUIT.line, pads: FRUIT.pads } as const;
+/** The stand with the strawberries, across from the apples and before the shops. */
+export const BERRY_STAND = { ground: [10.2, 13.6, -1.25], line: FRUIT.line, pads: FRUIT.pads } as const;
 /** Before the fountain in the square, where its jets are. */
 export const JETS_ROW = { ground: [0, 1, 0], line: 7.9, pads: 5.25 } as const;
 /** Beside the way through the living garden, before the circle of life, and the tower stands behind it. */

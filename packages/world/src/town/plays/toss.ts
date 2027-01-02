@@ -1,24 +1,33 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { arc, Feat, FLIES, type Friend, HELD, LETS, LIFT, OPEN, REACH, type Troupe } from "./feat";
-import { apple, blush } from "./fruits";
+import {
+  arc,
+  Feat,
+  FLIES,
+  type Friend,
+  type Fruit,
+  HELD,
+  LETS,
+  LIFT,
+  OPEN,
+  REACH,
+  type Troupe,
+} from "./feat";
 import { Crowd, thing } from "./inked";
 import { type Point, pops } from "./steps";
 
-// Whoever plays takes an apple out of the box and throws it to the monkey on the awning. It catches it with its mouth, and
+// Whoever plays takes a fruit out of the box and throws it to the monkey on the awning. It catches it with its mouth, and
 // then it juggles with those that it took: exactly as many as in the task. The one in its mouth isn't one of them.
 
 const JOINS = 0.13;
 const PLAYS = 3.6;
 const ENDS = 0.5;
-/** How wide it is in a hand, and in the air. */
-const WIDE = 0.2;
 const MOST = 9;
 /** One sees the box and whoever takes one, and then both of them. The monkey is always below the words. */
-export const BOX = (upright: boolean): [Point, Point, number] =>
-  upright ? [[0.75, 2, 8.9], [0, 1.9, 3], 43] : [[1.1, 1.65, 8.6], [0, 2.02, 2.8], 36];
-export const BOTH = (upright: boolean): [Point, Point, number] =>
-  upright ? [[0.3, 1.8, 9.3], [0.14, 2.3, 2.6], 45] : [[0.9, 1.6, 8.8], [0.1, 2.4, 2.4], 36];
+export const BOX = (upright: boolean, up = 0): [Point, Point, number] =>
+  upright ? [[0.75, 2, 8.9], [0, 1.9, 3], 43] : [[1.1, 1.65, 8.6], [0, 2.02 + up, 2.8], 36];
+export const BOTH = (upright: boolean, up = 0): [Point, Point, number] =>
+  upright ? [[0.3, 1.8, 9.3], [0.14, 2.3, 2.6], 45] : [[0.9, 1.6, 8.8], [0.1, 2.4 + up, 2.4], 36];
 /** Half to the street, and half to the monkey. */
 export const SIDE = 1.95;
 const M = new T.Matrix4();
@@ -31,17 +40,22 @@ export class Toss extends Feat {
   readonly near = new T.Vector3(-0.5, 0.75, 3.3);
   protected readonly next = { take: "grabs", throw: "throws" };
   readonly #friend: Friend;
+  /** How wide it is in a hand, and in the air. */
+  readonly #wide: number;
+  readonly #up: number;
   readonly #one: T.Group;
   readonly #ring: Crowd;
   #name: T.Mesh | null = null;
   #named = 0;
 
-  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend, fruit: Fruit) {
     super(craft, calm, troupe);
     this.#friend = friend;
-    const skin = { shine: 0.9, map: blush(craft), line: 0.0012 };
-    this.#one = thing(craft, apple(24), skin);
-    this.#ring = new Crowd(craft, apple(), MOST, skin);
+    this.#wide = fruit.wide;
+    this.#up = fruit.up ?? 0;
+    const skin = fruit.skin(craft);
+    this.#one = thing(craft, fruit.shape(24), skin);
+    this.#ring = new Crowd(craft, fruit.shape(), MOST, skin);
     this.b.group.add(this.#one, this.#ring.group);
     this.pose(0);
   }
@@ -55,7 +69,7 @@ export class Toss extends Feat {
   }
   shot(upright: boolean): [Point, Point, number] {
     const near = ["take", "grabs"].includes(this.b.now);
-    return near ? BOX(upright) : BOTH(upright);
+    return near ? BOX(upright, this.#up) : BOTH(upright, this.#up);
   }
   protected goes() {
     const { b } = this;
@@ -80,15 +94,15 @@ export class Toss extends Feat {
     one.visible = this.took;
     if (now === "take") this.looks(this.from);
     if (now === "grabs") {
-      this.takes(one, WIDE, HELD, OPEN);
+      this.takes(one, this.#wide, HELD, OPEN);
       this.looks(b.t > REACH + LIFT * 0.6 ? mouth : this.from);
     } else if (now === "throw") {
       const sways = b.calm ? 0 : Math.sin(b.t * 2.4) * 0.018;
       one.position.copy(this.mine([HELD[0], HELD[1] + sways, HELD[2]]));
-      this.has("Right", one.position, 1, WIDE, OPEN.palm, OPEN.along);
+      this.has("Right", one.position, 1, this.#wide, OPEN.palm, OPEN.along);
       this.looks(mouth);
     } else if (now === "throws") {
-      const flown = this.throws(one, mouth, WIDE, WIDE * 0.82);
+      const flown = this.throws(one, mouth, this.#wide, this.#wide * 0.82);
       one.rotation.set(flown * 5, 0, flown * 2);
     } else if (now === "plays" || now === "gone") {
       load.hands.Right.much = 0;
@@ -96,7 +110,7 @@ export class Toss extends Feat {
       if (now === "plays") this.#claps();
       load.glad = 1;
       one.position.copy(mouth);
-      one.scale.setScalar(WIDE * 0.82);
+      one.scale.setScalar(this.#wide * 0.82);
       // First it is the monkey that one looks at, and then one shares it with whoever plays.
       this.looks(now === "plays" && b.t > 2.2 && b.t < PLAYS + 0.3 ? null : mouth);
     }
@@ -172,7 +186,7 @@ export class Toss extends Feat {
         from.z += 0.1 * Math.sin(i * 2.4);
         const to = arc(from, at, comes * (1 - goes), 0.3 * (1 - goes));
         Q.setFromEuler(new T.Euler(b.t * 4 + i, i, b.t * 3));
-        this.#ring.set(seen++, M.compose(to, Q, S.setScalar(WIDE)));
+        this.#ring.set(seen++, M.compose(to, Q, S.setScalar(this.#wide)));
       }
     }
     this.#ring.done(seen);
