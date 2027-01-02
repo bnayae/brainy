@@ -52,6 +52,12 @@ export const together =
       get side() {
         return now().side;
       },
+      get goals() {
+        return [...first.goals, ...second.goals];
+      },
+      calls(id) {
+        for (const play of made) play.calls(id);
+      },
       facing: (x, z) => now().facing(x, z),
       step(dt, at, cam, hint = 0) {
         const off = aside(at);

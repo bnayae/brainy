@@ -1,6 +1,7 @@
 import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Doer, Doing } from "../../../characters/strike";
+import type { Learned } from "../../plays/play";
 import type { Made, Task } from "../data";
 import type { Tile } from "../table";
 import { Build } from "./build";
@@ -10,7 +11,7 @@ import { Gather } from "./gather";
 import { Ladder } from "./goals";
 import { Ice } from "./ice";
 import { Proteins } from "./proteins";
-import { type Drawn, ease, type Sounds, type Stage } from "./stage";
+import { type Drawn, ease, type Sounds, type Stage, type StageGoal } from "./stage";
 import { Waters } from "./waters";
 
 const RAD = Math.PI / 180;
@@ -22,10 +23,12 @@ const SLOW = 1.2;
 const STOPS = 0.3;
 
 /** The places in the street of chemistry where one joins things oneself. As long as one is there the camera shows all of it. */
-export class Joins {
+export class Joins implements Learned {
   readonly ground = new T.Group();
   readonly over = new T.Group();
   readonly #all: Stage[];
+  /** Each place once, also when more than one of the stages lies there. */
+  readonly places: readonly StageGoal[];
   readonly #gate: Gate;
   readonly #waters: Waters;
   #now: Stage | null = null;
@@ -62,9 +65,21 @@ export class Joins {
       new Ice(o.onSound),
       new Proteins(o.onSound, o.behind, o.light),
     ];
+    this.places = [...new Set(this.#all.map((s) => s.goal))];
     this.ground.add(...this.#all.map((s) => s.ground));
     this.over.add(this.#waters.group, ...this.#all.flatMap((s) => s.over ?? []));
   }
+  get goals() {
+    return this.places.filter((g) => this.opens(g.id));
+  }
+  /** There is something to do at that place now. */
+  opens(id: string) {
+    return this.#all.some((s) => s.goal.id === id && (s.open ?? true));
+  }
+  calls(id: string | null) {
+    this.#calls = id;
+  }
+  #calls: string | null = null;
   /** Somebody is on a stage. */
   get on() {
     return this.#here;
@@ -148,7 +163,7 @@ export class Joins {
           calm,
           on: mine ? this.look : 0,
           here: mine && this.#here,
-          near: s === by && !(mine && this.#here),
+          near: (s === by && !(mine && this.#here)) || (s.goal.id === this.#calls && (s.open ?? true)),
         },
         out,
       );

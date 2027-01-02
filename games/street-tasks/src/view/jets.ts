@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { JETS_ROW, type Jet, type JetsLook, JetsRow, type PlayOptions } from "@brainy/world/town/plays";
 import { type JetsTask, jets } from "../logic";
+import { JETS } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { comes, shown as example, reasonOf, words } from "./jets-words";
@@ -115,6 +116,7 @@ export const jetsStation =
     return {
       id,
       title: "מה הסילון הבא?",
+      drawing: JETS,
       game,
       door: craft.spot(0, JETS_ROW.line),
       name: craft.out([0, 8.1, 0.5]),

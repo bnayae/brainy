@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { fromGround, type PlayOptions, TROVE, TroveField } from "@brainy/world/town/plays";
 import { type Spot, type TroveTask, trove } from "../../logic";
+import { COMPASS } from "../drawings";
 import type { Point, Station } from "../fractions/station";
 import { drawingOf } from "./trove-drawings";
 import { shown as example, REASONS, words } from "./trove-words";
@@ -64,6 +65,7 @@ export const troveStation =
     return {
       id,
       title: "מפה, מצפן ואוצר",
+      drawing: COMPASS,
       game,
       door: craft.spot(0, TROVE.line),
       name: craft.out([-0.35, 2.3, -4.2]),

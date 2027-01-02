@@ -4,6 +4,8 @@ import { BONE_HINTS, type Body, Bones } from "../logic";
 import { NEXT } from "./acts";
 import { bones as street } from "./bones-street";
 import { bonesWords } from "./bones-words";
+import { BONE } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 
 export { street };
@@ -98,6 +100,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: BONE, at: [3.4, -4.9], sight: [0, 0.1, -9.6] },
+      (on) => {
+        bones?.call(on);
+      },
+    ),
     side: 0,
     loose: true,
     facing: () => null,

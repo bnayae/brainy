@@ -14,6 +14,8 @@ import {
 } from "@brainy/world/town/plays";
 import { Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { CARTS } from "./drawings";
+import { onePlace } from "./goal";
 import { harbour as street } from "./harbour-street";
 import { shown as example, shareWords } from "./harbour-words";
 import { reach } from "./reach";
@@ -127,6 +129,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: CARTS, at: [0, 16], sight: [0, 1.3, 14] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: 0,
     facing: () => Math.PI,
     step(dt, at, cam, hint = 0) {

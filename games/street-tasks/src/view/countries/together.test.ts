@@ -7,7 +7,8 @@ import { together } from "./together";
 const ASKED = ["act", "hint", "example", "easier", "point"] as const;
 
 /** A play that somebody is at on one side of the street. */
-const play = (at: (x: number) => boolean) => {
+const play = (at: (x: number) => boolean, id = "") => {
+  const called = vi.fn();
   const calls = { act: vi.fn(), hint: vi.fn(), example: vi.fn(), easier: vi.fn(), point: vi.fn() };
   const make: MakePlay = () => {
     let on = false;
@@ -20,12 +21,14 @@ const play = (at: (x: number) => boolean) => {
       step: (_dt: number, { x, z }: T.Vector3) => {
         on = z < 100 && at(x);
       },
+      goals: [{ id, name: id, drawing: "", at: [0, 0], sight: [0, 0, 0] }],
+      calls: called,
       tap: () => null,
       dispose() {},
       ...calls,
     } as Play;
   };
-  return { calls, make };
+  return { calls, called, make };
 };
 
 test("the button and the whole help belong to the one of the two that somebody is at", () => {
@@ -55,4 +58,20 @@ test("the button and the whole help belong to the one of the two that somebody i
       expect(there.calls[name], name).toHaveBeenCalledTimes(x < 0 ? 0 : 1);
     }
   }
+});
+
+test("one is led to all that there is in both of them, and each hears who is called", () => {
+  const way = play(() => false, "way");
+  const beside = play(() => false, "beside");
+  const both = together(
+    way.make,
+    beside.make,
+  )({
+    stage: { scene: { scene: new T.Scene() } },
+    memory: { read: () => null, write() {} },
+    onTask() {},
+  } as unknown as PlayOptions);
+  expect(both.goals.map((g) => g.id)).toEqual(["way", "beside"]);
+  both.calls("beside");
+  for (const { called } of [way, beside]) expect(called).toHaveBeenCalledWith("beside");
 });

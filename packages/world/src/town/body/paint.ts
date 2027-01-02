@@ -132,7 +132,7 @@ void main(){if(asDepth>.5){gl_FragColor=split(gl_FragCoord.z);return;}vec2 u=vP.
  vec3 V=normalize(cameraPosition-vP),R=reflect(-V,vec3(0.,1.,0.));float gray=dot(t,vec3(.3,.5,.2)),soft=.55,gloss=.05+.5*pow(1.-max(0.,V.y),4.);vec3 metal=vec3(0.);float me=0.,lit1=litBone;
  R=normalize(R+vec3(gray-.2,0.,dust-.5)*.16);
  vec2 cu=u-${V(at)};float cr=length(cu);
- if(cr<${f(r * 0.984)}){vec2 pu=cu/${f(2 * r)}+.5;vec3 p=texture2D(table,vec2(pu.x,1.-pu.y)).rgb;if(bone>.5)me=abs(texture2D(bones,pu).r*255.-bone)<.5?litBone*smoothstep(.10,.45,max(p.b,p.r)):0.;
+ if(cr<${f(r * 0.984)}){vec2 pu=cu/${f(2 * r)}+.5;vec3 p=texture2D(table,vec2(pu.x,1.-pu.y)).rgb;if(abs(bone)>.5)me=bone<0.||abs(texture2D(bones,pu).r*255.-bone)<.5?litBone*smoothstep(.10,.45,max(p.b,p.r)):0.;
   c=linear(stones(u/vec2(11.1,-8.3)+vec2(.3,.2)))*vec3(1.05,.88,.94)*(.72+.5*dust);
   c=mix(c,vec3(.50,.30,.15)*(.8+.4*dust),p.b*mix(.42,.86,me));c=mix(c,vec3(.36,.03,.025),p.g*.8);c*=1.-.45*lit1*(1.-me);
   float line=smoothstep(.22,.55,p.r);vec3 bare=mix(vec3(.46,.21,.08),vec3(.96,.55,.21),smoothstep(.25,.7,vn(u*1.1)*.6+vn(u*4.)*.4));bare=mix(bare,vec3(1.5,1.02,.5),me*.8);

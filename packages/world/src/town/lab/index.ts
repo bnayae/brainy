@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
+import { Names } from "../plays/named";
 import type { Cloud, LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
@@ -41,6 +42,8 @@ const RUST = `uniform vec4 rust;vec3 rusted(vec3 c,vec3 p){float d=length(p-rust
 const GREETS = "greets";
 export class Lab {
   readonly joins: Joins;
+  /** What one does at each place of it, over that place. */
+  readonly names: Names;
   /** Where the pool is: x, height, z, and how wide it is from its middle. */
   readonly pool: readonly [x: number, y: number, z: number, r: number];
   readonly #wakes: ReturnType<typeof wakes>;
@@ -72,6 +75,7 @@ export class Lab {
       over,
       compile,
     });
+    this.names = new Names(this.joins.places.map(({ name, hangs }) => ({ title: name, at: hangs })));
     scene.add(this.#wakes.under, this.joins.ground);
     this.#wakes.over.add(this.joins.over);
     // The gate and the stalls share a painting, and only what is near the spot turns brown.
@@ -110,8 +114,14 @@ export class Lab {
     cam: T.PerspectiveCamera,
     [w, h, ratio]: [w: number, h: number, ratio: number],
     calm: boolean,
+    /** How much something else is said there now, from 0 to 1. */
+    hint = 0,
   ) {
-    const more = this.joins.step(dt, at, cam, calm);
+    const { joins } = this;
+    // The street as it is, before a stage takes the picture.
+    const named = (i: number) => !joins.on && joins.opens(joins.places[i]?.id ?? "");
+    this.names.step(dt, [at.x, at.z], cam, (1 - joins.look) * (1 - hint), calm, named);
+    const more = joins.step(dt, at, cam, calm);
     this.#wall?.step(dt, this.joins.quiet.wall, this.joins.lit);
     this.#dusk.value = this.joins.quiet.street;
     this.#awake =
@@ -171,6 +181,7 @@ export class Lab {
   dispose() {
     this.#behind.dispose();
     this.joins.dispose();
+    this.names.dispose();
     this.#wakes.dispose();
     this.#wakes.over.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;

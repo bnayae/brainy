@@ -33,6 +33,8 @@ import {
   tryOut,
 } from "../logic";
 import { CHOOSE, NEXT, OPENS } from "./acts";
+import { RIDDLE } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 import { riddle as street } from "./riddle-street";
 import { riddleWords } from "./riddle-words";
@@ -196,6 +198,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on && !opens();
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: RIDDLE, at: cafeAt(0, 2.5), sight: [nx, 2.5, nz] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: CAFE_SIDE,
     facing: () => CAFE_SIDE + Math.PI,
     step(dt, { x, z }, cam) {
