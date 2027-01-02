@@ -574,6 +574,72 @@ test.describe("in the forge of Hephaestus", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the bell: one knocks and listens, a hard blow cracks it, and its sound outlasts the bronze of the giant", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש פעמון");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const tin = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
+    await cast(page, tin * 4, tin);
+    await button(page, "ליצוק").click();
+    await says(page, "נוקשים ומקשיבים");
+    for (const [i, name] of ["אטומים", "עוד כלים"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `bell-1-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await shot(page, "bell-2-hangs");
+    await button(page, "לנקוש בפעמון").click();
+    await page.waitForTimeout(900);
+    await shot(page, "bell-3-rings");
+    await says(page, "צליל נקי שנמשך");
+    await fits(page);
+    await button(page, "הלאה").click();
+    await says(page, "ומה אם נכה בו חזק?");
+    await fits(page);
+    await reason(page, 0, "הוא יצלצל חזק יותר");
+    await says(page, "מכים חזק");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הפעמון נסדק");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "bell-4-cracked");
+    await button(page, "הלאה").click();
+    await says(page, "איזה פעמון יצלצל יותר זמן?");
+    await reason(page, 0, "4 נחושת על כל בדיל");
+    await button(page, "להכות בפטיש").click();
+    await says(page, "הפעמון עם הרבה בדיל ממשיך");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "bell-5-two");
+    await button(page, "הלאה").click();
+    await says(page, "למה הפעמון מצלצל כל כך הרבה זמן?");
+    const right = "הבדיל עוצר את השורות";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "הפעמון עף למקום שלו").click();
+    await says(page, "הפעמון במקום");
+    await shot(page, "bell-6-kept");
+    expect(errors).toEqual([]);
+  });
+
   test("a story to read, forward and back, and the test", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

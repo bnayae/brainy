@@ -30,7 +30,7 @@ import {
   STRIKES,
   WORK,
 } from "./site";
-import type { Hand, Work } from "./things/work";
+import type { Hand, Says, Work } from "./things/work";
 
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const soft = (k: number) => k * k * (3 - 2 * k);
@@ -64,6 +64,12 @@ const ROUND = 4.2;
 const HIGH = 11.5;
 const LARGE = 15;
 const APART = 44;
+
+/** Each thing is loaded only when somebody makes it, or has made it. */
+const BRINGS: Record<Making, () => Promise<{ make(): Promise<Work> }>> = {
+  shield: () => import("./things/shield-work"),
+  bell: () => import("./things/bell-work"),
+};
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
 interface Bar {
@@ -289,8 +295,8 @@ export class Forge implements Live {
   #bring(id: Making): Promise<Work | null> {
     const was = this.#works.get(id);
     if (was) return was;
-    const comes = import("./things/work").then(async (all) => {
-      const work = await all[id]();
+    const comes = BRINGS[id]().then(async ({ make }) => {
+      const work = await make();
       if (this.#dead) {
         work.dispose();
         return null;
@@ -331,8 +337,8 @@ export class Forge implements Live {
   async stands(soon = false) {
     await this.#work?.stands(this.#hand, soon);
   }
-  /** Shows what comes of a try. `onHit`: a blow landed, on what is soft or on what is hard. */
-  async tries(id: string, onHit: (hard: boolean) => void) {
+  /** Shows what comes of a try. `onHit`: a blow landed, and how that sounds. */
+  async tries(id: string, onHit: (says: Says) => void) {
     await this.#work?.tries(id, this.#hand, onHit);
   }
   /** How that looks when it is over. */

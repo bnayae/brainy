@@ -27,10 +27,16 @@ export const MARKS = 3;
 /** The painting of it goes a little over the edge. */
 const OVER = 1.03;
 
-const SHAPE = `uniform float round_,fold;uniform vec4 marks[${MARKS}];
-/* How high the blows left the metal at a point, and which way it slopes there: a bowl, and the metal that it pushed aside. */
-vec3 dented(vec2 p){vec3 s=vec3(fold*p.x*p.x,2.*fold*p.x,0.);for(int i=0;i<${MARKS};i++){vec4 m=marks[i];vec2 d=(p-m.xy)/m.w;float r=max(1e-3,length(d)),o=(r-1.12)*6.,lip=.16*exp(-o*o),in_=max(0.,1.-r*r);
- s.x+=m.z*(lip-in_*in_);s.yz+=m.z*(4.*in_*r-12.*o*lip)*d/(r*m.w);}return s;}`;
+/** In how many places its rim can be pushed in. */
+const NOTCHES = 2;
+/** Where a point of the whole shield is now, and which way the metal faces there, whatever was done to it. */
+const SHAPE = `uniform float round_,fold;uniform vec4 marks[${MARKS}];uniform vec4 notches[${NOTCHES}];
+vec3 shaped(vec3 p){p.y*=round_;vec2 at=p.xz;float r=length(at),a=atan(at.x,at.y);
+ for(int i=0;i<${MARKS};i++){vec4 m=marks[i];vec2 d=(at-m.xy)/m.w;float q=length(d),o=(q-1.14)*5.,in_=max(0.,1.-q*q);p.y+=m.z*(.2*exp(-o*o)-in_*in_*(1.+.35*in_));}
+ for(int i=0;i<${NOTCHES};i++){vec4 m=notches[i];float d=a-m.x;d=atan(sin(d),cos(d))/m.y;float k=exp(-d*d)*smoothstep(.28,1.,r);p.xz*=1.-m.z*k;p.y+=m.w*k*r;}
+ p.y+=fold*p.x*p.x;return p;}
+vec3 faces(vec3 p,vec3 n){const float e=.004;vec3 o=shaped(p),x=shaped(p+vec3(e,0.,0.))-o,y=shaped(p+vec3(0.,e,0.))-o,z=shaped(p+vec3(0.,0.,e))-o;
+ return normalize(cross(y,z)*n.x+cross(z,x)*n.y+cross(x,y)*n.z);}`;
 
 /**
  * The shield of the hero in the poem: electrum, gold and blue glass. Or a plain one of bronze, which a soldier carried.
@@ -53,16 +59,17 @@ export class Shield {
       /** How much of the painting is there already: it comes out from the middle. */
       drawn: { value: 1 },
       tint: { value: new T.Vector3(...(plain ? TONES.bronze : TONES.electrum)) },
+      notches: { value: Array.from({ length: NOTCHES }, () => new T.Vector4(0, 0.3, 0, 0)) },
       marks: { value: Array.from({ length: MARKS }, () => new T.Vector4(0, 0, 0, 0.2)) },
     };
     this.#body = new T.Mesh(
       g,
       new T.ShaderMaterial({
         uniforms: this.#u,
-        vertexShader: `${SHAPE}varying vec2 at;varying vec3 n0,right,up,eye;void main(){vec3 p=position;p.y*=round_;at=p.xz;p.y+=dented(at).x;
- n0=normal;right=(modelViewMatrix*vec4(1.,0.,0.,0.)).xyz;up=(modelViewMatrix*vec4(0.,1.,0.,0.)).xyz;vec4 v=modelViewMatrix*vec4(p,1.);eye=v.xyz;gl_Position=projectionMatrix*v;}`,
-        fragmentShader: `uniform sampler2D face;uniform float plain,hot,drawn;uniform vec3 tint;${SHAPE}varying vec2 at;varying vec3 n0,right,up,eye;${METAL}
- void main(){vec3 d=dented(at),n=normalize(vec3(n0.x*round_-d.y*n0.y,max(n0.y,.02),n0.z*round_-d.z*n0.y));
+        vertexShader: `${SHAPE}varying vec2 at;varying vec3 p0,n0,right,up,eye;void main(){p0=position;n0=normal;at=p0.xz;
+ right=(modelViewMatrix*vec4(1.,0.,0.,0.)).xyz;up=(modelViewMatrix*vec4(0.,1.,0.,0.)).xyz;vec4 v=modelViewMatrix*vec4(shaped(p0),1.);eye=v.xyz;gl_Position=projectionMatrix*v;}`,
+        fragmentShader: `uniform sampler2D face;uniform float plain,hot,drawn;uniform vec3 tint;${SHAPE}varying vec2 at;varying vec3 p0,n0,right,up,eye;${METAL}
+ void main(){vec3 n=faces(p0,n0);
  /* The plate is rough at first, and the blows make it smooth. */
  n=normalize(n+vec3(cloud(at*5.),0.,cloud(at*5.+9.))*.42*(1.-round_));
  vec3 X=normalize(right),Y=normalize(up),Z=cross(X,Y);vec3 w=X*n.x+Y*n.y+Z*n.z;
@@ -74,12 +81,11 @@ export class Shield {
  float line=clamp(1.-k.r-k.g-k.b,0.,1.),grain=cloud(at*vec2(5.,16.))*.7+cloud(at*vec2(11.,37.))*.5;
  vec3 gold=metal(n,mix(vec3(${TONES.gold.join()}),tint*vec3(.80,.74,.70),plain),1.,grain),pale=metal(n,tint,1.,grain),blue=metal(n,mix(vec3(${TONES.glass.join()}),tint*.72,plain),.55,grain);
  vec3 c=(pale*k.r+gold*k.g+blue*k.b)/max(.001,k.r+k.g+k.b);c=mix(c,${LINE},line*.9);
- /* A dent is drawn as a smith would see it: a dark edge on the side that the light comes from. */
- for(int i=0;i<${MARKS};i++){vec4 m=marks[i];vec2 q=(at-m.xy)/m.w;float e=length(q),on=clamp(m.z*25.,0.,1.);
- float side=dot(q/max(e,.01),normalize(vec2(-.4,-1.)));c=mix(c,${LINE},on*.9*ease(.075,.035,abs(e-1.+.06*cloud(q*3.)))*ease(-.75,-.1,side));
- c=mix(c,vec3(1.,.95,.78),on*.35*ease(.06,.02,abs(e-.93))*ease(.1,.9,-side));c*=1.-on*.30*ease(1.02,.72,e)*ease(-.9,.9,side);
- /* A few folds run out of it. */
- float a=atan(q.y,q.x)*1.1141+m.x*9.,f=abs(fract(a)-.5);c=mix(c,${LINE},on*.7*ease(.05,.02,f*e)*ease(1.05,1.12,e)*ease(1.55,1.25,e));}
+ /* A dent is shade on the side that the light comes from, light on the other, and one thin line where it goes in. */
+ for(int i=0;i<${MARKS};i++){vec4 m=marks[i];vec2 q=(at-m.xy)/m.w;float e=length(q),on=clamp(m.z*16.,0.,1.),side=dot(q/max(e,.01),normalize(vec2(-.4,-1.)));
+ c*=1.-on*.30*ease(1.02,.55,e)*ease(-.5,1.,side);c=mix(c,vec3(1.,.95,.78),on*.34*ease(.30,.0,abs(e-.80))*ease(.35,1.,-side));
+ c=mix(c,${LINE},on*.55*ease(.034,.012,abs(e-1.))*ease(.25,.8,side));}
+ for(int i=0;i<${NOTCHES};i++){vec4 m=notches[i];float d=atan(at.x,at.y)-m.x;d=atan(sin(d),cos(d))/m.y;c*=1.-min(1.,m.z*6.)*.22*exp(-d*d*2.2)*ease(.45,.95,r);}
  float l=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(1.,.3,.05),vec3(1.,.8,.4),hot)*mix(.24+1.15*l,1.,hot*hot),min(1.,hot*1.5));
  gl_FragColor=vec4(c,1.);}`,
       }),
@@ -89,7 +95,7 @@ export class Shield {
       new T.ShaderMaterial({
         side: T.BackSide,
         uniforms: this.#u,
-        vertexShader: `${SHAPE}void main(){vec3 p=position;p.y=p.y*round_+dented(p.xz).x;vec4 v=modelViewMatrix*vec4(p,1.);vec2 n=(modelViewMatrix*vec4(normal,0.)).xy;v.xy+=n/max(length(n),1e-4)*.006;v.z-=.004;gl_Position=projectionMatrix*v;}`,
+        vertexShader: `${SHAPE}void main(){vec4 v=modelViewMatrix*vec4(shaped(position),1.);vec2 n=(modelViewMatrix*vec4(faces(position,normal),0.)).xy;v.xy+=n/max(length(n),1e-4)*.006;v.z-=.004;gl_Position=projectionMatrix*v;}`,
         fragmentShader: `void main(){gl_FragColor=vec4(${LINE},1.);}`,
       }),
     );
@@ -113,12 +119,17 @@ export class Shield {
   mark(n: number, [x, z]: readonly [number, number], deep: number, wide = 0.2) {
     this.#u.marks.value[n]?.set(x, z, deep, wide);
   }
+  /** Its rim is pushed in: at which angle, how wide, how far towards the middle, and how far up. */
+  notch(n: number, angle: number, wide: number, deep: number, up: number) {
+    this.#u.notches.value[n]?.set(angle, wide, deep, up);
+  }
   /** Soft metal folds too: how far its sides come up. */
   fold(much: number) {
     this.#u.fold.value = much;
   }
   whole() {
     for (const m of this.#u.marks.value) m.z = 0;
+    for (const m of this.#u.notches.value) m.z = m.w = 0;
     this.fold(0);
   }
   dispose() {

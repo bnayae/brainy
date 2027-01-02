@@ -23,6 +23,7 @@ export class Coins {
  vec4 v=modelViewMatrix*instanceMatrix*vec4(p,1.);n=normalize((modelViewMatrix*instanceMatrix*vec4(normal,0.)).xyz);eye=v.xyz;gl_Position=projectionMatrix*v;}`,
       fragmentShader: `varying vec3 n,eye;varying vec2 at;varying float any;${METAL}
  void main(){if(any<.01)discard;float top=step(.01,at.x);vec3 c=metal(normalize(n),vec3(${TONES.silver.join()}),mix(.5,.25,top),0.);
+ c=mix(c,vec3(.70,.70,.74),top);
  float e=abs(fract(at.y)-.5),side=ease(.5-fwidth(at.y)*.9,.5,e)*(1.-ease(.5,1.2,fwidth(at.y)));
  c=mix(c,${LINE},(1.-top)*side*.55+top*ease(.84,.95,at.x)*.7);gl_FragColor=vec4(c,1.);}`,
     });

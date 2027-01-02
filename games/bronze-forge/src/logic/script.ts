@@ -34,7 +34,8 @@ const words = z.object({
     })
     .optional(),
   pour: z.object({ both: said, one: said }),
-  strike: z.object({ waits: said, struck: said }),
+  /** `name`: what the button says, where one only knocks. */
+  strike: z.object({ waits: said, struck: said, name: short.optional() }),
   told: z.object({
     good: said,
     size: said,
@@ -68,7 +69,7 @@ const words = z.object({
  */
 const attempt = z
   .object({
-    id: z.enum(["battle", "cost"]),
+    id: z.enum(["battle", "cost", "hard", "long"]),
     press: said.optional(),
     guess: said,
     guesses: z
@@ -80,10 +81,13 @@ const attempt = z
   })
   .refine((t) => t.guesses.filter((g) => g.right).length === 1, "one of the guesses is what happens");
 export type Attempt = z.infer<typeof attempt>;
+const says = z.enum(["thud", "clang", "bell"]);
 /** A thing of its own that is made of a material, and doesn't belong to the giant. */
 const thing = z.object({
-  id: z.enum(["shield"]),
+  id: z.enum(["shield", "bell"]),
   name: line,
+  /** How it sounds under the hammer, by what came out of the mould. */
+  sounds: z.object({ good: says, soft: says, brittle: says }),
   tries: z.array(attempt).min(1),
   /** The first of them comes the first time, and later any. */
   whys: z.array(why).min(1),
@@ -111,7 +115,7 @@ export const script = z
     /** What one may look into at the anvil: why it is as it is. `known`: once one was asked about it already. */
     inside: z.array(
       z.object({
-        id: z.enum(["tin", "hammer", "alike", "good"]),
+        id: z.enum(["tin", "hammer", "alike", "good", "hard", "plays"]),
         name: short,
         title: short,
         say: line,

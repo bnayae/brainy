@@ -172,6 +172,39 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     ring(25, 8);
     ball(c, 50, 50, 8, gold);
   },
+  /** A bell that is whole, and its sound. */
+  rings(c, { bronze }) {
+    c.beginPath();
+    c.moveTo(24, 74);
+    c.bezierCurveTo(36, 62, 30, 24, 50, 22);
+    c.bezierCurveTo(70, 24, 64, 62, 76, 74);
+    c.closePath();
+    c.fillStyle = bronze;
+    c.fill();
+    c.stroke();
+    ball(c, 50, 82, 5, bronze);
+    for (const s of [-1, 1])
+      for (const far of [33, 43]) {
+        c.beginPath();
+        c.arc(50, 50, far, s < 0 ? 2.75 : -0.4, s < 0 ? 3.55 : 0.4);
+        c.stroke();
+      }
+  },
+  /** A bucket: it is hollow too. */
+  bucket(c, { tin }) {
+    c.beginPath();
+    c.arc(50, 34, 26, Math.PI, 0);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(22, 36);
+    c.lineTo(78, 36);
+    c.lineTo(69, 86);
+    c.lineTo(31, 86);
+    c.closePath();
+    c.fillStyle = tin;
+    c.fill();
+    c.stroke();
+  },
   /** A star: whoever is told about. */
   star(c, { gold }) {
     c.beginPath();

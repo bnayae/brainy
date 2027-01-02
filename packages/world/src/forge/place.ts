@@ -70,10 +70,17 @@ export const PICKS = {
   },
   /** One of two guesses about what stands on the anvil, in the same place. */
   guess: {
-    at: both([
-      [4.25, 9.35],
-      [2.45, 9.75],
-    ]),
+    // An upright screen is narrow, and there one stands behind the other.
+    at: {
+      wide: [
+        [4.25, 9.35],
+        [2.45, 9.75],
+      ],
+      tall: [
+        [2.95, 9.4],
+        [2.95, 11.25],
+      ],
+    },
     size: 0.8,
     reach: 3.8,
     start: [3.75, 8.05],
@@ -172,7 +179,7 @@ export const shots: Record<
   /** The same, and a little nearer. */
   guess: {
     wide: { from: [3.75, 2.95, 12.9], to: [3.05, 0.55, 7.9], fov: 42 },
-    tall: { from: [3.9, 4.3, 13.9], to: [3.2, 0.5, 8.3], fov: 52 },
+    tall: { from: [3.7, 4.9, 15.2], to: [2.5, 0.2, 9.1], fov: 52 },
     free: true,
   },
   /** The bench from near: what lies on it is small, and there is a lot of it. */

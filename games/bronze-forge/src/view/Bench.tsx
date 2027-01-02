@@ -15,6 +15,8 @@ const looksInside: Record<string, string> = {
   alike:
     "M4 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M10 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M16 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M3 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M9 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M15 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0",
   good: "M5.500 15a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M9 5l3-2.500L15 5l-3 3.500z",
+  hard: "M3 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9.500 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16.500a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 13l3 3-2.500 1.500 3.500 4",
+  plays: "M3 9c5-3 13-3 18 0M3 9c5 2.500 13 2.500 18 0M12 7.500V21M8 21h8",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
 
@@ -380,7 +382,7 @@ export function Bench({
         </>
       )}
       {phase === "strike" && !state.struck && !sees && (
-        <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
+        <Action name={words.strike.name ?? "להכות בפטיש"} calls ready onPress={() => session.strike()}>
           {hammer}
         </Action>
       )}

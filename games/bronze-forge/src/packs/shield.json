@@ -338,6 +338,11 @@
           }
         ]
       }
-    ]
+    ],
+    "sounds": {
+      "good": "clang",
+      "soft": "clang",
+      "brittle": "clang"
+    }
   }
 }

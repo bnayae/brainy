@@ -1,38 +1,20 @@
-import { Mesh, Texture, Vector3 } from "three";
+import { readFileSync } from "node:fs";
+import { Texture, Vector3 } from "three";
 import { expect, test } from "vitest";
 import { ANVIL } from "../site";
-import { type Hand, ShieldWork } from "./work";
-
-const hand = (strikes: Vector3[][] = []): Hand => ({
-  move: async (_, each) => {
-    for (const k of [0, 0.5, 1]) each(k);
-  },
-  strike: async (at, each, onHit) => {
-    strikes.push([...at]);
-    for (const n of at.keys()) {
-      onHit();
-      each(n, 0);
-      each(n, 1);
-    }
-  },
-});
-const seen = (work: ShieldWork) => {
-  const all: Mesh[] = [];
-  work.group.traverseVisible((o) => {
-    if (o instanceof Mesh) all.push(o);
-  });
-  return all;
-};
+import { YEARS } from "./cost";
+import { hand, seen } from "./hand.fake";
+import { ShieldWork } from "./shield-work";
 
 test("the hammer lands on the metal that lies on the anvil, and nowhere beside it", async () => {
   const work = new ShieldWork(new Texture());
   work.fresh("good", 0);
   work.comes([0, 1, 0], 1);
   const strikes = [work.blows()];
-  const hits: boolean[] = [];
-  await work.tries("battle", hand(strikes), (hard) => hits.push(hard));
+  const hits: string[] = [];
+  await work.tries("battle", hand(strikes), (says) => hits.push(says));
   // First the soft one, and then the hard one, with the same blows.
-  expect(hits).toEqual([false, false, false, true, true, true]);
+  expect(hits).toEqual(["thud", "thud", "thud", "clang", "clang", "clang"]);
   expect(strikes).toHaveLength(3);
   for (const p of strikes.flat()) {
     expect(Math.hypot(p.x - ANVIL.x, p.z - ANVIL.z)).toBeLessThan(0.4);
@@ -73,6 +55,9 @@ test("it knows where the years of work are counted", async () => {
   const work = new ShieldWork(new Texture());
   await work.tries("cost", hand(), () => {});
   const years = work.letters().find((l) => l.key === "years");
-  expect(years?.name).toBe("40");
+  expect(years?.name).toBe("40 בערך");
+  // The same as the words of the game say.
+  const words = readFileSync("games/bronze-forge/src/packs/shield.json", "utf8");
+  expect(words).toContain(`בערך ${YEARS} שנות עבודה`);
   expect(new Vector3(...(years?.at ?? [0, 0, 0])).y).toBeGreaterThan(1);
 });

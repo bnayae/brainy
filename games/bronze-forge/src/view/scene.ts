@@ -220,7 +220,7 @@ export class Scene {
     if (forge) {
       town?.look(bench ? shots.coins : shots.beside);
       if (bench) this.#sound.play("pour");
-      await forge.tries(id, (hard) => this.#sound.play(hard ? "clang" : "thud"));
+      await forge.tries(id, (says) => this.#sound.play(says));
     } else await wait(500);
     if (!this.#still("try")) return;
     if (trying.guess !== null && guesses[trying.guess]?.right) this.#sound.play("right");
@@ -278,7 +278,7 @@ export class Scene {
       if (!this.#still("strike")) return;
       const says = { good: "clang", soft: "thud", brittle: "bell" } as const;
       await forge.test(verdict.cast, verdict.much, () =>
-        this.#sound.play(script.thing ? "clang" : says[verdict.cast]),
+        this.#sound.play((script.thing?.sounds ?? says)[verdict.cast]),
       );
     }
     if (this.#still("strike")) this.#tell(verdict.right);

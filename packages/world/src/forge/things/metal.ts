@@ -5,7 +5,11 @@ export const TONES = {
   electrum: [0.91, 0.84, 0.59],
   gold: [0.886, 0.643, 0.173],
   silver: [0.84, 0.86, 0.9],
-  bronze: [0.8, 0.53, 0.3],
+  bronze: [0.76, 0.47, 0.26],
+  /** With much tin in it bronze is paler, and with little it is as red as copper. */
+  bell: [0.775, 0.585, 0.36],
+  copper: [0.8, 0.45, 0.3],
+  tin: [0.78, 0.77, 0.72],
   glass: [0.204, 0.337, 0.627],
 } as const satisfies Record<string, readonly [number, number, number]>;
 
