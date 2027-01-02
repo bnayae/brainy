@@ -92,9 +92,9 @@ function lamps(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.T
     "c=texture2D(map,vU).rgb*1.25;float glass=smoothstep(.10,.30,c.r-c.b)*smoothstep(.55,.9,c.r);open=vec2(.85,.8);",
     { uniforms: { map: { value: tex.things } }, head: "uniform sampler2D map;varying float one_;", vertex: MANY, side: T.DoubleSide, after: "c+=glass*max(night,dusk*.7)*vec3(.9,.55,.2);" }, // biome-ignore format: in a line
   );
-  const mesh = new T.InstancedMesh(shape(part), m, part.spots.length);
-  part.spots.forEach(([x = 0, y = 0, z = 0, turn = 0], i) => {
-    mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  const mesh = new T.InstancedMesh(shape(part), m, orchard.lamps.length);
+  orchard.lamps.forEach(([x, y, z], i) => {
+    mesh.setMatrixAt(i, new T.Matrix4().makeRotationY(part.spots[i]?.[3] ?? 0).setPosition(x, y - 0.02, z));
   });
   mesh.frustumCulled = false;
   const g = new T.BufferGeometry();
