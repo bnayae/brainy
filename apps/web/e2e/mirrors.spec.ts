@@ -10,6 +10,11 @@ const button = (page: Page, name: string | RegExp) => page.getByRole("button", {
 const says = (page: Page, title: string | RegExp) =>
   expect(page.locator(".lm-ask h2")).toHaveText(title, slow);
 const near = (page: Page) => page.getByRole("region", { name: "לראות לאט" });
+/** The two words lie one over the other, and the mouth stands where they differ. The line alone takes a moment to go. */
+async function laid(page: Page) {
+  await expect(page.locator(".lm-laid")).toHaveAttribute("data-on", "true", slow);
+  await expect(page.locator(".lm-laid svg > path").first()).toHaveCSS("opacity", "1", slow);
+}
 
 /** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
 async function fits(page: Page) {
@@ -300,7 +305,7 @@ test.describe("before the two mirrors", () => {
     const bothLie = async () => {
       for (const line of await page.locator(".lm-laid svg > path").all()) {
         await expect(line).toHaveAttribute("d", /^M/, slow);
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
       }
     };
     await says(page, "נוגעים במילה ושומעים");
@@ -412,15 +417,14 @@ test.describe("before the two mirrors", () => {
         await word(b).click();
         await button(page, "להניח לשון על לשון").click();
         await says(page, "איפה ההבדל?");
-        const line = page.locator(".lm-laid svg > path").first();
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
         await page.waitForTimeout(900);
         await shot(page, `4-${a}-${b}-1`);
         const loud = async () => (await hums.getAttribute("data-on")) !== null;
         const before = await loud();
         // The other one comes to the mouth, and then one sees what changes.
         await word(b).click();
-        await expect(line).toHaveCSS("opacity", "1", slow);
+        await laid(page);
         await page.waitForTimeout(900);
         await shot(page, `4-${a}-${b}-2`);
         expect((await loud()) !== before, `${a} ${b}`).toBe(where === "הגרון");
