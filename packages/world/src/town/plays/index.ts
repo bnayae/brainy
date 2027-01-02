@@ -3,7 +3,7 @@ export { farOf, kmOf, straightOf } from "../globe/size";
 export type { Around } from "./around";
 export { type Barrel, Barrels, barrelTakes, JUICE } from "./barrels";
 export type { LightName } from "./beads";
-export { type BerryLook, BerryStand } from "./berries";
+export { type BerryLook, BerryVan } from "./berries";
 export { Boards } from "./boards";
 export { boatTakes, Race } from "./boats";
 export { alongBridge, onBridge, Span } from "./bridge";
@@ -20,7 +20,7 @@ export {
   NUMBERS,
   SMALL,
 } from "./cafe";
-export { AppleCart, type CartLook } from "./cart";
+export { AppleVan, type CartLook } from "./cart";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
@@ -113,4 +113,5 @@ export {
   type TroveLook,
   troveTakes,
 } from "./trove";
+export { fruitAhead } from "./van-ahead";
 export { type Row, WallBench } from "./wall";

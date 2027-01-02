@@ -1,6 +1,6 @@
 import {
   BERRY_STAND,
-  BerryStand,
+  BerryVan,
   berryHand,
   Crate,
   type CratePlace,
@@ -50,7 +50,7 @@ export const berriesStation =
     const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
     const friend = new Friend();
     const crate = new Crate(o.stage, "berry", (c) => berryHand(c, o.stage.calm, troupe, friend));
-    const stand = new BerryStand(crate, o.stage);
+    const stand = new BerryVan(crate, o.stage);
     friend.monkey = stand.monkey;
     friend.basket.copy(stand.basket);
     const { craft, pads: at } = crate;
@@ -106,11 +106,11 @@ export const berriesStation =
         return text ? { ...said, text } : said;
       },
       example,
-      step(dt, me, cam) {
+      step(dt, me, cam, at) {
         show();
         const near = me && craft.in(me[0], me[1]);
         crate.step(dt, cam, !!me, near);
-        stand.step(dt, cam, !!me, near);
+        stand.step(dt, cam, !!me, near, at && craft.in(at[0], at[1]));
       },
       dispose() {
         stand.dispose();

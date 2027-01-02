@@ -3,8 +3,9 @@ import type { Craft } from "./craft";
 import { joined, thing } from "./inked";
 import { made, metals } from "./metal";
 import { Monkey } from "./monkey";
+import { type Goods, Van } from "./van";
 
-// Beside the box of the fruit stand: a barrel with a round board on it, and a small monkey that sits on two old boxes and
+// The van with the oranges and the watermelons, and beside its box: a barrel with a round board on it, and a small monkey that sits on two old boxes and
 // waits for something. What whoever plays cuts or squeezes lies here.
 
 /** Where the barrel stands, as the stand sees it, and how high what lies on its board is. */
@@ -16,6 +17,10 @@ export const TO = Math.atan2(BARREL[0] - SPOT[0], BARREL[1] - SPOT[1]);
 const SEAT = [2.66, 0.86, 3.4] as const;
 const TURN = -0.5;
 const BOARD = 0.47;
+/** The oranges shine on it. */
+const BLUE = "#28566e";
+/** Its box is higher than the others, so it stands further behind it. */
+const BACK = 0.75;
 
 const barrel = () => {
   const side = [0.27, 0.315, 0.335, 0.34, 0.335, 0.315, 0.27];
@@ -64,8 +69,10 @@ const boxes = () => {
 export class Corner {
   readonly monkey: Monkey;
   readonly #craft: Craft;
-  constructor(craft: Craft, calm: boolean) {
+  readonly #van: Van;
+  constructor(craft: Craft, calm: boolean, goods: readonly Goods[]) {
     this.#craft = craft;
+    this.#van = new Van(craft, calm, BLUE, goods, { back: BACK });
     const map = metals(craft);
     craft.add(thing(craft, barrel(), { map, line: 0.0013 }), BARREL[0], 0, BARREL[1]);
     const seat = thing(craft, boxes(), { map, line: 0.0012 });
@@ -80,7 +87,12 @@ export class Corner {
     group.scale.setScalar(1.02);
   }
   /** `me`: where whoever plays is, as the stand sees it. */
-  step(dt: number, me: readonly [x: number, z: number] | null) {
+  step(
+    dt: number,
+    me: readonly [x: number, z: number] | null,
+    near: readonly [x: number, z: number] | null = me,
+  ) {
+    this.#van.step(dt, near);
     this.monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - SEAT[0]) / 3)) : 0);
   }
   dispose() {
@@ -107,7 +119,7 @@ export class Corner {
   /** Both of them in the picture. */
   shot(upright: boolean, near = 0): [Point, Point, number] {
     return upright
-      ? [[3.5, 2.45, 8.5 - near], [1.93, 1.36, 3.75], 40]
+      ? [[3.55, 2.45, 8.6 - near], [2.06, 1.38, 3.75], 42]
       : [[3.3, 1.9, 7.4 - near], [1.95, 1.4, 3.75], 31];
   }
 }

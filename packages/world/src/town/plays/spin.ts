@@ -17,6 +17,8 @@ const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const FINGER = v(-0.37, 0.76, 0.2);
 const OVER = 0.115;
 
+const UP = [0.1, 1, 0.15] as const;
+
 export class Spin extends Feat {
   readonly feat = "spin";
   readonly spot = SPOT;
@@ -101,6 +103,8 @@ export class Spin extends Feat {
         nod: 0.02,
         side: -0.2,
         tilt: 0,
+        face: "open",
+        palms: { left: UP },
       };
     else if (now === "spins" || now === "gone") {
       const down = now === "gone" ? 1 : this.part(SPINS - 0.5, 0.45);
@@ -113,6 +117,9 @@ export class Spin extends Feat {
         nod: -0.12 + 0.3 * down,
         side: -0.3 * (1 - down),
         tilt: 0.08 * (1 - down),
+        face: "happy",
+        palms: { left: UP },
+        grips: { left: 0.05 },
       };
     } else m.plays = null;
   }

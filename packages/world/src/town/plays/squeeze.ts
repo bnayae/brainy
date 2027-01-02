@@ -293,6 +293,11 @@ export class Squeeze extends Feat {
         nod: 0.2,
         side: -0.3,
         tilt: wants ? 0.14 : 0,
+        face: wants ? "open" : "happy",
+        ...(!wants && {
+          palms: { left: [1, 0.1, 0.1], right: [-1, 0.1, 0.1] },
+          grips: { left: 0.15, right: 0.15 },
+        }),
       };
     } else if (now === "serves" || now === "gone") {
       const its = c.in(this.#cup.position);
@@ -304,6 +309,10 @@ export class Squeeze extends Feat {
         nod: 0.16 + sips,
         side: 0,
         tilt: 0,
+        face: "happy",
+        // Around the cup, one from each side.
+        palms: { left: [1, 0.12, -0.25], right: [-1, 0.12, -0.25] },
+        grips: { left: 0.6, right: 0.6 },
       };
     } else m.plays = null;
   }

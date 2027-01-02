@@ -1,22 +1,19 @@
 import * as T from "three";
 import type { Crate } from "./crate";
 import { apple, blush } from "./fruits";
-import { Crowd, chance, joined, thing, toned } from "./inked";
-import { made, metals } from "./metal";
+import { Crowd, chance, thing, toned } from "./inked";
 import { Monkey } from "./monkey";
 import { ease, upto1 } from "./steps";
+import { Swing } from "./swing";
+import { Van } from "./van";
 
-// The cart with the apples: an awning over a tray on two wheels, and before it the open box (crate.ts) with a cloth over it.
-// A small monkey sits on the edge of the awning, and takes some of the apples from under the cloth.
+// The van with the apples, and before it the open box (crate.ts) with a cloth over it. A small monkey lives on a swing under
+// its open side, and takes some of the apples from under the cloth.
 
-type At = readonly [x: number, y: number, z: number];
-/** The awning: its front edge, how wide it is, and its back. */
-const EDGE = { y: 2.42, z: 1.3, half: 1.75 } as const;
-const BACK = { y: 2.95, z: -0.55 } as const;
-const SEAT = [0.62, EDGE.y + 0.05, EDGE.z - 0.06] as const;
-const BASKET = [1.27, EDGE.y + 0.1, EDGE.z - 0.24] as const;
-const SIZE = 1.02;
-const STRIPES = 12;
+/** This van is as green as the one in the drawing. */
+const GREEN = "#2f5f49";
+/** How wide an apple is in its trays. */
+const WIDE = 0.2;
 /** First one sees all of them, then the cloth comes down, and then the monkey begins. */
 const SEEN = 1.7;
 const COVERS = 0.65;
@@ -29,7 +26,7 @@ const HEAP = 9;
 /** When one didn't see it, some look out of the basket, and not as many as there are. */
 const SOME = 4;
 const MOST = 64;
-const APPLE = 0.27;
+const APPLE = 0.185;
 
 export interface CartLook {
   /** Another name is another box, and it begins again. */
@@ -85,98 +82,18 @@ const draped = () => {
   g.computeVertexNormals();
   return toned(g, "#ffffff");
 };
-const awning = () => {
-  const parts: T.BufferGeometry[] = [];
-  const wide = (EDGE.half * 2) / STRIPES;
-  const long = Math.hypot(BACK.y - EDGE.y, BACK.z - EDGE.z);
-  const lean = Math.atan2(BACK.y - EDGE.y, EDGE.z - BACK.z);
-  for (let i = 0; i < STRIPES; i++) {
-    const color = i % 2 ? "#f3e9da" : "#b9303a";
-    const x = -EDGE.half + wide * (i + 0.5);
-    parts.push(
-      toned(
-        new T.BoxGeometry(wide, 0.035, long)
-          .rotateX(lean)
-          .translate(x, (EDGE.y + BACK.y) / 2, (EDGE.z + BACK.z) / 2),
-        color,
-      ),
-      // The edge that hangs down ends round under each stripe.
-      toned(new T.BoxGeometry(wide, 0.15, 0.03).translate(x, EDGE.y - 0.07, EDGE.z), color),
-      toned(
-        new T.CylinderGeometry(wide / 2, wide / 2, 0.03, 12, 1, false, 0, Math.PI)
-          .rotateX(Math.PI / 2)
-          .rotateZ(-Math.PI / 2)
-          .translate(x, EDGE.y - 0.145, EDGE.z),
-        color,
-      ),
-    );
-  }
-  return joined(parts);
-};
-const wheel = (x: number) => {
-  const z = 0.25;
-  const r = 0.44;
-  return [
-    made("wood", new T.TorusGeometry(r, 0.045, 8, 30), [x, r + 0.04, z], [0, Math.PI / 2, 0], "#c58a63"),
-    made("steel", new T.TorusGeometry(r + 0.045, 0.014, 6, 30), [x, r + 0.04, z], [0, Math.PI / 2, 0]),
-    made("brass", new T.CylinderGeometry(0.075, 0.075, 0.13, 14), [x, r + 0.04, z], [0, 0, Math.PI / 2]),
-    ...[0, 1, 2, 3].map((i) =>
-      made(
-        "wood",
-        new T.BoxGeometry(0.035, r * 2, 0.05),
-        [0, 0, 0],
-        [(i * Math.PI) / 4, 0, 0],
-        "#b0764f",
-      ).translate(x, r + 0.04, z),
-    ),
-  ];
-};
-const TRAY = { y: 0.98, z: 0.28, half: 1.5, deep: 0.62 } as const;
-const wood = () => {
-  const { y, z, half, deep } = TRAY;
-  const box = (w: number, h: number, d: number, at: At, turn: At = [0, 0, 0], tone = "#c99472") =>
-    made("wood", new T.BoxGeometry(w, h, d), at, turn, tone);
-  return joined([
-    box(half * 2, 0.07, deep * 2, [0, y - 0.1, z]),
-    box(half * 2 + 0.08, 0.26, 0.05, [0, y, z + deep], [-0.12, 0, 0], "#ffffff"),
-    box(half * 2 + 0.08, 0.26, 0.05, [0, y, z - deep], [0.12, 0, 0]),
-    ...[-1, 1].map((e) => box(0.05, 0.26, deep * 2, [e * (half + 0.02), y, z], [0, 0, e * -0.1])),
-    ...[-1, 1].flatMap((e) => [
-      box(0.075, EDGE.y, 0.075, [e * (half - 0.03), EDGE.y / 2, z + deep + 0.06], [0, 0, 0], "#a5745a"),
-      box(0.075, BACK.y, 0.075, [e * (half - 0.03), BACK.y / 2, z - deep - 0.02], [0, 0, 0], "#a5745a"),
-      // The handles that one pushes it with.
-      box(0.06, 0.06, 0.8, [e * (half - 0.2), y - 0.16, z - deep - 0.35], [0.16, 0, 0]),
-    ]),
-    box(EDGE.half * 2, 0.07, 0.07, [0, EDGE.y - 0.03, EDGE.z - 0.05], [0, 0, 0], "#a5745a"),
-    ...wheel(-half - 0.14),
-    ...wheel(half + 0.14),
-  ]);
-};
-const basket = () =>
-  joined([
-    made("wood", new T.CylinderGeometry(0.25, 0.19, 0.24, 20, 1, true), [0, 0.12, 0], [0, 0, 0], "#ffd9a0"),
-    made("wood", new T.CylinderGeometry(0.19, 0.19, 0.02, 20), [0, 0.01, 0], [0, 0, 0], "#c99a68"),
-    ...[0, 1, 2, 3].map((i) =>
-      made(
-        "wood",
-        new T.TorusGeometry(0.2 + i * 0.0175, 0.016, 6, 26),
-        [0, 0.03 + i * 0.066, 0],
-        [Math.PI / 2, 0, 0],
-        i % 2 ? "#e8b67c" : "#fff0cf",
-      ),
-    ),
-  ]);
-
 const M = new T.Matrix4();
 const E = new T.Euler();
 const P = new T.Vector3();
 const S = new T.Vector3();
 const Q = new T.Quaternion();
 
-export class AppleCart {
+export class AppleVan {
   readonly #crate: Crate;
   readonly #calm: boolean;
   readonly #monkey: Monkey;
+  readonly #van: Van;
+  readonly #swing: Swing;
   readonly #cloth = new T.Group();
   readonly #sheet: T.Group;
   readonly #roll: T.Group;
@@ -190,32 +107,14 @@ export class AppleCart {
     this.#crate = crate;
     this.#calm = calm;
     const { craft } = crate;
-    const map = metals(craft);
-    craft.add(thing(craft, wood(), { map, line: 0.0013 }));
-    craft.add(thing(craft, awning(), { line: 0.0014 }));
-    craft.add(thing(craft, basket(), { map, both: true, line: 0.0011 }), ...BASKET);
     const fruit = { shine: 0.9, map: blush(craft), line: 0.0011 };
-    const heap = new Crowd(craft, apple(), 44, fruit);
-    for (let i = 0; i < 44; i++) {
-      const [row, at] = [Math.floor(i / 11), i % 11];
-      const s = 0.27;
-      E.set(chance(i) * 2, chance(i + 50) * 6, chance(i + 90) * 2);
-      M.makeRotationFromEuler(E)
-        .scale(S.set(s, s, s))
-        .setPosition(
-          -1.34 + at * 0.268 + (row % 2) * 0.05,
-          TRAY.y + 0.06 + 0.05 * Math.sin(i * 2.3) + (row === 1 || row === 2 ? 0.07 : 0),
-          TRAY.z - 0.42 + row * 0.27,
-        );
-      heap.set(i, M);
-    }
-    heap.done(44);
-    craft.group.add(heap.group);
-    this.#taken = new Crowd(craft, apple(), MOST, fruit);
+    const shape = apple();
+    this.#van = new Van(craft, calm, GREEN, [{ shape, skin: fruit, wide: WIDE }]);
+    this.#taken = new Crowd(craft, shape, MOST, fruit);
     craft.group.add(this.#taken.group);
     this.#monkey = new Monkey(craft, calm);
-    this.#monkey.group.scale.setScalar(SIZE);
-    craft.add(this.#monkey.group, ...SEAT);
+    this.#swing = new Swing(craft, calm, this.#van, this.#monkey);
+    this.basket = this.#swing.basket;
     const cloth = { map: squares(craft), both: true, line: 0 };
     this.#sheet = thing(craft, draped(), cloth);
     this.#roll = thing(craft, toned(new T.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2), "#ffffff"), {
@@ -224,7 +123,6 @@ export class AppleCart {
     });
     this.#cloth.add(this.#sheet, this.#roll);
     crate.lid.add(this.#cloth);
-    craft.solid(0, 0.25, 3.5, 1.7);
   }
   show(look: CartLook) {
     if (this.#look?.name !== look.name) {
@@ -234,11 +132,11 @@ export class AppleCart {
     }
     this.#look = look;
   }
-  /** Who sits on the awning, and where its basket is. */
+  /** Who lives there, and where its basket is. */
   get monkey() {
     return this.#monkey;
   }
-  readonly basket = new T.Vector3(BASKET[0], BASKET[1] + 0.2, BASKET[2]);
+  readonly basket: T.Vector3;
   /** The box is covered, and the monkey has all that it wanted. */
   get ready() {
     return this.#calm || this.#time > this.#ends;
@@ -250,7 +148,14 @@ export class AppleCart {
     const takes = this.#look?.takes ?? 0;
     return takes ? SEEN + COVERS + takes * this.#gap(takes) + AIR : 0;
   }
-  step(dt: number, on: boolean, me: readonly [x: number, z: number] | null) {
+  /** `near`: where whoever plays is, also when they only walk by. */
+  step(
+    dt: number,
+    on: boolean,
+    me: readonly [x: number, z: number] | null,
+    near: readonly [x: number, z: number] | null = me,
+  ) {
+    this.#van.step(dt, near);
     const look = this.#look;
     if (!look) return;
     // It begins once somebody is there to see it.
@@ -266,7 +171,7 @@ export class AppleCart {
     const gap = takes ? this.#gap(takes) : 0;
     const crate = this.#crate;
     const { hand } = crate;
-    const to = new T.Vector3(...BASKET);
+    const to = this.basket.clone().setY(this.basket.y - 0.17);
     let n = 0;
     const seen = look.takes === null ? SOME : Math.min(takes, MOST);
     for (let i = 0; i < seen; i++) {
@@ -276,8 +181,12 @@ export class AppleCart {
       // Only the last ones are seen in the basket.
       if (k >= 1 && i < seen - HEAP) continue;
       const a = (lies / HEAP) * Math.PI * 2 * 2;
-      const r = lies ? 0.06 + 0.09 * chance(lies) : 0;
-      P.set(to.x + Math.cos(a) * r, to.y + 0.17 + 0.07 * chance(lies + 7), to.z + Math.sin(a) * r);
+      const r = lies ? 0.07 + 0.05 * chance(lies) : 0;
+      P.set(
+        to.x + Math.cos(a) * r,
+        to.y + 0.16 + (lies ? 0.05 * chance(lies + 7) : 0.11),
+        to.z + Math.sin(a) * r,
+      );
       if (k < 1) {
         // Out from under the upper edge of the cloth.
         const { wide, high, over } = crate.size;
@@ -294,7 +203,8 @@ export class AppleCart {
     }
     this.#taken.done(n);
     this.#monkey.do(hand.mood ?? (takes && t > starts - 0.2 && t < this.#ends - 0.2 ? "takes" : "sits"));
-    this.#monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - SEAT[0]) / 3)) : 0);
+    this.#swing.step(dt, !!this.#monkey.plays || !!hand.mood);
+    this.#monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - this.#monkey.group.position.x) / 3)) : 0);
   }
   #drape() {
     const { wide, high, over } = this.#crate.size;

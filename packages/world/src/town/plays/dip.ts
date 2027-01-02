@@ -55,7 +55,7 @@ export class Dip extends Feat {
   }
   shot(upright: boolean): [Point, Point, number] {
     if (["take", "grabs"].includes(this.b.now)) return BOX(upright, this.#up);
-    return upright ? [[0.15, 1.75, 7.1], [-0.38, 1.68, 3.9], 42] : [[0.7, 1.6, 7.2], [-0.35, 1.62, 3.9], 34];
+    return upright ? [[-0.5, 1.75, 7.3], [-0.29, 1.7, 3.9], 42] : [[0.7, 1.6, 7.2], [-0.35, 1.62, 3.9], 34];
   }
   protected goes() {
     const { b } = this;

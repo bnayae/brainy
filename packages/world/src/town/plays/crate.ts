@@ -1,11 +1,13 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
-import { Craft, paintFace } from "./craft";
+import { Craft } from "./craft";
 import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
 import { Crowd } from "./inked";
+import { metals } from "./metal";
 import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
 import { type ByHand, ease } from "./steps";
+import { Timber } from "./timber";
 
 /** The circles lie as far before both of them. */
 const { pads: PADS } = FRUIT;
@@ -16,17 +18,19 @@ const GROUND = { orange: FRUIT, melon: FRUIT, apple: APPLE_CART, berry: BERRY_ST
 const NEXT = 1.68;
 /** The lower edge of the box: how high, and how far before the stand. And how far it leans back. */
 const EDGE = [0.5, 3.15] as const;
-const LEANS = 0.66;
+const LEANS = 0.86;
 /** The box of the strawberries lies flatter, so that one sees their baskets over it. */
 const FLAT = 1.05;
+/** That of the apples is lower, and stands steeper. */
+const STEEP = 0.66;
 /** The paper that each strawberry lies in, in the colour of its basket. */
 export const PAPERS = ["#9f86e0", "#63bdb0", "#e2b45f"] as const;
 /** The most that the places for the oranges take, and the most that one of them takes. */
-const ROOM = [4.3, 2.5] as const;
+const ROOM = [4.3, 2.35] as const;
 const PLACE = { orange: 0.46, melon: 0.62, apple: 0.5, berry: 0.46 } as const;
-/** The box of the apples is as wide as their cart. Over the box of the strawberries one still sees their baskets. */
+/** The box of the apples is narrower than their van, whose wheels are seen beside it. Over the box of the strawberries one still sees their baskets. */
 const ROOMS: Partial<Record<FruitKind, readonly [wide: number, high: number]>> = {
-  apple: [3.7, ROOM[1]],
+  apple: [3.45, 2.5],
   berry: [3.5, 1.8],
 };
 const RIM = 0.13;
@@ -103,6 +107,28 @@ class Alike {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }
+/** A round place in the board: the light comes from above, so its upper side is in the shade. */
+function hollow(craft: Craft): T.Material {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const g = c.createLinearGradient(0, 0, 0, 64);
+    g.addColorStop(0, "#1b0c08");
+    g.addColorStop(0.55, "#3a1f15");
+    g.addColorStop(1, "#5d3825");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    c.strokeStyle = "#1a0a08";
+    c.lineWidth = 5;
+    c.beginPath();
+    c.arc(32, 32, 30, 0, Math.PI * 2);
+    c.stroke();
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.SRGBColorSpace;
+  return craft.own(new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+}
 /** There is a fruit in it. */
 const lying = (p: Place | undefined) => p === "fruit" || p === "lost" || p === "back";
 const m4 = new T.Matrix4();
@@ -120,9 +146,9 @@ export class Crate {
   readonly #leans = new T.Group();
   readonly #tilt: number;
   readonly #turns = new T.Group();
-  readonly #board: T.Mesh;
-  readonly #rims: T.Mesh[];
-  readonly #feet: T.Mesh[];
+  /** Its board, and the rims around it. */
+  readonly #box: Timber;
+  readonly #feet: Timber;
   readonly #parts: T.Mesh[];
   readonly #fruit: Crowd;
   /** Where the baskets are that they come out of, as the ground of this stand sees it. */
@@ -159,23 +185,15 @@ export class Crate {
     const [x, z, turn] = GROUND[kind].ground;
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
-    const wood = (color: string, seed: number) =>
-      craft.painted(256, 128, (c, w, h) => {
-        paintFace(c, w, h, color, seed, 2);
-        c.strokeStyle = "rgb(40 20 8 / 0.35)";
-        c.lineWidth = 2;
-        for (let i = 1; i < 6; i++) {
-          c.beginPath();
-          c.moveTo(0, (h * i) / 6 + 3 * Math.sin(i * 2));
-          c.bezierCurveTo(w * 0.3, (h * i) / 6 - 5, w * 0.6, (h * i) / 6 + 6, w, (h * i) / 6);
-          c.stroke();
-        }
-      });
-    const [dark, light] = [wood("#6b3a1b", 5), wood("#b06a30", 8)];
-    const box = craft.own(new T.BoxGeometry(1, 1, 1));
-    this.#board = craft.mesh(box, dark);
-    this.#rims = Array.from({ length: 4 }, () => craft.mesh(box, light));
-    this.#feet = (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => craft.add(craft.mesh(box, light)));
+    const map = metals(craft);
+    const beams = ["#7d4c36", "#ffe2bd", "#ffe2bd", "#f2cba0", "#ffeaca"];
+    this.#box = new Timber(craft, map, beams);
+    this.#feet = new Timber(
+      craft,
+      map,
+      (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => "#e2b88c"),
+    );
+    craft.add(this.#feet.group);
     this.#parts = HUES.map((color) => {
       const m = craft.mesh(craft.own(new T.PlaneGeometry(1, 1)), craft.plain(color, 0.92));
       m.visible = false;
@@ -198,7 +216,7 @@ export class Crate {
     this.#wells =
       kind === "berry"
         ? new Alike(craft.own(new T.CircleGeometry(0.47, 22)), plain("#ffffff", 0.95), MOST)
-        : new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
+        : new Alike(craft.own(new T.CircleGeometry(0.44, 24)), hollow(craft), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
     const xyz: number[] = [];
@@ -222,15 +240,14 @@ export class Crate {
     this.#rings.mesh.renderOrder = 5;
     for (const a of [this.#wells, this.#rings]) craft.own(a.mesh);
     this.#turns.add(
-      this.#board,
-      ...this.#rims,
+      this.#box.group,
       ...this.#parts,
       this.#wells.mesh,
       this.#fruit.group,
       this.#rings.mesh,
       this.lid,
     );
-    this.#tilt = kind === "berry" ? FLAT : LEANS;
+    this.#tilt = kind === "berry" ? FLAT : kind === "apple" ? STEEP : LEANS;
     this.#leans.rotation.x = -this.#tilt;
     this.#leans.add(this.#turns);
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
@@ -314,19 +331,15 @@ export class Crate {
   #build({ rows, cols, part, places, of }: CrateLook) {
     const u = this.#unit;
     const [w, h] = [cols * u, rows * u];
-    this.#board.scale.set(w + 0.02, h + 0.02, 0.06);
-    this.#board.position.z = -0.03;
-    this.#rims.forEach((m, i) => {
-      const e = i % 2 ? 1 : -1;
-      const tall = 0.06 + u * 0.5;
-      if (i < 2) {
-        m.scale.set(RIM, h + RIM * 2, tall);
-        m.position.set(e * (w / 2 + RIM / 2), 0, tall / 2 - 0.06);
-      } else {
-        m.scale.set(w, RIM, tall);
-        m.position.set(0, e * (h / 2 + RIM / 2), tall / 2 - 0.06);
-      }
-    });
+    const tall = 0.06 + u * 0.5;
+    const z = tall / 2 - 0.06;
+    this.#box.set(0, [0, 0, -0.03], [w + 0.02, h + 0.02, 0.06]);
+    for (const e of [-1, 1]) {
+      const i = e < 0 ? 0 : 1;
+      this.#box.set(1 + i, [e * (w / 2 + RIM / 2), 0, z], [RIM, h + RIM * 2, tall]);
+      // Those that lie are a little lower than those that stand.
+      this.#box.set(3 + i, [0, e * (h / 2 + RIM / 2), z - 0.01], [w, RIM, tall - 0.02]);
+    }
     this.#parts.forEach((m, i) => {
       m.visible = part !== null;
       if (part === null) return;
@@ -434,17 +447,13 @@ export class Crate {
     this.#turns.rotation.z = (-t * Math.PI) / 2;
     this.#turns.position.set(0, tall / 2 + RIM, Math.sin(Math.PI * t) * 0.35);
     const wide = (1 - t) * w + t * h;
-    this.#feet.forEach((m, i) => {
+    for (let i = 0; i < (this.kind === "berry" ? 4 : 2); i++) {
       // Those at the back are as high as the box is there.
       const back = i > 1 ? tall * 0.9 : 0;
       const high = EDGE[0] + 0.1 + back * Math.cos(this.#tilt) - (back && 0.14);
-      m.scale.set(0.13, high, 0.13);
-      m.position.set(
-        (i % 2 ? 1 : -1) * (wide / 2 - 0.05),
-        high / 2 - 0.02,
-        EDGE[1] - 0.02 - back * Math.sin(this.#tilt),
-      );
-    });
+      const [x, z] = [(i % 2 ? 1 : -1) * (wide / 2 - 0.05), EDGE[1] - 0.02 - back * Math.sin(this.#tilt)];
+      this.#feet.set(i, [x, high / 2 - 0.02, z], [0.13, high, 0.13]);
+    }
     const comes = (after: number) => {
       if (this.#calm || after < 0) return 1;
       const q = Math.min(1, Math.max(0, (this.#time - after) / POPS));
@@ -550,7 +559,7 @@ export class Crate {
   }
   shot(upright: boolean): Shot {
     if (this.plays) return this.craft.shot(...this.hand.shot(upright));
-    // The awning of the cart is under the words, also where the picture is low.
+    // The roof of the van is under the words, also where the picture is low.
     if (this.kind === "berry" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.75, 3], 47);
     if (this.kind === "apple" && !upright) return this.craft.shot([0, 6.9, 12.6], [0, 1.5, 3], 45);
     return upright

@@ -6,7 +6,7 @@ import { Craft } from "./craft";
 import { Dip } from "./dip";
 import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
-import { apple, berry, blush, seeded } from "./fruits";
+import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
 import { Lately, Medley } from "./medley";
 import { Spin } from "./spin";
 import { Squeeze } from "./squeeze";
@@ -32,7 +32,7 @@ const BERRY: Fruit = {
   up: 0.3,
 };
 
-/** At the cart with the apples. Whoever builds the cart says who the friend is. */
+/** At the van with the apples. Whoever builds it says who the friend is. */
 export const appleHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
   new Medley(
     [
@@ -44,7 +44,7 @@ export const appleHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: F
     (feat, many) => feat !== "catch" || many >= SHARES,
   );
 
-/** At the stand with the strawberries. */
+/** At the van with the strawberries. */
 export const berryHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: Friend): ByHand =>
   new Medley(
     [
@@ -56,7 +56,7 @@ export const berryHand = (craft: Craft, calm: boolean, troupe: Troupe, friend: F
     (feat, many) => feat === "dip" || many >= SHARES,
   );
 
-/** At the fruit stand: a corner beside the box, which is the same for the oranges and for the watermelons. */
+/** At the van with the oranges: a corner beside the box, which is the same for the oranges and for the watermelons. */
 export class FruitHands {
   readonly corner: Corner;
   readonly #calm: boolean;
@@ -64,7 +64,11 @@ export class FruitHands {
   constructor(stage: Stage, troupe: Troupe) {
     this.#calm = stage.calm;
     this.#troupe = troupe;
-    this.corner = new Corner(new Craft(stage, ...FRUIT.ground), stage.calm);
+    const craft = new Craft(stage, ...FRUIT.ground);
+    this.corner = new Corner(craft, stage.calm, [
+      { shape: orange(), skin: { shine: 1 }, wide: 0.185 },
+      { shape: melon(), skin: { shine: 0.7, map: stripes(craft) }, wide: 0.32 },
+    ]);
   }
   of(kind: "orange" | "melon", craft: Craft): ByHand {
     const all = [craft, this.#calm, this.#troupe, this.corner] as const;

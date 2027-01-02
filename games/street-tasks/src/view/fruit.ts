@@ -179,11 +179,11 @@ export const fruitStation =
         return text ? { ...said, text } : said;
       },
       example: (task) => shownOf(task).map(named),
-      step(dt, me, cam) {
+      step(dt, me, cam, at) {
         show();
         const near = me && craft.in(me[0], me[1]);
         crate.step(dt, cam, !!me, near);
-        hands.corner.step(dt, near);
+        hands.corner.step(dt, near, at && craft.in(at[0], at[1]));
       },
       dispose() {
         for (const [, one] of crates) one.dispose();

@@ -337,6 +337,8 @@ export class Cleave extends Feat {
         nod: 0.16,
         side: 0,
         tilt: 0.05,
+        palms: { left: [0.1, 0, -1], right: [-0.1, 0, -1] },
+        grips: { left: 0.2, right: 0.2 },
       };
     } else if (now === "cuts" || now === "sticks" || now === "share")
       m.plays = {
@@ -345,6 +347,7 @@ export class Cleave extends Feat {
         nod: 0.12,
         side: -0.35,
         tilt: 0.1,
+        face: "happy",
       };
     else if (now === "shares") {
       const its = c.in(this.#halves[1].group.position);
@@ -356,6 +359,10 @@ export class Cleave extends Feat {
         nod: 0.22,
         side: 0,
         tilt: this.#hit && !b.calm ? 0.06 * Math.sin(b.t * 5) : 0,
+        face: this.#hit ? "happy" : "open",
+        // Under it, one from each side.
+        palms: { left: [0.9, 0.45, -0.1], right: [-0.9, 0.45, -0.1] },
+        grips: { left: 0.4, right: 0.4 },
       };
     } else m.plays = null;
   }

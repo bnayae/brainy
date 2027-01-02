@@ -6,6 +6,8 @@ interface StreetPlay {
   default: MakePlay;
   street: { id: string };
   takes?: Takes;
+  /** What stands in it from the first picture on, and has to be brought before it is built. */
+  ahead?: () => Promise<unknown>;
 }
 /**
  * What is learned in a street of the world itself, by walking in it. No gate leads to it, so it has no sign among the
@@ -22,5 +24,7 @@ export async function playIn(
   const bring = plays[place];
   if (!bring) return null;
   const [play, { keeper }] = await Promise.all([bring(), import("./keep")]);
+  // Without it the street opens all the same, and that comes when it can.
+  await play.ahead?.().catch(() => {});
   return { make: play.default, takes: play.takes, memory: keeper(play.street.id) };
 }

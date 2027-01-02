@@ -97,6 +97,7 @@ export class Catch extends Feat {
       nod: 0.35,
       side: -0.25,
       tilt: 0.08,
+      face: "happy",
     };
     one.scale.setScalar(this.#wide);
     const from = up(hand.clone().add(v(0, 0.1, 0.03)));

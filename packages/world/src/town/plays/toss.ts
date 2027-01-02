@@ -16,18 +16,20 @@ import {
 import { Crowd, thing } from "./inked";
 import { type Point, pops } from "./steps";
 
-// Whoever plays takes a fruit out of the box and throws it to the monkey on the awning. It catches it with its mouth, and
+// Whoever plays takes a fruit out of the box and throws it to the monkey on its swing. It catches it with its mouth, and
 // then it juggles with those that it took: exactly as many as in the task. The one in its mouth isn't one of them.
 
 const JOINS = 0.13;
 const PLAYS = 3.6;
 const ENDS = 0.5;
 const MOST = 9;
+/** So much of it is seen in its mouth. */
+const IN = 0.6;
 /** One sees the box and whoever takes one, and then both of them. The monkey is always below the words. */
 export const BOX = (upright: boolean, up = 0): [Point, Point, number] =>
   upright ? [[0.75, 2, 8.9], [0, 1.9, 3], 43] : [[1.1, 1.65, 8.6], [0, 2.02 + up, 2.8], 36];
 export const BOTH = (upright: boolean, up = 0): [Point, Point, number] =>
-  upright ? [[0.3, 1.8, 9.3], [0.14, 2.3, 2.6], 45] : [[0.9, 1.6, 8.8], [0.1, 2.4 + up, 2.4], 36];
+  upright ? [[0.3, 1.8, 9.3], [0.12, 2.2, 2.6], 42] : [[0.9, 1.6, 8.8], [0.1, 2.4 + up, 2.4], 36];
 /** Half to the street, and half to the monkey. */
 export const SIDE = 1.95;
 const M = new T.Matrix4();
@@ -102,7 +104,7 @@ export class Toss extends Feat {
       this.has("Right", one.position, 1, this.#wide, OPEN.palm, OPEN.along);
       this.looks(mouth);
     } else if (now === "throws") {
-      const flown = this.throws(one, mouth, this.#wide, this.#wide * 0.82);
+      const flown = this.throws(one, mouth, this.#wide, this.#wide * IN);
       one.rotation.set(flown * 5, 0, flown * 2);
     } else if (now === "plays" || now === "gone") {
       load.hands.Right.much = 0;
@@ -110,7 +112,7 @@ export class Toss extends Feat {
       if (now === "plays") this.#claps();
       load.glad = 1;
       one.position.copy(mouth);
-      one.scale.setScalar(this.#wide * 0.82);
+      one.scale.setScalar(this.#wide * IN);
       // First it is the monkey that one looks at, and then one shares it with whoever plays.
       this.looks(now === "plays" && b.t > 2.2 && b.t < PLAYS + 0.3 ? null : mouth);
     }
@@ -143,6 +145,7 @@ export class Toss extends Feat {
         nod: 0.45 - 0.5 * k,
         side: 0,
         tilt: 0,
+        face: "open",
       };
     } else if (now === "plays") {
       const ends = PLAYS + n * JOINS;
@@ -156,6 +159,8 @@ export class Toss extends Feat {
         nod: goes ? -0.24 : 0.1,
         side: goes ? Math.sin(b.t * 2.3) * 0.1 : 0,
         tilt: goes ? Math.sin(b.t * 2.3) * 0.07 : 0,
+        face: "open",
+        palms: { left: [0.1, 1, 0.1], right: [-0.1, 1, 0.1] },
       };
     } else m.plays = null;
     let seen = 0;

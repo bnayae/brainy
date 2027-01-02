@@ -5,7 +5,7 @@ import type { Craft } from "./craft";
 // Round things with a plain colour, as they are painted in the streets: light from the left above in three tones, and a
 // line of ink around each. What doesn't move by itself is joined, so a whole machine is drawn in two goes.
 
-const SUN = new T.Vector3(-0.6, 0.9, 0.55).normalize();
+export const SUN = new T.Vector3(-0.6, 0.9, 0.55).normalize();
 const START =
   "attribute vec3 tone;attribute vec3 out3;varying vec3 n,e,t;varying vec2 u;varying vec3 q;uniform float thick;void main(){q=position;mat4 m=modelMatrix;\n#ifdef USE_INSTANCING\nm=modelMatrix*instanceMatrix;\n#endif\nt=tone;\n#ifdef USE_INSTANCING_COLOR\nt*=instanceColor;\n#endif\nvec4 w=m*vec4(position,1.);u=uv;";
 /** Round pieces that are gone from it. */

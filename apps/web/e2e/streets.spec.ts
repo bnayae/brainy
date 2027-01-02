@@ -307,7 +307,7 @@ test.describe("the stand with the strawberries", () => {
   test.beforeEach(({ page }) => quick(page));
   /** A point before the stand, to its right and towards whoever looks at it. */
   const before = (side: number, near: number) =>
-    [10.2 + side * 0.315 - near * 0.949, 13.6 + side * 0.949 + near * 0.315] as const;
+    [11.1 + side * 0.315 - near * 0.949, 14.4 + side * 0.949 + near * 0.315] as const;
   const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
 
   test("one packs the baskets into a box, and dips a strawberry into chocolate", async ({ page }) => {

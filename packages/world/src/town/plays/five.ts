@@ -100,6 +100,8 @@ export class Five extends Feat {
       side: -0.3,
       tilt: 0.1 * hits,
       lean: 0.3 * up,
+      face: hits > 0 ? "happy" : "smile",
+      grips: { left: 0.05 },
     };
   }
 }
