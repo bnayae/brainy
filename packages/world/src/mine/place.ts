@@ -98,6 +98,19 @@ export const ROOMS: Record<
   },
 };
 
+/** How many crews one can count in the wind, each with its three parts of it. */
+export const CREWS = 4;
+/** Where the 3 of each crew stands in the wind above those who dig, of `many` of them. All of them are seen at once (mine.test.ts). */
+export function threes(tall: boolean, many: number) {
+  const all = Math.min(many, CREWS);
+  const [mid, high, apart, far] = tall ? [3.59, 2.03, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
+  return Array.from(
+    { length: all },
+    (_, i) =>
+      [mid + (i - (all - 1) / 2) * apart, high + 0.03 * Math.sin(i * 2), far] as [number, number, number],
+  );
+}
+
 /** Where one chooses: in the middle of a hall, at the lift, at the cage, and at the tunnels. */
 export const stages = ["air", "lift", "cage", "tunnels", "song"] as const;
 export type StageName = (typeof stages)[number];

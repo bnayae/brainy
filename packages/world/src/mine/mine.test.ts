@@ -1,7 +1,8 @@
-import { type BufferAttribute, SphereGeometry, Vector3 } from "three";
+import { type BufferAttribute, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import { expect, test } from "vitest";
-import { arrange, PLAN, ROOMS, STANDS, type StageName, spots, stages } from "./place";
+import { arrange, CREWS, PLAN, ROOMS, STANDS, type StageName, spots, stages, threes } from "./place";
 import { thinner } from "./thinner";
+import { views } from "./views";
 import { airWay, songWay } from "./ways";
 
 test("every circle is on the floor of its hall, and nothing stands in it", () => {
@@ -70,4 +71,39 @@ test("somebody far away has far fewer triangles, and is as large as before", () 
   // What is small already stays as it is.
   const small = new SphereGeometry(0.2, 8, 6);
   expect(thinner(small, 0.05)).toBe(small);
+});
+
+test("the threes in the wind are all seen at once, apart from each other, whatever the screen", () => {
+  // Twelve parts of wind, three for each crew: the child counts them.
+  expect(CREWS * 3).toBe(12);
+  for (const [w, h] of [
+    [360, 780],
+    [360, 640],
+    [320, 760],
+    [412, 915],
+    [768, 1024],
+    [780, 360],
+    [915, 412],
+    [1024, 768],
+    [1280, 720],
+    [1920, 1080],
+  ] as const) {
+    const { from, to, fov } = views.crew[w < h ? "tall" : "wide"];
+    const camera = new PerspectiveCamera(fov, w / h, 0.1, 100);
+    camera.position.set(...from);
+    camera.lookAt(...to);
+    camera.updateMatrixWorld();
+    const seen = threes(w < h, CREWS).map((at) => new Vector3(...at).project(camera));
+    expect(seen.length).toBe(CREWS);
+    const on = seen.map((p) => ({ x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h }));
+    for (const [i, p] of on.entries()) {
+      const name = `${w} x ${h}, the ${i + 1}. three`;
+      expect(p.x, name).toBeGreaterThan(18);
+      expect(p.x, name).toBeLessThan(w - 18);
+      // Under the words at the top, and over the controls.
+      expect(p.y, name).toBeGreaterThan(h * 0.22);
+      expect(p.y, name).toBeLessThan(h * 0.66);
+      for (const o of on.slice(i + 1)) expect(Math.hypot(p.x - o.x, p.y - o.y), name).toBeGreaterThan(26);
+    }
+  }
 });

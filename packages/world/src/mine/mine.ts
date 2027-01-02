@@ -12,7 +12,7 @@ import { Hall } from "./hall";
 import { type Kind, type Lanterns, Lights } from "./light";
 import { Gate, Thing } from "./moving";
 import { Notes } from "./notes";
-import { arrange, type HallName, mine, PLAN, ROOMS, STANDS, spots } from "./place";
+import { arrange, CREWS, type HallName, mine, PLAN, ROOMS, STANDS, spots, threes } from "./place";
 import { Passing } from "./ride";
 import { Dust, Gas, Glows, Hearth, Shaft } from "./shine";
 import { Song } from "./song";
@@ -868,17 +868,12 @@ export class Mine implements Live {
     }
     if (this.#counted) {
       const { n, many } = this.#counted;
-      const all = Math.min(many, 4);
+      const where = threes(tall, many);
       // One after the other, in the wind above those who dig.
-      const [mid, high, apart, far] = tall ? [3.59, 2.03, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
-      for (let i = 0; i < Math.min(n, 4); i++)
-        say("3", [mid + (i - (all - 1) / 2) * apart, high + 0.03 * Math.sin(i * 2), far], {
-          key: `crew-${i}`,
-          gold: true,
-          size: tall ? 26 : 23,
-        });
-      if (many < 4 && n === many)
-        say(`נשארו ${12 - 3 * many}`, [mid + (tall ? 0 : 1.5), high + (tall ? 0.26 : 0), far], { size: 18 });
+      for (const [i, at] of where.slice(0, n).entries())
+        say("3", at, { key: `crew-${i}`, gold: true, size: tall ? 26 : 23 });
+      if (many < CREWS && n === many)
+        say(`נשארו ${12 - 3 * many}`, tall ? [3.59, 2.29, -11.6] : [5.5, 1.84, -12.2], { size: 18 });
     }
     const idea = this.#idea;
     if (idea === "warm" || idea === "flame") {
