@@ -3,10 +3,8 @@ import { help } from "./menu";
 import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
-const shot = async (page: Page, name: string) => {
-  const small = await page.screenshot({ type: "jpeg", quality: 45, scale: "css" });
-  console.log(`PICTURE ${test.info().project.name}-sea-${name} ${small.toString("base64")}`);
-};
+const shot = (page: Page, name: string) =>
+  page.screenshot({ path: `shots/${test.info().project.name}-sea-${name}.png` });
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const says = (page: Page, title: string | RegExp) =>
   expect(page.locator(".ms-ask h2")).toHaveText(title, { timeout: 180_000 });
@@ -219,7 +217,11 @@ test.describe("in the sea of monsters", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("/#/game/monster-sea");
     await ready(page);
-    await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+    await page.evaluate(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(".b-stick { display: grid !important; }");
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    });
     const box = await page.locator(".b-stick").boundingBox();
     const [x, y] = [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2];
     await page.mouse.move(x, y);
