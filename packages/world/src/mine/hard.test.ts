@@ -37,7 +37,7 @@ test("she always comes back to her perch, and is herself again", () => {
   for (const fell of [true, false]) {
     const p = better(BACK, fell);
     expect(p).toMatchObject({ tired: false, holds: 1, shut: 0, asks: 0 });
-    for (const v of [...p.at, p.roll, p.pitch, ...p.wings]) expect(v).toBeCloseTo(0, 2);
+    for (const v of [...p.at, p.roll, p.pitch, p.flaps, ...p.wings]) expect(v).toBeCloseTo(0, 2);
   }
 });
 test("without motion every part of it still has a picture of its own", () => {

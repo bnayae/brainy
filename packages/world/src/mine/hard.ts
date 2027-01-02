@@ -16,8 +16,9 @@ export interface Pose {
   lifts: number;
   shakes: number;
   beak: number;
-  /** How far each wing is open. */
+  /** How far each wing hangs away from her body, and how much both are open and beat. */
   wings: [left: number, right: number];
+  flaps: number;
   /** How far her eyes are closed. */
   shut: number;
   /** How her lids lie: above nought they hang outwards, as of somebody weary, and below it she is cross. */
@@ -76,7 +77,6 @@ export function hard(t: number): Pose {
   const roll = 0.36 * sways * Math.sin((t - 3.6) * 5.4) + LEAN * down - 0.13 * once(t, LANDS, LANDS + 0.35);
   const floor = low(roll);
   const flaps = once(t, 4.5, LANDS + 0.15);
-  const beats = flaps * (0.55 + 0.45 * Math.sin(t * 44));
   const asks = t > RESTS ? once((t - RESTS) % 3.8, 0, 2.6) : 0;
   const pants = down * (0.14 + 0.1 * Math.sin(t * 5.2));
   return {
@@ -87,7 +87,8 @@ export function hard(t: number): Pose {
     lifts: 0.9 * first + 0.7 * second - 0.35 * cross - 0.3 * down * (1 - asks),
     shakes: cross * 0.5 * Math.sin(t * 21),
     beak: Math.max(0.85 * first, second, 0.3 * cross, 0.55 * asks, pants),
-    wings: [0.1 + 0.95 * beats + 0.22 * cross + 0.3 * down, 0.06 + 0.95 * beats + 0.22 * cross],
+    wings: [0.1 + 0.22 * cross + 0.3 * down, 0.06 + 0.22 * cross],
+    flaps,
     shut: 0.5 - 0.26 * Math.max(first, second, asks) + 0.06 * cross - 0.3 * flaps,
     brow: 0.3 - 0.85 * cross,
     asks,
@@ -104,7 +105,8 @@ export function better(t: number, fell: boolean): Pose {
   const roll = fell ? LEAN * (1 - up) : 0;
   const floor = low(roll);
   const over = fell ? 0.03 * once(w, 2.05, 2.65) : 0;
-  const beats = fell ? once(w, 2.0, 2.75) * (0.55 + 0.45 * Math.sin(w * 46)) : 0;
+  // They open a little before she goes, and close once she stands.
+  const flaps = fell ? soft(w, 1.9, 2.1) * (1 - soft(w, 2.6, 2.8)) : 0;
   return {
     tired: w < 1.85,
     roll,
@@ -113,7 +115,8 @@ export function better(t: number, fell: boolean): Pose {
     lifts: 0.35 * up * (1 - flies),
     shakes: 0,
     beak: 0.3 * once(w, 0.1, 0.85),
-    wings: [0.4 * (1 - up) + beats, beats],
+    wings: [0.4 * (1 - up), 0],
+    flaps,
     shut: 0.5 * (1 - soft(w, 0.1, 1.3)),
     brow: 0.3 * (1 - soft(w, 0.4, 1.3)),
     asks: 1 - up,

@@ -51,14 +51,39 @@ const MADE: Record<"bird" | "bird-tired", Made> = {
   },
 };
 
+/**
+ * Her wings as they are made lie folded on her sides. They open at the shoulder (the matrix of each), at the wrist and in
+ * their feathers, which spread. Along: from the shoulder to the tip of a folded wing, and its length. Across: over it.
+ */
+const ALONG = new T.Vector3(-0.2, -0.77, -0.605).normalize();
+const ACROSS = new T.Vector3(0, -0.618, 0.786);
+const LONG = 0.118;
+/** Half of how much room there is for them in the cage. */
+const WIDE = "0.140";
+const f3 = (v: readonly number[]) => `vec3(${v.map((n) => n.toFixed(4)).join(",")})`;
+
 /** How far a lid is rolled back into the head while she is awake. */
 const AWAKE = 1.25;
 /** How far before her the ring of the door is. */
 const RING = 0.103;
+/** How fast her wings beat, and how high her legs begin. */
+const BEATS = 46;
+const HIP = 0.03;
 const v0 = new T.Vector3();
+const smooth = (a: number, b: number, t: number) => {
+  const k = Math.min(1, Math.max(0, (t - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
 
-const vertex = /* glsl */ `attribute float shade;uniform mat4 parts[9];uniform float puff,breath,throat,line,brow;uniform vec3 eye,chest,sings;uniform vec2 neck;varying vec3 P,N;varying vec2 q;varying float tag;
-void main(){int i=int(shade*12.75+.5);tag=float(i);mat4 m=parts[i];vec3 p=position;
+const vertex = /* glsl */ `attribute float shade;uniform mat4 parts[9];uniform float puff,breath,throat,line,brow,aside;uniform vec3 eye,chest,sings,shoulder;uniform vec2 neck,wing;varying vec3 P,N;varying vec2 q;varying float tag;
+void main(){int i=int(shade*12.75+.5);tag=float(i);mat4 m=parts[i];vec3 p=position,nn=normal;
+ // An open wing (wing.x) is longer, and its feathers spread. The hand turns on the wrist (wing.y), a little behind the arm.
+ if((i==${LEFT}||i==${RIGHT})&&wing.x>0.){float d=i==${LEFT}?1.:-1.;vec3 o=(p-vec3(shoulder.x*d,shoulder.yz))*vec3(d,1.,1.),a=${f3(ALONG.toArray())},b=${f3(ACROSS.toArray())};
+  float s=dot(o,a)/${LONG},far=smoothstep(.25,1.,s);vec3 up=cross(a,b);
+  // Folded it lies round her side, and open it is flatter, but never a flat sheet.
+  o-=up*dot(o,up)*.3*wing.x;o+=a*${LONG}*.22*wing.x*far+b*dot(o,b)*wing.x*(.35+.25*far);
+  float k=wing.y*smoothstep(.22,.62,s),c=cos(k),z=sin(k);vec3 w=a*${LONG}*.40;o-=w;o.xy=vec2(o.x*c-o.y*z,o.x*z+o.y*c);o+=w;
+  vec3 g=nn*vec3(d,1.,1.);g.xy=vec2(g.x*c-g.y*z,g.x*z+g.y*c);nn=g*vec3(d,1.,1.);p=o*vec3(d,1.,1.)+vec3(shoulder.x*d,shoulder.yz);}
  // Her feathers go on from the body to the head without a joint, so the neck turns a part of the way.
  if(i==0){float k=smoothstep(neck.x,neck.y,p.y+p.z*.10);m=parts[0]*(1.-k)+parts[1]*k;}
  // Lids that want to close hang to the outside, so that she looks sleepy, and never cross.
@@ -67,8 +92,11 @@ void main(){int i=int(shade*12.75+.5);tag=float(i);mat4 m=parts[i];vec3 p=positi
  // little, as they do on a bird that rests.
  float soft=i==${BODY}?1.:i==${LEFT}||i==${RIGHT}?.55:0.;
  float full=exp(-pow(length((p-chest)/vec3(.040,.036,.030)),2.)),note=exp(-pow(length((p-sings)/vec3(.019,.014,.018)),2.));
- p+=normal*soft*(puff*.0060*smoothstep(.145,.112,p.y)+breath*.0024*full+throat*.0062*note);
- vec4 w=modelMatrix*m*vec4(p,1.);N=normalize(mat3(modelMatrix)*mat3(m)*normal);
+ p+=nn*soft*(puff*.0060*smoothstep(.145,.112,p.y)+breath*.0024*full+throat*.0062*note);
+ vec4 l=m*vec4(p,1.);
+ // The cage is narrow, so an open wing bends before its bars.
+ if((i==${LEFT}||i==${RIGHT})&&wing.x>0.){float d=i==${LEFT}?1.:-1.,most=${WIDE}-d*aside,from=most*.66,e=l.x*d-from;if(e>0.)l.x=d*(from+(most-from)*(1.-exp(-e/(most-from))));}
+ vec4 w=modelMatrix*l;N=normalize(mat3(modelMatrix)*mat3(m)*nn);
  // The line around her: all of her once more, a little larger, and only from behind.
  if(line>0.){float far=distance(cameraPosition,w.xyz);w.xyz+=N*line*clamp(far,.4,4.);if(i==8)w.xyz=vec3(0.);}
  P=w.xyz;q=vec2(uv.x,1.-uv.y);gl_Position=projectionMatrix*viewMatrix*w;}`;
@@ -117,6 +145,10 @@ export class Bird {
   readonly #shade: T.Mesh<T.CircleGeometry, T.ShaderMaterial>;
   readonly #throat = { value: 0 };
   readonly #brow = { value: 0 };
+  /** How far her wings are open, and how her hands are turned on their wrists. */
+  readonly #wing = { value: new T.Vector2() };
+  /** Where she is from side to side, for her wings to know how far the bars are. */
+  readonly #aside = { value: 0 };
   /** Where on her perch she stands, and where she goes. */
   #stands = 0;
   #goes = 0;
@@ -157,6 +189,9 @@ export class Bird {
         breath: this.#breath,
         throat: this.#throat,
         brow: this.#brow,
+        wing: this.#wing,
+        aside: this.#aside,
+        shoulder: { value: new T.Vector3(...made.pivots[LEFT]) },
         eye: { value: new T.Vector3(...made.eye) },
         chest: { value: new T.Vector3(...made.chest) },
         sings: { value: new T.Vector3(...made.throat) },
@@ -299,7 +334,6 @@ export class Bird {
     const l = this.#look;
     const lift = this.#sings * (1 - tired);
     this.#parts[BODY]?.identity();
-    this.#parts[LEG]?.identity();
     const lifts = (pose?.lifts ?? 0) + 0.8 * tries;
     const shakes = (pose?.shakes ?? 0) + 0.4 * Math.sin(t * 20) * this.#refuses;
     this.#turn(HEAD, l.pitch - 0.14 * lift - 0.1 * note - 0.5 * lifts, l.yaw + shakes, l.roll);
@@ -311,10 +345,15 @@ export class Bird {
     this.#turn(LID, -AWAKE * (1 - Math.min(1, shut)), 0, 0, head);
     (this.#parts[EYE] as T.Matrix4).copy(head);
     this.#flit *= Math.exp(-dt * 2.6);
-    const beat = this.#calm ? 0 : this.#flit * (0.5 + 0.5 * Math.sin(t * 46)) * 0.95;
+    // Open wings go up and down from the shoulder, and the hand follows a little later. On the way up they fold somewhat.
+    const flaps = this.#calm ? 0 : Math.max(pose?.flaps ?? 0, smooth(0.12, 0.6, this.#flit));
+    const [stroke, goes] = [Math.sin(t * BEATS), Math.cos(t * BEATS)];
+    const arm = flaps * (1.15 + 0.62 * stroke) + 0.03 * note;
+    const swept = -0.42 * flaps;
+    this.#wing.value.set(flaps * (1 - 0.3 * Math.max(0, goes)), flaps * (0.12 - 0.5 * goes));
     const [left, right] = pose?.wings ?? [0, 0];
-    this.#turn(LEFT, 0, 0, beat + 0.03 * note + left);
-    this.#turn(RIGHT, 0, 0, -beat - 0.03 * note - right);
+    this.#turn(LEFT, swept, 0, arm + left);
+    this.#turn(RIGHT, swept, 0, -arm - right);
     this.#turn(
       TAIL,
       0.16 * note + 0.05 * Math.sin(t * 2.1) * (1 - tired) + 0.62 * (1 - (pose?.holds ?? 1)),
@@ -328,7 +367,14 @@ export class Bird {
     const m = this.#all;
     const [x, y, z] = pose?.at ?? [0, 0, 0];
     const stands = pose ? pose.holds : 1;
+    // In the air she draws her feet up behind her.
+    const air = Math.max(jump, pose && !pose.tired ? Math.sin(Math.PI * stands) : 0);
+    (this.#parts[LEG] as T.Matrix4)
+      .makeRotationX(0.85 * air)
+      .premultiply(move.makeTranslation(0, HIP, 0))
+      .multiply(move.makeTranslation(0, -HIP, 0));
     m.position.set(this.#stands * stands + x, jump * 0.035 + y, z);
+    this.#aside.value = m.position.x;
     m.rotation.set(-0.07 * lift + (pose?.pitch ?? 0), 0, (pose?.roll ?? 0) + rouse * 0.1 * Math.sin(t * 52));
     this.#shade.position.x = m.position.x - Math.sin(m.rotation.z) * 0.05;
     this.#shade.position.z = z;

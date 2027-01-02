@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import game from "../index";
 import words from "../packs/origin.json";
-import { type Kept, keptOf, Session } from ".";
+import { answer, type Kept, keptOf, Session } from ".";
 import { cluesOf, rightOf } from "./origin";
 
 const begin = (
@@ -114,4 +114,50 @@ test("what is asked never says what is right, and neither does what lies there t
 test("what was kept is checked", () => {
   expect(keptOf({ made: 3, found: 9 }, 8)).toEqual({ made: 3, found: 3 });
   expect(keptOf({ made: 3, found: "x" }, 8)).toEqual({ made: 3 });
+});
+test("from one material to the next nothing comes between, and whoever comes to the bench is still asked", () => {
+  const plates = (game.packs[0]?.items[0]?.orders ?? []).filter((o) => o.use === "build").length;
+  let there = false;
+  const one = new Session({
+    scripts: game.packs[0]?.items ?? [],
+    kept: { made: plates },
+    keep: () => {},
+    onFinish: () => {},
+    onMoment: () => {},
+    has: () => true,
+    give: () => {},
+    random: () => 0.3,
+    mine: { there: () => there, ore: () => false, took: () => {}, wants: () => {} },
+  });
+  one.come();
+  there = true;
+  const before = one.state.script.id;
+  for (let i = 0; i < 40 && one.state.phase !== "done"; i++) {
+    const { phase, order, mix, script } = one.state;
+    if (phase === "mix") {
+      const want = answer(script, order.ask);
+      for (const part of ["base", "extra"] as const) one.add(part, want[part] - mix[part]);
+      one.pour();
+    } else if (phase === "pour") one.poured();
+    else if (phase === "strike") {
+      one.strike();
+      one.cast();
+    } else if (phase === "told") one.goOn();
+    else if (phase === "try") {
+      one.choice?.pick(0);
+      one.strike();
+      one.shown();
+      one.goOn();
+    } else if (phase === "why") {
+      one.explain(order.why?.reasons.findIndex((r) => r.right) ?? 0);
+      one.fit();
+    } else if (phase === "fit") one.fitted();
+  }
+  expect(one.state.phase).toBe("done");
+  one.goOn();
+  expect(one.state.script.id).not.toBe(before);
+  expect(one.state).toMatchObject({ phase: "mix", origin: null });
+  one.leave();
+  one.come();
+  expect(one.state).toMatchObject({ phase: "origin", origin: { at: "where" } });
 });
