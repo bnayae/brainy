@@ -86,6 +86,10 @@
   --brand: #ffe9c9;
   --brand-back: #a83a1c;
 
+  /* A line that is cut into a paving stone, and the light on its edge. */
+  --stone-cut: #4a3116;
+  --stone-light: #fff6de;
+
   /* What lies over a picture of the world is almost nothing: a line and the shade behind words. */
   --over: rgb(18 24 40 / 0.16);
   --over-line: rgb(255 255 255 / 0.85);
@@ -162,6 +166,8 @@
 
   --brand: #111111;
   --brand-back: #ffffff;
+  --stone-cut: #111111;
+  --stone-light: #ffffff;
 
   --over: rgb(255 255 255 / 0.3);
   --over-line: #111111;

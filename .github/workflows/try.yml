@@ -1,0 +1,74 @@
+# Plays a few browser tests of a branch on GitHub, before its work joins a version. Started by hand on that branch:
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/try.yml/dispatches -f ref=BRANCH -f 'inputs[tests]=town forge'
+# It takes two computers, and one while the checks of a version run or wait, because all branches share twenty. It isn't a
+# proof of anything: a version passes its own full round. Nobody adds a try-*.yml of their own.
+name: Try
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Which spec files, such as "town forge". Nothing means those that the branch changed
+        type: string
+        default: ""
+      match:
+        description: Only tests whose size and titles match this pattern, such as "galaxy-a16].*the globe"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # whether a version is being checked
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      only: ${{ steps.plan.outputs.only }}
+      most: ${{ steps.plan.outputs.most }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - id: plan
+        run: python3 ci/plan.py try
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TESTS: ${{ inputs.tests }}
+          MATCH: ${{ inputs.match }}
+
+  play:
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.most) }}
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: Play part ${{ matrix.part }}
+        run: python3 ci/parts.py run ${{ matrix.part }} ${{ strategy.job-total }}
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+          MATCH: ${{ inputs.match }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: try-${{ matrix.part }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 7

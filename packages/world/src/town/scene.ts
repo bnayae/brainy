@@ -104,6 +104,8 @@ export class PlaceScene {
    * such a picture the water shows what it showed in the last one, so that no picture of the street costs both.
    */
   readonly paints: ((gl: T.WebGLRenderer, eye: T.PerspectiveCamera) => boolean)[] = [];
+  /** The phone can't keep up, so the water shows something new only in every second picture. */
+  sparing = false;
   /** The water shows something already, and it is from this very picture. */
   #mirrors = { any: false, fresh: false };
   /** How many pixels high the picture is, for the size of what glows. */
@@ -188,8 +190,8 @@ export class PlaceScene {
         this.glows.push(air);
         this.scene.add(air);
       }
-    if (Made && o.lab && says)
-      this.lab = new Made({
+    if (Made && o.lab && says) {
+      const lab = new Made({
         ...this.#shared,
         ...says,
         data: o.lab,
@@ -198,6 +200,12 @@ export class PlaceScene {
         mist: o.mood.mist,
         light,
       });
+      this.lab = lab;
+      for (const { mesh } of lab.names) {
+        this.glows.push(mesh);
+        this.scene.add(mesh);
+      }
+    }
   }
   get time() {
     return this.#shared.time;
@@ -651,7 +659,7 @@ export class PlaceScene {
     const k = this.#light ? 0.5 : 0.75;
     const [wide, high] = [Math.round(width * k), Math.round(height * k)];
     const same = this.#mirror.width === wide && this.#mirror.height === high;
-    const stays = painted && same && this.#mirrors.any && this.#mirrors.fresh;
+    const stays = (painted || this.sparing) && same && this.#mirrors.any && this.#mirrors.fresh;
     this.#mirrors = { any: true, fresh: !stays };
     if ((!floor.dry || wet) && !stays) {
       this.#mirror.setSize(wide, high);

@@ -5,6 +5,8 @@
  */
 export const ours = [
   "apps/web/public/icon.svg",
+  // The banner of the store: our own sign in our own square. A link to the site shows it.
+  "apps/web/public/share.jpg",
   // What is found on the way: made in code, and drawn in the look of the world.
   "apps/web/src/bag/pictures/",
   // The cards of one's own place, taken of our own characters in our own world.
@@ -55,4 +57,6 @@ export const ours = [
   "packages/world/assets/town/vessel/",
   "packages/world/assets/town/views/",
   "packages/world/assets/ways/",
+  // Paving stones, drawn in code.
+  "packages/ui/src/stone/",
 ];

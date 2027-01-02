@@ -24,6 +24,7 @@ import {
   shut,
 } from "./games";
 import { keep, waiting } from "./kept";
+import { rememberScreen } from "./notes/before";
 import { type Far, usePart } from "./part";
 import { glad } from "./path/hear";
 import { Whole } from "./Stuck";
@@ -32,6 +33,7 @@ import { useSkin } from "./skin";
 import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, shareTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
+import type { Held } from "./wishes/stones";
 
 const readRoute = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 
@@ -47,14 +49,39 @@ function useRoute(): [string[], (path: string) => void] {
 }
 
 const WHO = "brainy.character";
+/** The box for suggestions is there only where its notes have somewhere to go. */
+const NOTES = !!import.meta.env.VITE_NOTES_URL;
+/** Where one is now, by the address. An address of nothing is the square. */
+const whereNow = () => {
+  const [, id = ""] = readRoute();
+  const it = gameById(id) ?? placeById(id) ?? placeById(home);
+  return { id: it?.id ?? home, place: it?.title ?? "" };
+};
+/** A note was written, and has gone or waits for the net. The page that says so is closed by then, and the game isn't. */
+const WROTE = "brainy:wrote";
 const MinePage = lazy(() => import("./mine/Mine"));
 const SharePage = lazy(() => import("./share/Share"));
 /** Every menu leads here, whatever the game. */
+const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
+  <About
+    accounts={!!backend}
+    inside={inside}
+    onInside={onInside}
+    onBack={onBack}
+    onSent={
+      NOTES
+        ? (gone) => {
+            onClose();
+            dispatchEvent(new CustomEvent(WROTE, { detail: gone }));
+          }
+        : undefined
+    }
+  />
+);
 const about: MenuPage = {
   name: he.title,
-  Page: ({ inside, onInside, onBack }) => (
-    <About accounts={!!backend} inside={inside} onInside={onInside} onBack={onBack} />
-  ),
+  Page: AboutPage,
+  before: NOTES ? () => rememberScreen(whereNow()) : undefined,
   signs: {
     mine: (page) => (
       <Suspense>
@@ -71,6 +98,9 @@ const about: MenuPage = {
   before: rememberWorld,
   glad,
 };
+/** What already covers the world. A stone that was found waits until it is gone. */
+const COVERS = ".ab, .b-menu, .b-bag, .b-loading, .nt-said, [role=dialog]";
+const Found = lazy(() => import("./wishes/Found"));
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
 const GameScreen = lazy(() => import("./GameScreen"));
@@ -100,6 +130,68 @@ function Screens() {
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
+  const [said, say] = useState<boolean>();
+  useEffect(() => {
+    const on = (e: Event) => say((e as CustomEvent<boolean>).detail);
+    addEventListener(WROTE, on);
+    return () => removeEventListener(WROTE, on);
+  }, []);
+  useEffect(() => {
+    if (said === undefined) return;
+    const id = setTimeout(() => say(undefined), 4000);
+    return () => clearTimeout(id);
+  }, [said]);
+  // Whoever helped may find a stone, a moment after a note has gone or some time after the app was opened.
+  const [stone, setStone] = useState<Held>();
+  const helped = said === true;
+  useEffect(() => {
+    if (!NOTES) return;
+    let id = setTimeout(
+      async function look() {
+        if (!localStorage.getItem("brainy.notes.sent")) return;
+        if (document.hidden || document.querySelector(COVERS)) {
+          id = setTimeout(look, 5000);
+          return;
+        }
+        const found = await import("./wishes/stones").then((m) => m.findStone()).catch(() => undefined);
+        if (found) setStone(found);
+      },
+      helped ? 6000 : 20_000,
+    );
+    return () => clearTimeout(id);
+  }, [helped]);
+  useEffect(() => {
+    if (!stone) return;
+    // Untaken it goes by itself. It is in the bag either way.
+    const id = setTimeout(() => setStone(undefined), 30_000);
+    return () => clearTimeout(id);
+  }, [stone]);
+  useEffect(() => {
+    if (!NOTES) return;
+    // A note that waited goes quietly, when the app has long been open and whenever the net comes back.
+    const go = () =>
+      localStorage.getItem("brainy.notes.wait") &&
+      void import("./notes/send").then((m) => m.sendWaiting()).catch(() => {});
+    const id = setTimeout(go, 15_000);
+    addEventListener("online", go);
+    return () => {
+      clearTimeout(id);
+      removeEventListener("online", go);
+    };
+  }, []);
+  const told =
+    said !== undefined ? (
+      <div className="nt-said b-panel b-over" role="status">
+        <h2>{said ? he.sent : he.kept}</h2>
+        <p>{said ? he.sentMore : he.keptMore}</p>
+      </div>
+    ) : (
+      stone && (
+        <Suspense>
+          <Found stone={stone} onTake={() => setStone(undefined)} />
+        </Suspense>
+      )
+    );
   // What is in these uses what is in those, so they are asked for after them.
   // The app opens in the square with no address at all, and so does an address of nothing. That counts as being there.
   const elsewhere =
@@ -198,6 +290,9 @@ function Screens() {
     if (!closed(to)) go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
   };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
+  /** Some streets are games, and the web between the subjects leads there too. */
+  const leads = (to: string) =>
+    there(to) || (!!gameById(inGames[to] ?? "") && !closed(to) && !shut.includes(to));
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
@@ -229,6 +324,7 @@ function Screens() {
     const here = screen === "place" && id && placeById(id) && !closed(id) ? id : home;
     return (
       <MenuPageContext value={about}>
+        {told}
         <Suspense fallback={<Loading />}>
           {map(outside(here) ?? here)}
           <Counted at={here} covered={!!mapOpen} />
@@ -255,7 +351,8 @@ function Screens() {
   void opening(game);
   const { before, place, origin } = at(game.id);
   // The way out of a game is to where one came in from, or else to the street that it is in.
-  const out = origin[game.id] ?? inside[gateTo(game.id) ?? ""] ?? home;
+  const around = inside[gateTo(game.id) ?? ""] ?? home;
+  const out = origin[game.id] ?? inGames[around] ?? around;
   const came = placeById(place);
   const ways: Way[] = games
     .filter((g) => g !== game)
@@ -266,7 +363,7 @@ function Screens() {
   // The map marks where one left, and leads back to the same point.
   const on = (to: string) => () => {
     keep(game.id, { left: true });
-    go(`place/${to}`);
+    enter(to);
   };
   for (const to of leadsOn[game.id] ?? []) {
     const place = placeById(to);
@@ -275,6 +372,7 @@ function Screens() {
   }
   return (
     <MenuPageContext value={about}>
+      {told}
       {map(gateTo(game.id) ?? "geometry")}
       <Counted at={gateTo(game.id) ?? game.id} game covered={!!mapOpen} />
       <Suspense fallback={<Loading />}>
@@ -293,7 +391,7 @@ function Screens() {
           linkAfter={async (moment) => {
             // The web between the subjects grows, so it isn't in the first load.
             const { linkAfter } = await import("./links");
-            const link = linkAfter(game.id, moment, there);
+            const link = linkAfter(game.id, moment, leads);
             return (
               link && {
                 ...link,

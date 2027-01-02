@@ -120,11 +120,18 @@
 }
 .b-others.b-over > button,
 .b-doors.b-over > .b-door-next,
-.b-zoom.b-over > button {
+.b-zoom.b-over > button,
+.b-run.b-over > button {
   color: var(--ink);
   border: 1px solid var(--line);
   background: var(--under);
 }
+/* Held, it is a little lighter and its line is full. */
+.b-run.b-over[data-held] > button {
+  border-color: var(--ink);
+  background: linear-gradient(var(--go) 0 0), var(--under);
+}
+.b-run.b-over svg,
 .b-others.b-over svg,
 .b-zoom.b-over svg {
   filter: drop-shadow(0 1px 2px var(--halo));

@@ -1,6 +1,7 @@
 """What this run has to check. A commit that passed is never checked again, and the upload relies on that.
 
-  plan.py plan      Decides which jobs run, and writes it for the workflow: run, proof.
+  plan.py plan      Decides which jobs run, and writes it for the workflow: run, proof, and for the browser tests: parts, only.
+  plan.py try       For a try on a branch (.github/workflows/try.yml): which tests, and on how many computers.
   plan.py confirm   Before an upload: every job passed now, or the plan has the proof that it passed before.
 
 The proof is a run of this same workflow that succeeded, in this repository, on the very same commit. A commit that only
@@ -9,15 +10,19 @@ so is everything when GitHub gives no answer. docs/check-once.md tells how to ca
 """
 import json, os, re, subprocess, sys, urllib.parse, urllib.request
 
+import parts as shared
+
 WORKFLOW = ".github/workflows/ci.yml"
 # Never part of what is decided: the plan itself, and what comes after the checks.
 AROUND = {"plan", "release"}
 # The rules, lint, types, unit tests and the build. It always runs for a new commit.
 BASE = "check"
+# The browser tests, in parts of equal length: ci/parts.py.
+PLAY = "play"
 # Nothing here reaches the app. The rules check reads them, and it is in BASE.
 WORDS = re.compile(r"^(specs|log|ideas|docs|\.agents)/|^[A-Z]+\.md$")
-# Run by BASE alone.
-UNIT = re.compile(r"\.test\.(ts|tsx|mjs)$|^ci/test_\w+\.py$")
+# Run by BASE alone. How long each test took only says who plays it, never whether.
+UNIT = re.compile(r"\.test\.(ts|tsx|mjs)$|^ci/test_\w+\.py$|^ci/times\.json$")
 # A browser test. What the tests share isn't one, so it counts as unknown.
 BROWSER = re.compile(r"^apps/web/e2e/([\w-]+)\.spec\.ts$")
 # How far back one looks for a commit that passed.
@@ -30,48 +35,40 @@ def jobs_of(text):
     return {name: body for name, body in zip(parts[1::2], parts[2::2]) if name not in AROUND}
 
 
-def browser_jobs(jobs):
-    """Which jobs run a browser test, read from the workflow itself: {test: jobs}, and the jobs that take all the rest."""
-    named, rest = {}, {}
-    for job, body in jobs.items():
-        for line in re.findall(r"npm run e2e --(.*)", body):
-            left_out = re.search(r'--grep-invert "([^"]*\.spec[^"]*)"', line)
-            if left_out:
-                rest[job] = set(re.findall(r"([\w-]+)\.spec", left_out[1]))
-            for test in re.findall(r"([\w-]+)\.spec", line.replace(left_out[0], "") if left_out else line):
-                named.setdefault(test, set()).add(job)
-    return named, rest
+def takes(test, jobs):
+    """The jobs that run a browser test: those that name it, and the parts unless all of it has a job of its own."""
+    named = {job for job, body in jobs.items() for line in re.findall(r"npm run e2e --(.*)", body) if f" {test}.spec" in line}
+    return named | (set() if shared.OWN.get(test) == "" else {PLAY})
 
 
 def needed(files, jobs):
-    """The jobs that a change of these files asks for."""
-    named, rest = browser_jobs(jobs)
-    run = {BASE}
+    """(the jobs that a change of these files asks for, the browser tests that the parts play or nothing for all)."""
+    run, only = {BASE}, set()
     for f in files:
         if WORDS.search(f) or UNIT.search(f):
             continue
         test = BROWSER.match(f)
-        takes = named.get(test[1], set()) | {j for j, out in rest.items() if test[1] not in out} if test else set()
-        if not takes:
-            return set(jobs)
-        run |= takes
-    return run
+        if not test:
+            return set(jobs), set()
+        run |= takes(test[1], jobs)
+        only |= {test[1]} if PLAY in takes(test[1], jobs) else set()
+    return run, only
 
 
 def plan(head, back, green, changed, jobs, again=False):
-    """(jobs to run, the commit that is relied on). `green`: commits that passed. `changed(a)`: files from a to head."""
+    """(jobs to run, the commit that is relied on, the browser tests or nothing for all). `green`: commits that passed.
+    `changed(a)`: files from a to head."""
     if again:
-        return set(jobs), None
+        return set(jobs), None, set()
     if head in green:
-        return set(), head
-    best = set(jobs), None
+        return set(), head, set()
+    best = set(jobs), None, set()
     for sha in back:
         if sha not in green:
             continue
-        files = changed(sha)
-        run = needed(files, jobs)
-        if len(run) < len(best[0]):
-            best = run, sha
+        run, only = needed(changed(sha), jobs)
+        if (len(run), len(only)) < (len(best[0]), len(best[2])):
+            best = run, sha, only
     return best
 
 
@@ -129,17 +126,51 @@ def main_plan():
         green = passed(repo, {"head_sha": head}) | passed(repo, {})
         back = git("rev-list", f"--max-count={BACK}", "--skip=1", "HEAD").split()
         changed = lambda sha: git("diff", "--name-only", "--no-renames", sha, head).splitlines()
-        run, proof = plan(head, back, green, changed, jobs, os.environ.get("AGAIN") == "true")
+        run, proof, only = plan(head, back, green, changed, jobs, os.environ.get("AGAIN") == "true")
     except Exception as e:  # no answer is no proof
         print(f"No answer ({type(e).__name__}: {e}), so everything is checked.")
-        run, proof = set(jobs), None
+        run, proof, only = set(jobs), None, set()
     if proof == head:
         print(f"{head[:7]} already passed. Nothing is checked again.")
     else:
         print(f"{head[:7]} stands on {proof[:7]}, which passed." if proof else "Everything is checked.")
-        print("Runs: " + ", ".join(sorted(run)))
+        print("Runs: " + ", ".join(sorted(run)) + (f" (only {', '.join(sorted(only))})" if only else ""))
+    parts = shared.many(shared.known(), only)
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
         out.write(f"run={json.dumps(sorted(run))}\nproof={proof or ''}\n")
+        out.write(f"parts={json.dumps(list(range(1, parts + 1)))}\nonly={' '.join(sorted(only))}\n")
+
+
+def tried(asked, changed):
+    """The spec files that a try plays: those that were asked for, or else those that the branch changed."""
+    return sorted(set(asked) or {m[1] for m in map(BROWSER.match, changed) if m})
+
+
+def busy(repo):
+    """Whether the checks of a commit are running or waiting. They need all the computers, so a try takes only one."""
+    url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/actions/workflows/{os.path.basename(WORKFLOW)}/runs"
+    for status in ("in_progress", "queued", "pending"):
+        ask = urllib.request.Request(f"{url}?status={status}&per_page=1", headers={"Accept": "application/vnd.github+json"})
+        ask.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
+        with urllib.request.urlopen(ask, timeout=30) as answer:
+            if json.load(answer)["total_count"]:
+                return True
+    return False
+
+
+def main_try():
+    only = tried(os.environ.get("TESTS", "").split(), git("diff", "--name-only", "origin/main...HEAD").splitlines())
+    if not only:
+        sys.exit("This branch changed no browser test. Say which ones to play, such as: town forge")
+    try:
+        most = 1 if busy(os.environ["GITHUB_REPOSITORY"]) else 2
+    except Exception as e:  # no answer, so the version may be waiting
+        print(f"No answer ({type(e).__name__}: {e}).")
+        most = 1
+    parts = shared.many(shared.known(), only, os.environ.get("MATCH", ""))
+    print(f"Plays {', '.join(only)} in {parts} parts, {most} at a time.")
+    with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
+        out.write(f"parts={json.dumps(list(range(1, parts + 1)))}\nonly={' '.join(only)}\nmost={most}\n")
 
 
 def main_confirm():
@@ -153,4 +184,4 @@ def main_confirm():
 
 
 if __name__ == "__main__":
-    {"plan": main_plan, "confirm": main_confirm}[sys.argv[1]]()
+    {"plan": main_plan, "try": main_try, "confirm": main_confirm}[sys.argv[1]]()

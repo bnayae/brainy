@@ -13,7 +13,7 @@ export type Fake = {
 export async function phone(page: Page, here: string[]) {
   const asked: string[] = [];
   await page.addInitScript((here) => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
     const fake: Fake = { here, good: {}, bad: {} };

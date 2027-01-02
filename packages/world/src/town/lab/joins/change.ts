@@ -3,7 +3,19 @@ import type { Made, Task, Three } from "../data";
 import type { Ladder } from "./goals";
 import { facing } from "./ice";
 import { bonds, slab } from "./slab";
-import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, UP, V, type View } from "./stage";
+import {
+  type Drawn,
+  ease,
+  mix,
+  type Now,
+  type Sounds,
+  type Stage,
+  Stone,
+  UP,
+  V,
+  type View,
+  WALL,
+} from "./stage";
 import type { Waters } from "./waters";
 
 /** Two stones of the street before the water: one sends cold, and the other heat. */
@@ -65,6 +77,10 @@ export class Change implements Stage {
     this.#ladder = ladder;
     this.#waters = waters;
     this.ground.add(this.#stones.cold.mesh, this.#stones.heat.mesh);
+  }
+  readonly goal = WALL;
+  get open() {
+    return this.#mine;
   }
   get #mine() {
     return this.#ladder.now.from === "change";
@@ -145,7 +161,7 @@ export class Change implements Stage {
     return [];
   }
 
-  step({ dt, her, up, calm, on, here }: Now, { list, dots, tags }: Drawn) {
+  step({ dt, her, up, calm, on, here, near }: Now, { list, dots, tags }: Drawn) {
     this.#time += dt;
     const time = calm ? 0 : this.#time;
     this.#on = here
@@ -162,7 +178,7 @@ export class Change implements Stage {
     this.#seen += ((this.#mine ? 1 : 0) - this.#seen) * (1 - Math.exp(-dt * 3));
     const next = this.#told < 0 && this.#still ? (this.#want < 0 ? "cold" : "heat") : null;
     for (const key of ["cold", "heat"] as const) {
-      const calls = here && next === key && this.#on !== key;
+      const calls = near || (here && next === key && this.#on !== key);
       this.#stones[key].set(
         this.#on === key ? 1 : calls ? (calm ? 0.8 : 0.6 + 0.35 * Math.sin(time * 3.2)) : 0.12,
         calls && !calm ? (time * 0.55) % 1 : -1,

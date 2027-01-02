@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, plateAt, Pies as Table } from "@brainy/world/town/plays";
 import { type FractionsTask, pies } from "../../logic";
+import { PIE } from "../drawings";
 import { CHECK, tick } from "./acts";
 import { circles } from "./circles";
 import { shown as example, words } from "./pies-words";
@@ -62,6 +63,7 @@ export const piesStation =
     return {
       id,
       title: "פשטידות על צלחות",
+      drawing: PIE,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 3, -0.5]),

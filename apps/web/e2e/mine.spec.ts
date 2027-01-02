@@ -19,6 +19,7 @@ async function open(page: Page, cards: string[] = []) {
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await page.getByRole("button", { name: "הגדרות" }).click();
   await stand(page);
+  await shot(page, "settings");
   await menu(page).getByRole("button", { name: "האזור שלי" }).click();
   await expect(mine(page)).toBeVisible();
   return errors;
@@ -115,6 +116,24 @@ test("the card of whoever asked for the jump turns over, and leads back to jump"
   await mine(page).getByRole("button", { name: "לקפוץ עכשיו" }).click();
   await expect(mine(page)).toBeHidden();
   await expect(menu(page)).toBeHidden();
+  // And there one really jumps, with the button for running, or with the space bar on a computer.
+  const high = page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const end = performance.now() + 60_000;
+        const look = () => {
+          type Moves = HTMLCanvasElement & { moves?(): { high: number } };
+          const now =
+            [...document.querySelectorAll<Moves>("canvas")].find((c) => c.moves)?.moves?.().high ?? 0;
+          if (now > 0.3 || performance.now() > end) done(now);
+          else requestAnimationFrame(look);
+        };
+        look();
+      }),
+  );
+  if (test.info().project.name === "desktop") await page.keyboard.press("Space");
+  else await page.locator(".b-run > button").click();
+  expect(await high).toBeGreaterThan(0.3);
   expect(errors).toEqual([]);
 });
 

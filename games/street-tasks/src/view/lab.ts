@@ -25,6 +25,8 @@ import {
 import { Lab, type LabState, type LabTask, melanin } from "../logic";
 import { CellTopic } from "./cell";
 import { CopyTopic } from "./copy";
+import { FLASK } from "./drawings";
+import { onePlace } from "./goal";
 import { JellyTopic, SWAP } from "./jelly";
 import { laboratory as street } from "./lab-street";
 import { labWords } from "./lab-words";
@@ -258,6 +260,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: FLASK, at: labAt(at, 0, 5), sight: [nx, 2, nz] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: at.turn,
     facing: () => at.turn + Math.PI,
     step(dt, { x, z }, cam, hint = 0) {
