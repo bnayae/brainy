@@ -3,6 +3,7 @@ import * as T from "three";
 import { expect, it } from "vitest";
 import type { Stage } from "../live";
 import { Craft } from "./craft";
+import { STAND } from "./crate";
 import { Monkey } from "./monkey";
 import { Swing } from "./swing";
 import { Van } from "./van";
@@ -50,3 +51,16 @@ for (const calm of [false, true])
     expect(monkey.holds).not.toBeNull();
     expect(monkey.group.visible).toBe(true);
   });
+it("isn't drawn for whoever looks the other way", () => {
+  const { craft } = made(true);
+  craft.bounds = STAND;
+  const eye = new T.PerspectiveCamera(50, 360 / 780, 0.1, 100);
+  const looks = (z: number) => {
+    eye.position.set(0, 3, 12);
+    eye.lookAt(0, 1, z);
+    eye.updateMatrixWorld();
+    craft.step(1 / 30, eye);
+    return craft.group.visible;
+  };
+  expect([looks(0), looks(30), looks(0)]).toEqual([true, false, true]);
+});
