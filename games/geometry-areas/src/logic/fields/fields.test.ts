@@ -6,12 +6,15 @@ import { stepOf, tell } from "../together";
 import { helpOf, joined, pick, pickTest, solved, stages, testOf } from "./course";
 import { area, bare, type Field, lies, type Point, piece, roads, sown, trees } from "./field";
 import { type FieldItem, item, nameOf, uses } from "./item";
+import { made } from "./made";
 import { missOf, water } from "./miss";
 import { demo, why } from "./teach";
 import { together } from "./together";
 import { described, hints, right, told } from "./words";
 
-const items = pack.items as FieldItem[];
+const written = pack.items as FieldItem[];
+/** Those in the pack, and everything that is made while one plays. */
+const items = [...written, ...made()];
 /** The two fields of the drawing. */
 const drawn = { trees: { w: 6, h: 4, peak: 6 }, road: { w: 7, h: 5, down: 3 } } satisfies Record<
   string,
@@ -156,10 +159,10 @@ test("every field in the pack is good, and no way that is wrong gives the right 
     const wrong = [f.w * f.h, f.w + f.h, 2 * (f.w + f.h)];
     expect(wrong).not.toContain(area(f));
   }
-  expect(new Set(items.map(nameOf)).size).toBe(items.length);
-  for (const use of uses) expect(items.filter((f) => f.use === use).length).toBeGreaterThanOrEqual(4);
+  expect(new Set(written.map(nameOf)).size).toBe(written.length);
+  for (const use of uses) expect(written.filter((f) => f.use === use).length).toBeGreaterThanOrEqual(4);
   for (const use of Object.values(testOf))
-    expect(items.filter((f) => f.use === use).length).toBeGreaterThanOrEqual(5);
+    expect(written.filter((f) => f.use === use).length).toBeGreaterThanOrEqual(5);
 });
 
 test("a field that would teach something wrong doesn't get in", () => {
@@ -207,14 +210,14 @@ test("the trees come first, and the help is on the field", () => {
 
 test("a field doesn't come back before the others were played, and a test is new ones only", () => {
   const used = new Set<string>();
-  const mine = items.filter((f) => f.use === "half");
-  const got = mine.map(() => pick(items, "half", used, () => 0.5));
+  const mine = written.filter((f) => f.use === "half");
+  const got = mine.map(() => pick(written, "half", used, () => 0.5));
   expect(new Set(got.map(nameOf)).size).toBe(mine.length);
   for (const subject of ["trees", "roads"] as const) {
     let list: FieldItem[] = [];
     // Also when the fields run out in the middle of a test, none of them comes twice in it.
     for (let i = 0; i < 6; i++) {
-      list = pickTest(items, subject, used, () => 0.3);
+      list = pickTest(written, subject, used, () => 0.3);
       expect(new Set(list.map(nameOf)).size).toBe(5);
     }
     expect(list.every((f) => f.use === testOf[subject])).toBe(true);

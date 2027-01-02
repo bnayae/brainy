@@ -166,6 +166,22 @@ export class Voyage {
     await sea.goTo(this.#berth);
     if (turn === this.#turn) this.#led(false);
   }
+  /** To the boat that leads to the sailing. True: it is there, and nobody took the helm on the way. */
+  async across() {
+    const sea = this.#sea;
+    if (!sea || this.#busy) return false;
+    const turn = ++this.#turn;
+    this.#session.point(null);
+    this.#session.hand();
+    this.#led(true);
+    sea.look = "behind";
+    const whole = await sea.across();
+    if (this.#gone || turn !== this.#turn) return false;
+    this.#led(false);
+    if (!whole) return false;
+    this.onHand?.(true);
+    return true;
+  }
   hers() {
     if (!this.#hungry || this.#busy) return;
     this.#session.carried();
@@ -189,7 +205,8 @@ export class Voyage {
       void sea?.feed(now.flies.head, now.round.flight, now.flies.hit);
       if (!sea) this.#sound.play("throw");
     }
-    if (now.at !== was.at || (was.done && !now.done)) return void this.#begins(was);
+    // Another round, or the same one with other heads and other times.
+    if (now.round !== was.round) return void this.#begins(was);
     if (now.missed === "carried" && now.misses !== was.misses) void this.#carried();
     if (now.phase !== was.phase) {
       if (now.phase === "goes") void this.#leaves(now);

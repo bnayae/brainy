@@ -26,7 +26,7 @@ async function open(page: Page, path: string, who: string) {
     // The demonstrations of the fields have a test of their own.
     localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");
     // CI draws without a graphics chip.
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     // In a world that is drawn slowly a picture stands for several steps: pace.ts.
     Object.assign(window, { brainySteps: 4 });
   }, who);
@@ -63,8 +63,13 @@ async function fan(page: Page, circles: string, count: number) {
     for (const b of arc.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(55);
     for (const n of near) expect(Math.hypot(a.x - n.x, a.y - n.y)).toBeGreaterThan(a.w + n.w + 3);
     for (const g of ground) {
-      const [dx, dy] = [Math.abs(a.x - g.x) - g.w, Math.abs(a.y - g.y) - g.h];
-      expect(Math.hypot(Math.max(0, dx), Math.max(0, dy)), JSON.stringify({ a, g })).toBeGreaterThan(a.w);
+      // It is round, and its corners are free: how far the middle is from the edge of the ellipse.
+      const [dx, dy] = [Math.abs(a.x - g.x), Math.abs(a.y - g.y)];
+      const edge = Array.from({ length: 91 }, (_, i) => (i * Math.PI) / 180).map((t) =>
+        Math.hypot(dx - g.w * Math.cos(t), dy - g.h * Math.sin(t)),
+      );
+      expect((dx / g.w) ** 2 + (dy / g.h) ** 2, JSON.stringify({ a, g })).toBeGreaterThan(1);
+      expect(Math.min(...edge), JSON.stringify({ a, g })).toBeGreaterThan(a.w);
     }
   }
 }

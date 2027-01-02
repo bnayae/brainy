@@ -94,6 +94,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
   covered,
   saved,
   onSave,
+  keep: memory,
   onMoment,
   finds,
 }: GameProps<K["item"]> & { place: Place<K, G>; around: Around; kept: Kept<K, G> }) {
@@ -114,6 +115,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
     kept.round ??= place.begin({
       items: content.items,
       saved,
+      keep: memory,
       flat: !has3D(),
       seen: seenIn(content.gameId),
       onCue: (cue) => kept.now?.cue(cue),

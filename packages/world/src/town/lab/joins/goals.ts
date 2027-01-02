@@ -15,6 +15,8 @@ export interface Goal {
   id: "water" | "carbon" | "oxygen";
   /** The aim, and what the player sees: how many hands are free at first, and after the first atom. */
   ask: string;
+  /** What is said as long as it isn't that. */
+  yet: string;
   free: string;
   left: string;
   name: string;
@@ -35,6 +37,7 @@ export const goals: readonly [Goal, ...Goal[]] = [
   {
     id: "water",
     ask: "להרכיב מים",
+    yet: "עוד לא מים",
     free: "לחמצן יש שתי ידיים פנויות",
     left: "נשארה יד אחת פנויה",
     name: "H₂O",
@@ -50,6 +53,7 @@ export const goals: readonly [Goal, ...Goal[]] = [
   {
     id: "oxygen",
     ask: "להרכיב מולקולת חמצן",
+    yet: "עוד לא מולקולת חמצן",
     free: "לחמצן יש שתי ידיים פנויות",
     left: "",
     name: "O₂",
@@ -61,6 +65,7 @@ export const goals: readonly [Goal, ...Goal[]] = [
   {
     id: "carbon",
     ask: "להרכיב פחמן דו-חמצני",
+    yet: "עוד לא פחמן דו-חמצני",
     free: "לפחמן יש ארבע ידיים פנויות",
     left: "נשארו שתי ידיים פנויות",
     name: "CO₂",

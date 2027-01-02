@@ -14,7 +14,7 @@ export function swing(y: number, z: number, jaw: number): [y: number, z: number]
 }
 export type Place = [x: number, y: number, z: number];
 /** What of a pose moves the lips and the face. */
-type Lips = Pick<Pose, "jaw" | "up" | "low" | "round" | "spread" | "smile">;
+type Lips = Pick<Pose, "jaw" | "up" | "low" | "round" | "spread" | "smile" | "bite">;
 /** The first rows go over the lip, from inside the mouth. The others go from its edge out over the face. */
 export const LIP = 34;
 
@@ -26,7 +26,7 @@ export class Face extends Sheet {
   constructor() {
     super(92, 128, { part: PART.face, wet: 0.5, closed: true });
     const shut = new Float32Array(this.at.length);
-    const place = this.#ring({ jaw: 0, up: -0.14, low: -0.06, round: 0, spread: 0, smile: 0 });
+    const place = this.#ring({ jaw: 0, up: -0.14, low: -0.06, round: 0, spread: 0, smile: 0, bite: 0 });
     for (let j = 0; j < this.rows; j++)
       for (let i = 0; i < this.cols; i++) shut.set(place(j, i), this.point(j, i) * 3);
     this.#shut = shut;
@@ -88,7 +88,7 @@ export class Face extends Sheet {
     this.done(false);
   }
   /** One picture of the lips: from a row and a column to a place. */
-  #ring({ jaw, up, low, round, spread, smile }: Lips): (row: number, col: number) => Place {
+  #ring({ jaw, up, low, round, spread, smile, bite }: Lips): (row: number, col: number) => Place {
     const wide = lerp(2.3, 1.15, round) + 0.3 * spread + 0.26 * smile;
     const lower = swing(-0.16, 0.9, jaw)[0] + low;
     const open = sm(0.4, 2.8, up - lower);
@@ -114,7 +114,8 @@ export class Face extends Sheet {
         0.5 * round -
         lerp(0.36, 0.3, open) * x * x +
         0.45 * smile * Math.abs(cos) ** 4 -
-        down * (1.5 * (1 - Math.cos(jaw)) + 0.55 * Math.sin(jaw));
+        down * (1.5 * (1 - Math.cos(jaw)) + 0.55 * Math.sin(jaw)) -
+        down * 0.42 * bite * (1 - 0.6 * cos * cos);
       const tight = 1 - 0.95 * smile * cos ** 4;
       const over = [
         [0.62 * tight, z - 0.92],

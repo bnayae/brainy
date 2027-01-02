@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import * as T from "three";
 import type { Blob3D } from "../../street/load";
 import { Kit, letGo } from "../../ways/kit";
@@ -5,7 +6,7 @@ import type { DaySun } from "../data";
 import { fire } from "../flame";
 import type { Live, Stage } from "../live";
 import { Words } from "../words/spots";
-import { SAME, type Same, type Skeletons } from "./bones";
+import { calledInPlate, type InPlate, PLATE, SAME, type Same, type Skeletons } from "./bones";
 import { floors, paints } from "./paint";
 import { type BodyData, inkedOf, shapesOf } from "./shapes";
 
@@ -160,17 +161,21 @@ export class Body implements Live, Skeletons {
     ) as [number, number];
     return i < 0 || j < 0 || i >= plate.side || j >= plate.side ? 0 : (this.#bones[j * plate.side + i] ?? 0);
   }
-  under(x: number, z: number) {
-    return this.#data.plate.names[this.#boneAt(x, z) - 1] ?? null;
+  under(x: number, z: number): InPlate | null {
+    return PLATE[this.#boneAt(x, z) - 1]?.[0] ?? null;
   }
   show(bone: Same | null, who: "one" | "all" = "all", plate?: string) {
     this.#shows = {
       bone: bone ? SAME.indexOf(bone) + 1 : 0,
       one: !!bone,
       all: !!bone && who === "all",
-      plate: plate ? this.#data.plate.names.indexOf(plate) + 1 : 0,
+      plate: PLATE.findIndex(([id]) => id === plate) + 1,
     };
   }
+  call(on: boolean) {
+    this.#calls = on;
+  }
+  #calls = false;
   /** What stands out comes softly, and breathes. */
   #stands(dt: number) {
     const { bone, one, all } = this.#shows;
@@ -226,14 +231,16 @@ export class Body implements Live, Skeletons {
     }
     this.#stands(dt);
     const bone = this.#boneAt(her.x, her.z);
-    const told = bone || this.#shows.plate;
+    // Less than zero is every bone of the plate.
+    const told = bone || this.#shows.plate || (this.#calls ? -1 : 0);
     const { lit } = this.#under;
     if (told && told !== this.#under.bone.value) {
       this.#under.bone.value = told;
       lit.value = this.#calm ? 1 : Math.min(lit.value, 0.25);
-      if (bone) this.#bone.write(this.#data.plate.names[bone - 1] ?? "", "rtl");
+      if (bone) this.#bone.write(sentence(calledInPlate(PLATE[bone - 1]?.[0] ?? "")), "rtl");
     }
-    lit.value += ((told ? 1 : 0) - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
+    const goal = told < 0 ? (this.#calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#t * 4)) : told ? 1 : 0;
+    lit.value += (goal - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
     this.#bone.shown = bone > 0;
     const wide = [page[0], page[1]] as const;
     this.#bone.step(dt, new T.Vector3(her.x, her.y + OVER, her.z), cam, wide, this.#calm);

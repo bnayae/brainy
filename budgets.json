@@ -14,7 +14,22 @@
     "other": 60
   },
   "all": 48000,
-  "parts": { "countries": 10000, "languages": 6000, "mouths": 2000, "physics": 2000, "sea": 2000 },
+  "parts": {
+    "countries": 10000,
+    "english": 3000,
+    "languages": 6000,
+    "shelf_home": 650,
+    "shelf_clothes": 650,
+    "shelf_school": 650,
+    "shelf_city": 650,
+    "shelf_nature": 650,
+    "shelf_tools": 650,
+    "shelf_adventure": 650,
+    "mouths": 2000,
+    "physics": 2000,
+    "sea": 2000
+  },
+  "streets": { "languages": 10000 },
   "install": 16000,
   "open": { "kb": 3300, "files": 40, "seconds": 9 },
   "arrive": { "kb": 100 },

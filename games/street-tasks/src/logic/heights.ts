@@ -53,8 +53,16 @@ export function wayOf(tops: Island, angle: number, line?: number): readonly [Poi
   ];
 }
 const long = ([a, b]: readonly [Point, Point]) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * ROUND);
+/** What was counted already: whoever looks for another one like it asks about all of them. */
+const counted = new WeakMap<Island, Map<number, number>>();
 /** How many islands are left when the sea stands so high. */
-export function leftOf(tops: Island, up: number) {
+export function leftOf(tops: Island, up: number): number {
+  const known = counted.get(tops) ?? new Map<number, number>();
+  const many = known.get(up) ?? count(tops, up);
+  counted.set(tops, known.set(up, many));
+  return many;
+}
+function count(tops: Island, up: number) {
   const [W, D] = [90, 70];
   const dry = Array.from(
     { length: W * D },

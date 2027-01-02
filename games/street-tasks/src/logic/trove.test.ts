@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
 import pack from "../packs/geo-trove.json";
+import { range } from "./made/kit";
+import { chance } from "./made/seeds";
+import { troves } from "./made/trove";
 import { backOf, keptOf, LEVELS, legs, onMap, same, sideOf, Trove, wayOf } from "./trove";
 import { type Spot, troveTask } from "./trove-item";
 
-const all = pack.items.map((t) => troveTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => troves(chance(seed)))].map((t) => [
+      t.id,
+      troveTask.parse(t),
+    ]),
+  ).values(),
+];
 const SIDES = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] } as const;
 
 test("each level has enough tasks, and nothing lies on anything else", () => {

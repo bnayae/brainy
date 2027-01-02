@@ -4,7 +4,7 @@ import { BONE_HINTS, Bones, STAYS } from "./bones";
 import { boneTask } from "./bones-item";
 
 const tasks = pack.items.map((t) => boneTask.parse(t));
-const on = (b: Bones, name: string | null) => b.stand(name, 0.1) || b.stand(name, STAYS);
+const on = (b: Bones, bone: string | null) => b.stand(bone, 0.1) || b.stand(bone, STAYS);
 
 test("the thigh is asked for first, and then each of the others once", () => {
   const b = new Bones(tasks);
@@ -29,11 +29,11 @@ test("who only walks over a bone hasn't chosen it, and another bone only says it
   const right = b.state.task.plate[0] ?? "";
   for (let i = 0; i < 20; i++) {
     expect(b.stand(right, STAYS / 3)).toBe(false);
-    expect(b.stand("אגן", STAYS / 3)).toBe(false);
+    expect(b.stand("pelvis", STAYS / 3)).toBe(false);
   }
   expect(b.state.other).toBeNull();
-  on(b, "אגן");
-  expect(b.state).toMatchObject({ phase: "ask", other: "אגן" });
+  on(b, "pelvis");
+  expect(b.state).toMatchObject({ phase: "ask", other: "pelvis" });
   expect(on(b, null)).toBe(false);
   expect(on(b, right)).toBe(true);
 });

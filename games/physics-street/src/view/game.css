@@ -46,6 +46,13 @@
   justify-content: center;
   gap: 0.5em;
 }
+/* Beside the cart whoever plays stands at the side, and a wall, and the board reaches far, so there the points are higher and closer. */
+@media (orientation: portrait) {
+  .ps[data-high] .tw-points {
+    inset-block-start: max(154px, 20dvh);
+    gap: 4px;
+  }
+}
 /* Only for a screen reader. */
 .ps-heard {
   position: absolute;
@@ -192,5 +199,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ps-link {
     animation: none;
+  }
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .ps-ask {
+    opacity: 0;
   }
 }

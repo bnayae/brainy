@@ -16,8 +16,10 @@ import {
   TimesHouse,
   Watch,
 } from "@brainy/world/town/plays";
-import { homes, keptOf, type Lit, type State, soFar, Times } from "../logic";
+import { homes, keptOf, type Lit, made, SIDE, type State, sideOfTurn, soFar, Times } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { HOUSE } from "./drawings";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 import { times as street } from "./times-street";
 import { more, shown, words } from "./times-words";
@@ -29,6 +31,10 @@ const LIGHT: Act = {
     "M9 17.500h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.700.600 1 1.300 1 2.200h5.200c0-.900.300-1.600 1-2.200A6 6 0 0 0 12 3.500z",
 };
 const WAYS = 3;
+/** A jump is so many stones long: at a run, and from standing. */
+const JUMPS = { run: 3, stand: 2 } as const;
+/** How long it is told what a jump added, in seconds. */
+const TOLD = 2.4;
 /**
  * Where the three ways to know it lie: a few steps before whoever has just lit the house, and not right before them, or
  * they would hide the one in the middle.
@@ -41,8 +47,11 @@ export const waysFrom = (x: number, z: number) => {
 const inside = (lit: Lit | null, r: number, c: number) => !!lit && r <= lit.floors && c <= lit.columns;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
-  const tasks = street.packs[0]?.items ?? [];
-  const game = new Times({ tasks, kept: keptOf(o.memory.read()), keep: (k) => o.memory.write(k) });
+  const game = new Times({
+    tasks: made.windows(),
+    kept: keptOf(o.memory.read()),
+    keep: (k) => o.memory.write(k),
+  });
   const house = new TimesHouse(o.stage);
   const choices = new Choices(WAYS, o.color);
   const name = new Name("מדליקים את הבית", [0, 3.1, -3.2]);
@@ -58,6 +67,8 @@ const make: MakePlay = (o) => {
   let time = 0;
   /** Somebody is on the board itself. */
   let stands = false;
+  /** A jump over the board: from where, to where, and how long ago that was. */
+  let jump: { from: Lit; to: Lit; t: number } | null = null;
   const none: readonly Choice[] = [];
   let ways: readonly Choice[] = none;
   let lie = waysFrom(0, 0);
@@ -163,15 +174,18 @@ const make: MakePlay = (o) => {
   /** Nobody is there: a light goes over the board again and again, so that one sees from afar where to go. */
   const call = () => {
     const wave = (time * 7) % 34;
+    const [wide, much] = strong ? [5, 1] : [2.4, 0.8];
     house.stones((r, c) => {
       const d = Math.abs(20 - r + c * 0.6 - wave);
-      return d < 2.4
-        ? { hue: hues.now, much: calm ? 0 : 0.8 * (1 - d / 2.4) }
+      return d < wide
+        ? { hue: hues.now, much: calm ? 0 : much * (1 - d / wide) }
         : calm && (r === 1 || c === 1)
-          ? { hue: hues.now, much: 0.6 }
+          ? { hue: hues.now, much: strong ? 1 : 0.6 }
           : null;
     });
   };
+  /** Somebody walks about and doesn't get there, so the same light is wider and brighter for a moment. */
+  let strong = false;
 
   let called = 0;
   house.windows(() => null);
@@ -183,6 +197,12 @@ const make: MakePlay = (o) => {
     get side() {
       return 0;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: HOUSE, at: [0, 1], sight: [0, 0.1, -1] },
+      (on) => {
+        strong = on;
+      },
+    ),
     facing: () => Math.PI,
     step(dt, at, cam, hint = 0) {
       time += dt;
@@ -230,7 +250,14 @@ const make: MakePlay = (o) => {
       // Where she stands, and never what it comes to: that is what one finds out.
       const { under, phase } = game.state;
       const walks = on && under && (phase === "walk" || phase === "off");
-      beside.step(dt, walks ? `${under.floors} × ${under.columns}` : null, at, cam);
+      // And after a jump what it added, which is a product too.
+      if (jump) {
+        jump.t += dt;
+        const there = under && same(under, jump.to);
+        if (jump.t > TOLD || (jump.t > 0.9 && !there)) jump = null;
+      }
+      const added = walks && jump && same(under, jump.to) ? sum(jump.from, jump.to) : null;
+      beside.step(dt, added ?? (walks ? `${under.floors} × ${under.columns}` : null), at, cam);
       tell();
     },
     act() {
@@ -257,6 +284,18 @@ const make: MakePlay = (o) => {
     hint: () => game.hint(),
     example: (way) => game.example(way),
     easier: () => game.easier(),
+    // Two stones from standing and three at a run, along the floors or along the columns. A longer jump nobody makes.
+    leaps([x, z], turn, runs) {
+      const from = stoneOf(x, z);
+      const { phase } = game.state;
+      if (!from || (phase !== "walk" && phase !== "off")) return null;
+      const many = runs ? JUMPS.run : JUMPS.stand;
+      const [a, b] = sideOfTurn(turn);
+      const to = { floors: from.floors + b * many, columns: from.columns + a * many };
+      if ([to.floors, to.columns].some((n) => n < 1 || n > SIDE)) return null;
+      jump = { from, to, t: 0 };
+      return [...stoneAt(to.floors, to.columns)];
+    },
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       if (!to) return null;
@@ -283,6 +322,17 @@ const make: MakePlay = (o) => {
 export { street };
 export default make;
 
+const same = (a: Lit, b: Lit) => a.floors === b.floors && a.columns === b.columns;
+/** What a jump did to the rectangle: 4 × 3 and then 4 × 3 more. */
+export function sum(from: Lit, to: Lit): string {
+  const more = {
+    floors: to.floors - from.floors || to.floors,
+    columns: to.columns - from.columns || to.columns,
+  };
+  const less = more.floors < 0 || more.columns < 0;
+  const part = `${Math.abs(more.floors)} × ${Math.abs(more.columns)}`;
+  return `${from.floors} × ${from.columns} ${less ? "−" : "+"} ${part}`;
+}
 /** A window that is too much: the columns or the floors that are over, or else the last ones. */
 function over({ house, off, task }: State, r: number, c: number): boolean {
   if (!house || !off || off.by <= 0) return false;

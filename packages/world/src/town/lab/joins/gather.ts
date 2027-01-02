@@ -20,7 +20,7 @@ import {
   tryOut,
 } from "./goals";
 import { evening, Pointing } from "./pointing";
-import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
+import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View, WALL } from "./stage";
 import type { Waters } from "./waters";
 
 /** The stone on which the atoms take hold of each other. */
@@ -92,6 +92,8 @@ export class Gather implements Stage {
   #missed = false;
   #tried: Tried | null = null;
   #onStone = false;
+  /** Somebody was here and knows what is asked. */
+  #asked = false;
   /** Where the eye stands. It follows softly. */
   readonly #eye = { x: 0, z: -19, yaw: 0, pitch: 12, back: 7.6 };
   #dark = 0;
@@ -127,6 +129,10 @@ export class Gather implements Stage {
   get pointsAt() {
     return this.#tile?.symbol;
   }
+  readonly goal = WALL;
+  get open() {
+    return this.#mine;
+  }
   get #mine() {
     return this.#ladder.now.from === "wall";
   }
@@ -157,6 +163,7 @@ export class Gather implements Stage {
     if (this.#phase === "made") this.#next();
     else if (this.#phase !== "take") this.#again();
     if (!this.#mine) return;
+    this.#asked = true;
     if (this.#goal !== this.#ladder.goal) this.#fresh();
     // What the molecule turns into comes while one looks for its atoms. Without it there is only the molecule.
     if (this.#becomes) void this.#waters.bring();
@@ -232,7 +239,7 @@ export class Gather implements Stage {
         text: extra.length > 1 ? "מה שלא מתאים חוזר לטבלה." : "האטום הזה חוזר לטבלה.",
       };
     const hub = atoms[this.#goal.middle];
-    const name = this.#goal.ask.replace("להרכיב", "עוד לא");
+    const name = this.#goal.yet;
     if (middle < 0) return { name, text: `חסר אטום עם ${handsOf(hub.hands)}. הוא מחכה בטבלה.` };
     return {
       name,
@@ -261,6 +268,15 @@ export class Gather implements Stage {
     this.#took = 0;
     this.#sound("throw");
   }
+  /** Whoever climbs the wall takes an element there, once a molecule was asked for. It comes to them on the floor. */
+  takes(symbol: string): boolean {
+    const tile = this.#tiles.find((t) => t.symbol === symbol);
+    if (!tile || !this.#asked || !this.#mine || this.#phase !== "take" || this.#taken.length >= MOST)
+      return false;
+    if (!(symbol in atoms)) asGlass(symbol, evening(tile.colour));
+    this.#taken.push({ tile, from: tile.at.clone(), at: tile.at.clone(), t: 0, back: false });
+    return true;
+  }
   hint() {
     if (this.#phase === "made" || this.#example.on || this.#hints >= HINTS) return;
     this.#hints++;
@@ -276,7 +292,7 @@ export class Gather implements Stage {
   }
 
   step(now: Now, out: Drawn) {
-    const { dt, her, up, calm, on, here } = now;
+    const { dt, her, up, calm, on, here, near } = now;
     this.#clock += dt;
     this.#t += dt;
     this.#made = [];
@@ -285,7 +301,7 @@ export class Gather implements Stage {
     this.#point(taking, now);
     this.#follow(now);
     this.#seen += ((this.#mine ? 1 : 0) - this.#seen) * (1 - Math.exp(-dt * 3));
-    const calls = taking && this.#taken.length > 0;
+    const calls = near || (taking && this.#taken.length > 0);
     const beat = calm ? 0.6 : 0.6 + 0.4 * Math.sin(this.#clock * 3.2);
     this.#stone.set(
       this.#onStone && this.#phase !== "made" ? 1 : calls ? beat : 0,

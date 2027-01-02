@@ -5,6 +5,7 @@ import * as fields from "./fields";
 import type { FieldItem } from "./fields/item";
 import { why as fieldWhy } from "./fields/teach";
 import { type Item, isShape } from "./item";
+import { made } from "./made";
 import { comesTo, drawnOf, tokensOf } from "./marks";
 import * as shapes from "./shapes";
 
@@ -25,12 +26,12 @@ test("only a number with a line has a place in the order", () => {
 });
 
 const all = [
-  ...(trees.items as FieldItem[]).map((i) => ({
+  ...[...(trees.items as FieldItem[]), ...fields.made()].map((i) => ({
     id: JSON.stringify(i),
     area: fields.area(i),
     ways: fieldWhy(i),
   })),
-  ...(yards.items as Item[])
+  ...[...(yards.items as Item[]), ...made()]
     .filter(isShape)
     .map((i) => ({ id: JSON.stringify(i), area: shapes.area(i), ways: shapes.why(i) })),
 ];

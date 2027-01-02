@@ -80,6 +80,12 @@
   text-align: center;
   pointer-events: none;
 }
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .vj-ask {
+    opacity: 0;
+  }
+}
 .vj-ask h2 {
   font-size: clamp(1.35rem, 3cqw, 1.7rem);
 }

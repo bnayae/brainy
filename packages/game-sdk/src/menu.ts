@@ -21,7 +21,7 @@ export interface MenuItem {
 /** What a sign of the menu is about: first one chooses what to change, and only then its choices are shown. */
 export interface MenuTopic {
   /** Also the name of its drawing and its paint. */
-  id: "learn" | "bag" | "place" | "character" | "sound" | "look" | "tips";
+  id: "learn" | "mine" | "share" | "bag" | "place" | "character" | "sound" | "look" | "language" | "tips";
   name: string;
   /** The question that its choices answer. */
   ask: string;

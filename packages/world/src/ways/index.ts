@@ -316,6 +316,10 @@ export class Ways {
   at(): string | null {
     return this.#here?.o.to ?? null;
   }
+  /** One jumps into it, and doesn't walk. */
+  leaps(to: string) {
+    return !!this.#all.find((s) => s.o.to === to)?.o.kind.leaps;
+  }
   /** Somebody wants to go in as soon as it is open. Whoever asks again doesn't want to wait for the show. */
   enter(to: string) {
     this.#again = this.#wants === to && this.#here?.o.to === to;

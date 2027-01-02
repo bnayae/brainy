@@ -1,6 +1,8 @@
 import type { MenuTopic } from "@brainy/game-sdk";
+import { choose, language, offered } from "@brainy/language";
 import { skins, type WorldSkin } from "@brainy/world";
 import type { Character } from "@brainy/world/characters/list";
+import { titles } from "@brainy/world/town/places";
 import type { Coming } from "./skin";
 
 /** What isn't in the install of the Android app, on its way. */
@@ -28,6 +30,40 @@ export const placeTopic = (
     on: w.id === here,
     pick: w.go,
   })),
+});
+
+/** What is one's own: one door to it, the same in every menu. It opens as a page (`signs` of the app's page). */
+export const mineTopic = (cards: number): MenuTopic => ({
+  id: "mine",
+  name: "האזור שלי",
+  ask: "מה כבר גיליתי?",
+  words: ["קלפים", "קלף", "אוסף", "כוכבים", "קוד", "תודה", "הישגים", "cards", "mine"],
+  items: [
+    {
+      id: "open",
+      name: "האזור שלי",
+      note: cards ? (cards === 1 ? "קלף אחד" : `${cards} קלפים`) : "מה שגיליתי",
+    },
+  ],
+});
+
+/**
+ * What can be shown to somebody: where one is now, the mountain, and a page for a grown-up. Each opens a page that shows
+ * exactly what would be sent (`signs` of the app's page).
+ */
+export const shareTopic = (place: string, done: () => boolean): MenuTopic => ({
+  id: "share",
+  name: "שיתוף",
+  ask: "מה רוצים להראות?",
+  words: ["לשתף", "לשלוח", "להראות", "תמונה", "צילום", "סיכום", "הורים", "מורה", "share", "send"],
+  // Asked each time that the menu is drawn, so it is right also after something went well in the middle of a game.
+  get items() {
+    return [
+      { id: "now", name: titles[place] ?? "איפה אני", note: done() ? "הצלחתי עכשיו" : "איפה אני עכשיו" },
+      { id: "mountain", name: "ההר שלי", note: "ההתקדמות שלי" },
+      { id: "summary", name: "סיכום", note: "להורה או למורה" },
+    ];
+  },
 });
 
 /** Everyone one can play as. While there is only one, there is nothing to choose. */
@@ -73,6 +109,37 @@ export const lookTopic = (now: WorldSkin, set: (id: string) => void, coming?: Co
     pick: () => set(k.id),
   })),
 });
+
+/** What the app is written in. Each has its own name, so that one finds it also when everything else can't be read. */
+export const languageTopic = (): MenuTopic[] =>
+  offered.length < 2
+    ? []
+    : [
+        {
+          id: "language",
+          name: "שפה",
+          ask: "באיזו שפה משחקים?",
+          words: [
+            "שפות",
+            "לשון",
+            "תרגום",
+            "language",
+            "languages",
+            "שפה",
+            "עברית",
+            "אנגלית",
+            "english",
+            "hebrew",
+          ],
+          items: offered.map((l) => ({
+            id: l.id,
+            name: l.name,
+            words: [l.id],
+            on: l.id === language,
+            pick: () => choose(l.id),
+          })),
+        },
+      ];
 
 export const tipsTopic = (on: boolean, set: (on: boolean) => void): MenuTopic => ({
   id: "tips",

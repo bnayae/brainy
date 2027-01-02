@@ -6,6 +6,7 @@
   "exports": "./src/index.ts",
   "sideEffects": false,
   "dependencies": {
+    "@brainy/language": "0.1.0",
     "zod": "4.6.7"
   },
   "peerDependencies": {

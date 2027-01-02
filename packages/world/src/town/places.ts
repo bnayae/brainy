@@ -9,10 +9,13 @@ import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
-export interface Greets {
+export interface Arrives {
   stands: [x: number, z: number, turn: number];
   /** How far up one looks: less than 0 is up. */
   tilt: number;
+}
+/** And what is said about it. */
+export interface Greets extends Arrives {
   /** The signs of the elements that are lit in the house that is their table. */
   lights: readonly string[];
   name: string;
@@ -21,6 +24,8 @@ export interface Greets {
 export interface TownPlace {
   id: string;
   title: string;
+  /** The languages of the app that it is made for, such as a street where one learns another one. Without it, all. */
+  languages?: readonly string[];
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
@@ -46,7 +51,7 @@ export interface TownPlace {
    */
   hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
   /** What somebody who comes from a certain place is shown first: where they stand and which way they look, what is lit, and what is said about it. */
-  greets?: Readonly<Record<string, Greets>>;
+  greets?: Readonly<Record<string, Arrives | Greets>>;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
@@ -247,6 +252,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     id: "languages",
     title: "רחוב המילים",
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    // Words of English, explained in Hebrew.
+    languages: ["he"],
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "languages",
@@ -398,6 +405,7 @@ export const intoGames = {
   rain: "מעגל הגשם",
   physics: "רחוב הפיזיקה",
   sea: "ים המפלצות",
+  winds: "השיט ברוח",
   vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
 } as const;
@@ -411,9 +419,13 @@ export const inside: Record<string, string> = {
   rain: "countries",
   physics: "square",
   sea: "square",
+  winds: "sea",
   vessel: "body",
   mirrors: "languages",
 };
+/** The street on whose map a place or a game stands. A game can be entered from another one, such as the sailing from the sea. */
+export const streetOf = (id: string): string =>
+  !inside[id] || pictures[id] ? id : streetOf(inside[id] as string);
 /** A street that one reaches only through another one, and not from the square. */
 export const beyond: Record<string, string> = { body: "biology" };
 /** Where one is when one has gone out of a place or a game. Nothing is outside of the square. */
@@ -505,7 +517,7 @@ const gateTo = (id: string) => {
  */
 export const nearTo = (id: string) => {
   if (outside(id)) return waysFrom(id);
-  const street = inside[id] ?? gateTo(id) ?? "geometry";
+  const street = inside[id] ? streetOf(id) : (gateTo(id) ?? "geometry");
   const fresh = places.map((p) => p.id).filter((to) => to !== id && !roads[to] && gateTo(to) === id);
   return roads[id] ? [...roads[id], ...fresh] : [street, ...(roads[street] ?? [])];
 };
@@ -543,6 +555,7 @@ export const views: Record<string, string> = {
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
   physics: new URL("../../assets/town/views/physics.webp", import.meta.url).href,
   sea: new URL("../../assets/town/views/sea.avif", import.meta.url).href,
+  winds: new URL("../../assets/town/views/winds.avif", import.meta.url).href,
   vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
   body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
   math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
@@ -570,13 +583,22 @@ const pictures: Record<string, string> = {
   chemistry: new URL("../../assets/town/maps/chemistry.webp", import.meta.url).href,
   body: new URL("../../assets/town/maps/body.webp", import.meta.url).href,
 };
+/** So far to the side and down. */
+const BESIDE = [0.03, 0.07] as const;
 export function mapOf(id: string): PlaceMap | undefined {
   const it = (above as unknown as Record<string, Omit<PlaceMap, "url" | "on"> & { ground: number[][] }>)[id];
   const url = pictures[id];
   if (!it || !url) return undefined;
   const { ground, ...rest } = it;
+  const gates = { ...rest.gates };
+  // What is entered from a game of this street stands beside it.
+  for (const [to, from] of Object.entries(inside)) {
+    const at = gates[from];
+    if (at && !gates[to] && streetOf(to) === id) gates[to] = [at[0] + BESIDE[0], at[1] + BESIDE[1]];
+  }
   return {
     ...rest,
+    gates,
     url,
     on(x, z) {
       const [a = 0, b = 0, w = 1] = ground.map(([p = 0, q = 0, r = 0]) => p * x + q * z + r);

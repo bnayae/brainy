@@ -14,21 +14,22 @@ import {
 /** For so many tasks it is also said what one does next. */
 const SAYS = 3;
 /** Each with its name, and as one speaks about it. */
-export const PLANT: Readonly<Record<Plant, { the: string; she?: true; likes: string }>> = {
-  banana: { the: "הבננה", she: true, likes: "היא צריכה חום וגשם בכל השנה" },
-  palm: { the: "התמר", likes: "הוא אוהב חום, והתמרים צריכים יובש" },
-  oak: { the: "האלון", likes: "הוא צריך גם קיץ חם וגם חורף קר" },
-  fir: { the: "האשוח", likes: "השלג לא מפריע לו, והחום כן" },
+export const PLANT: Readonly<Record<Plant, { the: string; to: string; she?: true; likes: string }>> = {
+  banana: { the: "הבננה", to: "לבננה", she: true, likes: "היא צריכה חום וגשם בכל השנה" },
+  palm: { the: "התמר", to: "לתמר", likes: "הוא אוהב חום, והתמרים צריכים יובש" },
+  oak: { the: "האלון", to: "לאלון", likes: "הוא צריך גם קיץ חם וגם חורף קר" },
+  fir: { the: "האשוח", to: "לאשוח", likes: "השלג לא מפריע לו, והחום כן" },
 };
-const HARM: Readonly<Record<Harm, (the: string, she: boolean) => [name: string, text: string]>> = {
-  dry: (the, she) => [`${the} ${she ? "מתייבשת" : "מתייבש"}`, "כאן כמעט לא יורד גשם"],
-  wet: () => ["התמרים נרקבים", "כאן יורד גשם כמעט כל יום"],
-  rains: () => ["התמרים נרקבים", "כאן יש עונה של גשם חזק"],
-  hot: (the) => [`ל${the.slice(1)} חם מדי`, "כאן אין חורף בכלל"],
-  cold: (the, she) => [`${the} ${she ? "קופאת" : "קופא"}`, "החורף כאן קר מדי"],
-  short: (the) => [`${the} לא מספיק לגדול`, "הקיץ כאן קצר מדי"],
-  ice: () => ["האדמה כאן קפואה", "שום עץ לא גדל כאן"],
-};
+const HARM: Readonly<Record<Harm, (the: string, she: boolean, to: string) => [name: string, text: string]>> =
+  {
+    dry: (the, she) => [`${the} ${she ? "מתייבשת" : "מתייבש"}`, "כאן כמעט לא יורד גשם"],
+    wet: () => ["התמרים נרקבים", "כאן יורד גשם כמעט כל יום"],
+    rains: () => ["התמרים נרקבים", "כאן יש עונה של גשם חזק"],
+    hot: (_, __, to) => [`${to} חם מדי`, "כאן אין חורף בכלל"],
+    cold: (the, she) => [`${the} ${she ? "קופאת" : "קופא"}`, "החורף כאן קר מדי"],
+    short: (the) => [`${the} לא מספיק לגדול`, "הקיץ כאן קצר מדי"],
+    ice: () => ["האדמה כאן קפואה", "שום עץ לא גדל כאן"],
+  };
 /** What one sees at each place. */
 export const LAND: Readonly<Record<Lat, string>> = {
   0: "ג׳ונגל",
@@ -100,6 +101,8 @@ export function helps(ask: Ask): readonly [string, string] {
 /** Whether there is another question of the same kind to look at (lands-like.ts). To look around is its own example. */
 export const hasLike = ({ is }: Ask) => is !== "look" && is !== "beam" && is !== "cold";
 
+/** Here the line under the question belongs to it, and isn't about how one answers. */
+const TELLS: ReadonlySet<Ask["is"]> = new Set(["weather", "twice", "half", "freeze"]);
 /** What is asked, and under it how one answers. */
 function asks(ask: Ask, says: string): [name: string, text: string] {
   switch (ask.is) {
@@ -139,9 +142,9 @@ function wrong(ask: Ask, i: number, says: string): [name: string, text: string] 
     case "beam":
       return asks(ask, says);
     case "plant": {
-      const { the, she } = PLANT[ask.plant];
+      const { the, to, she } = PLANT[ask.plant];
       const harm = harmOf(ask.plant, ask.of[i] ?? 0);
-      return harm ? HARM[harm](the, !!she) : [the, ""];
+      return harm ? HARM[harm](the, !!she, to) : [the, ""];
     }
     case "weather": {
       const lat = ask.of[i] ?? 0;
@@ -241,6 +244,6 @@ export function landsWords(
       ? wrong(s.ask, s.chosen, says)
       : asks(s.ask, says);
   // What one needs for the answer is always there; how one answers is said only at first.
-  const how = known && s.phase === "ask" && /^(עומדים|הולכים|עוצרים)/.test(text);
+  const how = known && s.phase === "ask" && !TELLS.has(s.ask.is);
   return { name, text: help || (how ? "" : text) };
 }

@@ -60,6 +60,13 @@ async function open(page: Page, pair = "three, tree") {
   await choose(page, "לימוד", pair);
   return errors;
 }
+/** The sets of "what moves in the mouth" come by chance, so here they wait as if one had been in them before. */
+const waits = (page: Page, round: string[]) =>
+  page.addInitScript((round) => {
+    const key = "brainy.kept.live-mistakes";
+    if (!localStorage.getItem(key))
+      localStorage.setItem(key, JSON.stringify({ lay: { set: round[0], lay: 0, round } }));
+  }, round);
 /** To the mirror of one of the two words, by a touch on its circle, and it is chosen there. */
 async function pick(page: Page, which: "want" | "got") {
   const sides = await page
@@ -81,7 +88,7 @@ test.describe("before the two mirrors", () => {
   // CI draws without a graphics chip.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );
@@ -276,17 +283,22 @@ test.describe("before the two mirrors", () => {
   });
 
   test("one lays the tongue of one word over another, and finds what moved", async ({ page }) => {
+    await waits(page, ["beg-bag-bug", "pen-pan-cat", "sheep-ship", "three-tree", "at-hat"]);
     const errors = await open(page);
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
     await shot(page, "30-way");
+    // The words come in another order every time. Here they come as they are written, and begin with beg.
+    await page.evaluate(() => {
+      Math.random = () => 0;
+    });
     await button(page, "מה זז בפה?").click();
     const here = page.getByRole("region", { name: "מה זז בפה?" });
     await expect(here).toBeVisible(slow);
     const word = (name: string) => here.getByRole("button", { name, exact: true });
     // Both tongues are drawn, and wholly seen.
     const bothLie = async () => {
-      for (const line of await page.locator(".lm-laid path").all()) {
+      for (const line of await page.locator(".lm-laid svg > path").all()) {
         await expect(line).toHaveAttribute("d", /^M/, slow);
         await expect(line).toHaveCSS("opacity", "1", slow);
       }
@@ -302,7 +314,7 @@ test.describe("before the two mirrors", () => {
     await word("bag").click();
     await says(page, "שתי מילים, שתי לשונות");
     await button(page, "להניח לשון על לשון").click();
-    await says(page, "איפה הלשון זזה?");
+    await says(page, "איפה ההבדל?");
     await bothLie();
     await page.waitForTimeout(1800);
     await shot(page, "33-laid");
@@ -320,7 +332,7 @@ test.describe("before the two mirrors", () => {
     await page.waitForTimeout(500);
     await shot(page, "34-little");
     if (await button(page, "הלאה").isHidden()) {
-      const wide = await at(".lm-laid g");
+      const wide = await at(".lm-laid .lm-wide");
       const [x, y] = [wide.x + wide.width / 2, wide.y + wide.height / 2];
       expect(x > glass.x && x < glass.x + glass.width && y > glass.y && y < glass.y + glass.height).toBe(
         true,
@@ -360,6 +372,86 @@ test.describe("before the two mirrors", () => {
     await shot(page, "38-bug");
     expect(errors).toEqual([]);
   });
+
+  // Where the difference is, and a place where one may look for it first.
+  for (const [n, round] of (
+    [
+      [
+        ["think", "this", "הגרון", "הלשון עומדת באותו מקום"],
+        ["vet", "wet", "השפתיים", "כאן זה כמעט אותו דבר"],
+        ["pool", "pull", "השפתיים"],
+        ["win", "wing", "החלק האחורי של הלשון"],
+        ["light", "right", "קצה הלשון"],
+      ],
+      [
+        ["fan", "van", "הגרון", "הלשון עומדת באותו מקום"],
+        ["sip", "zip", "הגרון"],
+        ["ship", "chip", "קצה הלשון"],
+        ["jet", "yet", "קצה הלשון"],
+        ["at", "hat", "הגרון"],
+      ],
+    ] as const
+  ).entries())
+    test(`one finds over another five pairs what the tongue, the lips or the throat do, ${n + 1}`, async ({
+      page,
+    }) => {
+      test.setTimeout(300_000);
+      await waits(
+        page,
+        round.map(([a, b]) => `${a}-${b}`),
+      );
+      const errors = await open(page);
+      await says(page, "איזה פה אומר three?");
+      await button(page, "מה זז בפה?").click();
+      const here = page.getByRole("region", { name: "מה זז בפה?" });
+      const word = (name: string) => here.getByRole("button", { name, exact: true });
+      const hums = page.locator(".lm-hum");
+      for (const [a, b, where, first] of round) {
+        await expect(word(a)).toBeVisible(slow);
+        await word(a).click();
+        await word(b).click();
+        await button(page, "להניח לשון על לשון").click();
+        await says(page, "איפה ההבדל?");
+        const line = page.locator(".lm-laid svg > path").first();
+        await expect(line).toHaveCSS("opacity", "1", slow);
+        await page.waitForTimeout(900);
+        await shot(page, `4-${a}-${b}-1`);
+        const loud = async () => (await hums.getAttribute("data-on")) !== null;
+        const before = await loud();
+        // The other one comes to the mouth, and then one sees what changes.
+        await word(b).click();
+        await expect(line).toHaveCSS("opacity", "1", slow);
+        await page.waitForTimeout(900);
+        await shot(page, `4-${a}-${b}-2`);
+        expect((await loud()) !== before, `${a} ${b}`).toBe(where === "הגרון");
+        await fits(page);
+        if (first) {
+          const other = where === "הגרון" ? "קצה הלשון" : "הגרון";
+          await here.getByRole("button", { name: other }).focus();
+          await page.keyboard.press("Enter");
+          await says(page, first);
+          await shot(page, `4-${a}-${b}-3`);
+          await fits(page);
+        }
+        if (where === "הגרון") {
+          // By a finger, on the place where it hums.
+          const box = await hums.boundingBox();
+          if (!box) throw new Error("no throat");
+          await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        } else {
+          await here.getByRole("button", { name: where, exact: true }).focus();
+          await page.keyboard.press("Enter");
+        }
+        await says(page, "זה ההבדל");
+        await shot(page, `4-${a}-${b}-4`);
+        await fits(page);
+        await button(page, "הלאה").click();
+      }
+      await says(page, "הנחתם לשון על לשון");
+      await button(page, "עוד מילים").click();
+      await says(page, "נוגעים במילה ושומעים");
+      expect(errors).toEqual([]);
+    });
 
   test("whoever asked for less motion gets the same without it", async ({ page }) => {
     test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");

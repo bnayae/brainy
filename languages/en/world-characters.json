@@ -1,0 +1,46 @@
+{
+  "packages/world/src/characters/change.ts": {
+    "להחליף אנרגיה": "Change energy"
+  },
+  "packages/world/src/characters/list.ts": {
+    "המפענחת": "The Decoder",
+    "הרצה בשלולית": "The Puddle Runner",
+    "הבונה": "The Builder",
+    "האנדרואיד": "The Android",
+    "גולשת הגגות": "The Roof Surfer"
+  },
+  "packages/world/src/characters/powers/actions.tsx": {
+    "לזרוק אנרגיה": "Throw energy",
+    "לכוון את השעון": "Set the watch",
+    "לירות את האור": "Beam the light",
+    "לבעוט אנרגיה": "Kick energy",
+    "לצייר טבעת במים": "Draw a ring in the water",
+    "לבעוט את האור": "Kick the light",
+    "לשלוח פעימות אור": "Send pulses of light",
+    "לאסוף אור בין הידיים": "Gather light between your hands",
+    "לדחוף את האור": "Push the light out",
+    "לשלוח את הרובוט": "Send the robot",
+    "למלא את הרובוט באור": "Fill the robot with light",
+    "לשפוך את האור מהרובוט": "Pour the light from the robot",
+    "לגלוש על קרש של אור": "Ride a board of light",
+    "למלא את הקרש באור": "Fill the board with light",
+    "לשפוך אור מהקרש": "Pour light from the board"
+  },
+  "packages/world/src/characters/tricks/drawings.tsx": {
+    "לשלוח להקת ציפורים": "Send a flock of birds",
+    "לירות חץ של אור": "Shoot an arrow of light",
+    "לשלוח ענן קטן": "Send a little cloud",
+    "להקים מנוף": "Raise a crane",
+    "להושיט יד דרך הדלת": "Reach through the door",
+    "לסובב את המנעול": "Turn the lock",
+    "לשלוח גולה במסלול": "Send a marble down its track",
+    "להטיס מטוס": "Fly a plane",
+    "למשוך את האור מרחוק": "Pull the light from afar",
+    "להרעיד את האוויר": "Make the air ring",
+    "לכתוב סימן באוויר": "Write a sign in the air",
+    "להרים אבנים": "Raise the stones",
+    "לשלוח משאית": "Send a truck",
+    "להקים גל מהשלולית": "Raise a wave from the puddle",
+    "לשלוח מערבולת": "Send a whirl of air"
+  }
+}

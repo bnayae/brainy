@@ -1,0 +1,102 @@
+# Plays a few browser tests of a branch on GitHub, before its work joins a version. Started by hand on that branch:
+#   gh api -X POST repos/OWNER/REPO/actions/workflows/try.yml/dispatches -f ref=BRANCH -f 'inputs[tests]=town forge'
+# The tries of all branches together take three computers of the twenty, so a version always has the rest. What has no place
+# yet waits for its turn, and is never dropped. It isn't a proof of anything: a version passes its own full round. Nobody
+# adds a try-*.yml of their own.
+name: Try
+
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Which spec files, such as "town forge". Nothing means those that the branch changed
+        type: string
+        default: ""
+      match:
+        description: Only tests whose size and titles match this pattern, such as "galaxy-a16].*the globe"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+      only: ${{ steps.plan.outputs.only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - id: plan
+        run: python3 ci/plan.py try
+        env:
+          TESTS: ${{ inputs.tests }}
+          MATCH: ${{ inputs.match }}
+      # The browser comes once, as in ci.yml.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+          lookup-only: true
+      - id: fetch
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm ci --ignore-scripts && sh ci/browser.sh fetch
+      - if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+
+  play:
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 2 # of one branch, so that the others get a turn too
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
+    # A place is shared by all branches, and one part plays in it (PLACES in ci/plan.py). The others stand in line.
+    concurrency:
+      group: try-place-${{ matrix.place }}
+      queue: max
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+      - run: sh ci/browser.sh
+      - name: Play part ${{ matrix.part }}
+        run: python3 ci/parts.py run ${{ matrix.part }} ${{ strategy.job-total }}
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+          MATCH: ${{ inputs.match }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: try-${{ matrix.part }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 7

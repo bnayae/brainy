@@ -1,9 +1,9 @@
 import { type MakePlay, NIGHTS, nowhere } from "@brainy/world/town/plays";
+import { made } from "../logic";
 import { street as streetOf } from "./fractions/street";
 import garden, { street, takes } from "./garden";
 import lab from "./lab";
 import { nightsStation } from "./nights";
-import { gardenNights } from "./nights-street";
 
 /**
  * The living garden has three things to learn from: the ladder at the foot of the tower, the laboratory beside the way,
@@ -11,7 +11,7 @@ import { gardenNights } from "./nights-street";
  */
 /** From here on one has passed the pots. */
 const BEFORE = NIGHTS.ground[1] - 1;
-const pots = streetOf([nightsStation(gardenNights.packs.flatMap((p) => p.items))]);
+const pots = streetOf([nightsStation(made.nights(Math.random))]);
 
 export { street, takes };
 
@@ -41,6 +41,10 @@ const make: MakePlay = (o) => {
     },
     get side() {
       return here().side;
+    },
+    goals: plays.flatMap((p) => p.goals),
+    calls(id) {
+      for (const p of plays) p.calls(id);
     },
     facing: (x, z) => here().facing(x, z),
     step(dt, at, cam, hint) {

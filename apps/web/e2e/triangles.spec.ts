@@ -1,16 +1,14 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound, type Stage } from "../../../games/geometry-triangles/src/logic/round";
+import { Lately } from "../../../packages/game-sdk/src/lately";
 import { holdTip, through, toGate } from "./gate";
 import { byMap, choose, help, stand } from "./menu";
 import { pace } from "./pace";
 import { thumb } from "./yard";
 
-const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
-const pool = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
 /** The same tasks that the page picks, because `Math.random` is held still there too. */
-const tasks = (stage: Stage) => newRound(pool, stage, new Set(), () => 0.5).items;
+const tasks = (stage: Stage) => newRound(stage, new Lately(undefined, 0), () => 0.5).items;
 const miss = (t: Item) => (answerOf(t) + 1) % 3;
 
 const shot = (page: Page, name: string) =>
@@ -19,14 +17,18 @@ const shot = (page: Page, name: string) =>
 /** Nothing runs off the screen, and everything that is pressed is big enough for a small finger. */
 async function fits(page: Page) {
   const size = page.viewportSize() as { width: number; height: number };
-  for (const button of await page.getByRole("button").all()) {
-    const box = await button.boundingBox();
-    const name = (await button.getAttribute("aria-label")) ?? (await button.innerText());
-    expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(47.9);
-    // The round places on the ground follow the camera, so a few pixels of their margin may be out.
-    expect(box?.x, name).toBeGreaterThanOrEqual(-4);
-    expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width + 4);
-  }
+  // A button may leave while they are gone over. Then they are gone over again, and nobody waits for it to come back.
+  const soon = { timeout: 2000 };
+  await expect(async () => {
+    for (const button of await page.getByRole("button").all()) {
+      const box = await button.boundingBox(soon);
+      const name = (await button.getAttribute("aria-label", soon)) ?? (await button.innerText(soon));
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(47.9);
+      // The round places on the ground follow the camera, so a few pixels of their margin may be out.
+      expect(box?.x, name).toBeGreaterThanOrEqual(-4);
+      expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width + 4);
+    }
+  }).toPass({ timeout: 90_000 });
   // What lies on the world never lies on something else that lies on it.
   const over = await page.evaluate(() => {
     const seen = [
@@ -73,7 +75,7 @@ async function open(page: Page, how: "do" | "watch" | "solve", look = "city", st
       localStorage.setItem("brainy.triangles.how", way as string);
       localStorage.setItem("brainy.skin", skin as string);
       // CI draws without a graphics chip, so it gets the light street.
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     },
@@ -318,7 +320,15 @@ test.describe("in the street", () => {
         // One small step in a picture, or one runs past it before the key is up.
         await pace(page, 1);
         await page.keyboard.down("ArrowLeft");
-        await expect(thing(page, 1)).toHaveAttribute("aria-pressed", "true", slow);
+        // Looked at in every picture: on a quick computer one is through the circle before the next look of `expect`.
+        await page.waitForFunction(
+          (middle) =>
+            [...document.querySelectorAll("button[aria-pressed=true]")].some((b) =>
+              (b.getAttribute("aria-label") ?? b.textContent ?? "").includes(middle),
+            ),
+          sides[1] as string,
+          { polling: "raf", ...slow },
+        );
         await page.keyboard.up("ArrowLeft");
         await pace(page, 4);
       }
@@ -456,7 +466,7 @@ test("the free run has the same stick, and it moves the explorer", async ({ page
   test.skip(test.info().project.name === "desktop", "a stick belongs to a phone");
   test.setTimeout(120_000);
   await page.addInitScript(() => {
-    localStorage.setItem("brainy.street.level", "0");
+    localStorage.setItem("brainy.street.detail", "0");
     Object.assign(window, { brainySteps: 4 });
   });
   await page.goto("/#/street-check");

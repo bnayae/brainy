@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { times } from "..";
-import { homes, type Kept, nothing, type Phase, SIDE, Times } from "../logic";
+import { homes, type Kept, made, nothing, type Phase, SIDE, Times } from "../logic";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
 import { shown, words } from "./times-words";
@@ -13,7 +12,7 @@ function lost(level: number, seed: number) {
     return n / 2147483647;
   };
   const kept: Kept = { ...nothing, at: level };
-  const game = new Times({ tasks: times.packs[0]?.items ?? [], kept, keep() {}, random });
+  const game = new Times({ tasks: made.windows(), kept, keep() {}, random });
   return { game, any: (most: number) => Math.floor(random() * most) };
 }
 
@@ -50,7 +49,7 @@ test("whatever one did, it says what is asked and what one does next", () => {
 });
 
 test("help shows the way on another number, and never says what comes out", () => {
-  const tasks = times.packs[0]?.items ?? [];
+  const tasks = made.windows();
   const make = (kept: Kept, random: () => number) => {
     const game = new Times({ tasks, kept, keep() {}, random });
     return {

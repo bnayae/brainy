@@ -1,0 +1,32 @@
+.b-stone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  filter: drop-shadow(0 6px 8px var(--halo));
+}
+.b-stone img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.b-stone svg {
+  position: absolute;
+  inset: 20% 25% 27%;
+  width: 50%;
+  height: 53%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--stone-cut);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The light on the lower edge of the cut. */
+.b-stone path:first-child {
+  stroke: var(--stone-light);
+  translate: 0 0.45px;
+}
+[data-look="sketch"] .b-stone img {
+  filter: grayscale(1) contrast(1.15);
+}

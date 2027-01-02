@@ -15,6 +15,7 @@ import {
   Shape,
   type Texture,
 } from "three";
+import { keenOf } from "../street/keen";
 import type { FloorPlan, Tile, YardState } from "../yard/ground";
 import type { FieldLook } from "./look";
 import { disposeOf, Solid } from "./solid";
@@ -88,6 +89,7 @@ float noise(vec2 p) {
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.0), f.x), f.y);
 }
+${keenOf("false", 2)}
 void main() {
   // The half that went over to the other one isn't here.
   if (lifted > 0.5 && vSide < 0.0) discard;
@@ -95,8 +97,8 @@ void main() {
   vec2 cell = vec2(mod(n, 4.0), floor(n / 4.0));
   vec2 top = vec2(vAt.x + 0.5, 0.5 - vAt.z);
   vec3 c;
-  if (vNormal.y > 0.5) c = texture2D(map, (vec2(cell.x, 0.0) + clamp(top, 0.01, 0.99)) * vec2(0.25, 256.0 / 576.0) + vec2(0.0, 64.0 / 576.0 + (1.0 - cell.y) * 256.0 / 576.0)).rgb;
-  else c = texture2D(map, vec2((cell.x + (abs(vNormal.z) > 0.5 ? vAt.x : vAt.z) * 0.98 + 0.5) * 0.25, (vAt.y + 0.5) * 60.0 / 576.0)).rgb * (abs(vNormal.x) > 0.5 ? 0.72 : 1.0);
+  if (vNormal.y > 0.5) c = keen(map, (vec2(cell.x, 0.0) + clamp(top, 0.01, 0.99)) * vec2(0.25, 256.0 / 576.0) + vec2(0.0, 64.0 / 576.0 + (1.0 - cell.y) * 256.0 / 576.0)).rgb;
+  else c = keen(map, vec2((cell.x + (abs(vNormal.z) > 0.5 ? vAt.x : vAt.z) * 0.98 + 0.5) * 0.25, (vAt.y + 0.5) * 60.0 / 576.0)).rgb * (abs(vNormal.x) > 0.5 ? 0.72 : 1.0);
   // Without the beds one can't count them: only raked earth is left.
   if (plain > 0.0 && vNormal.y > 0.5) {
     float rake = 0.5 + 0.5 * sin(vField.y * 23.0 + noise(vField * 1.7) * 3.0);

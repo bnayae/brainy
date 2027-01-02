@@ -1,0 +1,110 @@
+{
+  "id": "kin",
+  "gameId": "garden-kin",
+  "title": "מי קרוב למי",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    {
+      "id": "cytochrome-c",
+      "beings": [
+        {
+          "id": "whale",
+          "branch": ["animal", "back", "land", "warm", "womb", "hoof"],
+          "looks": "swims",
+          "beads": 104
+        },
+        {
+          "id": "cow",
+          "branch": ["animal", "back", "land", "warm", "womb", "hoof"],
+          "beads": 104
+        },
+        {
+          "id": "dog",
+          "branch": ["animal", "back", "land", "warm", "womb"],
+          "beads": 104
+        },
+        {
+          "id": "rabbit",
+          "branch": ["animal", "back", "land", "warm", "womb"],
+          "beads": 104
+        },
+        {
+          "id": "kangaroo",
+          "branch": ["animal", "back", "land", "warm"],
+          "beads": 104
+        },
+        {
+          "id": "chicken",
+          "branch": ["animal", "back", "land", "shell", "bird"],
+          "beads": 104
+        },
+        {
+          "id": "duck",
+          "branch": ["animal", "back", "land", "shell", "bird"],
+          "looks": "flies",
+          "beads": 104
+        },
+        {
+          "id": "penguin",
+          "branch": ["animal", "back", "land", "shell", "bird"],
+          "looks": "swims",
+          "beads": 104
+        },
+        {
+          "id": "turtle",
+          "branch": ["animal", "back", "land", "shell"],
+          "beads": 104
+        },
+        {
+          "id": "frog",
+          "branch": ["animal", "back", "land"],
+          "beads": 104
+        },
+        {
+          "id": "tuna",
+          "branch": ["animal", "back"],
+          "looks": "swims",
+          "beads": 103
+        },
+        {
+          "id": "fly",
+          "branch": ["animal", "six"],
+          "looks": "flies",
+          "beads": 104
+        },
+        {
+          "id": "moth",
+          "branch": ["animal", "six"],
+          "looks": "flies",
+          "beads": 104
+        },
+        {
+          "id": "wheat",
+          "branch": [],
+          "beads": 104
+        }
+      ],
+      "differ": [
+        [0, 2, 3, 2, 6, 9, 7, 9, 8, 11, 17, 18, 23, 36],
+        [2, 0, 3, 4, 6, 9, 8, 10, 9, 11, 17, 18, 23, 37],
+        [3, 3, 0, 5, 7, 10, 8, 10, 9, 12, 18, 17, 21, 36],
+        [2, 4, 5, 0, 6, 8, 6, 8, 9, 11, 17, 17, 22, 36],
+        [6, 6, 7, 6, 0, 12, 10, 10, 11, 13, 18, 20, 24, 39],
+        [9, 9, 10, 8, 12, 0, 3, 2, 8, 11, 17, 19, 24, 38],
+        [7, 8, 8, 6, 10, 3, 0, 3, 7, 11, 17, 18, 23, 38],
+        [9, 10, 10, 8, 10, 2, 3, 0, 8, 12, 18, 20, 23, 38],
+        [8, 9, 9, 9, 11, 8, 7, 8, 0, 10, 18, 20, 24, 38],
+        [11, 11, 12, 11, 13, 11, 11, 12, 10, 0, 15, 18, 25, 40],
+        [17, 17, 18, 17, 18, 17, 17, 18, 18, 15, 0, 20, 28, 41],
+        [18, 18, 17, 17, 20, 19, 18, 20, 20, 18, 20, 0, 14, 38],
+        [23, 23, 21, 22, 24, 24, 23, 23, 24, 25, 28, 14, 0, 38],
+        [36, 37, 36, 36, 39, 38, 38, 38, 38, 40, 41, 38, 38, 0]
+      ],
+      "sources": [
+        "Strahler 1987, Science and Earth History",
+        "Amino Acid Sequence of Whale Heart Cytochrome c, J. Biol. Chem. 1966"
+      ]
+    }
+  ]
+}

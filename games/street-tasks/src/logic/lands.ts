@@ -1,4 +1,4 @@
-import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
+import { climb, ground, LATELY, pick, type Rung, rungOf, shuffled } from "./ladder";
 import {
   AIR,
   type Air,
@@ -150,7 +150,6 @@ export interface LandsKept extends Rung {
   lately: string[];
 }
 export const LANDS_TOP = 4;
-const LATELY = 3;
 export const landsNothing: LandsKept = { ...ground, lately: [] };
 export function landsKeptOf(value: unknown): LandsKept {
   const lately = (value as Partial<LandsKept> | null)?.lately;

@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { garden } from "..";
-import { Helix, type HelixPhase, helixNothing } from "../logic";
+import { Helix, type HelixPhase, helixNothing, made } from "../logic";
 import { helixWords } from "./garden-words";
 import { unread } from "./sums";
 
@@ -14,7 +13,7 @@ test("whatever one did at the ladder, it says what is asked and what one does ne
         return n / 2147483647;
       };
       const any = (most: number) => Math.floor(random() * most);
-      const tasks = garden.packs[0]?.items ?? [];
+      const tasks = made.ladders();
       const game = new Helix({ tasks, kept: { ...helixNothing, at: level }, keep() {}, random });
       for (let i = 0; i < 160; i++) {
         const { phase } = game.state;

@@ -315,7 +315,14 @@ const asks = {
   where: (w: string) => `Where is the ${w}?`,
 };
 /** The words of a shelf, from `en.json`. */
-const from = (list: readonly (typeof shelves.food)[number][]): Word[] =>
+interface Row {
+  id: string;
+  word?: string;
+  means: string;
+  asks: string;
+  never?: string[];
+}
+const from = (list: readonly Row[]): Word[] =>
   list.map(({ id, means, asks: how, ...more }) => {
     const word = more.word ?? id;
     const ask = asks[how as keyof typeof asks](word, /^[aeiou]/.test(word) ? "an" : "a");
@@ -374,6 +381,13 @@ export const english: Pack = {
     { id: "first", name: "דברים מסביב", words: [...words, ...things, ...from(shelves.first)] },
     { id: "food", name: "אוכל", words: from(shelves.food) },
     { id: "animals", name: "חיות", words: from(shelves.animals) },
+    { id: "home", name: "בבית", words: from(shelves.home) },
+    { id: "clothes", name: "בגדים", words: from(shelves.clothes) },
+    { id: "school", name: "לימוד ומשחק", words: from(shelves.school) },
+    { id: "city", name: "בדרך", words: from(shelves.city) },
+    { id: "nature", name: "טבע", words: from(shelves.nature) },
+    { id: "tools", name: "כלים ומוזיקה", words: from(shelves.tools) },
+    { id: "adventure", name: "הרפתקה", words: from(shelves.adventure) },
   ],
   changes: [
     { id: "hat-bat", from: "hat", to: "bat", at: 0, step: 0, letters: ["b", "s", "f"], why: first },

@@ -5,6 +5,7 @@ import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
 import { clear, looksAtAnother, showStick, where } from "./walk";
+import { before, knows, shelves } from "./words";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -28,13 +29,20 @@ async function fits(page: Page) {
     ),
   );
   const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+  // All of them in one look: she may still come to a stop, and then a sign that is counted goes away before its turn.
+  const all = await page.getByRole("button").evaluateAll((buttons) =>
+    buttons
+      .filter((b) => b.checkVisibility())
+      .map((b) => {
+        const { x, width, height } = b.getBoundingClientRect();
+        return { name: b.getAttribute("aria-label") ?? b.textContent ?? "", x, width, height };
+      }),
+  );
+  expect(all.length).toBeGreaterThan(0);
+  for (const { name, x, width, height } of all) {
+    expect(Math.min(width, height), name).toBeGreaterThanOrEqual(47.9);
+    expect(x, name).toBeGreaterThanOrEqual(0);
+    expect(x + width, name).toBeLessThanOrEqual(size.width);
   }
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
@@ -163,7 +171,7 @@ test.describe("walking between the places", () => {
   test.use({ actionTimeout: 120_000 });
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
+    await page.addInitScript(() => localStorage.setItem("brainy.street.detail", "0"));
     await quick(page);
   });
 
@@ -858,14 +866,49 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the app opens right in the square, and a few words under the map offer to begin from it", async ({
+    page,
+  }) => {
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await page.goto("/");
+    await expect(offer).toBeVisible(slow);
+    await expect(button(page, "הגדרות")).toBeVisible();
+    // They touch nothing that is pressed.
+    const words = await offer.boundingBox();
+    for (const b of await page.getByRole("button").all()) {
+      const box = await b.boundingBox();
+      if (!box || !words) continue;
+      const apart =
+        box.x >= words.x + words.width ||
+        box.x + box.width <= words.x ||
+        box.y >= words.y + words.height ||
+        box.y + box.height <= words.y;
+      expect(apart, (await b.getAttribute("aria-label")) ?? "").toBe(true);
+    }
+    await shot(page, "1-opens");
+    await expect(offer).toBeHidden(slow);
+    await shot(page, "1-opened");
+    // Whoever opens the map before that has understood, and whoever opens the app again is offered again.
+    await page.reload();
+    await expect(offer).toBeVisible(slow);
+    await button(page, "מפה").click();
+    await expect(offer).toBeHidden();
+    await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "לסגור את המפה" }).click();
+    await expect(button(page, "הגדרות")).toBeVisible();
+    await expect(offer).toBeHidden();
+  });
+
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
   }) => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
     });
-    await page.goto("/#/place/square");
-    await expect(page.getByRole("heading", { name: "לאן הולכים?" })).toBeVisible();
+    await page.goto("/");
+    // The square is seen whole, with nothing over it but the map and a few words, and they stay.
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await expect(offer).toBeVisible();
+    await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     await fits(page);
     await shot(page, "5-flat");
     const map = page.getByRole("dialog", { name: "מפה" });
@@ -886,12 +929,29 @@ test.describe("walking between the places", () => {
       await map.getByRole("button", { name: "לסגור את המפה" }).click();
       await expect(map).toBeHidden();
     }
+    // Everywhere the map alone leads on: from the square to all that it has, and back.
     await page.goto("/#/place/square");
-    await button(page, "רחוב לוח הכפל").click();
-    await expect(page.getByRole("heading", { name: "רחוב לוח הכפל" })).toBeVisible();
-    await button(page, "כיכר המזרקה").click();
-    await button(page, "שכונת הגאומטריה").click();
-    await button(page, "רחוב הגגות").click();
+    await button(page, "מפה").click();
+    for (const title of [
+      "רחוב לוח הכפל",
+      "אזור השברים",
+      "שכונת הגאומטריה",
+      "נמל החילוק",
+      "רחוב המילים",
+      "הגן החי",
+      "רחוב הארצות",
+      "רחוב הכימיה",
+      "הנפחייה",
+      "רחוב הפיזיקה",
+    ])
+      await expect(map.getByRole("button", { name: new RegExp(`^${title}`) })).toBeAttached();
+    await map.getByRole("button", { name: "לסגור את המפה" }).click();
+    for (const title of ["רחוב לוח הכפל", "כיכר המזרקה", "שכונת הגאומטריה"]) {
+      await byMap(page, title);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(offer).toBeVisible();
+    }
+    await byMap(page, "רחוב הגגות");
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
@@ -1525,6 +1585,39 @@ test.describe("walking between the places", () => {
     await expect(words).toBeHidden(slow);
     await walk(page, [-4.7, 15.2]);
     await expect(words).toContainText("איזו שפה לומדים?", slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("whoever knows the shelves before gets to a further one, and finds its things", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(knows, before("city"));
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const said = page.locator(".tw-said");
+    const choose = button(page, "לבחור");
+    await walk(page, [4.35, 6.3]);
+    await expect(words).toContainText("מה ביקשו ממך?", slow);
+    await expect(said).toContainText(/please!|Where is|Look!|Can (you|I)/, slow);
+    const sentence = (await said.innerText()).replace(/\s+/g, " ");
+    const named: Record<string, string> = { firetruck: "fire truck", trafficlight: "traffic light" };
+    expect(
+      shelves.city?.some((id) => sentence.includes(named[id] ?? id)),
+      sentence,
+    ).toBe(true);
+    await pictures(page, 20);
+    await fits(page);
+    await shot(page, "34-city");
+    for (const x of [2.5, 4.35, 6.2]) {
+      await walk(page, [x, 3.7]);
+      if (!(await choose.isVisible())) continue;
+      await choose.click();
+      await expect(words).toContainText(/נכון. בעברית|מקשיבים שוב/, slow);
+      if (await words.filter({ hasText: "נכון. בעברית" }).isVisible()) break;
+    }
+    await expect(words).toContainText("נכון. בעברית", slow);
+    await shot(page, "34-city-right");
     expect(errors).toEqual([]);
   });
 

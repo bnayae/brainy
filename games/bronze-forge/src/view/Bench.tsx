@@ -1,11 +1,11 @@
+import { sentence } from "@brainy/language";
 import { Action, Amount, Button, Card, Cards, Go, Message, Next } from "@brainy/ui";
 import { LETTERS } from "@brainy/world/forge";
 import { Formula } from "@brainy/world/formula";
 import { lazy, Suspense, useState } from "react";
-import { type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
-import inside from "../packs/inside.json";
+import { fill, type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
 import { Glass } from "./Glass";
-import { Bar, flame, hammer, yes } from "./icons";
+import { Bar, balance, cloth, flame, hammer, turn, yes } from "./icons";
 import type { Inside } from "./inside";
 import { lineOf } from "./lines";
 
@@ -13,103 +13,108 @@ const SidePoints = lazy(() => import("@brainy/ui/points"));
 /** Atoms in rows, and a hammer. */
 const looksInside: Record<string, string> = {
   tin: "M4 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M16 7.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M4 16.500a2 2 0 1 0 4 0a2 2 0 1 0-4 0M10 16a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0-7 0",
+  alike:
+    "M4 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M10 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M16 7.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M3 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M9 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M15 16.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0",
+  good: "M5.500 15a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M9 5l3-2.500L15 5l-3 3.500z",
+  hard: "M3 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9.500 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16.500a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 13l3 3-2.500 1.500 3.500 4",
+  plays: "M3 9c5-3 13-3 18 0M3 9c5 2.500 13 2.500 18 0M12 7.500V21M8 21h8",
+  light: "M4 4l7 13M20 4l-7 13M7 4.500 4 4l-.5 3M3 19.500h18",
+  stars: "M4 14.500 15 6l3.500 4.500L7.500 19zM13 15l4 6M11 16.500 8 22M19 3v3M17.500 4.500h3",
+  steam:
+    "M4 20h16M6 20v-5a6 4 0 0 1 12 0v5M8 9c-1.500-2 1.500-3 0-5.500M12.500 8.500c-1.500-2 1.500-3 0-5.500M17 9c-1.500-2 1.500-3 0-5.500",
+  horn: "M3 10.500h11c3 0 5-1.500 7-4.500v11c-2-3-4-4.500-7-4.500M3 9v5M7 10.500v6.500h6v-4.500M9 8v2.500M12 8v2.500",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
 
-const nameOf: Record<keyof Mix, string> = { copper: "נחושת", tin: "בדיל" };
+/** What is in the hands of whoever does it. */
+const tools = { hammer, cloth, turn, balance };
+
 /** A bar in words, without telling which metal it is. */
 const looks: Record<Metal, string> = {
   copper: "מטיל אדמדם",
   tin: "מטיל כסוף",
   bronze: "מטיל חום זהוב",
   gold: "מטיל צהוב מבריק",
+  silver: "מטיל בהיר מבריק",
+  electrum: "מטיל צהוב בהיר",
+  zinc: "אבן אפורה",
+  brass: "מטיל צהוב",
 };
 export const FACE = new URL("../assets/face.webp", import.meta.url).href;
 
 /** What came out, and what one may understand from it. */
-function outcome({ verdict, order, mix, test }: State): { title: string; text: string } {
-  const all = mix.copper + mix.tin;
+function outcome({ verdict, order, mix, test, script }: State): { title: string; text: string } {
+  const { told, extra } = script.words;
   if (!verdict) return { title: "", text: "" };
-  if (verdict.right)
-    return {
-      title: "הברונזה מחזיקה",
-      text: `${mix.copper} נחושת ${mix.tin === 1 ? "ובדיל אחד" : `ו-${mix.tin} בדיל`}: יחד קשים יותר מכל אחד לבד, ועוד יותר אחרי המכות.`,
-    };
-  if (verdict.size)
-    return {
-      title: "היחס נכון, הכמות לא",
-      text: `יש כאן ${all} חלקים, והלוח צריך ${order.ask.total}. ${verdict.size === "less" ? "התבנית לא התמלאה." : "המתכת גלשה החוצה."}`,
-    };
+  const now = {
+    ...mix,
+    and: fill(mix.extra === 1 ? extra.one : extra.many, { ...mix }),
+    all: mix.base + mix.extra,
+    total: order.ask.total ?? "",
+    size: verdict.size ? told[verdict.size] : "",
+  };
+  const said = ({ title, text }: { title: string; text: string }) => ({ title, text: fill(text, now) });
+  if (verdict.right) return said(told.good);
+  if (verdict.size) return said(told.size);
+  const { soft, brittle } = told;
   if (verdict.cast === "soft")
     return {
-      title: verdict.much > 0.5 ? "הלוח התכופף" : "הלוח קצת רך",
-      text:
-        mix.tin === 0
-          ? "נחושת לבד היא רכה. חסר בה בדיל."
-          : "חסר בו בדיל שיקשה את הנחושת, או שיש יותר מדי נחושת.",
+      title: verdict.much > 0.5 ? soft.much : soft.little,
+      text: mix.extra === 0 ? soft.alone : soft.text,
     };
   return {
-    title: verdict.much > 0.5 ? "הלוח צלצל ונסדק" : "הלוח מצלצל כמו פעמון",
-    text: test ? "יש בו יותר מדי בדיל." : "יותר מדי בדיל עושה אותו שביר. מפחיתים בדיל, או מוסיפים נחושת.",
+    title: verdict.much > 0.5 ? brittle.much : brittle.little,
+    text: test ? brittle.test : brittle.text,
   };
 }
 
-const METALS = ["copper", "tin"] as const;
-const plateOf: Record<(typeof PAIR)[number], string> = {
-  cooled: "הלוח שרק התקרר",
-  hammered: "הלוח שגם הוכה",
-};
+const PARTS = ["base", "extra"] as const;
+const guessed = (right: boolean) => (right ? "כמו שניחשתם" : "מפתיע");
+/** What is said about a thing that is tried now. */
+function tryWords(session: Session): { title: string; text: string } {
+  const { trying } = session.state;
+  const { attempt } = session;
+  const said = (trying.step === "press" ? attempt?.press : attempt?.[trying.step]) ?? { title: "", text: "" };
+  const right = trying.guess !== null && !!attempt?.guesses[trying.guess]?.right;
+  return { title: said.title, text: fill(said.text, { guess: guessed(right) }) };
+}
 /** What is said about the two plates. A guess is where one begins from, so none is a mistake. */
-function trialWords({ trial: { at, guess } }: State): { title: string; text: string } {
-  switch (at) {
-    case "guess":
-      return {
-        title: "מי יתכופף יותר?",
-        text: "בודקים מה נותנות המכות. שני לוחות מאותה ברונזה: הימני רק התקרר, והשמאלי גם הוכה.",
-      };
-    case "load":
-      return { title: "אותו משקל על שניהם", text: "מסתכלים מה קורה לכל לוח." };
-    case "seen":
-      return {
-        title: "הלוח שהוכה כמעט לא זז",
-        text: `${guess === "cooled" ? "כמו שניחשתם" : "מפתיע"}: רק הלוח שלא הוכה התכופף. המכות מקשות.`,
-      };
-    case "look":
-      return {
-        title: "ככה זה נראה בפנים",
-        text: "משקל כבד מזיז שורות ישרות גם בברונזה. המכות סיבכו את השורות, ולכן הן נתקעות.",
-      };
-  }
+function trialWords({ trial: { at, guess }, script }: State): { title: string; text: string } {
+  const { title, text } = script.words.trial?.[at] ?? { title: "", text: "" };
+  return { title, text: fill(text, { guess: guessed(guess === "cooled") }) };
 }
 
 /** One of the two metals and how much of it there is. The circle sets the one that is chosen. */
 function Part({
-  metal,
+  part,
   session,
   chosen,
   calls,
   onChoose,
 }: {
-  metal: keyof Mix;
+  part: keyof Mix;
   session: Session;
   chosen: boolean;
   /** This is what to press now. */
   calls: boolean;
   onChoose(): void;
 }) {
-  const many = session.state.mix[metal];
+  const { mix, script } = session.state;
+  const many = mix[part];
+  const metal = script.of[part];
+  const { name } = script.words[part];
   const inside = (
     <>
       <Bar metal={metal} />
       <b className="bf-letters" aria-hidden="true">
         {LETTERS[metal]}
       </b>
-      <span>{nameOf[metal]}</span>
-      <output aria-label={`${nameOf[metal]}, מספר החלקים`}>{many}</output>
+      <span>{sentence(name)}</span>
+      <output aria-label={`${name}, מספר החלקים`}>{many}</output>
     </>
   );
   // What was given can't be changed, so it is no button.
-  if (session.given.includes(metal))
+  if (session.given.includes(part))
     return (
       <div className="bf-part" data-metal={metal} data-given>
         {inside}
@@ -149,7 +154,8 @@ export function Bench({
   onLook?(id: string | null): void;
 }) {
   const { state } = session;
-  const { phase, order, know, hints, why, test, mix, verdict, trial } = state;
+  const { phase, order, know, hints, why, test, mix, verdict, trial, trying, script } = state;
+  const { words, inside } = script;
   const ask = order.know?.[know.at];
   const told = outcome(state);
   // Whoever stands in a circle reads what it says. Otherwise what was chosen last is still answered.
@@ -162,8 +168,10 @@ export function Bench({
     phase === "why"
       ? order.why?.reasons.map((r) => r.text)
       : phase === "trial"
-        ? PAIR.map((p) => plateOf[p])
-        : ask?.of.map((m) => looks[m]);
+        ? PAIR.map((p) => words.trial?.[p].name ?? "")
+        : phase === "try"
+          ? session.attempt?.guesses.map((g) => g.text)
+          : ask?.of.map((m) => looks[m]);
   const at = choice && !choice.wrong.includes(here) ? all?.[here] : undefined;
   const place = test ? `מבחן, שאלה ${test.at + 1} מתוך ${test.count}` : order.name;
 
@@ -182,27 +190,21 @@ export function Bench({
     ({ title, text } = trialWords(state));
     if (trial.at === "seen" && trial.guess === "cooled") mood = "right";
   }
-  if (phase === "mix" && order.know) text = "9 נחושת ובדיל אחד. האש תתיך אותם לברונזה, ורק הפייסטוס נוגע בה.";
-  if (phase === "pour") {
-    title = mix.copper && mix.tin ? "יוצקים ברונזה" : "יוצקים";
-    text =
-      mix.copper && mix.tin
-        ? "הנחושת והבדיל נמסים ונעשים מתכת אחת. בתבנית היא מקבלת צורה ומתקררת."
-        : "המתכת נמסה. בתבנית היא מקבלת צורה ומתקררת.";
+  if (phase === "try") {
+    ({ title, text } = tryWords(session));
+    if (trying.step === "seen" && trying.guess !== null && session.attempt?.guesses[trying.guess]?.right)
+      mood = "right";
   }
-  if (phase === "strike") {
-    title = state.struck ? "מכים" : "מכים, והלוח מתקשה";
-    text = state.struck
-      ? "כל מכה מקשה את הלוח, ומגלה אם הוא מחזיק."
-      : "הוא כבר קר. המכות מעצבות אותו ומקשות אותו. בלעדיהן היה נשאר רך יותר.";
-  }
+  if (phase === "mix" && order.know) text = words.begin.mix;
+  if (phase === "pour") ({ title, text } = words.pour[mix.base && mix.extra ? "both" : "one"]);
+  if (phase === "strike") ({ title, text } = words.strike[state.struck ? "struck" : "waits"]);
   // While the plate waits for the hammer one may look into it. In a test one answers alone.
   const waits = phase === "strike" && !state.struck && !test && !!onLook;
   const sees = waits ? inside.find((p) => p.id === look) : undefined;
   if (sees) {
     title = sees.title;
     // Whoever was asked already what the tin does is told it here. Until then the glass only shows it.
-    text = (state.made > 1 && sees.known) || sees.say;
+    text = ((script.thing ? state.things.includes(script.id) : state.made > 1) && sees.known) || sees.say;
   }
   if (phase === "told") {
     ({ title, text } = told);
@@ -215,24 +217,23 @@ export function Bench({
   }
   if (phase === "fit") {
     title = order.name;
-    text = "הלוח עף אל הענק.";
+    text = words.fit.text;
   }
   if (phase === "done") {
-    title = session.whole ? "טאלוס שלם!" : "הלוח במקום";
-    text = session.whole
-      ? "שמונה לוחות, כולם מברונזה שיצקתם. הוא מנופף לכם."
-      : `עוד חלק של הענק עשוי ברונזה קשה. מוכנים ${state.made} מתוך ${session.count}.`;
+    const done = words.done[session.whole ? "whole" : "placed"];
+    title = done.title;
+    text = fill(done.text, { made: state.made, count: session.count });
     mood = "right";
   }
-  const free = METALS.filter((m) => !session.given.includes(m));
-  const [wanted, setWanted] = useState<keyof Mix>("copper");
-  const metal = free.includes(wanted) ? wanted : free[0];
+  const free = PARTS.filter((m) => !session.given.includes(m));
+  const [wanted, setWanted] = useState<keyof Mix>("base");
+  const part = free.includes(wanted) ? wanted : free[0];
   const up = <Go to="end" look="quiet" name="לקום מהשולחן" onClick={() => session.leave()} />;
   const pick = (m: Metal) => () => session.pick(m);
   // The one thing to do now: it is said here, and it is what shines (`data-next`, packages/ui).
   const step = stepOf(session);
-  const line = sees ? "החץ מחזיר לסדן." : lineOf(step, session, { chosen: metal, flat, here });
-  const turns = metal && (step === metal || step === "change");
+  const line = sees ? "החץ מחזיר לסדן." : lineOf(step, session, { chosen: part, flat, here });
+  const turns = part && (step === part || step === "change");
   const wrongs = phase === "mix" ? order.hints.slice(0, hints) : [];
   return (
     <>
@@ -285,7 +286,7 @@ export function Bench({
         <div className="bf-reasons b-over" data-next>
           {PAIR.map((p) => (
             <button type="button" className="b-card bf-reason" key={p} onClick={() => session.guess(p)}>
-              {plateOf[p]}
+              {words.trial?.[p].name}
             </button>
           ))}
         </div>
@@ -294,8 +295,11 @@ export function Bench({
         <div className="bf-both">
           {PAIR.map((p) => (
             <figure key={p}>
-              <Glass which={p === "cooled" ? "cool" : "hammer"} name={`האטומים של ${plateOf[p]}`} />
-              <figcaption className="b-over">{p === "cooled" ? "רק התקרר" : "גם הוכה"}</figcaption>
+              <Glass
+                which={p === "cooled" ? "cool" : "hammer"}
+                name={`האטומים של ${words.trial?.[p].name}`}
+              />
+              <figcaption className="b-over">{words.trial?.[p].short}</figcaption>
             </figure>
           ))}
         </div>
@@ -306,36 +310,61 @@ export function Bench({
             autoFocus
             data-next
             to="next"
-            name={trial.at === "seen" ? "להציץ פנימה" : "ליצוק לוח חדש"}
+            name={trial.at === "seen" ? "להציץ פנימה" : (words.trial?.work.name ?? "הלאה")}
             onClick={() => session.goOn()}
           />
+        </Next>
+      )}
+
+      {phase === "try" && trying.step === "guess" && flat && (
+        <div className="bf-reasons b-over" data-next>
+          {session.attempt?.guesses.map((g, i) => (
+            <button type="button" className="b-card bf-reason" key={g.text} onClick={() => session.expect(i)}>
+              {g.text}
+            </button>
+          ))}
+        </div>
+      )}
+      {phase === "try" && trying.step === "press" && (
+        <Action
+          name={session.attempt?.act?.name ?? "להכות בפטיש"}
+          calls
+          ready
+          onPress={() => session.strike()}
+        >
+          {tools[session.attempt?.act?.tool ?? "hammer"]}
+        </Action>
+      )}
+      {phase === "try" && trying.step === "seen" && (
+        <Next>
+          <Go autoFocus data-next to="next" name="הלאה" onClick={() => session.goOn()} />
         </Next>
       )}
 
       {phase === "mix" && (
         <>
           <div className="bf-mix b-over" data-flat={flat || undefined}>
-            {METALS.map((m) => (
+            {PARTS.map((m) => (
               <Part
                 key={m}
-                metal={m}
+                part={m}
                 session={session}
-                chosen={free.length > 1 && m === metal}
-                calls={step === m && m !== metal}
+                chosen={free.length > 1 && m === part}
+                calls={step === m && m !== part}
                 onChoose={() => setWanted(m)}
               />
             ))}
             <p className="bf-sum">
-              ביחד <b>{mix.copper + mix.tin}</b>
+              ביחד <b>{mix.base + mix.extra}</b>
             </p>
           </div>
-          {metal && (
+          {part && (
             <div className="bf-turns" data-next={turns || undefined}>
               <Amount
                 thumb
-                name={`כמה ${nameOf[metal]}`}
-                value={mix[metal]}
-                onTurn={(by) => session.add(metal, by)}
+                name={`כמה ${words[part].name}`}
+                value={mix[part]}
+                onTurn={(by) => session.add(part, by)}
               />
             </div>
           )}
@@ -369,8 +398,8 @@ export function Bench({
         </>
       )}
       {phase === "strike" && !state.struck && !sees && (
-        <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
-          {hammer}
+        <Action name={words.strike.name ?? "להכות בפטיש"} calls ready onPress={() => session.strike()}>
+          {tools[words.strike.tool ?? "hammer"]}
         </Action>
       )}
 
@@ -380,7 +409,7 @@ export function Bench({
             autoFocus
             data-next
             to={test || verdict?.right ? "next" : "again"}
-            name={test ? "הלאה" : verdict?.right ? "למה זה עבד?" : "לנסות שוב"}
+            name={!verdict?.right && !test ? "לנסות שוב" : test || script.thing ? "הלאה" : "למה זה עבד?"}
             onClick={() => session.goOn()}
           />
         </Next>
@@ -426,7 +455,7 @@ export function Bench({
       )}
       {phase === "why" && session.understood && (
         <Next>
-          <Go autoFocus data-next to="next" name="הלוח עף אל הענק" onClick={() => session.fit()} />
+          <Go autoFocus data-next to="next" name={words.fit.name} onClick={() => session.fit()} />
         </Next>
       )}
       {phase === "done" && !state.card && (
@@ -442,15 +471,12 @@ export function Bench({
 
 function Over({ session, test }: { session: Session; test: NonNullable<State["test"]> }) {
   const right = test.all.filter((t) => t.verdict.right).length;
+  const { sum, base, extra } = session.state.script.words;
   return (
     <Message
       name="סיכום"
-      title={`${right} מתוך ${test.count} לוחות החזיקו`}
-      text={
-        right === test.count
-          ? "9 נחושת על כל בדיל: ככה יוצאת ברונזה קשה, שלא מתכופפת ולא נסדקת."
-          : "על כל 9 חלקי נחושת, חלק אחד בדיל. עוד כמה לוחות, וזה יושב."
-      }
+      title={fill(sum?.title ?? "", { right, count: test.count })}
+      text={(right === test.count ? sum?.all : sum?.some) ?? ""}
       actions={
         <>
           <Button data-next onClick={() => session.practise()}>
@@ -468,7 +494,7 @@ function Over({ session, test }: { session: Session; test: NonNullable<State["te
             <span>{order.say}</span>
             <span className="bf-verdict" data-right={verdict.right}>
               {verdict.right ? "✓ " : "✕ "}
-              {mix.copper} נחושת, {mix.tin} בדיל
+              {mix.base} {base.name}, {mix.extra} {extra.name}
             </span>
           </Card>
         ))}
