@@ -168,6 +168,30 @@ test.describe("the house of the times table", () => {
     await expect(told(page)).toContainText("להדליק", slow);
     expect(errors).toEqual([]);
   });
+
+  test("after two mistakes one may take another one, and nothing is counted", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, stone(9, 9));
+    await expect(told(page)).toContainText("להדליק", slow);
+    const asked = async () => /להדליק (\d+)/.exec(await says(page))?.[1];
+    const first = await asked();
+    for (const columns of [9, 8]) {
+      await walk(page, stone(9, columns), 0.25);
+      await does(page, "להדליק");
+    }
+    await page.getByRole("button", { name: "עזרה", exact: true }).click();
+    await shot(page, "times-help-easier");
+    await press(page, "תרגיל אחר, קל יותר");
+    await expect.poll(asked, slow).not.toBe(first);
+    expect(await asked()).toBeTruthy();
+    // One isn't asked to go on and on: the offer waits for two mistakes again.
+    await page.getByRole("button", { name: "עזרה", exact: true }).click();
+    await expect(page.getByRole("button", { name: "לראות דוגמה דומה", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "תרגיל אחר, קל יותר", exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("the quay of the harbour", () => {
@@ -1263,7 +1287,8 @@ test.describe("the board in the square", () => {
       await expect(page.getByRole("heading", { name: "חצר המתמטיקה", exact: true })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       await walk(page, [0, -2.6], 0.8);
-      await walk(page, spot);
+      // Half a metre before it two doors are as close as each other, and the button still means the one before.
+      await walk(page, spot, 0.2);
       const enter = page.getByRole("button", { name: `להיכנס אל ${name}` });
       await expect(enter).toBeVisible(slow);
       await shot(page, `math-3-${to}`);

@@ -128,9 +128,9 @@ export function shown(t: TroveTask): readonly Words[] {
   switch (t.ask) {
     case "map":
       return [
-        { name: "האוצר ב-X. איפה לחפור?", text: `מחפשים במפה משהו שרואים גם בשלג: ${from}` },
-        { name: `סופרים מ${from} עד ל-X`, text: "כל משבצת במפה היא צעד אחד בשלג" },
-        { name: dig, text: "במפה הזאת הצפון למעלה, וכאן חופרים" },
+        { name: "האוצר ב-X", text: `מחפשים במפה את ${from}` },
+        { name: `סופרים מ${from} עד ל-X`, text: "כל משבצת היא צעד בשלג" },
+        { name: dig, text: "הצפון למעלה, וכאן חופרים" },
       ];
     case "steps":
       return [
@@ -140,7 +140,7 @@ export function shown(t: TroveTask): readonly Words[] {
       ];
     case "turned":
       return [
-        { name: "האוצר ב-X, אבל המפה מסובבת", text: "מחפשים במפה את החץ האדום. שם הצפון שלה" },
+        { name: "האוצר ב-X, אבל המפה מסובבת", text: "החץ האדום שלה מראה צפון" },
         { name: "מסובבים אותה בראש", text: "עד שהחץ שלה מראה כמו החץ במצפן" },
         { name: dig, text: "אחרי שמוצאים את הצפון, קוראים כרגיל" },
       ];
