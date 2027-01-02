@@ -161,3 +161,12 @@ test("from one material to the next nothing comes between, and whoever comes to 
   one.come();
   expect(one.state).toMatchObject({ phase: "origin", origin: { at: "where" } });
 });
+test("whoever comes to the bench from the menu is asked too, as long as the giant isn't whole", () => {
+  const { s } = begin({ made: 1 });
+  s.leave();
+  s.practise();
+  expect(s.state).toMatchObject({ open: true, phase: "origin", origin: { at: "where" } });
+  const whole = begin({ made: 8 }).s;
+  whole.practise();
+  expect(whole.state).toMatchObject({ open: true, origin: null });
+});
