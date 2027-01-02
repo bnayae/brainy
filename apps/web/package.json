@@ -16,6 +16,7 @@
     "@brainy/geometry-triangles": "0.1.0",
     "@brainy/monster-sea": "*",
     "@brainy/physics-street": "0.1.0",
+    "@brainy/potions": "0.1.0",
     "@brainy/quick-quiz": "0.1.0",
     "@brainy/live-mistakes": "*",
     "@brainy/rain-cycle": "*",

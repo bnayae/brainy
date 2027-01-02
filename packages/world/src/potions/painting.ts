@@ -41,8 +41,9 @@ uniform vec3 pot;
 uniform float round_[${ROUND.length}];
 uniform float level, time, power, boils, stirs;
 uniform vec3 colour, bright;
-uniform vec3 touch;
-uniform float frozen;
+// Where it was touched. The third number of the second one: it is there.
+uniform vec3 touch, other;
+uniform float frozen, grows;
 uniform vec3 bottle[3], drink[3], drinkBright[3];
 uniform vec2 fill[3];
 varying vec2 at;
@@ -78,21 +79,24 @@ float bubbles(vec2 p, float size, float speed, float many) {
   float r = 0.12 + 0.16 * fract(h * 57.0), d = length(q);
   return smoothstep(r, r - 0.06, d) * (0.35 + 0.65 * smoothstep(r - 0.12, r - 0.03, d)) + smoothstep(0.07, 0.03, length(q - vec2(-0.3, 0.3) * r));
 }
-// What froze: needles that all run away from where it was touched, pale and hard, and the edge that is growing now.
-vec3 ice(vec3 p, vec3 lit, out float much) {
-  vec3 q = p - touch;
+// What froze: needles that all run away from where it was touched, pale and hard, and the edge that is growing now. It is
+// counted on the glass as one sees it from before it, so that it is as far to a mark as it looks.
+vec3 ice(vec2 p, out float much) {
+  vec2 q = p - touch.xy, o = p - other.xy;
+  bool second = other.z > 0.5 && length(o) < length(q);
+  if (second) q = o;
   float far = length(q);
-  vec3 d = q / max(far, 0.001);
-  // By the way it runs on the glass, and hardly by how far, so that each needle is long.
-  float turn = atan(length(d.xz) * sign(dot(d.xz, right.xz)) * abs(dot(normalize(d.xz + 1e-4), right.xz)), -d.y);
+  float turn = atan(q.x, -q.y) + (second ? 9.0 : 0.0);
   float fan = noise(vec2(turn * 9.0, far * 0.8)), fine = noise(vec2(turn * 30.0 + 5.0, far * 1.3));
-  much = smoothstep(0.0, 0.03, frozen - far + 0.3 * (fine - 0.5) + 0.2 * (fan - 0.5));
+  much = smoothstep(0.0, 0.03, frozen - far + 0.16 * (fine - 0.5) + 0.1 * (fan - 0.5)) * step(0.005, frozen);
   float tone = fan * 0.6 + fine * 0.4;
   vec3 c = mix(vec3(0.17, 0.36, 0.58), vec3(0.27, 0.50, 0.72), smoothstep(0.34, 0.37, tone));
   c = mix(c, vec3(0.40, 0.66, 0.86), smoothstep(0.55, 0.58, tone));
   c = mix(c, vec3(0.80, 1.0, 1.12), smoothstep(0.74, 0.76, tone));
-  c += vec3(0.9, 1.1, 1.2) * smoothstep(0.16, 0.0, abs(frozen - far)) * step(0.01, frozen) * step(frozen, 2.9);
-  return c * lit;
+  c += vec3(0.9, 1.1, 1.2) * smoothstep(0.12, 0.0, abs(frozen - far)) * grows;
+  // Where two of them met there is a seam.
+  if (other.z > 0.5) c *= 1.0 - 0.45 * smoothstep(0.03, 0.0, abs(length(o) - length(p - touch.xy)));
+  return c;
 }
 void main() {
   vec3 light = back(texture2D(base, at).rgb);
@@ -132,9 +136,9 @@ void main() {
     float on_ = (1.0 - in_) * smoothstep(1.0, 0.985, r);
     if (frozen > 0.01) {
       float hard;
-      vec3 f = ice(vec3(eye.x + way.x * t, y, eye.z + way.z * t), vec3(1.0), hard);
+      vec3 f = ice(vec2(eye.x + way.x * t, y), hard);
       side = mix(side, f * mix(0.62, 1.0, 1.0 - high * 0.4), hard);
-      f = ice(vec3(pot.x + top.x, level, pot.z + top.y), vec3(1.0), hard);
+      f = ice(vec2(pot.x + top.x, level), hard);
       flat_ = mix(flat_, f * 0.8, hard);
     }
     vec3 liquid = mix(flat_, side, in_);
@@ -191,7 +195,11 @@ export class Painting {
   readonly fill: [number, number, number] = [0.72, 0.72, 0.72];
   /** How far it froze from where it was touched, in metres, and where that was. */
   frozen = 0;
-  readonly touch = new T.Vector3(CAULDRON.x, CAULDRON.full, CAULDRON.z);
+  readonly touch = new T.Vector3(CAULDRON.x, CAULDRON.full, 0);
+  /** Another place where it was touched. The third number is 1 when there is one. */
+  readonly other = new T.Vector3();
+  /** It is growing now, and its edge shines. */
+  grows = false;
   readonly #u: Record<string, T.IUniform>;
   readonly #own: { dispose(): void }[] = [];
   readonly #part = new T.Vector4(0, 0, 1, 1);
@@ -226,6 +234,8 @@ export class Painting {
       colour: { value: new T.Vector3() },
       bright: { value: new T.Vector3() },
       touch: { value: this.touch },
+      other: { value: this.other },
+      grows: { value: 0 },
       frozen: { value: 0 },
       bottle: { value: BOTTLES.map((b) => new T.Vector3(...b)) },
       drink: { value: three() },
@@ -276,6 +286,7 @@ export class Painting {
     };
     if (u.time) u.time.value += dt * (calm ? 0.25 : 1);
     to("frozen", this.frozen, 1);
+    to("grows", this.grows ? 1 : 0);
     to("level", this.level);
     to("power", this.brew.light);
     to("boils", calm ? this.boils * 0.3 : this.boils);

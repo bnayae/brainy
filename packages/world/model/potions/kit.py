@@ -112,6 +112,21 @@ def swirl(c,k,hi='#ffffff',seed=1,lo=.35,mix=.35):
         m=im.max(); f=f'{TMP}/w{len(_w)}.png'; Image.fromarray((np.clip(im/m,0,1)**(1/2.2)*255).astype('uint8')).save(f); _w[key]=(f,m)
     f,m=_w[key]; im=np.asarray(Image.open(f)).astype('f4')/255; im=im**2.2*m*k
     return {'type':'bitmap','data':mi.TensorXf(im[::-1].copy() if False else im),'raw':True,'wrap_mode':'repeat'}
+LAMPS=[(.55,6.35,-3.7),(-4.3,4.6,-3.2),(4.6,4.7,-3.4)]; EYE=np.array((0,2.75,6.7))
+def inked(Q,at,c,k):
+    """What is in a small glass, laid on it as a painter would, seen from the eye that never moves: a lit side and a shaded
+    one, darker where it turns away and where it ends, a bright line at its surface, a streak of light, and less light the
+    further it stands from a lamp."""
+    Q=np.array(Q,float); at=np.array(at,float); h,w=72,96; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(Q,axis=0),axis=1))]; L/=L[-1]; t=(np.arange(h)+.5)/h
+    r,y=np.interp(t,L,Q[:,0]),np.interp(t,L,Q[:,1]); dr,dy=np.gradient(r),np.gradient(y); n=np.hypot(dr,dy)+1e-9; a=(np.arange(w)+.5)/w*2*np.pi
+    N=np.stack([np.outer(dy/n,np.cos(a)),np.outer(-dr/n,np.ones(w)),np.outer(dy/n,np.sin(a))],-1); P=np.stack([np.outer(r,np.cos(a)),np.outer(y,np.ones(w)),np.outer(r,np.sin(a))],-1)+at
+    V=EYE-P; V/=np.linalg.norm(V,axis=-1,keepdims=True); f=(N*V).sum(-1); right=np.cross(-V.mean((0,1)),(0,1,0)); right/=np.linalg.norm(right); s=(N*right).sum(-1)
+    D=[np.linalg.norm(np.array(l)-at) for l in LAMPS]; l=np.array(LAMPS[int(np.argmin(D))])-at; l/=np.linalg.norm(l); d=(N*l).sum(-1); far=min(D); much=1.12 if far<3.2 else .86 if far<4.6 else .66
+    step=lambda x,e,o=.06: np.clip((x-e)/o+.5,0,1)
+    top=Q[-2,1]; foot=Q[0,1]; v=(y-foot)/max(top-foot,1e-6); g=.58+.42*step(d,.12); g*=.5+.5*step(f,.34,.1); g*=(.72+.28*np.clip(v*1.6,0,1))[:,None]
+    flat=(np.arange(h)+.5)/h>L[-2]; base=np.array(srgb(c)); im=base*g[...,None]; line=step(v,.93,.03)*(~flat); im=im*(1-line[:,None,None])+(base*1.5+.10)*line[:,None,None]
+    im[flat]=base*1.25+.05; streak=step(-np.abs(s+.52),-.085,.04)*step(v,.16)[:,None]*step(-v,-.84)[:,None]*step(f,.2); im=im*(1-.75*streak[...,None])+np.array((1.35,1.25,1.15))*.75*streak[...,None]
+    return {'type':'bitmap','data':mi.TensorXf((im*much*k).astype('f4')[::-1].copy()),'raw':True,'wrap_mode':'clamp'}
 # ---- glassware. What is inside shines by itself, as in the street
 def vessel(kind,at,h,colour,full=.6,k=1.4,seg=40,glass=True,emit=None):
     x,y,z=at; P={'round':[(.02,0),(.22,.02),(.36,.12),(.42,.28),(.38,.44),(.24,.58),(.13,.66),(.12,.96),(.155,1)],'cone':[(.02,0),(.40,.01),(.42,.05),(.15,.70),(.14,.95),(.17,1)],'beaker':[(.02,0),(.36,0),(.38,.03),(.38,.97),(.41,1)],'tube':[(.01,0),(.07,.02),(.10,.07),(.11,.12),(.11,.97),(.125,1)],'jar':[(.02,0),(.30,0),(.33,.03),(.33,.72),(.26,.82),(.25,.95),(.29,1)],'drop':[(.01,0),(.14,.02),(.26,.10),(.31,.24),(.27,.38),(.15,.52),(.08,.66),(.07,.95),(.10,1)]}[kind]
@@ -121,7 +136,7 @@ def vessel(kind,at,h,colour,full=.6,k=1.4,seg=40,glass=True,emit=None):
     if glass and not MASK: lathe(P,at,seg,GLASS)
     if full>0:
         hh=P[:,1]; top=full*h; Q=[(r*.93,max(a,.012*h)) for r,a in P if a<top]; Q.append((np.interp(top,hh,P[:,0])*.93,top)); Q.append((0.0005,top))
-        lathe(Q,at,seg,BLACK if MASK or not GLOW else {'type':'twosided','b':{'type':'diffuse','reflectance':rgb(colour)}},emit if MASK else None if GLOW else swirl(colour,k,seed=3))
+        lathe(Q,at,seg,BLACK if MASK or not GLOW else {'type':'twosided','b':{'type':'diffuse','reflectance':rgb(colour)}},emit if MASK else None if GLOW else inked(Q,at,colour,k))
     return P
 def finish(cam,w,h,spp,out,depth=7,sky=None,K=3,hide=False):
     o,t,fov=cam; import mitsuba as mi

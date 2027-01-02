@@ -5,7 +5,7 @@ else. mask: red where the cauldron can hold something, green for the three bottl
 game puts them together (packages/world/src/potions). plates.py takes the noise away, inks them and writes what the game loads.
 Needs mitsuba (BSD) and pyoidn with OIDN (Apache 2).
 """
-import sys; from kit import *
+import sys; from scipy import ndimage as nd; from kit import *
 HIGH,spp=int(sys.argv[2]),int(sys.argv[3]); R=np.random.default_rng(4)
 # In the glow nothing but the cauldron gives light, and in the mask things have no colour of their own.
 if MASK:
@@ -15,7 +15,12 @@ def lit(e): return None if LAYER!='base' else e
 WHITE={'type':'rgb','value':[1.,1.,1.]}
 STONE=('harbour/setts.avif',(0,430,1240,930)); WOOD=('forge/shop.avif',(1046,218,1270,304)); CU='#d9844a'; BR='#c89a45'; DK='#3a2c34'
 # floor: worn stone, and a ring of copper let into it
-mesh(*(lambda a:(a[0],a[1],a[2]))(([[-14,0,8],[14,0,8],[14,0,-13],[-14,0,-13]],[[0,1,2],[0,2,3]],[[-1.11,0],[5.11,0],[5.11,5],[-1.11,5]])),bsdf=tex('forge/paving.avif',tint='#fff0dc'),smooth=False)
+def paving():
+    # The stones don't meet where the picture ends: from side to side only their light differs, and along the room it is mirrored.
+    a=np.asarray(Image.open(A+'forge/paving.avif').convert('RGB')).astype(float); soft=lambda e:nd.gaussian_filter1d(e.mean(1),14,axis=0,mode='wrap')
+    d=(soft(a[:,:16])-soft(a[:,-16:]))[:,None]; w=a.shape[1]; fall=np.clip(1-np.arange(w)/(w*.3),0,1)[None,:,None]
+    a=a-d/2*fall+d/2*fall[:,::-1]; f=TMP+'/paving.png'; Image.fromarray(np.vstack([a,a[::-1]]).clip(0,255).astype('uint8')).save(f); return f
+mesh([[-14,0,8],[14,0,8],[14,0,-13],[-14,0,-13]],[[0,1,2],[0,2,3]],[[-.61,-.369],[5.61,-.369],[5.61,2.131],[-.61,2.131]],bsdf=tex(paving(),tint='#fff0dc'),smooth=False)
 for r in (2.35,2.62): ring((.55,.012,-3.7),r,.03,metal(BR))
 C=(0,0,-4.2); RR=6.6; H=8.2
 # the round wall, with a tall window in the middle of it
@@ -77,6 +82,9 @@ for h,a,t in ((2.0,.97,.075),(1.05,1.19,.045),(.5,.66,.07)):
 for q in range(8): t=q*np.pi/4+.39; tube([(M[0]+a*1.015*np.cos(t),h,M[2]+a*1.015*np.sin(t)) for a,h in cz],.032,metal(CU),front(t),seg=12)
 for q in range(3): t=q*2.094+.55; tube(curve([(M[0]+.72*np.cos(t),.6,M[2]+.72*np.sin(t)),(M[0]+1.15*np.cos(t),.42,M[2]+1.15*np.sin(t)),(M[0]+1.22*np.cos(t),.05,M[2]+1.22*np.sin(t))]),.07,metal(CU),front(t)); ball((M[0]+1.22*np.cos(t),.07,M[2]+1.22*np.sin(t)),.11,metal(BR))
 lathe([(1.75,0),(1.75,.16),(1.6,.2),(.0,.2)],M,6,tex('harbour/setts.avif',(0,430,700,800),tint='#e2b88c'),uvs=(4,1),smooth=False)
+# a tap before it, and a track of copper under that, on which one's own bottles go round
+x,z=M[0],M[2]; tube(curve([(x,.80,z+1.08),(x,.82,z+1.26),(x,.78,z+1.37),(x,.66,z+1.38)]),.05,metal(CU),front(1.57)); ring((x,.66,z+1.38),.06,.02,metal(BR)); tube([(x-.13,.93,z+1.24),(x+.13,.93,z+1.24)],.028,metal(BR),front(1.57)); tube([(x,.82,z+1.24),(x,.93,z+1.24)],.022,metal(BR),front(1.57),seg=8)
+for r in (1.28,1.48): ring((x,.215,z),r,.018,metal(BR))
 # the workbench at the side, low, with what one takes
 for s,x,z in ((1,2.75,-1.5),(-1,-2.55,-2.1)):
     box((x,.86,z),(1.5,.12,.8),tex(*WOOD,tint='#dca878'),ry=-16*s); 
@@ -84,7 +92,7 @@ for s,x,z in ((1,2.75,-1.5),(-1,-2.55,-2.1)):
     for q,(k,c) in enumerate(zip(R.permutation(kinds)[:4],R.permutation(cols)[:4])): vessel(k,(x-.5+q*.34,.92,z+R.uniform(-.1,.12)),R.uniform(.36,.55),c,.6,1.1,seg=28)
 # lamps
 L=[(-4.3,4.6,-3.2),(4.6,4.7,-3.4),(-3.6,2.9,1.2),(3.9,3.0,1.0)]
-for x,y,z in L[:2]: lathe([(.02,-.05),(.2,.05),(.26,.3),(.16,.5),(.02,.55)],(x,y,z),48,paint('#201006'),lit(glow('#ffb14f',9))); tube([(x,y+.5,z),(x,9,z)],.02,paint(DK),seg=6); ring((x,y+.05,z),.22,.03,metal(BR))
+for x,y,z in L[:2]: lathe(np.clip(curve([(.02,-.05,0),(.2,.05,0),(.26,.3,0),(.16,.5,0),(.02,.55,0)],8)[:,:2],[.01,-9],None),(x,y,z),48,paint('#201006'),lit(glow('#ffb14f',9))); tube([(x,y+.5,z),(x,9,z)],.02,paint(DK),seg=6); ring((x,y+.05,z),.22,.03,metal(BR))
 for p,c,k in (((-3.9,5.3,1.6),'#ffd0a0',88),((4.1,5.0,2.0),'#ffbe8c',74),((.55,5.6,-3.5),'#ffd29a',36),((0,3.0,7.4),'#9a90ff',40),((-3.8,3.4,-3.0),'#ffc07a',15),((4.3,3.4,-3.2),'#ffc07a',15)):
     if LAYER=='base': point(p,c,k)
 if LAYER=='base': add({'type':'constant','radiance':glow('#7a70b0',.30)})

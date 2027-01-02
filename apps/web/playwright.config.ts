@@ -56,6 +56,7 @@ export default defineConfig({
         "vessel.spec.ts",
         "physics.spec.ts",
         "mirrors.spec.ts",
+        "potions.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
         "fractions.spec.ts",

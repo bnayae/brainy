@@ -51,6 +51,10 @@
     "files": ["town/physics/*"],
     "stays": []
   },
+  "potions": {
+    "files": ["town/potions/*"],
+    "stays": []
+  },
   "sea": {
     "files": ["town/sea/*", "ways/to/sea.avif"],
     "stays": []

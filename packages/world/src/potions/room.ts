@@ -8,17 +8,32 @@ import { savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { CAULDRON, eye, HIGH, inPicture, type Part, partOf, WIDE } from "./eye";
 import { pictures } from "./files";
+import { Flasks } from "./flasks";
 import { Needles, Pours } from "./life";
 import { Motes } from "./motes";
 import { type Brew, Painting } from "./painting";
+import { Places } from "./places";
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 /** Whoever plays is as tall here as in the painting, and walks so fast, in metres a second. */
 const SIZE = 0.88;
 const WALK = 2.5;
-/** How far one walks: from the left, from the right, from the back and from the front. Before the cauldron lies its step. */
-const FLOOR = { left: -3.1, right: 3.9, back: -2.05, front: 1.1 } as const;
+/** How far one walks: to the left, to the right, and to the front. */
+const FLOOR = { left: -3.7, right: 4.3, front: 1.1 } as const;
+/** Two tables and the step of the cauldron are painted, so nobody stands behind them or in them. From the front of each one goes round its corners. */
+const TABLES = [
+  { x: -2.55, front: -1.4 },
+  { x: 2.75, front: -0.8 },
+] as const;
 const STEP = 1.95;
+/** How far to the back one can go here. */
+function back(x: number): number {
+  const off = Math.abs(x - CAULDRON.x);
+  let far = off < STEP ? CAULDRON.z + Math.sqrt(STEP * STEP - off * off) : -2.05;
+  for (const t of TABLES) far = Math.max(far, t.front - 2 * Math.max(0, Math.abs(x - t.x) - 0.9));
+  // Behind the tables there is only the wall.
+  return Math.max(far, x < -2.55 ? -1.4 : x > 2.75 ? -0.8 : -2.05);
+}
 /** So far from the edge of the picture one still walks, in units of the painting. */
 const EDGE = 26;
 
@@ -48,6 +63,8 @@ export class Room {
   readonly scene = new T.Scene();
   readonly #inside = new T.Scene();
   readonly pours = new Pours();
+  readonly places = new Places();
+  readonly flasks = new Flasks(6);
   readonly #needles = new Needles(CAULDRON.full);
   readonly #canvas: HTMLCanvasElement;
   readonly #o: RoomOptions;
@@ -62,10 +79,12 @@ export class Room {
   readonly #shadow: T.Mesh;
   #painting: Painting | null = null;
   #who: Player | null = null;
-  readonly #at = { x: -0.95, z: -0.3, turn: Math.PI, was: Math.PI, speed: 0 };
+  readonly #at = { x: -1.5, z: -0.95, turn: Math.PI, was: Math.PI, speed: 0 };
   readonly #stick = { x: 0, y: 0 };
   #goal: { x: number; z: number } | null = null;
   #part: Part = { x: 0, y: 0, w: WIDE, h: HIGH };
+  /** So near to us one walks that the feet are still seen. */
+  #front: number = FLOOR.front;
   #near = 0;
   /** From 0 to 1: how close one looks at the cauldron. It goes there by itself. */
   near = 0;
@@ -78,6 +97,8 @@ export class Room {
 
   constructor(canvas: HTMLCanvasElement, options: RoomOptions) {
     this.#canvas = canvas;
+    // The tests walk by it. Up on the stick is always into the room.
+    Object.assign(canvas, { where: () => ({ x: this.#at.x, z: this.#at.z, ahead: Math.PI }) });
     this.#o = options;
     this.#gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.#fine = fineOf(canvas, this.#gl.getContext(), { level: savedLevel(), adapt: options.adapt });
@@ -94,7 +115,7 @@ export class Room {
       }),
     );
     this.#shadow.renderOrder = -2;
-    this.scene.add(this.#child, this.#shadow, this.#motes.mesh);
+    this.scene.add(this.places.group, this.flasks.group, this.#child, this.#shadow, this.#motes.mesh);
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
@@ -278,10 +299,13 @@ export class Room {
     if (beside) {
       beside.at.set(CAULDRON.x, 1.15, CAULDRON.z + 1.4);
       beside.colour.setRGB(colour.x, colour.y, colour.z);
-      beside.much = 11 * power;
+      beside.much = Math.min(6, 7 * power);
     }
     this.pours.step(all, painting.stands);
-    this.#needles.step(painting.frozen, painting.touch);
+    this.places.stands = this.places.at(this.#at.x, this.#at.z);
+    this.places.step(all, this.#o.calm);
+    this.flasks.step(all, this.#o.calm);
+    this.#needles.step(painting.frozen, painting.touch, painting.other);
     this.#gl.autoClear = true;
     this.#gl.render(this.#inside, this.#camera);
     this.#gl.autoClear = false;
@@ -305,19 +329,14 @@ export class Room {
     if (goes) {
       const way = Math.hypot(x, y);
       at.x += (x / way) * at.speed * dt;
-      at.z = clamp(at.z - (y / way) * at.speed * dt, FLOOR.back, FLOOR.front);
-      // Round the step that the cauldron stands on.
-      const [dx, dz] = [at.x - CAULDRON.x, at.z - CAULDRON.z];
-      const far = Math.hypot(dx, dz);
-      if (far < STEP) {
-        at.x = CAULDRON.x + (dx / far) * STEP;
-        at.z = Math.max(FLOOR.back, CAULDRON.z + (dz / far) * STEP);
-      }
+      at.z = Math.min(at.z - (y / way) * at.speed * dt, this.#front);
       // Nobody walks out of the picture.
       const [, , deep] = inPicture(at.x, 0, at.z);
       const metre = HIGH / 2 / Math.tan((31 * Math.PI) / 180) / deep;
       const [left, right] = [this.#part.x + EDGE - WIDE / 2, this.#part.x + this.#part.w - EDGE - WIDE / 2];
       at.x = clamp(at.x, Math.max(FLOOR.left, left / metre), Math.min(FLOOR.right, right / metre));
+      // Whatever stands there, one slides along it.
+      at.z = Math.max(at.z, back(at.x));
     }
     const quick = dt > 0 ? Math.hypot(at.x - was.x, at.z - was.z) / dt : 0;
     const to = goes ? Math.atan2(x, -y) : this.#watch();
@@ -354,6 +373,10 @@ export class Room {
     if (!w || !h) return;
     const p = partOf(w, h, this.#near);
     this.#part = p;
+    if (!this.near) {
+      this.#front = FLOOR.front;
+      while (this.#front > -1 && inPicture(0, 0, this.#front)[1] > p.y + p.h - 16) this.#front -= 0.05;
+    }
     this.#camera.setViewOffset(WIDE, HIGH, p.x, p.y, p.w, p.h);
     this.#painting?.see(p.x / WIDE, p.y / HIGH, p.w / WIDE, p.h / HIGH);
   }
@@ -383,6 +406,8 @@ export class Room {
     this.#painting?.dispose();
     this.#motes.dispose();
     this.pours.dispose();
+    this.places.dispose();
+    this.flasks.dispose();
     this.#needles.dispose();
     this.#shadow.geometry.dispose();
     (this.#shadow.material as T.Material).dispose();

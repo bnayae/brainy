@@ -25,6 +25,8 @@ def ink(nn, dd, lum, K):
         d = np.roll(n, -1, ax) - np.roll(n, 1, ax); e = np.linalg.norm(d, axis=-1)
         far = np.abs(np.roll(z, -1, ax) + np.roll(z, 1, ax) - 2 * z) / z
         ed = np.maximum(ed, np.maximum(np.clip((e - .28) / .5, 0, 1) * .75, np.clip((far - .018) / .05, 0, 1)))
+    # The picture ends there, and no thing does.
+    ed[:2] = ed[-2:] = 0; ed[:, :2] = ed[:, -2:] = 0
     size = round(K); ed = nd.gaussian_filter(nd.grey_dilation(ed, size=(size, size)), .55)
     bright = np.clip(1 - (lum - 1.) / 1.4, .12, 1); small = nd.uniform_filter(ed, int(9 * K))
     return np.clip(ed * np.clip(1.25 - z / 40, .25, 1) * bright * np.clip(1.25 - small * 1.5, .35, 1), 0, .88)

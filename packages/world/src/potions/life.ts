@@ -13,36 +13,37 @@ const rough = (seed: number) => {
   };
 };
 
-/** What runs from the pipes into the cauldron, each in its own colour, and the rings where it falls in. */
+/** What runs out of pipes, each in its own colour, and the rings where it falls in. `thick`: half as wide as it runs, in metres. */
 export class Pours {
   readonly group = new T.Group();
   /** How much runs from each, from 0 to 1. */
-  readonly much: [number, number, number] = [0, 0, 0];
+  readonly much: number[] = [0, 0, 0];
   readonly #runs: { u: Record<string, T.IUniform>; mesh: T.Mesh; ring: T.Mesh; now: number }[];
   readonly #own: { dispose(): void }[] = [];
-  constructor() {
+  constructor(mouths: readonly (readonly [number, number, number])[] = MOUTHS, thick = 0.045) {
     const pipe = new T.CylinderGeometry(1, 1, 1, 10, 12, true).translate(0, -0.5, 0);
     const disc = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.#own.push(pipe, disc);
-    this.#runs = MOUTHS.map(([x, y, z]) => {
+    this.#runs = mouths.map(([x, y, z]) => {
       const u = {
         colour: { value: new T.Vector3(1, 1, 1) },
         bright: { value: new T.Vector3(1, 1, 1) },
         time: { value: 0 },
         much: { value: 0 },
+        thick: { value: thick },
       };
       const run = new T.ShaderMaterial({
         uniforms: u,
         transparent: true,
         depthWrite: false,
         vertexShader: /* glsl */ `
-uniform float time, much;
+uniform float time, much, thick;
 varying vec2 at;
 varying float side;
 void main() {
   at = uv;
   float down = 1.0 - uv.y;
-  float wide = 0.045 * much * (1.0 - 0.3 * down + 0.12 * sin(down * 22.0 - time * 17.0));
+  float wide = thick * much * (1.0 - 0.3 * down + 0.12 * sin(down * 22.0 - time * 17.0));
   vec3 p = vec3(position.x * wide, position.y, position.z * wide);
   side = (modelViewMatrix * vec4(normal, 0.0)).x;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -78,7 +79,7 @@ void main() {
       mesh.position.set(x, y, z);
       const ring = new T.Mesh(disc, splash);
       ring.position.set(x, 0, z);
-      ring.scale.setScalar(0.34);
+      ring.scale.setScalar(thick * 7.5);
       mesh.renderOrder = ring.renderOrder = 2;
       mesh.visible = ring.visible = false;
       this.group.add(mesh, ring);
@@ -86,12 +87,13 @@ void main() {
       return { u, mesh, ring, now: 0 };
     });
   }
-  colour(i: 0 | 1 | 2, colour: string, bright: string) {
+  colour(i: number, colour: string, bright: string) {
     const u = this.#runs[i]?.u;
     if (!u) return;
     linear(colour, u.colour?.value);
     linear(bright, u.bright?.value);
   }
+  /** `level`: how high it stands where it falls in. */
   step(dt: number, level: number) {
     this.#runs.forEach((r, i) => {
       const to = this.much[i] ?? 0;
@@ -120,10 +122,12 @@ export class Needles {
   readonly #u = {
     front: { value: 0 },
     touch: { value: new T.Vector3() },
-    time: { value: 0 },
+    other: { value: new T.Vector3() },
+    top: { value: 0 },
     lit: { value: 1 },
   };
   constructor(level: number) {
+    this.#u.top.value = level;
     // Six sides, and a point that is cut askew, as such needles have.
     const g = new T.CylinderGeometry(0.55, 1, 1, 6, 1).translate(0, 0.5, 0).toNonIndexed();
     const p = g.getAttribute("position");
@@ -135,15 +139,15 @@ export class Needles {
     const paint = new T.ShaderMaterial({
       uniforms: this.#u,
       vertexShader: /* glsl */ `
-uniform float front, time;
-uniform vec3 touch;
+uniform float front, top;
+uniform vec3 touch, other;
 varying vec3 n;
 varying float high, own, side;
 void main() {
   side = uv.x * 6.0;
   vec3 foot = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
   own = fract(foot.x * 17.3 + foot.z * 9.1);
-  float grown = smoothstep(0.0, 0.5, front - distance(foot.xz, touch.xz) - 0.15 * own);
+  float grown = smoothstep(0.0, 0.5, front - min(distance(vec2(foot.x, top), touch.xy), other.z > 0.5 ? distance(vec2(foot.x, top), other.xy) : 99.0) - 0.12 * own);
   high = position.y;
   vec4 p = instanceMatrix * vec4(position.x * sqrt(grown), position.y * grown, position.z * sqrt(grown), 1.0);
   n = normalize(mat3(instanceMatrix) * (normal / vec3(1.0)));
@@ -194,9 +198,10 @@ void main() {
     this.mesh.visible = false;
   }
   /** `front`: how far it froze from where it was touched, in metres. */
-  step(front: number, touch: T.Vector3) {
+  step(front: number, touch: T.Vector3, other: T.Vector3) {
     this.#u.front.value = front;
     this.#u.touch.value.copy(touch);
+    this.#u.other.value.copy(other);
     this.mesh.visible = front > 0.02;
   }
   dispose() {

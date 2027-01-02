@@ -26,6 +26,7 @@
     "shelf_adventure": 650,
     "mouths": 2000,
     "physics": 2000,
+    "potions": 1000,
     "sea": 2000
   },
   "streets": { "languages": 10000 },

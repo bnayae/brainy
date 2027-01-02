@@ -49,6 +49,12 @@ export function roundAt(y: number): number {
   return (ROUND[i] as number) + ((ROUND[i + 1] as number) - (ROUND[i] as number)) * (k - i);
 }
 
+/** A place on the glass as one sees it from before it: so far to the right of the middle, and so high. */
+export function onGlass(x: number, y: number): [x: number, y: number, z: number] {
+  const r = roundAt(y);
+  return [CAULDRON.x + x, y, CAULDRON.z + Math.sqrt(Math.max(0, r * r - x * x))];
+}
+
 /** The three bottles over it, from the left: where each begins. They are 1.25 high. */
 export const BOTTLES = [
   [-1.2, 3.35, -4.6],

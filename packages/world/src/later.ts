@@ -9,6 +9,7 @@ export type Part =
   | "music"
   | "physics"
   | "places"
+  | "potions"
   | "sea"
   | "sketch"
   | `shelf_${Apart}`;
