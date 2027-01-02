@@ -3,7 +3,7 @@ import type { Way } from "./ways";
 
 /** As many parts of wind as can be seen at once: twelve, and twice as many over a bigger fire. */
 const MOST = 24;
-const STEPS = 52;
+const STEPS = 76;
 /** How far the parts are from each other, in metres. */
 const WIDE = 0.46;
 
@@ -24,7 +24,7 @@ void main(){float r=abs(side);
  // Fine threads inside it bend and cross, as smoke does.
  float t1=exp(-pow((side+.42*sin(k.x*31.-time*1.7+k.y*3.))*4.2,2.)),t2=exp(-pow((side+.36*sin(k.x*23.-time*1.3+k.y*5.+2.))*5.,2.));
  float a=soft*(.10+.42*pulse)+(t1*.34+t2*.26)*(.22+.78*pulse)*(1.-r*r);
- a*=smoothstep(0.,.10,k.x)*smoothstep(1.,.90,k.x)*much*mix(.25,1.,face);
+ a*=smoothstep(0.,.10,k.x)*smoothstep(1.,.90,k.x)*much*mix(.55,1.,face);
  float lit=counts<0.?1.:mix(.16,1.5,step(k.y+.5,counts));
  vec3 c=mix(cool,hot,smoothstep(0.,1.,k.z));
  c+=vec3(.22)*pulse*t1;

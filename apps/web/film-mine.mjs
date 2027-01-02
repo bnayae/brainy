@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const [part = "feather", out = "film"] = process.argv.slice(2);
-const FPS = 24;
+const FPS = 30;
 mkdirSync(out, { recursive: true });
 const args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"];
 const browser = await chromium.launch({ args });

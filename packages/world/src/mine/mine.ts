@@ -59,6 +59,8 @@ const HANDLE = 0.655;
 const PERCH = 0.137;
 /** From how far one sees those who dig, in metres. */
 const SEES = 8.6;
+/** Where the feather comes to lie beside the ring of stones, flat on the floor. */
+const LIES = { x: 0.72, y: 0.07, z: 1.75, turn: [-1.42, 0, 0.95] as [number, number, number] };
 const DEEP = { from: 200, to: 240 };
 
 /** What happens in the mine. It knows nothing about right and wrong: the game says what to show. */
@@ -153,7 +155,7 @@ export class Mine implements Live {
     this.#gate = new Gate(parts, tex, PLAN.short.x, PLAN.short.z + 0.36);
     this.#doors = tunnels.map((t) => new Gate(parts, tex, t.x, t.z + 0.36, 0.84, 0.905));
     this.#feather = new Thing(parts, ["feather"], tex, { soft: 0.5 });
-    this.#feather.group.scale.setScalar(1.7);
+    this.#feather.group.scale.setScalar(2.1);
     this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, { middle: [0, 0.25, 0.05] });
     this.#cage.part("valve").position.set(0.222, 0.525, 0);
     this.#cage.part("gate").position.set(-0.146, 0.222, 0.172);
@@ -374,19 +376,20 @@ export class Mine implements Live {
     void this.#move(0.6, (k) => {
       this.#work.up = ease(k);
     });
-    const at = { x: x + 0.5, z: z + 1.15 };
+    const at = { x: x + LIES.x, z: z + LIES.z };
     await this.#move(5.2, (k) => {
       const t = k * 5.2;
       const low = Math.min(1, (1 - k) * 7);
       f.position.set(
         at.x + Math.sin(t * 2.3) * 0.2 * low,
-        mix(5.4, 0.13, k),
+        mix(5.4, LIES.y, k),
         at.z + Math.cos(t * 1.9) * 0.09 * low,
       );
+      const [tip, spin, roll] = LIES.turn;
       f.rotation.set(
-        0.5 + Math.sin(t * 2.3 + 1.2) * 0.34 * low,
-        t * 0.35,
-        Math.cos(t * 2.3) * 0.72 * low + (1 - low) * 1.35,
+        mix(tip, 0.5 + Math.sin(t * 2.3 + 1.2) * 0.34, low),
+        mix(spin, t * 0.35, low),
+        mix(roll, Math.cos(t * 2.3) * 0.72, low),
       );
       if (k > 0.75) this.#work.up = (1 - k) * 4;
     });
@@ -396,8 +399,8 @@ export class Mine implements Live {
   #lay(there: boolean) {
     const f = this.#feather.group;
     f.visible = there;
-    f.position.set(PLAN.near.x + 0.5, 0.13, PLAN.near.z + 1.15);
-    f.rotation.set(0.5, 1.82, 1.35);
+    f.position.set(PLAN.near.x + LIES.x, LIES.y, PLAN.near.z + LIES.z);
+    f.rotation.set(...LIES.turn);
   }
   /** The fire is lit, or moved, and the wind finds its way. */
   async wind(b: Blows) {
@@ -423,7 +426,8 @@ export class Mine implements Live {
       curve.getPointAt(mix(0.34, 0.86, ease(k)), p);
       f.position.lerpVectors(from, p, Math.min(1, k * 4));
       f.position.y += Math.sin(k * 21) * 0.06;
-      f.rotation.set(0.5 + k * 9, 1.8 + k * 4, 1.35 + Math.sin(k * 14));
+      const [tip, spin, roll] = LIES.turn;
+      f.rotation.set(tip + k * 11, spin + k * 4, roll + Math.sin(k * 14));
     });
     f.visible = false;
   }
@@ -864,9 +868,9 @@ export class Mine implements Live {
     const idea = this.#idea;
     if (idea === "warm" || idea === "flame") {
       const f = this.#blows.fire === "near" ? near : far;
-      say("חם וקל", [f.x, 2.5, f.z + 0.4], { colour: "#ffb070", lies: undefined });
+      say("חם וקל", [f.x + (f === near ? 0.9 : 0), 2.5, f.z + 0.4], { colour: "#ffb070", lies: undefined });
       const c = f === near ? far : near;
-      say("קר וכבד", [c.x, 2.5, c.z + 0.4], { colour: "#a9d4ff" });
+      say("קר וכבד", [c.x + (c === near ? 0.9 : 0), 2.5, c.z + 0.4], { colour: "#a9d4ff" });
     }
     if (idea === "oxygen") say("O₂", [near.x, 3.0, near.z + 0.5], { colour: "#a9d4ff", size: 26 });
     if (idea === "easy") {

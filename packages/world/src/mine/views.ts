@@ -42,8 +42,8 @@ export const views = {
     },
   ),
   /** Both ways at once. */
-  arches: both(shot([0.7, 2.7, 1.9], [0.8, 1.9, -8], 60), shot([1.1, 2.8, 4.2], [1.35, 2.2, -8], 62), {
-    stand: { wide: [-1.9, -0.6, Math.PI - 0.5], tall: [-0.75, 0.6, Math.PI - 0.35] },
+  arches: both(shot([0.7, 2.7, 1.9], [0.8, 1.9, -8], 60), shot([1.5, 2.3, 7.1], [1.3, 2.95, -6], 58), {
+    stand: { wide: [-1.9, -0.6, Math.PI - 0.5], tall: [0.72, 1.7, Math.PI - 0.1] },
   }),
   /** The fire behind one arch, and the day that comes down the shaft. */
   both: both(shot([1.9, 2.4, 6.4], [-0.9, 2.1, -6], 56), shot([1.3, 2.3, 7.0], [-1.15, 2.35, -6], 62), {
