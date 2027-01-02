@@ -1,0 +1,219 @@
+import { type Answer, came, range } from "./answer";
+import { FULL, freeze, give } from "./heat";
+import type { Point, Round, Station } from "./round";
+
+export interface Result {
+  correct: number;
+  total: number;
+  durationMs: number;
+}
+export interface State {
+  at: number;
+  round: Round;
+  /** What is in the lantern. It goes along from station to station. */
+  heat: number;
+  /** What the ring is turned to, where a number is asked. */
+  turned: number;
+  /** What is being shown now, and what came out of it. Whoever plays may walk away meanwhile. */
+  show: { given: Answer; came: string } | null;
+  /** What came out of the last try. */
+  last: string | null;
+  tried: Answer[];
+  /** The point that is read now. Everything that runs stands still. */
+  reads: string | null;
+  /** What was read already. */
+  read: string[];
+  done: boolean;
+  misses: number;
+  hits: number;
+}
+/** What waits in the middle, for the next time. */
+export interface Begun {
+  round: string;
+  heat: number;
+  first: Record<string, boolean>;
+}
+export interface Options {
+  rounds: readonly Round[];
+  onFinish(result: Result): void;
+  /** A station is behind one, or an ability was shown. */
+  onMoment(name: string): void;
+  saved?: unknown;
+  now?(): number;
+}
+
+/** The game, without anything that is seen. */
+export class Session {
+  #o: Options;
+  #listeners = new Set<() => void>();
+  #now: () => number;
+  #since: number;
+  #first: Record<string, boolean> = {};
+  #state: State;
+
+  constructor(o: Options) {
+    if (!o.rounds.length) throw new Error("No rounds");
+    this.#o = o;
+    this.#now = o.now ?? Date.now;
+    this.#since = this.#now();
+    this.#state = this.#start(0, 0);
+    this.#resume(o.saved);
+  }
+  #resume(value: unknown) {
+    const { round, heat, first } = (typeof value === "object" && value ? value : {}) as Partial<Begun>;
+    const at = this.#o.rounds.findIndex((r) => r.id === round);
+    if (at < 0) return;
+    for (const r of this.#o.rounds.slice(0, at + 1)) {
+      const was = typeof first === "object" && first ? first[r.id] : undefined;
+      if (typeof was === "boolean") this.#first[r.id] = was;
+    }
+    this.#state = this.#start(at, typeof heat === "number" && heat >= 0 && heat <= FULL ? heat : 0);
+  }
+  get begun(): Begun | null {
+    const { at, done, heat } = this.#state;
+    const next = this.#o.rounds[done ? at + 1 : at];
+    if (!next || next === this.#o.rounds[0]) return null;
+    return { round: next.id, heat, first: { ...this.#first } };
+  }
+  get state() {
+    return this.#state;
+  }
+  get last() {
+    return this.#state.at + 1 >= this.#o.rounds.length;
+  }
+  subscribe = (f: () => void) => {
+    this.#listeners.add(f);
+    return () => this.#listeners.delete(f);
+  };
+  #set(s: Partial<State>) {
+    this.#state = { ...this.#state, ...s };
+    for (const f of this.#listeners) f();
+  }
+  #start(at: number, heat: number): State {
+    const round = this.#o.rounds[at] as Round;
+    const { misses = 0, hits = 0 } = this.#state ?? {};
+    // The round says what has to be in the lantern, so that any station can be a beginning.
+    const has = "has" in round.asks ? round.asks.has : heat;
+    return {
+      at,
+      round,
+      heat: has,
+      turned: range(round)?.from ?? 0,
+      show: null,
+      last: null,
+      tried: [],
+      reads: null,
+      read: [],
+      done: false,
+      misses,
+      hits,
+    };
+  }
+
+  get ready() {
+    const { show, done, reads } = this.#state;
+    return !show && !done && !reads;
+  }
+  /** Turns the ring. Warm and cold are the two ways of it. */
+  turn(by: number) {
+    const r = range(this.#state.round);
+    if (!r || !this.ready) return;
+    const to = Math.min(r.to, Math.max(r.from, this.#state.turned + by * r.step));
+    if (to !== this.#state.turned) this.#set({ turned: to });
+  }
+  /** Nothing is checked before one asks for it. */
+  act(chosen?: string) {
+    const { round, turned, tried, misses, hits } = this.#state;
+    if (!this.ready) return;
+    const given = range(round) ? turned : chosen;
+    if (given === undefined || (typeof given === "string" && !round.choices.some((c) => c.act === given)))
+      return;
+    const what = came(round, given);
+    const right = what === "right";
+    this.#first[round.id] ??= right;
+    this.#set({
+      show: { given, came: what },
+      last: what,
+      tried: right || tried.includes(given) ? tried : [...tried, given],
+      done: right,
+      misses: misses + Number(!right),
+      hits: hits + Number(right),
+    });
+  }
+  /** What was being shown is over. */
+  shown() {
+    const { show, round, heat, done } = this.#state;
+    if (!show) return;
+    const spent = typeof show.given === "number" ? show.given : 0;
+    const left =
+      round.asks.what === "fill"
+        ? freeze(heat, spent)
+        : round.asks.what === "heat"
+          ? give(heat, spent)
+          : heat;
+    // What didn't work out is put back: the same lantern, for another try.
+    this.#set({ show: null, heat: done ? left : heat });
+    if (!done) return;
+    if (this.#o.rounds[this.#state.at + 1]?.at !== round.at) {
+      this.#o.onMoment(`over-${round.at}`);
+      if (this.able(round.at)) this.#o.onMoment(`able-${round.at}`);
+    }
+    if (this.last)
+      this.#o.onFinish({
+        correct: this.#o.rounds.filter((r) => this.#first[r.id]).length,
+        total: this.#o.rounds.length,
+        durationMs: this.#now() - this.#since,
+      });
+  }
+  /**
+   * A badge is for an ability and not for a success: at least one number of this station came out at the first try, and
+   * one knew why as well.
+   */
+  able(at: Station) {
+    const here = this.#o.rounds.filter((r) => r.at === at);
+    const knows = (r: Round) => this.#first[r.id] === true;
+    const why = here.filter((r) => r.asks.what === "why");
+    return why.length > 0 && why.every(knows) && here.some((r) => r.asks.what !== "why" && knows(r));
+  }
+  /** Reads a point, and everything stands still until it is closed. It costs nothing. */
+  read(id: string) {
+    const { round, read } = this.#state;
+    if (!round.points.some((p) => p.id === id)) return;
+    this.#set({ reads: id, read: read.includes(id) ? read : [...read, id] });
+  }
+  close() {
+    if (this.#state.reads) this.#set({ reads: null });
+  }
+  /** The next point that is worth a look. Only one of them shines. */
+  get shines(): Point | null {
+    const { round, read, done } = this.#state;
+    if (done) return null;
+    return round.points.find((p) => p.side === "right" && !read.includes(p.id)) ?? null;
+  }
+  get told(): { title: string; more: string } {
+    const { round, show, last, done } = this.#state;
+    if (show) return { title: round.title, more: round.more };
+    if (done) return { title: round.done, more: round.why };
+    return { title: round.title, more: (last && round.tells[last]) || round.more };
+  }
+  next() {
+    const { done, show, at, heat } = this.#state;
+    if (done && !show) this.begin(this.last ? 0 : at + 1, heat);
+  }
+  begin(at: number, heat = 0) {
+    if (!this.#o.rounds[at]) return;
+    if (!at) {
+      this.#since = this.#now();
+      this.#first = {};
+    }
+    this.#set(this.#start(at, heat));
+  }
+  /** The first round of a station, for whoever comes straight to it. */
+  station(at: Station) {
+    const i = this.#o.rounds.findIndex((r) => r.at === at);
+    const first = this.#o.rounds.slice(i).find((r) => "has" in r.asks)?.asks;
+    if (i >= 0) this.begin(i, first && "has" in first ? first.has : 0);
+  }
+}
+/** How it goes, for whoever listens. */
+export const soFar = (s: State) => ({ wrong: s.misses, right: s.hits, over: s.done, at: s.round.id });
