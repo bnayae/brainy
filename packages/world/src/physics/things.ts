@@ -26,26 +26,34 @@ function stones(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.
  // moss where it is damp, and its own shade in the joints
  c=mix(c,vec3(.40,.47,.22),.55*smoothstep(.56,.78,a*.6+.4*one_)*smoothstep(.1,.9,n.y+.25));
  c*=mix(1.,.55,smoothstep(.80,1.,max(abs(vU.x),abs(vU.y))));
+ ink_=smoothstep(.86,.95,max(abs(vU.x),abs(vU.y)))*smoothstep(4.6,3.6,abs(vP.z+10.2))*step(vP.x,-1.);
  // what stands beside the way and turns its back to the sun is lit by the bright path
  float path=max(0.,-sign(vP.x)*n.x)*(1.-smoothstep(4.,9.,abs(vP.x)))*(1.-night);c*=1.+.75*path*vec3(1.1,1.,.84);n=normalize(n+sun*.55*path);
  // the ground knows how much light comes to this place
  vec3 s=shades(vP.xz+n.xz*.45);open=vec2(mix(s.r,1.,.35*smoothstep(.2,1.,n.y)),.55+.45*n.y);`,
-    { uniforms: shaded(tex), head: `varying float one_;${shades(orchard)}`, vertex: MANY },
+    {
+      uniforms: shaded(tex),
+      head: `varying float one_;float ink_;${shades(orchard)}`,
+      vertex: MANY,
+      after: "c=mix(c,vec3(.055,.040,.085),ink_*.75);",
+    },
   );
-  return [0, 1, 2].map((k) => {
-    const mine = orchard.stones.filter((s) => s[7] === k);
-    const mesh = new T.InstancedMesh(
-      shape(parts.find((p) => p.name === `stone-${k}`) as Part),
-      m,
-      mine.length,
-    );
-    mine.forEach(([x = 0, y = 0, z = 0, a = 1, b = 1, c = 1, turn = 0, , lean = 0], i) => {
-      const q = new T.Quaternion().setFromEuler(new T.Euler(0, turn, lean));
-      mesh.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, y, z), q, new T.Vector3(a, b, c)));
-    });
-    mesh.frustumCulled = false;
-    return mesh;
-  });
+  const shapes = [0, 1, 2].map((k) => shape(parts.find((p) => p.name === `stone-${k}`) as Part));
+  // Whoever looks at one side of the way doesn't draw the other, nor what is behind.
+  const where = ([x = 0, , z = 0]: readonly number[]) =>
+    (x < 0 ? 0 : 1) + 2 * (z > -5.5 ? 0 : z > -14 ? 1 : 2);
+  return shapes.flatMap((g, k) =>
+    Array.from({ length: 6 }, (_, w) => {
+      const mine = orchard.stones.filter((s) => s[7] === k && where(s) === w);
+      const mesh = new T.InstancedMesh(g, m, mine.length);
+      mine.forEach(([x = 0, y = 0, z = 0, a = 1, b = 1, c = 1, turn = 0, , lean = 0], i) => {
+        const q = new T.Quaternion().setFromEuler(new T.Euler(0, turn, lean));
+        mesh.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, y, z), q, new T.Vector3(a, b, c)));
+      });
+      mesh.computeBoundingSphere();
+      return mesh;
+    }).filter((mesh) => mesh.count),
+  );
 }
 
 /** The lamps of the city stand here as well. Their light comes with the night. */

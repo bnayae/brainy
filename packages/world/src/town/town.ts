@@ -266,6 +266,8 @@ export class Town {
   #signs: Sign[] = [];
   /** Where the player goes by itself, and the sign it still sends its power to before that. */
   #trip: Trip | null = null;
+  /** The player walked by itself since this picture came. */
+  #strolls = false;
   /** Where that way ends, when it doesn't lead into a ring. */
   #ends: End | null = null;
   /** What was touched and says its words now. */
@@ -1069,6 +1071,7 @@ export class Town {
     if (view === this.#view) return;
     this.#back = view ? -1 : (this.#o.spots?.findIndex((s) => s.id === back) ?? -1);
     this.#view = view;
+    this.#strolls = false;
     this.stay();
     const stand = this.#stands();
     if (stand) this.#run("", [stand[0], stand[1]]);
@@ -1097,6 +1100,8 @@ export class Town {
     return !this.#trip && (!to || Math.hypot(to[0] - this.#at.x, to[1] - this.#at.z) < 0.06);
   }
   #stands() {
+    // In a picture where one walks around, whoever walked is no longer asked to stand anywhere.
+    if (this.#view?.free && this.#strolls) return undefined;
     return this.#view?.stand?.[this.#camera.aspect < 1 ? "tall" : "wide"];
   }
   /** The player is glad for a moment. */
@@ -1315,6 +1320,7 @@ export class Town {
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
     this.#looked = this.#finger ? 0 : this.#looked + dt;
     if (want) {
+      if (!trip) this.#strolls = true;
       const to = trip
         ? trip.way
         : this.#view

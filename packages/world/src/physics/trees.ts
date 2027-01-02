@@ -65,12 +65,17 @@ function leaves(orchard: Orchard, tex: Record<string, T.Texture>, now: Hour) {
     `vec4 t=texture2D(leaves,vU);if(t.a<.45)discard;c=t.rgb*1.5;
  // a leaf is lit as its crown is, and a little by how it lies itself
  open=vec2(mix(.25,1.,deep_),mix(.45,1.,deep_));
- c=mix(c,c*vec3(1.22,1.16,.62),.35*max(0.,dot(n,sun))*(1.-night));`,
+ c=mix(c,c*vec3(1.22,1.16,.62),.35*max(0.,dot(n,sun))*(1.-night));
+ float ink=0.;
+ // behind the cart it is drawn as the cart is: with lines, in two quiet tones, and darker the lower it hangs
+ if(behind>.01){float l0=dot(t.rgb,vec3(.3,.6,.1)),e=0.;for(int i=0;i<4;i++){vec4 m=texture2D(leaves,vU+(i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i)*4.-10.))*vec2(.0016,.0032));e=max(e,max(step(m.a,.45),smoothstep(.10,.17,abs(dot(m.rgb,vec3(.3,.6,.1))-l0))*.8));}ink=e*behind;
+  float s=smoothstep(.0,.08,dot(n,normalize(vec3(.35,.80,.40)))-.38+(l0-.25)*.5);vec3 q=mix(vec3(.10,.19,.20),vec3(.27,.40,.20),s)*(.75+.9*l0);q*=mix(.72,1.05,smoothstep(1.4,4.2,vP.y));c=mix(c,q*1.35,behind);open=mix(open,vec2(.55,.8),behind);n=normalize(mix(n,sun,behind));}`,
     {
       uniforms: { leaves: { value: tex.leaves } },
-      head: "uniform sampler2D leaves;varying float deep_;",
-      vertex: `attribute vec3 at,way;attribute vec4 more;uniform float time;varying vec2 vU;varying vec3 vP,vN;varying float deep_;
-void main(){vec2 q=uv*.985+.0075;vU=vec2((q.x+mod(more.z,2.))*.25,1.-(1.-q.y+floor(more.z*.5))*.5);deep_=more.w;vN=way;
+      head: "uniform sampler2D leaves;varying float deep_,behind;",
+      after: "c=mix(c,vec3(.045,.045,.085),ink*.85);",
+      vertex: `attribute vec3 at,way;attribute vec4 more;uniform float time;varying vec2 vU;varying vec3 vP,vN;varying float deep_,behind;
+void main(){behind=smoothstep(6.4,5.0,abs(at.z+10.2))*smoothstep(-3.2,-3.9,at.x)*smoothstep(-15.,-12.,at.x);vec2 q=uv*.985+.0075;vU=vec2((q.x+mod(more.z,2.))*.25,1.-(1.-q.y+floor(more.z*.5))*.5);deep_=more.w;vN=way;
  float t=more.y+.07*sin(time*1.1+at.x*1.7+at.z)+.03*sin(time*2.7+at.y*3.);vec2 o=mat2(cos(t),sin(t),-sin(t),cos(t))*position.xy*more.x;
  vec4 w=viewMatrix*vec4(at+vec3(.03*sin(time*.9+at.z),.0,0.),1.);
  // what hangs right before the eye makes way
@@ -158,7 +163,12 @@ export function trees(parts: readonly Part[], orchard: Orchard, tex: Record<stri
  c=mix(vec3(.30,.215,.165),vec3(.66,.52,.40),smoothstep(.22,.78,b*.72+d*.28));
  c=mix(c,vec3(.42,.47,.24),.45*smoothstep(.55,.8,vn(vP.xz*2.+vP.y))*max(0.,n.y*.5+.4));
  // the crown throws its shade down on the trunk
- open=vec2(.60+.40*vn(vP.xy*2.3+4.),.72);`,
+ open=vec2(.60+.40*vn(vP.xy*2.3+4.),.72);
+ // behind the cart it has the lines of its bark, and one around it
+ float behind=smoothstep(6.4,5.0,abs(vP.z+10.2))*smoothstep(-3.2,-3.9,vP.x)*smoothstep(-15.,-12.,vP.x),ink=0.;
+ if(behind>.01){vec3 e=normalize(cameraPosition-vP);float s=smoothstep(.0,.07,dot(n,normalize(vec3(.35,.5,.55)))-.25+(b-.5)*.5);c=mix(c,mix(vec3(.17,.11,.13),vec3(.47,.34,.26),s)*(.8+.4*d),behind);
+  ink=max(smoothstep(.36,.26,abs(dot(n,e))),.8*smoothstep(.035,.015,abs(vn(vec2(vU.x*9.,vU.y*2.2)+vn(vU*vec2(3.,7.)))-.5))*smoothstep(.4,.6,vn(vU*vec2(4.,3.)+7.)))*behind;}`,
+    { after: "c=mix(c,vec3(.045,.045,.085),ink*.85);" },
   );
   const all = (["hero", "tree"] as const).map((kind) => {
     const part = parts.find((p) => p.name === kind) as Part;

@@ -109,19 +109,24 @@ export const views = {
   },
   /** The board, seen in the same way from the other side. */
   slope: { ...board, free: true, circles: true },
-  /** While one chooses, from a little higher, so that whoever stands in a circle doesn't hide it. */
+  /** While one chooses, from a little higher. Whoever plays comes to stand beside the circles, and walks from there. */
   cart: {
     wide: { from: [RAILS.x + 7.3, 3.0, BOARD.z], to: [RAILS.x, 0.56, BOARD.z], fov: 36 },
-    tall: { from: [RAILS.x + 7.9, 3.4, BOARD.z], to: [RAILS.x, 1.05, BOARD.z], fov: 57 },
+    tall: { from: [RAILS.x + 7.9, 3.4, BOARD.z - 0.22], to: [RAILS.x, 1.05, BOARD.z - 0.22], fov: 61 },
+    stand: {
+      wide: [-1.75, BOARD.z - 1.85, -0.5 - Math.PI / 2],
+      tall: [-2.0, BOARD.z - 1.52, -0.35 - Math.PI / 2],
+    },
     free: true,
     circles: true,
   },
-  /** Whoever plays stands at the edge of it. `apart`: and out of it, where something stands behind the mouth. */
+  /** Whoever plays stands at the side, whole, and in a narrow picture out of it. */
   rolls: {
-    ...cart(0.2, { wide: 33, tall: 56 }),
+    wide: cart(0.2, { wide: 33, tall: 60 }).wide,
+    tall: cart(0.04, { wide: 33, tall: 60 }).tall,
     stand: {
       wide: [-1.75, BOARD.z - 1.8, -0.5 - Math.PI / 2],
-      tall: [-1.75, BOARD.z - 0.84, -0.55 - Math.PI / 2],
+      tall: [-1.75, BOARD.z - 1.9, -0.55 - Math.PI / 2],
     },
   },
   apart: {
