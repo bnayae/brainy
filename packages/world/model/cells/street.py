@@ -19,12 +19,12 @@ def flesh(light="#d98a90", dark="#a9566e", warm="#eba05c", glow=.5, seed=0):
     return f
 W = .018
 def room(thing, paint, seed, wide=.94, high=.94, deep=.66, hole=None):
-    rng = np.random.default_rng(seed); o = rng.uniform(-.05, .05, 3); body = melt(.06, block((0, .9, 0), (wide, high, deep), 3.3), ball((o[0] * 3, .9 + o[1] * 3, .12), (.72, .70, .64))); add(thing, "cell", cut(body, ball((0, .94, .76), (*hole, .24))) if hole else body, paint, ((-1.05, -.15, -.8), (1.05, 1.95, .9)), .055, 760)
+    rng = np.random.default_rng(seed); o = rng.uniform(-.05, .05, 3); body = melt(.06, block((0, .9, 0), (wide, high, deep), 3.3), ball((o[0] * 3, .9 + o[1] * 3, .12), (.72, .70, .64))); add(thing, "cell", cut(body, ball((0, .94, .76), (*hole, .24))) if hole else body, paint, ((-1.05, -.15, -.8), (1.05, 1.95, .9)), .055, 560)
 def frame(c): return lambda s: (s.base(c, "#5a3a52", 6, .5), s.shade("#3d2540", ss(.2, -.6, s.n @ LIGHT), .6), s.over("#c79bb0", .6 * ss(.6, .9, s.n @ LIGHT)), s.seams(W))
 def window(thing, r, lit, c, at=(0, .94, .71)):
     """A round window with a cross in it. Behind the glass there is a nucleus, and light."""
     at = V(*at); rx, ry = r; ring_ = lambda p: np.hypot((np.hypot((p[..., 0] - at[0]) / rx, (p[..., 1] - at[1]) / ry) - 1) * min(rx, ry), (p[..., 2] - at[2] - .02) * .8) - .062
-    bars = join(rod(at + V(0, -ry, .03), at + V(0, ry, .03), .026), rod(at + V(-rx, .0, .03), at + V(rx, .0, .03), .026)); add(thing, "frame", melt(.01, ring_, bars), frame(c), (at - V(rx + .1, ry + .1, .14), at + V(rx + .1, ry + .1, .16)), .024, 900, glow=.25)
+    bars = join(rod(at + V(0, -ry, .03), at + V(0, ry, .03), .026), rod(at + V(-rx, .0, .03), at + V(rx, .0, .03), .026)); add(thing, "frame", melt(.01, ring_, bars), frame(c), (at - V(rx + .1, ry + .1, .14), at + V(rx + .1, ry + .1, .16)), .026, 560, glow=.25)
     def pane(s):
         q = s.p - at; a = q[:, 0] / rx; b = q[:, 1] / ry; r_ = np.hypot(a, b)
         if lit: s.base("#ffc93c", "#f5a52a", 3, .7); s.over("#fff0a8", ss(.9, .1, np.hypot(a + .15, b + .25))); s.over("#ffdf70", .6 * ss(.55, .7, noise(s.p * [3, 7, 3], 4))); n = np.hypot((q[:, 0] + .10) / .19, (q[:, 1] - .03) / .17); s.over("#a678cf", ss(1.02, .96, n)); s.over("#8655b3", ss(.95, .5, n + .5 * (q[:, 1] - .03) / .17 + .3)); s.over("#d8b6ee", ss(.32, .2, np.hypot((q[:, 0] + .16) / .19, (q[:, 1] - .09) / .17))); s.over("#8a5a2a", ss(.07, .03, np.abs(n - 1.02)))
@@ -50,7 +50,7 @@ for i in range(6):
 add("hairs", "all", None, lambda s: (s.base("#a95b6c", "#7c3d57", 5, .6), s.over("#e39a94", .7 * ss(.3, .8, s.n @ LIGHT))), None, 0, 0, net=nets(hr), ink=.8)
 # What feeds the houses climbs on them: a red one, and a blue one that goes back.
 def vine(L, r): return nets([tube(curve([V(*q) for q in l], 5), np.linspace(r * a, r * b, 5 * (len(l) - 1) + 1), 7) for l, a, b in L])
-for n, c, d, hi, L in (("vine-red", "#c8362f", "#861f30", "#ff8d72", [([(.15, -.1, .62), (.10, 1.3, .60), (.16, 2.6, .66), (.02, 3.9, .58), (-.10, 4.9, .62), (-.35, 5.6, .66)], 1, .62), ([(.05, 4.0, .58), (.35, 4.5, .66), (.42, 5.2, .60), (.75, 5.7, .70)], .6, .25), ([(-.10, 4.9, .62), (-.05, 5.4, .66), (-.22, 6.1, .60)], .5, .2), ([(-.28, 5.45, .66), (-.62, 5.55, .72), (-.85, 5.9, .70)], .45, .18), ([(-.02, 4.4, .60), (-.40, 4.6, .74), (-.60, 4.95, .76)], .4, .16)]), ("vine-blue", "#4f6ea6", "#2f3f6e", "#a9c4ea", [([(-.9, 7.3, .50), (-.55, 6.7, .58), (.0, 6.35, .62), (.55, 6.25, .66), (.85, 5.7, .62), (.80, 4.9, .60), (.95, 4.2, .66)], .9, .55), ([(-.1, 6.38, .62), (-.35, 5.9, .66), (-.75, 5.7, .76)], .5, .2), ([(.85, 5.6, .62), (1.2, 5.35, .76), (1.35, 4.9, .78)], .45, .2)])):
+for n, c, d, hi, L in (("vine-red", "#c8362f", "#861f30", "#ff8d72", [([(.06, -.1, .62), (.02, 1.3, .60), (.06, 2.6, .64), (.0, 3.9, .58), (-.04, 4.9, .62), (-.12, 5.7, .58), (-.10, 6.3, .25)], 1, .62), ([(.0, 3.9, .58), (.25, 4.25, .70), (.62, 4.42, .66), (1.0, 4.44, .30)], .6, .25), ([(-.04, 5.2, .62), (.22, 5.6, .70), (.55, 5.9, .66), (.85, 5.95, .25)], .5, .2), ([(-.10, 5.5, .60), (-.45, 5.75, .72), (-.85, 5.92, .30)], .45, .18), ([(-.0, 4.1, .58), (-.40, 4.35, .72), (-.9, 4.44, .25)], .4, .16)]), ("vine-blue", "#4f6ea6", "#2f3f6e", "#a9c4ea", [([(-.95, 7.5, .05), (-.75, 7.1, .50), (-.45, 6.6, .62), (.0, 6.35, .62), (.55, 6.25, .66), (.85, 5.7, .62), (.80, 4.9, .60), (.88, 4.3, .58), (.90, 3.9, .10)], .9, .55), ([(-.1, 6.38, .62), (-.35, 5.95, .70), (-.80, 5.75, .25)], .5, .2), ([(.85, 5.6, .62), (1.2, 5.45, .70), (1.55, 5.62, .20)], .45, .2)])):
     add(n, "all", None, lambda s, c=c, d=d, hi=hi: (s.base(c, d, 5, .5), s.shade(d, ss(.1, -.6, s.n @ LIGHT), .6), s.over(hi, .8 * ss(.72, .84, s.n @ LIGHT))), None, 0, 0, net=vine(L, .085), ink=.9)
 # ---- a house of stone and wood below: a shop
 def plaster(c, c2, lines=True):
@@ -68,12 +68,17 @@ def awning(c1, c2):
     return f
 def cloth(w): return lambda p: np.maximum(np.maximum(np.abs(p[..., 1] - (2.62 - (p[..., 2] - .35) * .62 + .05 * np.sin((p[..., 2] - .35) * 3))) - .035, np.maximum(.35 - p[..., 2], p[..., 2] - 1.35 )), np.abs(p[..., 0]) - w) * .8
 def frill(w): return lambda p: np.maximum(np.maximum(np.abs(p[..., 2] - 1.35) - .03, np.abs(p[..., 1] - 1.95) - (.10 + .06 * np.abs(np.cos(p[..., 0] * np.pi / .30)))), np.abs(p[..., 0]) - w) * .8
-for n, a, b in (("awning-red", "#c8402f", "#f3dcb0"), ("awning-green", "#2f8a78", "#e9dcb4")): add(n, "cloth", melt(.01, cloth(1.5), frill(1.5)), awning(a, b), ((-1.65, 1.6, .2), (1.65, 2.8, 1.5)), .045, 900)
+for n, a, b in (("awning-red", "#c8402f", "#f3dcb0"), ("awning-green", "#2f8a78", "#e9dcb4")): add(n, "cloth", melt(.01, cloth(1.5), frill(1.5)), awning(a, b), ((-1.65, 1.6, .2), (1.65, 2.8, 1.5)), .045, 760)
 # ---- the balcony
 B = [((0, .0, .55), (1.25, .055, .62))] + [((0, -.09, z), (1.25, .05, .05)) for z in (.15, 1.05)]
 add("balcony", "floor", boxes(*B), wood("#9a6238", "#63391f"), ((-1.4, -.3, -.15), (1.4, .2, 1.3)), .035, 420)
 add("balcony", "rail", boxes(*[((x, .48, 1.12), (.030, .46, .030)) for x in np.linspace(-1.2, 1.2, 9)], *[((sd * 1.2, .48, z), (.030, .46, .030)) for sd in (-1, 1) for z in (.1, .44, .78)], ((0, .95, 1.12), (1.26, .05, .055)), *[((sd * 1.2, .95, .55), (.055, .05, .62)) for sd in (-1, 1)], soft=.016), wood("#a36a3e", "#693d24"), ((-1.4, -.1, -.1), (1.4, 1.1, 1.3)), .030, 1500)
 add("balcony", "legs", join(*[rod((sd * .9, -.10, 1.0), (sd * .9, -.95, .0), .055) for sd in (-1, 1)]), wood(), ((-1.1, -1.1, -.15), (1.1, .05, 1.2)), .035, 260, keep=True)
+# ---- a door in a living wall, with the light of the house behind it
+def arch(w, h): return lambda p: np.where(p[..., 1] < h - w, np.abs(p[..., 0]) - w, np.hypot(p[..., 0], p[..., 1] - (h - w)) - w)
+def leaf(s): wood("#9a5c34", "#633720")(s); x = s.p[:, 0]; s.over(INK, .8 * ss(.014, .007, np.abs(((x + .02) / .17) % 1 - .5) * .17)); q = np.hypot(x / .17, (s.p[:, 1] - 1.28) / .20); s.over("#ffd45c", ss(1.02, .96, q)); s.over("#fff3ae", ss(.8, .2, q)); s.over(INK, ss(.10, .04, np.abs(q - 1))); s.over("#f0c860", ss(.045, .035, np.hypot(x - .26, s.p[:, 1] - .85)))
+add("portal", "leaf", lambda p: np.maximum.reduce([arch(.40, 1.66)(p), np.abs(p[..., 2] - .03) - .04, -p[..., 1]]), leaf, ((-.5, -.05, -.1), (.5, 1.8, .2)), .030, 120, keep=True)
+add("portal", "frame", lambda p: np.hypot(arch(.45, 1.72)(p), (p[..., 2] - .06) * .8) - .075, frame("#a8707c"), ((-.7, -.0, -.15), (.7, 1.95, .3)), .034, 420)
 # ---- pipes: what the city lives on
 def vessel(c, dark, shine, ring, every=1.):
     def f(s): p = s.p; d = s.n @ LIGHT; s.base(c, dark, 2.4, .5); s.shade(dark, ss(.2, -.6, d), .7); s.over(shine, .75 * ss(.78, .88, d + .1 * (noise(p * 4, 3) - .5))); s.seams(.02)

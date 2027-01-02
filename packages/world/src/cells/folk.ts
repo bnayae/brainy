@@ -14,12 +14,15 @@ import {
   ShaderMaterial,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   type Texture,
   Vector2,
   Vector3,
 } from "three";
 import { type Blob3D, bytes, unpack } from "../street/load";
 
+/** What the puddles show. The line of the pen isn't there: it would be thinner than a dot. */
+export const WET = 1;
 /** The light that all the folk of the city stand in. The same object for everyone, so that an evening changes them together. */
 export interface Evening {
   /** Where the light comes from. */
@@ -42,8 +45,8 @@ export const evening = (): Evening => ({
   shade: { value: new Color(0.74, 0.66, 0.8) },
   edge: { value: new Color(1.0, 0.74, 0.5) },
   behind: { value: new Vector3(0.25, 0.35, -0.9).normalize() },
-  mist: { value: new Color(0.86, 0.55, 0.5) },
-  haze: { value: 0.35 },
+  mist: { value: new Color(0.93, 0.62, 0.5) },
+  haze: { value: 0.72 },
   page: { value: new Vector2(1080, 2340) },
 });
 
@@ -76,13 +79,17 @@ vT=instanceColor;
 ${MANY}vN=normalize(mat3(modelMatrix)*objectNormal);vec4 w=modelMatrix*vec4(transformed,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const NOISE = `float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
+/** How much of the air lies over what is so far away: nothing near, and then more and more. */
+export const AIR = (far: string) => `1.-exp(-pow(${far}*.01*haze,2.))`;
 /** Two flat tones where a brush ends them, a light along the edge, and the air. What is painted on the body already holds its ink. */
-const BODY_F = `precision highp float;varying vec3 vR,vN,vW,vT;varying vec2 vU;varying float vA,vG;uniform sampler2D map;uniform vec3 sun,lit,shade,edge,behind,mist;uniform float haze,grain,rim;${NOISE}
+const BODY_F = `precision highp float;varying vec3 vR,vN,vW,vT;varying vec2 vU;varying float vA,vG;uniform sampler2D map;uniform vec3 sun,lit,shade,edge,behind,mist;uniform float haze,grain,rim,gloss;${NOISE}
 void main(){float glow=vG;vec3 c=texture2D(map,vU).rgb*mix(vT,vec3(1.),glow),n=normalize(vN),v=normalize(cameraPosition-vW);if(dot(n,v)<0.)n=normalize(n-v*dot(n,v)*1.02);
 float b=vn3(vR*grain*vec3(1.,2.3,1.))*.6+vn3(vR*grain*3.1)*.4,l=dot(n,sun)+(b-.5)*.16-(1.-vA)*.45,t=smoothstep(-.10,.10,l)*.55+smoothstep(-.03,.03,l)*.45;
 c*=mix(shade,lit,mix(t,1.,glow));
 float f=1.-max(0.,dot(n,v)),e=f*smoothstep(-.1,.5,dot(n,behind));c+=edge*rim*smoothstep(.56,.62,e+(b-.5)*.10)*(.35+c)*(1.-glow);
-float d=length(cameraPosition-vW);c=mix(c,mist,1.-exp(-d*.01*haze));gl_FragColor=vec4(c,1.);}`;
+// A hard spot of light, as a wet or a polished thing has it. What is painted dark has none.
+float g=dot(n,normalize(sun+v*.9))+(b-.5)*.012,o=fwidth(g)+.002;c=mix(c,vec3(1.,.97,.90),gloss*(1.-glow)*t*smoothstep(.45,.8,max(c.r,c.b))*max(smoothstep(.975-o,.975+o,g),.35*smoothstep(.93-o,.93+o,g)));
+c=mix(c,mist,${AIR("length(cameraPosition-vW)")});gl_FragColor=vec4(c,1.);}`;
 /** The line of the pen around a figure: the same figure, a little thicker, seen from inside. */
 const LINE_V = `${SKIN}attribute vec3 out3;attribute float pen;uniform vec2 page;uniform float thick;varying vec3 vW;
 void main(){vec3 objectNormal=out3;
@@ -92,12 +99,12 @@ void main(){vec3 objectNormal=out3;
 #include <skinning_vertex>
 ${MANY}vec3 n=normalize(mat3(modelMatrix)*objectNormal);vec4 w=modelMatrix*vec4(transformed,1.);vW=w.xyz;vec4 p=projectionMatrix*viewMatrix*w;
 float px=2.*p.w/(projectionMatrix[1][1]*page.y),far=max(thick,px*1.25);far=min(far,px*6.);w.xyz+=n*far*pen;p=projectionMatrix*viewMatrix*w;p.z+=.00002*p.w;gl_Position=p;}`;
-const LINE_F = `precision highp float;varying vec3 vW;uniform vec3 mist,ink;uniform float haze;void main(){gl_FragColor=vec4(mix(ink,mist,1.-exp(-length(cameraPosition-vW)*.01*haze)),1.);}`;
+const LINE_F = `precision highp float;varying vec3 vW;uniform vec3 mist,ink;uniform float haze;void main(){gl_FragColor=vec4(mix(ink,mist,${AIR("length(cameraPosition-vW)")}),1.);}`;
 
 /** A face is a thin sheet that lies on the head, with five looks beside each other. */
 const FACE_V = `varying vec2 vU;varying vec3 vN,vW;uniform float frame;void main(){vU=vec2((uv.x+frame)/5.,uv.y);vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FACE_F = `precision highp float;varying vec2 vU;varying vec3 vN,vW;uniform sampler2D map;uniform vec3 sun,lit,shade,mist;uniform float haze;
-void main(){vec4 c=texture2D(map,vU);if(c.a<.02)discard;float l=dot(normalize(vN),sun);c.rgb*=mix(mix(shade,lit,.45),lit,smoothstep(-.05,.1,l));c.rgb=mix(c.rgb,mist,1.-exp(-length(cameraPosition-vW)*.01*haze));gl_FragColor=c;}`;
+void main(){vec4 c=texture2D(map,vU);if(c.a<.02)discard;float l=dot(normalize(vN),sun);c.rgb*=mix(mix(shade,lit,.45),lit,smoothstep(-.05,.1,l));c.rgb=mix(c.rgb,mist,${AIR("length(cameraPosition-vW)")});gl_FragColor=c;}`;
 
 type Three = [number, number, number];
 /** Which of the five looks: ahead, to its left, to its right, half closed, closed. */
@@ -116,6 +123,8 @@ export interface Brush {
   grain?: number;
   /** How strong the light along its edge is, and its own colour when it isn't that of the evening. */
   rim?: number;
+  /** How much it shines, from 0 to 1. */
+  gloss?: number;
   edge?: Color;
   /** How thick the line around it is, in metres. */
   line?: number;
@@ -133,21 +142,34 @@ function shape(blob: Blob3D) {
   const g = new BufferGeometry();
   g.setAttribute(
     "position",
-    new BufferAttribute(Float32Array.from(real("P"), (v, i) => (lo[i % 3] ?? 0) + v * (step[i % 3] ?? 0)), 3),
+    new BufferAttribute(
+      Float32Array.from(real("P"), (v, i) => (lo[i % 3] ?? 0) + v * (step[i % 3] ?? 0)),
+      3,
+    ),
   );
   g.setAttribute("normal", new BufferAttribute(blob.N as Int8Array, 3, true));
   g.setAttribute("out3", new BufferAttribute(blob.O as Int8Array, 3, true));
   g.setAttribute("uv", new BufferAttribute(real("U"), 2, true));
   g.setAttribute("skinIndex", new BufferAttribute(blob.J as Uint8Array, 4));
   g.setAttribute("skinWeight", new BufferAttribute(blob.W as Uint8Array, 4, true));
-  g.setAttribute("pen", new BufferAttribute(Float32Array.from(blob.L as Uint8Array, (v) => v / 200), 1));
+  g.setAttribute(
+    "pen",
+    new BufferAttribute(
+      Float32Array.from(blob.L as Uint8Array, (v) => v / 200),
+      1,
+    ),
+  );
   g.setAttribute("near", new BufferAttribute(blob.A as Uint8Array, 1, true));
   g.setIndex(new BufferAttribute(real("I"), 1));
   if (blob.G) g.setAttribute("lamp", new BufferAttribute(blob.G as Uint8Array, 1, true));
   return g;
 }
 /** What everything in the city is painted with: the body, and the line of the pen around it. */
-export function paints(map: Texture, air: Evening, { grain = 17, rim = 0.55, line = 0.011, edge, lamps = false }: Brush) {
+export function paints(
+  map: Texture,
+  air: Evening,
+  { grain = 17, rim = 0.55, gloss = 0, line = 0.011, edge, lamps = false }: Brush,
+) {
   const body = new ShaderMaterial({
     uniforms: {
       ...air,
@@ -155,6 +177,7 @@ export function paints(map: Texture, air: Evening, { grain = 17, rim = 0.55, lin
       map: { value: map },
       grain: { value: grain },
       rim: { value: rim },
+      gloss: { value: gloss },
     },
     defines: lamps ? { LIT: "" } : {},
     vertexShader: BODY_V,
@@ -200,8 +223,16 @@ export class Folk {
       all.map(([, , [x, y, z]]) => new Matrix4().makeTranslation(-x, -y, -z)),
     );
     const [body, pen] = paints(map, air, { ...look, lamps: !!blob.G });
-    for (const m of [body, pen]) {
-      const mesh = new SkinnedMesh(g, m);
+    // The line around it may be made of fewer triangles: one only sees its edge.
+    const less = g.clone();
+    if (blob.F) less.setIndex(new BufferAttribute(blob.F as Uint16Array, 1));
+    this.#made.push(less);
+    for (const [m, shape] of [
+      [body, g],
+      [pen, less],
+    ] as const) {
+      const mesh = new SkinnedMesh(shape, m);
+      if (m === body) mesh.layers.enable(WET);
       mesh.bind(this.skeleton, new Matrix4());
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -214,7 +245,10 @@ export class Folk {
   /** Puts a face on the head. */
   wear(face: Face, air: Evening) {
     const n = 18;
-    const [P, N, U, I]: number[][] = [[], [], [], []];
+    const P: number[] = [];
+    const N: number[] = [];
+    const U: number[] = [];
+    const I: number[] = [];
     const on = this.skeleton.bones.findIndex((b) => b.name === face.bone);
     const home = new Vector3().setFromMatrixPosition(this.skeleton.boneInverses[on] ?? new Matrix4());
     for (let j = 0; j <= n; j++)
@@ -251,6 +285,7 @@ export class Folk {
       polygonOffsetUnits: -4,
     });
     const mesh = new Mesh(g, m);
+    mesh.layers.enable(WET);
     mesh.frustumCulled = false;
     this.bones.get(face.bone)?.add(mesh);
     this.#face = m;
@@ -290,24 +325,47 @@ export class Things {
     this.#g = shape(blob);
     this.#names = blob.things as Record<string, [number, number]>;
     this.#far = blob.F
-      ? { index: new BufferAttribute(blob.F as Uint16Array, 1), names: blob.far as Record<string, [number, number]> }
+      ? {
+          index: new BufferAttribute(blob.F as Uint16Array, 1),
+          names: blob.far as Record<string, [number, number]>,
+        }
       : null;
     this.#paint = paints(map, air, { ...brush, lamps: !!blob.G });
     this.#made.push(this.#g, ...this.#paint);
   }
-  /** Puts a thing in all of these places, in two draws: its body and its line. `far`: one never comes close to it. */
-  put(name: string, places: readonly Place[], { on = this.group, far = false }: { on?: Object3D; far?: boolean } = {}) {
-    const less = far ? this.#far : null;
-    const [from, count] = (less?.names ?? this.#names)[name] ?? [0, 0];
-    const g = new BufferGeometry();
-    for (const [k, a] of Object.entries(this.#g.attributes)) g.setAttribute(k, a);
-    g.setIndex(less?.index ?? this.#g.index);
-    g.setDrawRange(from, count);
+  /**
+   * Puts a thing in all of these places, in two draws: its body and its line. `far`: one never comes close to it, and `mid`:
+   * one sees it from across the street.
+   */
+  put(
+    name: string,
+    places: readonly Place[],
+    { on = this.group, far = false }: { on?: Object3D; far?: boolean | "mid" } = {},
+  ) {
+    const at = new Vector3();
+    const shapeOf = (few: boolean | "mid") => {
+      const key = few === "mid" ? `mid ${name}` : name;
+      const less = few && this.#far?.names[key] ? this.#far : null;
+      const [from, count] = (less?.names ?? this.#names)[less ? key : name] ?? [0, 0];
+      const g = new BufferGeometry();
+      for (const [k, a] of Object.entries(this.#g.attributes)) g.setAttribute(k, a);
+      g.setIndex(less?.index ?? this.#g.index);
+      g.setDrawRange(from, count);
+      // Its points are in a file with all the others, so only those that it uses say how far it reaches.
+      const [P, I] = [g.getAttribute("position"), g.index];
+      let wide = 0;
+      for (let i = from; I && i < from + count; i++)
+        wide = Math.max(wide, at.fromBufferAttribute(P, I.getX(i)).length());
+      g.boundingSphere = new Sphere(new Vector3(), wide + 0.05);
+      this.#made.push(g);
+      return g;
+    };
+    const g = shapeOf(far);
     const [o, e] = [new Object3D(), new Color(1, 1, 1)];
     o.rotation.order = "YXZ";
     const both = this.#paint.map((m) => new InstancedMesh(g, m, places.length));
-    places.forEach(({ at, turn = [0, 0, 0], size = 1, tint }, i) => {
-      o.position.set(...at);
+    places.forEach(({ at: spot, turn = [0, 0, 0], size = 1, tint }, i) => {
+      o.position.set(...spot);
       o.rotation.set(...turn);
       if (typeof size === "number") o.scale.setScalar(size);
       else o.scale.set(...size);
@@ -315,13 +373,12 @@ export class Things {
       for (const m of both) m.setMatrixAt(i, o.matrix);
       both[0]?.setColorAt(i, tint ?? e);
     });
+    both[0]?.layers.enable(WET);
     for (const m of both) {
-      // Only the points of this thing say how far it reaches, and those are in a file with all the others.
-      m.frustumCulled = false;
+      m.computeBoundingSphere();
       on.add(m);
       this.#made.push(m);
     }
-    this.#made.push(g);
     return both;
   }
   dispose() {

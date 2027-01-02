@@ -30,10 +30,10 @@ for sd in (-1, 1): berry("pec" + "RL"[sd > 0], (sd * .098, 1.455, -.030), (.118,
 berry("belly", (0, 1.265, -.030), (.135, .128, .105), "chest", 420)
 # ---- the leather
 def leather(s, w=W, k=7):
-    s.base("#3b3944", "#24222c", k, .6); d = s.n @ LIGHT; s.shade("#17151e", ss(.1, -.7, d), .6); s.over("#6d6b7c", .55 * ss(.60, .74, noise(s.p * [9, 22, 9], 31)) * ss(.15, .8, d)); s.seams(w)
-Y = [.98, 1.10, 1.25, 1.42, 1.56, 1.64]; X = [.235, .235, .250, .292, .300, .235]; Z = [.180, .180, .190, .208, .192, .150]; mid = (0, -.145)
-outer = trunk(Y, X, Z, .955, 1.655, .03, mid, 2.5); inner = trunk(Y, [x - .030 for x in X], [x - .030 for x in Z], .5, 2., .03, mid, 2.5)
-def opening(p): y = p[..., 1]; w = np.interp(y, [.9, 1.15, 1.40, 1.66], [.112, .098, .092, .150]); return np.maximum(np.abs(p[..., 0]) - w, -(p[..., 2] + .12)) * .8
+    s.base("#3b3944", "#24222c", k, .6); d = s.n @ LIGHT; s.shade("#17151e", ss(.1, -.7, d), .6); s.over("#62607a", .75 * ss(.50, .66, d + .5 * (noise(s.p * [9, 20, 9], 31) - .5))); s.over("#a3a1ba", .7 * ss(.84, .93, d + .3 * (noise(s.p * [12, 30, 12], 32) - .5))); s.seams(w)
+Y = [1.045, 1.12, 1.25, 1.42, 1.56, 1.64]; X = [.272, .252, .252, .296, .306, .240]; Z = [.214, .194, .190, .208, .192, .150]; mid = (0, -.145)
+outer = trunk(Y, X, Z, 1.040, 1.655, .03, mid, 2.5); inner = trunk(Y, [x - .030 for x in X], [x - .030 for x in Z], .5, 2., .03, mid, 2.5)
+def opening(p): y = p[..., 1]; w = np.interp(y, [.9, 1.15, 1.40, 1.66], [.150, .128, .100, .150]); return np.maximum(np.abs(p[..., 0]) - w, -(p[..., 2] + .12)) * .8
 vest = cut(outer, inner, opening, *[ball((sd * .30, 1.53, -.125), (.105, .145, .125)) for sd in (-1, 1)])
 def waist(a0, a1, y0, y1, n=16, k=1.):
     o = []
@@ -42,26 +42,32 @@ def waist(a0, a1, y0, y1, n=16, k=1.):
 def waistcoat(s):
     leather(s); L, T = [], []
     for sd in (-1, 1):
-        L += [[(sd * .165, 1.62, .0), (sd * .215, 1.47, .0), (sd * .190, 1.45, .0), (sd * .150, 1.36, .02)], [(sd * .215, 1.47, .0), (sd * .245, 1.49, -.02)], waist(sd * 1.0, sd * 1.45, 1.17, 1.13), waist(sd * 1.0, sd * 1.45, 1.145, 1.105), waist(sd * 1.5, sd * 1.5, 1.36, .98)]; T += [(sd * .140, y, .02) for y in np.arange(1.0, 1.36, .022)]
-    L += [waist(np.pi - 1.2, np.pi + 1.2, 1.53, 1.53, 20), waist(np.pi, np.pi, 1.53, .98), waist(-np.pi, np.pi, 1.005, 1.005, 60)]; s.pen(L, .0070, (.05, .045, .07))
+        L += [[(sd * .165, 1.62, .0), (sd * .215, 1.47, .0), (sd * .190, 1.45, .0), (sd * .150, 1.36, .02)], [(sd * .215, 1.47, .0), (sd * .245, 1.49, -.02)], waist(sd * 1.0, sd * 1.45, 1.22, 1.18), waist(sd * 1.0, sd * 1.45, 1.195, 1.155), waist(sd * 1.5, sd * 1.5, 1.36, 1.05)]; T += [(sd * .140, y, .02) for y in np.arange(1.06, 1.36, .022)]
+    L += [waist(np.pi - 1.2, np.pi + 1.2, 1.53, 1.53, 20), waist(np.pi, np.pi, 1.53, 1.05), waist(-np.pi, np.pi, 1.078, 1.078, 60)]; s.pen(L, .0070, (.05, .045, .07))
     b = np.abs(opening(s.p.astype("f4"))); s.over("#8f93a2", ss(.016, .012, b) * (s.p[:, 2] > -.1) * (s.p[:, 1] < 1.35) * (np.sin(s.p[:, 1] * 420) > -.2)); s.over("#8b8a9c", .7 * ss(.008, .002, b))
     q = np.array([(sd * x, y, .0) for sd in (-1, 1) for x, y in ((.185, 1.575), (.20, 1.53), (.195, 1.49))]); r = np.min(np.hypot(s.p[:, None, 0] - q[None, :, 0], s.p[:, None, 1] - q[None, :, 1]), 1) + (s.p[:, 2] < -.14); s.over("#dfe3ea", ss(.0125, .0095, r)); s.over(INK, ss(.0036, .0012, np.abs(r - .0125)))
+    # A light edge where the leather folds, a zip on the pocket, and a patch.
+    PALE = (.52, .51, .60); s.pen([waist(sd * .68, sd * np.pi, 1.062, 1.062, 40) for sd in (-1, 1)] + [waist(sd * 1.0, sd * 1.45, 1.208, 1.168) for sd in (-1, 1)] + [[V(sd * 1.02, 1, 1) * q for q in waist(1.47, 1.47, 1.34, 1.08)] for sd in (-1, 1)], .0042, PALE); s.pen([waist(sd * .88, sd * 1.30, 1.305, 1.275) for sd in (-1, 1)], .0085, (.74, .75, .82)); s.pen([waist(sd * .86, sd * 1.32, 1.322, 1.290) for sd in (-1, 1)] + [waist(sd * .86, sd * 1.32, 1.289, 1.259) for sd in (-1, 1)], .0042, (.05, .045, .07))
     # On the back: the sign of the gang, a bunch of balls.
     for x, y in ((-.068, 1.40), (0, 1.412), (.068, 1.40), (-.036, 1.345), (.036, 1.345), (.002, 1.288)): r = np.hypot(s.p[:, 0] - x, s.p[:, 1] - y) + 9 * (s.p[:, 2] > -.2); s.over(GOLD, ss(.034, .030, r)); s.over(INK, ss(.0060, .0025, np.abs(r - .033)))
 F.add("vest", vest, waistcoat, ["hips", "chest"], ((-.33, .9, -.38), (.33, 1.72, .1)), .0115, 2600, soft=.10, keep=True)
 neckband = cut(trunk([1.60, 1.66, 1.735], [.205, .165, .190], [.135, .125, .145], 1.60, 1.735, .012, (0, -.125)), trunk([1.5, 1.66, 1.8], [.175, .137, .168], [.105, .097, .118], 1.4, 1.9, .02, (0, -.125)), lambda p: np.maximum(np.abs(p[..., 0]) - .10 - (1.74 - p[..., 1]) * .3, -(p[..., 2] + .1)))
 F.add("band", neckband, leather, "chest", ((-.26, 1.55, -.33), (.26, 1.78, .08)), .010, 800)
 for k, sd in (("L", 1), ("R", -1)):
-    F.add("lapel" + k, melt(.01, way([(sd * .135, 1.66, -.02), (sd * .155, 1.60, .035), (sd * .165, 1.50, .062), (sd * .125, 1.38, .066), (sd * .105, 1.28, .060)], [.030, .038, .042, .032, .014]), ball((sd * .195, 1.515, .050), (.055, .035, .022))), leather, "chest", ((min(0, sd * .28), 1.2, -.1), (max(0, sd * .28), 1.72, .16)), .0095, 520)
+    LW = [(sd * .135, 1.67, -.02), (sd * .160, 1.61, .035), (sd * .178, 1.51, .066), (sd * .150, 1.38, .066), (sd * .135, 1.24, .056)]; LR = [.032, .044, .050, .038, .012]
+    def lapel(s, sd=sd, LW=LW, LR=LR):
+        leather(s); y = s.p[:, 1]; u = (s.p[:, 0] - np.interp(y, [q[1] for q in LW[::-1]], [q[0] for q in LW[::-1]])) * sd / np.interp(y, [q[1] for q in LW[::-1]], LR[::-1]); s.over("#77758c", ss(.13, .07, np.abs(u - .62)) * (y < 1.49)); s.over("#77758c", ss(.13, .07, np.abs(u + .62)))
+        r = np.min([np.hypot(s.p[:, 0] - sd * x, y - h) for x, h in ((.172, 1.60), (.212, 1.525), (.172, 1.46), (.152, 1.385))], 0) + (s.n[:, 2] < .1); s.over("#e6e9f0", ss(.0155, .0125, r)); s.over("#8a8ca0", ss(.0155, .0125, r) * (s.n @ LIGHT < .35) * .6); s.over(INK, ss(.0042, .0016, np.abs(r - .0155)))
+    F.add("lapel" + k, melt(.006, way(LW, LR), ball((sd * .218, 1.515, .046), (.062, .034, .024))), lapel, "chest", ((min(0, sd * .30), 1.18, -.1), (max(0, sd * .30), 1.74, .16)), .0085, 620)
 def steel(s, w=.006): s.base("#e3e6ee", "#9ca4b8", 9, .5); d = s.n @ LIGHT; s.shade("#6d7590", ss(.1, -.6, d), .7); s.shine((-.4, .8, .45), "#ffffff", .30, .9); s.seams(w)
 for k, sd in (("L", 1), ("R", -1)):
     sp = []
-    for j, (x, z) in enumerate(((.165, -.02), (.215, -.07), (.235, -.13), (.215, -.19), (.165, -.23))): a = V(sd * x, 1.625 - abs(j - 2) * .004, z); sp.append(rod(a, a + nrm(V(sd * (x - .05), .10, (z + .125) * 1.1)) * .075, .017, .0015))
+    for j, (x, z) in enumerate(((.165, -.02), (.215, -.07), (.235, -.13), (.215, -.19), (.165, -.23))): a = V(sd * x, 1.625 - abs(j - 2) * .004, z); sp.append(rod(a, a + nrm(V(sd * (x - .05), .10, (z + .125) * 1.1)) * .112, .024, .0015))
     F.add("spikes" + k, join(*sp), steel, "chest", ((min(0, sd * .34), 1.55, -.32), (max(0, sd * .34), 1.74, .08)), .006, 420)
     a, b, c = at("arm" + k), at("elbow" + k), at("hand" + k)
-    berry("shoulder" + k, a + V(sd * .055, -.010, .010), (.122, .130, .122), ["chest", "arm" + k], 460, soft=.05)
-    u = nrm(b - a); berry("biceps" + k, a + (b - a) * .60 + V(sd * .012, .005, .022), (.090, .102, .092), "arm" + k, 380); berry("elbowball" + k, b, .066, "elbow" + k, 260)
-    g = nrm(c - b); F.add("forearm" + k, melt(.02, rod(b + g * .03, c - g * .05, .062, .045), ball(b + g * .085, (.078, .078, .078))), bead, "elbow" + k, (np.minimum(b, c) - .11, np.maximum(b, c) + .11), .010, 420)
+    berry("shoulder" + k, a + V(sd * .062, -.005, .010), (.136, .136, .134), ["chest", "arm" + k], 460, soft=.05)
+    u = nrm(b - a); F.add("biceps" + k, melt(.010, rod(a + u * .06, b, .080, .062), ball(a + u * .19 + V(sd * .012, .01, .046), (.088, .098, .090)), ball(a + u * .20 + V(sd * .040, -.01, -.040), (.082, .096, .080))), bead, ["arm" + k, "elbow" + k], (np.minimum(a, b) - .14, np.maximum(a, b) + .14), .012, 520, soft=.04)
+    g = nrm(c - b); F.add("forearm" + k, melt(.012, rod(b - g * .01, c - g * .05, .064, .046), ball(b + g * .10 + V(sd * .012, 0, 0), (.098, .090, .094)), ball(b + g * .13 + V(-sd * .03, .01, .01), (.070, .066, .070))), bead, "elbow" + k, (np.minimum(b, c) - .11, np.maximum(b, c) + .11), .010, 420)
     # The hand holds the grip: the bar goes through it.
     bar = nrm(V(sd * .18, -.07, -.10)); G = c + V(0, .012, .03); out = nrm(V(0, .15, 1) - bar * (V(0, .15, 1) @ bar)); upw = np.cross(bar, out) * (1 if np.cross(bar, out)[1] > 0 else -1); fing = []
     for j in range(4): o = G + bar * (-.045 + .030 * j); fing.append(way([o + upw * .034 - out * .020, o + upw * .040 + out * .018, o + out * .044 + upw * .004, o + out * .024 - upw * .032], [.0185, .0195, .0190, .0165], 3))
@@ -72,7 +78,7 @@ for k, sd in (("L", 1), ("R", -1)):
 for k, sd in (("L", 1), ("R", -1)):
     a, b, c = at("leg" + k), at("knee" + k), at("foot" + k)
     F.add("thigh" + k, melt(.03, rod(a, b - (b - a) * .12, .098, .066), ball(a + (b - a) * .50 + V(0, .01, 0), (.105, .10, .12))), bead, ["hips", "leg" + k], (np.minimum(a, b) - .15, np.maximum(a, b) + .15), .016, 520, soft=.06)
-    berry("kneeball" + k, b + V(0, 0, .01), .092, "knee" + k, 340); berry("calf" + k, b * .52 + c * .48 + V(0, 0, -.015), (.074, .095, .080), "knee" + k, 320)
+    F.add("shin" + k, melt(.022, ball(b + V(0, 0, .01), .090), rod(b, c, .066, .058), ball(b * .50 + c * .50 + V(0, 0, -.022), (.070, .100, .080))), bead, "knee" + k, (np.minimum(b, c) - .13, np.maximum(b, c) + .13), .012, 620)
     shaft = melt(.014, rod(c + V(0, .085, -.005), c + V(0, -.06, -.02), .088, .074), ball(c + V(0, -.125, .010), (.072, .062, .095)), ball(c + V(sd * .004, -.140, .095), (.070, .050, .085))); shaft = cut(both(shaft, lambda p, y=c[1]: y - .178 - p[..., 1]), ball(c + V(0, .125, 0), (.072, .07, .072)))
     def boot(s, c=c, sd=sd):
         leather(s, k=9); q = s.p - c; s.over("#121018", .9 * ss(.012, .006, np.abs(q[:, 1] + .020 + q[:, 2] * .2) - .004)); s.over("#121018", .9 * ss(.012, .006, np.abs(q[:, 1] + .108 - q[:, 2] * .5) - .004) * (q[:, 2] < .09)); r = np.maximum(np.abs(q[:, 2] + .01), np.abs(q[:, 1] + .020)) + .1 * (q[:, 0] * sd < 0); s.over("#c9cfdc", ss(.020, .017, r)); s.over(INK, ss(.005, .002, np.abs(r - .0185)) + ss(.009, .006, r))
@@ -81,9 +87,9 @@ for k, sd in (("L", 1), ("R", -1)):
     sole = both(ball(c + V(0, -.178, .045), (.080, .04, .158)), lambda p, y=c[1]: p[..., 1] - (y - .170), lambda p, y=c[1]: y - .204 - p[..., 1]); F.add("sole" + k, sole, lambda s: (s.base("#4c3527", "#2e1f18", 12, .6), s.seams(.007)), "foot" + k, (c + V(-.12, -.24, -.16), c + V(.12, -.13, .24)), .009, 240)
 # ---- the machine
 def pipe(s, every=.085, along=None):
-    gold(s, 7, dots=.1); s.c = s.c * [.90, .84, .78]; s.shine((-.35, .86, .36), "#fff0c0", .24, .6, .02)
+    gold(s, 7, dots=.1); d = s.n @ LIGHT; s.c = s.c * [.84, .70, .58]; s.shade("#6b3d10", ss(.25, -.45, d), .5); s.shine((-.35, .86, .36), "#ffeeb4", .30, .85, .02); s.over("#ffd873", .5 * ss(-.55, -.85, d))
     if along is not None:
-        Q = curve(along, 24); D, I = cKDTree(Q).query(s.p); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))][I]; T = nrm(np.gradient(Q, axis=0))[I]; L = L + np.einsum("ij,ij->i", s.p - Q[I], T); t = np.abs((L / every) % 1 - .5) * every; s.over("#7d4a10", ss(.0085, .0060, t)); s.over(INK, .9 * ss(.0035, .0018, np.abs(t - .0085)))
+        Q = curve(along, 24); D, I = cKDTree(Q).query(s.p); L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))][I]; T = nrm(np.gradient(Q, axis=0))[I]; L = L + np.einsum("ij,ij->i", s.p - Q[I], T); t = np.abs((L / every) % 1 - .5) * every; s.over("#5f3509", ss(.0100, .0075, t)); s.over(INK, ss(.0042, .0020, np.abs(t - .0100)))
 down = [V(0, 1.08, .40), V(0, .80, .40), V(0, .50, .33), V(0, .31, .14), V(0, .27, -.10), V(0, .31, -.34)]
 F.add("frame", way(down, [.052, .056, .058, .058, .056, .050]), lambda s: pipe(s, along=down), "body", ((-.1, .15, -.45), (.1, 1.2, .5)), .013, 1000)
 bits = [rod((0, 1.03, .42), (0, .90, -.20), .036)] + [q for sd in (-1, 1) for q in (rod((sd * .07, .88, -.34), (sd * .145, .42, -.72), .026, .024), rod((sd * .05, .31, -.30), (sd * .145, .42, -.72), .030, .026), rod((0, .31, -.28), (sd * .05, .31, -.30), .035), rod((0, .30, .02), (sd * .30, .285, .05), .020))]
@@ -91,13 +97,16 @@ F.add("stays", join(*bits), pipe, "body", ((-.34, .2, -.8), (.34, 1.1, .5)), .01
 for sd in (-1, 1):
     ex = [V(sd * .15, .62, .10), V(sd * .20, .44, .16), V(sd * .205, .36, -.04), V(sd * .205, .37, -.50), V(sd * .215, .42, -.98)]; F.add("exhaust" + "RL"[sd > 0], cut(way(ex, [.030, .032, .034, .044, .058]), ball(ex[-1] + V(0, 0, -.03), (.046, .046, .06))), lambda s, ex=ex: pipe(s, .16, ex), "body", ((min(0, sd * .3), .25, -1.1), (max(0, sd * .3), .72, .25)), .011, 620)
 # The motor: rings around a shaft, as in the wall of a bacterium.
-M = at("motor"); rings = [disc(M + V(x, 0, 0), (1, 0, 0), r, h, .008) for x, r, h in ((0, .185, .030), (.062, .150, .018), (-.062, .150, .018), (.105, .172, .018), (-.105, .172, .018), (.145, .125, .016), (-.145, .125, .016), (.175, .075, .020), (-.175, .075, .020))]
-def motor(s): gold(s, 9, dots=0); s.c = s.c * [.92, .87, .8]; q = s.p - M; a = np.arctan2(q[:, 1], q[:, 2]); r = np.hypot(q[:, 1], q[:, 2]); flat = np.abs(s.n[:, 0]) > .6; s.over("#7d4a10", .85 * (r > .135) * ss(.14, .09, np.abs((a * 16 / 2 / np.pi) % 1 - .5))); s.over("#fff0b0", flat * ss(.5, .7, np.cos(a * 2 - .9)) * .35); s.over(INK, flat * ss(.006, .003, np.abs(r - .050))); s.over("#dfe3ea", (r < .042) * flat)
-F.add("motor", join(*rings, rod(M - V(.2, 0, 0), M + V(.2, 0, 0), .035)), motor, "motor", (M - .24, M + .24), .009, 1500, ink=.8)
+M = at("motor"); rings = [disc(M, (1, 0, 0), .158, .110, .012)] + [disc(M + V(x, 0, 0), (1, 0, 0), .192, .019, .009) for x in (-.118, -.042, .042, .118)] + [disc(M + V(x, 0, 0), (1, 0, 0), .062, .032, .010) for x in (-.150, .150)]
+def motor(s):
+    gold(s, 9, dots=0); s.c = s.c * [.90, .78, .64]; q = s.p - M; a = np.arctan2(q[:, 1], q[:, 2]); r = np.hypot(q[:, 1], q[:, 2]); flat = (np.abs(s.n[:, 0]) > .6) * (np.abs(q[:, 0]) > .10)
+    s.over("#6b3d10", flat * ss(.158, .150, r) * ss(.066, .072, r) * .75); s.over("#f0b93a", flat * (r < .150) * (r > .07) * ss(.17, .13, np.abs((a * 10 / 2 / np.pi) % 1 - .5))); s.over(INK, flat * ss(.0050, .0025, np.abs(r - .153))); s.over("#fff0b0", flat * (r > .153) * ss(.3, .7, np.cos(a - 2.2)) * .8)
+    s.over("#ffedb0", (r > .18) * ss(.55, .9, np.cos(a - 1.0)) * .8); s.over("#4f2c0a", (r < .172) * (r > .150) * (np.abs(s.n[:, 0]) < .5) * .7); s.over("#f6e3b0", flat * ss(.036, .032, r)); s.over(INK, flat * ss(.0045, .002, np.abs(r - .034)))
+F.add("motor", join(*rings, rod(M - V(.235, 0, 0), M + V(.235, 0, 0), .026)), motor, "motor", (M - .26, M + .26), .009, 1500, ink=.9)
 T = V(0, 1.045, .145)
 def tank(s):
-    top = s.p[:, 1] - T[1] - .035 - .008 * np.sin(s.p[:, 2] * 22 + s.p[:, 0] * 9); s.base("#d3222f", "#9c1526", 8, .5); d = s.n @ LIGHT; q = noise(s.p * [26, 26, 26], 41); s.over("#ff8a3c", ss(.78, .84, q)); s.over("#7c0f20", .5 * ss(-.1, -.8, d)); s.over("#f4dfe0", (top > 0) * 1.); s.over("#c9a8b6", (top > 0) * .6 * ss(.2, -.5, d)); s.over("#ff6a5e", ss(.012, .006, np.abs(top + .008))); s.over(INK, ss(.0045, .002, np.abs(top))); s.shine((-.55, .55, .60), "#ffffff", .17, .9); s.shine((.60, .40, .60), "#ffffff", .10, .7); s.seams(.008)
-F.add("tank", ball(T, (.135, .150, .195)), tank, "body", (T - .24, T + .24), .014, 700)
+    top = s.p[:, 1] - T[1] - .035 - .008 * np.sin(s.p[:, 2] * 22 + s.p[:, 0] * 9); s.base("#b81a2b", "#7f1022", 8, .5); d = s.n @ LIGHT; U = s.p - T; q = np.min([np.hypot(np.hypot(U[:, 0] - x * np.sign(U[:, 0]), U[:, 1] - y), U[:, 2] - z) / r for x, y, z, r in ((.10, -.05, .09, .030), (.115, -.03, -.02, .022), (.09, -.085, .03, .020), (.10, -.02, -.10, .026), (.06, -.07, .15, .024), (.07, .0, .15, .016))], 0); s.over("#ff9a4a", ss(1.05, .9, q)); s.over("#ffe0a0", ss(.45, .3, q)); s.over("#5e0a1a", ss(.22, .08, np.abs(q - 1.05))); s.over("#7c0f20", .5 * ss(-.1, -.8, d)); s.over("#b4b3c2", (top > 0) * 1.); s.over("#77728a", (top > 0) * .8 * ss(.35, -.4, d)); s.over("#e9e9f2", (top > 0) * .8 * ss(.62, .86, d)); s.over("#e8414a", ss(.014, .008, np.abs(top + .012))); s.over("#f3eff4", .85 * ss(.0075, .004, np.abs(s.p[:, 0]) - .004) * (s.p[:, 2] > 0)); s.over(INK, ss(.0045, .002, np.abs(top))); s.shine((-.55, .55, .60), "#ffffff", .17, .9); s.shine((.60, .40, .60), "#ffffff", .10, .7); s.seams(.008)
+F.add("tank", melt(.03, ball(T + V(0, -.01, .03), (.150, .155, .165)), ball(T + V(0, .02, -.11), (.100, .105, .13))), tank, "body", (T - .24, T + .24), .014, 700)
 F.add("cap", join(disc(T + V(0, .150, .0), (0, 1, 0), .042, .016, .005), disc(T + V(0, -.01, -.19), (0, 0, 1), .07, .012, .004)), steel, "body", (T - .24, T + .24), .009, 300)
 def seat(s): s.base("#8c2330", "#5a1420", 9, .6); d = s.n @ LIGHT; s.shade("#3d0c18", ss(.1, -.7, d), .6); s.over("#c8525a", .5 * ss(.7, .95, d)); s.pen([[(x, 1.0, -.1), (x, 1.02, -.4), (x, 1.0, -.62)] for x in (-.05, .05)], .006); s.seams(W)
 F.add("seat", melt(.03, ball((0, .895, -.32), (.150, .055, .22)), ball((0, .935, -.52), (.120, .060, .12))), seat, "body", ((-.2, .8, -.7), (.2, 1.05, -.05)), .014, 520)

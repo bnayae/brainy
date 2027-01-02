@@ -17,10 +17,10 @@ def violet(s): s.base("#b78ae6", "#7a4fb8", 22, .9); s.shade("#5f3c9e", ss(.35, 
 F.add("nucleus", nuc, violet, "head", ((-.13, .94, -.1), (.13, 1.08, .1)), .005, 800)
 # What it feels with: a receptor. A socket, into which the tail of a marker fits.
 for k, sd in (("L", 1), ("R", -1)):
-    root, tip = V(sd * .088, .972, 0), V(sd * .150, 1.076, .004); d = nrm(tip - root); cup = tip + d * .020; ax = nrm(V(sd * .45, .62, .64)); mouth = cup + ax * .020
-    stalk = way([root, root + V(sd * .016, .040, 0), tip], [.0165, .0115, .0125]); bowl = melt(.004, both(ball(cup, .0345), lambda p, c=cup, n=ax: (p - (c + n * .019)) @ n.astype("f4")), disc(cup + ax * .014, ax, .0330, .0065, .004))
+    root, tip = V(sd * .088, .972, 0), V(sd * .150, 1.076, .004); d = nrm(tip - root); cup = tip + d * .020; ax = nrm(V(sd * .62, .78, -.16)); mouth = cup + ax * .020
+    stalk = way([root, root + V(sd * .016, .040, 0), tip], [.0165, .0115, .0125]); bowl = melt(.006, rod(cup - ax * .012, cup + ax * .012, .016, .030), disc(cup + ax * .016, ax, .0375, .0065, .005))
     def horn(s, c=cup, ax=ax):
-        milk(s); q = s.p - c; h = q @ ax; d = q - h[:, None] * ax; r = np.linalg.norm(d, axis=1); top = (h > .012) & (s.n @ ax > .7); s.over("#63dcea", (r < .0235) * top); s.over("#1f8ca6", ss(.004, -.004, np.linalg.norm(q - ax * h[:, None] + V(0, .012, 0) - ax * (ax @ V(0, .012, 0)), axis=1) - .0225) * 0 + (r < .0235) * top * ss(.006, .014, d @ nrm(V(0, 1, 0) - ax * ax[1]))); s.over(INK, ss(.0030, .0014, np.abs(r - .0235)) * top)
+        milk(s); q = s.p - c; h = q @ ax; d = q - h[:, None] * ax; r = np.linalg.norm(d, axis=1); top = (h > .014) & (s.n @ ax > .7); s.over("#63dcea", (r < .0285) * top); s.over("#1f8ca6", ss(.004, -.004, np.linalg.norm(q - ax * h[:, None] + V(0, .012, 0) - ax * (ax @ V(0, .012, 0)), axis=1) - .0225) * 0 + (r < .0285) * top * ss(.006, .014, d @ nrm(V(0, 1, 0) - ax * ax[1]))); s.over(INK, ss(.0030, .0014, np.abs(r - .0285)) * top)
     F.add("feel" + k, melt(.006, stalk, bowl), horn, ["head", "feel" + k], (np.minimum(root, cup) - .05, np.maximum(root, cup) + .05), .0028, 1300, soft=.02)
 # ---- the jacket
 Y = [.345, .395, .46, .55, .62, .665, .700]; X = [.146, .153, .151, .143, .133, .116, .074]
@@ -61,14 +61,14 @@ for k, sd in (("L", 1), ("R", -1)):
     def ribbed(s, c=c, d=d): navy(s); q = s.p - c; u = nrm(np.cross(d, V(0, 0, 1))); w = np.cross(d, u); an = np.arctan2(q @ u, q @ w); s.over(INK, .6 * ss(.12, .05, np.abs((an * 2.9) % 1 - .5))); s.seams(.0044)
     F.add("cuff" + k, cuff, ribbed, "elbow" + k, (c - .07, c + .07), .005, 260)
     # A soft white hand: four fingers, a little bent.
-    u = nrm(V(0, 0, 1) - d * d[2]); w = np.cross(d, u) * sd; P = c + d * .046; rods = [rod(c - d * .01, c + d * .02, .027, .031), melt(.006, *[rod(P + u * o - d * .012, P + u * o + d * .010, .0185, .0175) for o in (-.018, 0, .018)])]; L = []
-    for j, (off, long, out) in enumerate(((-.0315, .030, -.42), (-.0108, .041, -.13), (.0108, .041, .13), (.0315, .032, .42))): q = P + u * off * .86 + d * .018; e = q + nrm(d + u * out) * long; rods.append(way([q - d * .012, (q + e) / 2 + w * -.002, e + w * .004], [.0125, .0122, .0108], 3))
-    th = P + u * .020 - d * .022; rods.append(way([th, th + u * .026 + d * .008 + w * .004, th + u * .040 + d * .026 + w * .006], [.0145, .0130, .0108], 3)); hand = melt(.0028, *rods)
+    u = nrm(V(0, 0, 1) - d * d[2]); w = np.cross(d, u) * sd; P = c + d * .046; rods = [rod(c - d * .01, c + d * .02, .028, .034), melt(.006, *[rod(P + u * o - d * .012, P + u * o + d * .010, .0185, .0175) for o in (-.018, 0, .018)])]; L = []
+    for j, (off, long, out) in enumerate(((-.0390, .042, -.50), (-.0132, .054, -.16), (.0132, .054, .16), (.0390, .044, .50))): q = P + u * off * .86 + d * .018; e = q + nrm(d + u * out) * long; rods.append(way([q - d * .012, (q + e) / 2 + w * -.002, e + w * .004], [.0138, .0138, .0124], 3))
+    th = P + u * .024 - d * .022; rods.append(way([th, th + u * .032 + d * .006 + w * .004, th + u * .054 + d * .024 + w * .006], [.0160, .0146, .0126], 3)); hand = melt(.0016, *rods)
     def glove(s, P=P, u=u, d=d, w=w):
         s.base(MILK, GREY, 8, .06); s.shade("#aab2cc", ss(.35, -.6, s.n @ nrm(V(-.5, .7, .1))), .5); L = []
         for off, out in ((-.021, -.27), (0, 0), (.021, .27)): L += [[P + u * off * .9 + nrm(d + u * out) * (.014 + .010 * t) + side * .02 for t in (0, 1, 2)] for side in (w, -w)]
         s.pen(L, .0026); s.pen([[P + u * .020 - d * .020 + w * .028, P + u * .008 - d * .008 + w * .030, P - u * .006 - d * .012 + w * .03]], .0024); s.seams(.0042)
-    F.add("hand" + k, hand, glove, "hand" + k, (P - .11, P + .11), .0036, 1500)
+    F.add("hand" + k, hand, glove, "hand" + k, (P - .13, P + .13), .0036, 1700, ink=.7)
 # ---- trousers, boots and wheels
 for k, sd in (("L", 1), ("R", -1)):
     a, b, c = J["leg" + k], J["knee" + k], J["foot" + k]; leg = melt(.014, ball((sd * .050, .365, 0), (.074, .045, .088)), rod(a, b, .066, .054), rod(b, c + V(0, .030, 0), .054, .049), rod(c + V(0, .030, 0), c, .048, .036))
@@ -78,14 +78,14 @@ for k, sd in (("L", 1), ("R", -1)):
     F.add("leg" + k, leg, cloth, ["hips", "leg" + k, "knee" + k], ((min(0, sd * .16) - .03, .08, -.13), (max(0, sd * .16) + .03, .43, .13)), .007, 1300, soft=.030)
     x = J["foot" + k][0]; boot = melt(.012, rod((x, .146, -.006), (x, .100, -.010), .0560, .050), ball((x, .083, .004), (.049, .034, .064)), ball((x + sd * .003, .076, .060), (.047, .032, .052))); boot = both(boot, lambda p: .047 - p[..., 1])
     def skate(s, x=x, sd=sd):
-        s.base("#72dadd", "#3ba3b0", 12, .4); p = s.p; s.shade("#2b8796", ss(.1, -.7, s.n @ nrm(V(-.5, .7, .1))), .5); s.shine((-.5, .75, .3), "#b6f2ef", .25, .8); q = np.hypot((p[:, 1] - .125) / .020, (p[:, 2] - (-.004)) / .020); s.over(INK, ss(.14, .07, np.abs(q - 1)) * ((p[:, 0] - x) * sd > .03)); 
+        s.base("#78dfe0", "#5ccbd2", 9, .3); p = s.p; s.shade("#2b8796", ss(.1, -.7, s.n @ nrm(V(-.5, .7, .1))), .5); s.shine((-.5, .75, .3), "#b6f2ef", .25, .8); q = np.hypot((p[:, 1] - .125) / .020, (p[:, 2] - (-.004)) / .020); s.over(INK, ss(.14, .07, np.abs(q - 1)) * ((p[:, 0] - x) * sd > .03)); 
         s.pen([[(x - .03, .118, .052), (x, .124, .056), (x + .03, .118, .052)], [(x - .032, .104, .074), (x, .112, .080), (x + .032, .104, .074)], [(x - .035, .136, .044), (x, .142, .046), (x + .035, .136, .044)], [(x - .045, .096, .034), (x - .03, .118, .052)], [(x + .045, .096, .034), (x + .03, .118, .052)], [(x - .05, .128, -.02), (x - .046, .100, -.046), (x - .02, .082, -.062)], [(x + .05, .128, -.02), (x + .046, .100, -.046), (x + .02, .082, -.062)]], .0028); s.over(INK, ss(.0026, .0012, np.abs(p[:, 1] - .158))); s.seams(.0044)
     F.add("boot" + k, boot, skate, "foot" + k, ((x - .08, .03, -.09), (x + .08, .22, .13)), .006, 900)
     sole = both(trunk([0, 1], [.0475, .0475], [.088, .088], .036, .050, .004, (x + sd * .001, .022)), lambda p: -p[..., 1])
     def grey(s): s.base("#8a90a2", "#50566c", 20, .8); s.seams(.0035)
     F.add("sole" + k, sole, grey, "foot" + k, ((x - .07, .02, -.1), (x + .07, .07, .14)), .005, 260); F.add("hanger" + k, join(rod((x, .034, .072), (x, .027, .072), .010), rod((x, .034, -.036), (x, .027, -.036), .010), rod((x - .028, .027, .072), (x + .028, .027, .072), .006), rod((x - .028, .027, -.036), (x + .028, .027, -.036), .006)), grey, "foot" + k, ((x - .06, .0, -.07), (x + .06, .06, .11)), .004, 260)
     for n, z in (("front", .072), ("back", -.036)):
-        w = join(*[disc((x + e * .034, .027, z), (1, 0, 0), .027, .0125, .006) for e in (-1, 1)])
-        def wheel(s, z=z): s.base("#43aebb", "#237484", 30, .9); r = np.hypot(s.p[:, 1] - .027, s.p[:, 2] - z); s.over("#9fe3e6", (r < .0135) * (np.abs(s.n[:, 0]) > .7)); s.over(INK, ss(.0024, .0011, np.abs(r - .0135)) * (np.abs(s.n[:, 0]) > .7)); s.over(INK, (r < .005) * (np.abs(s.n[:, 0]) > .7)); an = np.arctan2(s.p[:, 1] - .027, s.p[:, 2] - z); s.over("#1b5f70", (np.abs(s.n[:, 0]) > .7) * (r > .016) * ss(.10, .05, np.abs((an * 3 / 2 / np.pi) % 1 - .5)) * .8)
+        w = join(*[disc((x + e * .034, .027, z), (1, 0, 0), .031, .0135, .006) for e in (-1, 1)])
+        def wheel(s, z=z): s.base("#62c9d2", "#3b9fac", 14, .4); r = np.hypot(s.p[:, 1] - .027, s.p[:, 2] - z); s.over("#9fe3e6", (r < .0135) * (np.abs(s.n[:, 0]) > .7)); s.over(INK, ss(.0024, .0011, np.abs(r - .0135)) * (np.abs(s.n[:, 0]) > .7)); s.over(INK, (r < .005) * (np.abs(s.n[:, 0]) > .7)); an = np.arctan2(s.p[:, 1] - .027, s.p[:, 2] - z); s.over("#1b5f70", (np.abs(s.n[:, 0]) > .7) * (r > .016) * ss(.10, .05, np.abs((an * 3 / 2 / np.pi) % 1 - .5)) * .8)
         F.add(n + k, w, wheel, n + k, ((x - .06, -.01, z - .04), (x + .06, .07, z + .04)), .004, 520)
 if __name__ == "__main__": F.build(2048).save("patrol", sys.argv[1] if len(sys.argv) > 1 else ".", tall=1.0)

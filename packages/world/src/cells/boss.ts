@@ -2,9 +2,10 @@ import type { Folk } from "./folk";
 import { blink } from "./patrol";
 
 /** It was made in metres. */
-export const LOOK = { tall: 1, grain: 8, line: 0.013, rim: 0.5 };
+export const LOOK = { tall: 1, grain: 8, line: 0.013, rim: 0.5, gloss: 0.85 };
 export const FACE = { bone: "head", at: [0, 1.855, 0], size: [0.257, 0.257, 0.257], wide: 1.02 } as const;
-const ease = (from: number, to: number, dt: number, quick: number) => to + (from - to) * Math.exp(-dt * quick);
+const ease = (from: number, to: number, dt: number, quick: number) =>
+  to + (from - to) * Math.exp(-dt * quick);
 
 /** How the head of the gang rides. Its motor turns and the whip behind it waves: that is how a bacterium really swims. */
 export class Boss {
@@ -61,12 +62,25 @@ export class Boss {
     // The rider gives way a little later than the machine.
     const breath = Math.sin(t * 2.1);
     f.bend("hips", pitch * 0.5 + h.y * 0.8, 0, this.#lean * 0.04);
-    f.bend("chest", pitch * 0.8 + h.y * 1.6 + breath * 0.012, look * 0.12, this.#lean * 0.06 + Math.sin(t * 1.3) * 0.012);
+    f.bend(
+      "chest",
+      0.05 + pitch * 0.8 + h.y * 1.6 + breath * 0.012,
+      look * 0.12,
+      this.#lean * 0.06 + Math.sin(t * 1.3) * 0.012,
+    );
     f.bend("neck", pitch * 0.4, look * 0.35, 0);
-    f.bend("head", -pitch * 0.9 - h.y * 2.4 - breath * 0.012, look * 0.5, this.#lean * 0.12 + Math.sin(t * 0.9) * 0.035);
+    f.bend(
+      "head",
+      -0.03 - pitch * 0.9 - h.y * 2.4 - breath * 0.012,
+      look * 0.5,
+      this.#lean * 0.12 + Math.sin(t * 0.9) * 0.035,
+    );
     // The hands stay on the bar: what the chest does, the arms take back.
-    for (const [k, s] of [["L", 1], ["R", -1]] as const) {
-      const x = pitch * 1.3 + h.y * 2.4 + breath * 0.012;
+    for (const [k, s] of [
+      ["L", 1],
+      ["R", -1],
+    ] as const) {
+      const x = 0.05 + pitch * 1.3 + h.y * 2.4 + breath * 0.012;
       f.bend(`arm${k}`, -x * 0.9, -look * 0.12, s * breath * 0.008);
       f.bend(`elbow${k}`, x * 0.1, 0, 0);
       f.bend(`leg${k}`, -pitch * 0.5 - h.y * 0.8, 0, 0);
