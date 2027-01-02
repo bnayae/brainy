@@ -132,7 +132,7 @@ export class Trip {
     sea.never =
       point === "never" ||
       phase === "plans" ||
-      (phase === "sails" && !done && round.signs && turns && (missed === "stuck" || round.id === "close"));
+      (phase === "sails" && !done && round.signs && turns && (round.red || missed === "stuck"));
     sea.mark(mark);
     const { start, goal } = round;
     if (point) return sea.ways([]);

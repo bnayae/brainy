@@ -33,6 +33,8 @@ export const round = z
     plans: z.boolean().default(false),
     /** What is drawn on the water to help: where nobody can sail, and where to turn. */
     signs: z.boolean().default(true),
+    /** All the time the water shows where no sail fills, and not only to whoever stands there. */
+    red: z.boolean().default(false),
     tells: z.object({ stuck: line, carried: line, plan: line.optional() }),
     points: z.array(point).min(1).max(3),
     /** What a hint says, by what went wrong. None of them says what to press. */
