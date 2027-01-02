@@ -137,6 +137,12 @@ export class Corner {
     const { group: g } = this.monkey;
     return new T.Vector3(x, y, z).multiplyScalar(g.scale.x).applyQuaternion(g.quaternion).add(g.position);
   }
+  /** Where its lips are seen in its painted face, and so much nearer to whoever looks than that face is. */
+  lips(near: number): T.Vector3 {
+    const { x, y, z } = this.monkey.lips;
+    const at = this.out(x, y, z);
+    return at.addScaledVector(EYE.clone().sub(at).normalize(), near);
+  }
   /** And the other way. */
   in(at: T.Vector3): T.Vector3 {
     const { group: g } = this.monkey;
@@ -157,6 +163,8 @@ export class Corner {
       : [[3.3, 1.9, 7.4 - near], [1.95, 1.4, 3.75], 31];
   }
 }
+/** From where one looks there, upright and on its side. */
+const EYE = new T.Vector3(3.42, 2.2, 8);
 type Point = readonly [x: number, y: number, z: number];
 /** From which side one looks, as an angle of the stand. */
 const LOOKS = 0.34;

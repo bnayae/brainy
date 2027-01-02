@@ -11,6 +11,9 @@ sh={n:key(np.asarray(pic(f'{n}-parts')).astype(np.float32)) for n in('board','mo
 # name: sheet, box, scale, joints, and what of it is cut away
 def round_end(t,cx,cy,r,below=True):
     y,x=np.mgrid[:t.shape[0],:t.shape[1]];q=np.hypot(x-cx,y-cy);m=np.clip(r-q+.5,0,1);return np.where(y>cy,np.minimum(t,m),t) if below else np.where(y<cy,np.minimum(t,m),t)
+def clear(c,t):   # at its edge, without what is left of the colour that it was painted on
+    d=ni.distance_transform_edt(t>.5);m=(d<16)&((np.minimum(c[...,0],c[...,2])-c[...,1]>-2)|(c[...,0]>c[...,1]*1.2)&(c[...,1]>110));m=ni.binary_dilation(m,iterations=2)|(t<.9)
+    i=ni.distance_transform_edt(m,return_distances=False,return_indices=True);n=c[i[0],i[1]];l=c.max(-1,keepdims=True);return np.where(m[...,None]&(l>90),n,np.where(m[...,None],np.minimum(c,c[...,1:2]*1.05),c))
 A=.6;M=.5;P=.42
 L=dict(board=('board',(135,46,2622,712),.5,{}),hole=('board',(590,1140,884,1434),.4,{}),leg=('board',(1284,1092,1436,1484),.5,{}),basket=('board',(1852,1094,2138,1480),.62,dict(hook=(1992,1102))))
 for i,x in enumerate((242,572,902,1233,1564,1894,2225)): L[f'apple{i}']=('board',(x,756,x+256,1028),A,dict(mid=(x+125,905)))
@@ -27,6 +30,7 @@ W=2048;items=[]
 for n,(s,b,k,j) in L.items():
     c,t=sh[s];c=c[b[1]:b[3],b[0]:b[2]];t=t[b[1]:b[3],b[0]:b[2]]
     if n in CUT: cx,cy,r=CUT[n];t=round_end(t,cx-b[0],cy-b[1],r)
+    if n in('upper','fore'): c=clear(c,t)
     if n=='torso':   # where its neck was cut there is fur, and the arm goes on from its shoulder
         y,x=np.mgrid[:t.shape[0],:t.shape[1]];pass
     if n=='hole':   # only what is inside its rim, with a thin dark line around it
@@ -39,7 +43,7 @@ def add(n,c,t,k,j):
     im=np.asarray(Image.fromarray(c.clip(0,255).astype(np.uint8)).resize((W0,H0),Image.LANCZOS));al=np.asarray(Image.fromarray((t*255).clip(0,255).astype(np.uint8)).resize((W0,H0),Image.LANCZOS));items.append((n,np.dstack([im,al]),(0,0,w,h),k,j))
 OFF={}
 for n in('body','armR','armL','tail'):
-    c,t,p=pose.piece(n);items[:]=[i for i in items if i[0]!=n];OFF[n]=p;add(n,c,t,P,{})
+    c,t,p=pose.piece(n);items[:]=[i for i in items if i[0]!=n];OFF[n]=p;add(n,clear(c,t),t,P,{})
 for n in('smile','open','happy','thinks','torso','shin','thigh'): items[:]=[i for i in items if i[0]!=n]
 OFF['smile']=pose.piece('head')[2]
 for n,(c,t) in heads.out.items(): add(n,c,t,P,{})

@@ -294,7 +294,12 @@ export class Cleave extends Feat {
       }
       // Held before the chest, and then up to the mouth, with the edge to it.
       const chest = i ? c.out(0, 0.4, 0.4) : this.mine([-0.06, 1.12, 0.38]);
-      const mouth = i ? c.out(0, 0.53, 0.43) : this.lips(0.135, -0.055);
+      const mouth = i
+        ? c
+            .lips(0.2)
+            .add(c.out(0, -0.02, 0.17))
+            .sub(c.out(0, 0, 0))
+        : this.lips(0.135, -0.055);
       const turn = (i ? c.turn : this.yaw) + Math.PI;
       const at = arc(lie.at, chest, gives, 0.16).lerp(mouth, to * (1 - down * 0.75));
       at.y -= chews;
@@ -329,8 +334,8 @@ export class Cleave extends Feat {
       // Both hands before its eyes. Now and then it looks through them.
       const peeps = now === "cut" && Math.sin(b.t * 1.7) > 0.75 ? 0.055 : 0;
       m.plays = {
-        left: v(-0.065 - peeps, 0.665, 0.235),
-        right: v(0.065, 0.665, 0.235),
+        left: v(-0.05 - peeps, 0.665, 0.1),
+        right: v(0.08, 0.665, 0.1),
         nod: 0.16,
         side: 0,
         tilt: 0.05,
@@ -339,8 +344,8 @@ export class Cleave extends Feat {
       };
     } else if (now === "cuts" || now === "sticks" || now === "share")
       m.plays = {
-        left: v(-0.27, 0.58, 0.36),
-        right: v(0.27, 0.58 + (b.calm ? 0 : 0.03 * Math.sin(b.t * 9)), 0.36),
+        left: v(-0.27, 0.56, 0.36),
+        right: v(0.27, 0.34 + (b.calm ? 0 : 0.03 * Math.sin(b.t * 9)), 0.36),
         nod: 0.12,
         side: -0.35,
         tilt: 0.1,

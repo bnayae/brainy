@@ -70,6 +70,9 @@ function bent(turns: readonly number[]) {
   return new T.CatmullRomCurve3(points).getPoints((HANGS.length - 1) * CUTS_OF);
 }
 
+/** Whether a hand is so near to its face that it is before it. */
+const atFace = (p?: T.Vector3) => !!p && p.y > 0.44 && Math.abs(p.x) < 0.23 && p.z < 0.34;
+
 export class Puppet {
   /** Where its mouth is, and where its arms begin. */
   static readonly MOUTH = v(SPOTS.mouth);
@@ -99,7 +102,7 @@ export class Puppet {
         .applyMatrix4(own);
     const unit = POINT * size;
     /** A part of the painting, turned by so much around its first point. */
-    const part = (cut: Cut, of: keyof typeof POSE, near: number, turn = 0, off = v()) => {
+    const part = (cut: Cut, of: keyof typeof POSE, near: number, turn = 0, off = v(), comes = 0) => {
       const { a, b, from, to } = POSE[of];
       const first = v(from);
       const way = v(to).sub(first).applyAxisAngle(Z, turn);
@@ -112,6 +115,7 @@ export class Puppet {
         b,
         scale: FINE_POINT * size,
         near: near * size,
+        comes: comes * size,
       });
     };
     const limb = (cut: Cut, from: T.Vector3, to: T.Vector3, wide: number, near: number, flips: boolean) => {
@@ -125,11 +129,17 @@ export class Puppet {
       const from = end.clone().addScaledVector(way.clone().normalize(), -long);
       l.put({ cut, from: at(from), to: at(end), a, b, scale: unit * wide, near: near * size, flips });
     };
-    const arm = (i: number) => {
+    const upper = (i: number) => {
+      const r = j.arms[i];
+      if (r) limb("upper", r.shoulder, r.elbow, 0.86, 0.1, i === 1);
+    };
+    const fore = (i: number) => {
       const r = j.arms[i];
       if (!r) return;
-      limb("upper", r.shoulder, r.elbow, 0.86, 0.1, i === 1);
-      limb("fore", r.elbow, r.wrist, 0.8, 0.1, i === 1);
+      // It begins at its wrist: when it points at whoever looks, it goes on past its elbow and not past its hand.
+      const { a, b } = CUTS.fore;
+      const ends = { from: at(r.wrist), to: at(r.elbow), a: b, b: a };
+      l.put({ cut: "fore", ...ends, scale: unit * 0.8, near: 0.1 * size, flips: i === 1, least: 0.45 });
       // Its thumb is up, on whichever side its fingers are.
       if (r.shut > 0.55) lies("grip", r.palm, r.ahead, 0.92, 0.11, r.ahead.x < 0);
       else lies("palm", r.palm, r.ahead, 0.72, 0.11, r.ahead.x > 0.02);
@@ -137,14 +147,17 @@ export class Puppet {
     l.begin();
     l.bends("tail", MIDDLE, bent(j.tail).map(at), FINE_POINT * size);
     if (j.hangs) part("armR", "armR", 0.08);
-    part("body", "body", 0.05);
+    // Sitting, its feet hang down before what it sits on, and what it holds is still before its chest.
+    part("body", "body", 0.05, 0, v(), j.hangs ? 0 : 0.14);
     if (j.has !== null) part("armL", "armL", 0.07, j.has);
-    else arm(0);
+    const free = j.has !== null ? [] : j.hangs ? [0] : [0, 1];
+    // Its head is before its shoulders. Only a hand that is at its face is before that.
+    const first = free.filter((i) => !atFace(j.arms[i]?.palm));
+    for (const i of free) upper(i);
+    for (const i of first) fore(i);
     const { side, nod, tilt } = j.head;
     part(FACES[j.face], "smile", 0.09, tilt * 0.5, v([side * 0.05, -Math.max(-0.2, nod) * 0.05, 0]));
-    if (!j.hangs) arm(1);
-    // What it brings to its mouth is before its face.
-    if (j.has === null && (j.arms[0]?.palm.y ?? 0) > 0.42) arm(0);
+    for (const i of free) if (!first.includes(i)) fore(i);
     if (j.half) {
       const { size: s } = CUTS.appleHalf;
       const r = v([0, HALF / 2, 0]);

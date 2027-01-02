@@ -46,8 +46,12 @@ export interface Limb {
   /** How wide a point of the painting is. Along the part it is as long as from one point to the other. */
   scale: number;
   flips?: boolean;
+  /** Seen from its end it is at least so long, next to how long it is. What is too much of it goes on past `to`. */
+  least?: number;
   /** So much nearer to whoever looks than where it is. */
   near?: number;
+  /** At `to` it is nearer by so much more, and on past it. */
+  comes?: number;
   tone?: number;
 }
 const WHITE = new T.Vector3(1, 1, 1);
@@ -133,7 +137,15 @@ export class Limbs {
       // In the painting down is y. Turned so that the way goes up, what was to its right lies to the left.
       const along = px * yx + py * yy;
       const across = px * -yy + py * yx;
-      return this.#point(l, across * l.scale * e, along / long, 0.62, at[0] + u * at[2], at[1] + v * at[3]);
+      const near = (l.near ?? 0) + ((l.comes ?? 0) * Math.max(0, along)) / long;
+      return this.#point(
+        { ...l, near },
+        across * l.scale * e,
+        along / long,
+        l.least ?? 0.62,
+        at[0] + u * at[2],
+        at[1] + v * at[3],
+      );
     });
     this.#quad(...(ids as [number, number, number, number]));
   }

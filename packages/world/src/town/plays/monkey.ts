@@ -325,6 +325,8 @@ export class Monkey {
     };
     SIDES.forEach((e, i) => {
       const shoulder = (Puppet.SHOULDERS[i] as T.Vector3).clone();
+      // Painted it hangs, with its shoulders up at its ears. Sitting they are lower, and further apart.
+      if (!hung) shoulder.add(v(e * 0.02, -0.06, 0));
       const to = of(this.#arms[i]?.now as unknown as Way);
       const out = to.clone().sub(shoulder);
       // A shoulder goes a little to where its hand goes.

@@ -39,8 +39,8 @@ const JUICE = ["#ffa726", "#ffb640", "#f58a1f"] as const;
 /** The tip of the straw, from the foot of the glass, and how far the glass leans to whoever drinks from it. */
 const TIP = [-0.0496, 0.4286, 0] as const;
 const LEANS = 0.24;
-/** The straw goes so far into the mouth. */
-const IN = 0.022;
+/** Its face is a painting: the straw is so far before it, so that one sees it end at the lips. */
+const BEFORE = 0.17;
 
 export class Squeeze extends Feat {
   readonly feat = "juice";
@@ -255,9 +255,7 @@ export class Squeeze extends Feat {
     const turn = new T.Quaternion()
       .setFromAxisAngle(new T.Vector3(0, 1, 0), c.turn)
       .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -LEANS));
-    const mouth = c.monkey.mouth();
-    mouth.z -= IN;
-    const lap = c.out(mouth.x, mouth.y, mouth.z).sub(new T.Vector3(...TIP).applyQuaternion(turn));
+    const lap = c.lips(BEFORE).sub(new T.Vector3(...TIP).applyQuaternion(turn));
     this.#cup.position.copy(arc(GLASS, lap, k, 0.16));
     this.#cup.quaternion.identity().slerp(turn, k);
     const to = (this.#did / PRESSES) * FULL;
