@@ -220,7 +220,8 @@ export class Scene {
       if (back) forge?.tried(id);
       return;
     }
-    if (trying.step === "press") void forge?.take(true);
+    // Only who strikes needs the hammer.
+    if (trying.step === "press") void forge?.take(!attempt.act);
     if (trying.step !== "show") return void forge?.stands(back);
     if (forge) {
       town?.look(bench ? shots.coins : this.#from(shots.beside));

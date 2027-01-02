@@ -226,6 +226,12 @@
 .bf-bar[data-metal="electrum"] {
   --metal: var(--metal-electrum);
 }
+.bf-bar[data-metal="zinc"] {
+  --metal: var(--metal-zinc);
+}
+.bf-bar[data-metal="brass"] {
+  --metal: var(--metal-brass);
+}
 .bf-bar-front {
   fill: var(--metal);
 }

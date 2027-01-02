@@ -4,7 +4,7 @@ import { order, why } from "./order";
 import { type Waits, waits } from "./waits";
 
 /** What is in the hands of whoever does it, when it isn't the hammer. */
-const tool = z.enum(["cloth", "turn"]);
+const tool = z.enum(["cloth", "turn", "balance"]);
 const line = z.string().min(2).max(170);
 const short = z.string().min(1).max(60);
 const said = z.object({ title: short, text: line });
@@ -71,7 +71,7 @@ const words = z.object({
  */
 const attempt = z
   .object({
-    id: z.enum(["battle", "cost", "hard", "long", "back", "half"]),
+    id: z.enum(["battle", "cost", "hard", "long", "back", "half", "weigh", "years"]),
     press: said.optional(),
     act: z.object({ name: short, tool }).optional(),
     guess: said,
@@ -87,7 +87,7 @@ export type Attempt = z.infer<typeof attempt>;
 const says = z.enum(["thud", "clang", "bell", "wind"]);
 /** A thing of its own that is made of a material, and doesn't belong to the giant. */
 const thing = z.object({
-  id: z.enum(["shield", "bell", "mirror"]),
+  id: z.enum(["shield", "bell", "mirror", "flower"]),
   name: line,
   /** How it sounds under the hammer, by what came out of the mould. */
   sounds: z.object({ good: says, soft: says, brittle: says }),
@@ -118,7 +118,7 @@ export const script = z
     /** What one may look into at the anvil: why it is as it is. `known`: once one was asked about it already. */
     inside: z.array(
       z.object({
-        id: z.enum(["tin", "hammer", "alike", "good", "hard", "plays", "light", "stars"]),
+        id: z.enum(["tin", "hammer", "alike", "good", "hard", "plays", "light", "stars", "steam", "horn"]),
         name: short,
         title: short,
         say: line,

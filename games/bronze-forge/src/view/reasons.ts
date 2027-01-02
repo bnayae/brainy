@@ -17,6 +17,7 @@ interface Paints {
   bronze: string;
   gold: string;
   silver: string;
+  brass: string;
 }
 
 function lines(c: Pen, ...all: (readonly Dot[])[]) {
@@ -44,6 +45,93 @@ function glass(c: Pen, fill: string) {
   c.lineTo(66, 91);
   c.stroke();
   ball(c, 50, 42, 32, fill);
+}
+/** A flower, from in front. */
+function blossom(c: Pen, x: number, y: number, r: number, fill: string) {
+  for (const [far, wide, off] of [
+    [0.62, 0.36, 0],
+    [0.34, 0.24, 0.4],
+  ] as const)
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 2 * Math.PI + off;
+      c.save();
+      c.translate(x + Math.sin(a) * r * far, y - Math.cos(a) * r * far);
+      c.rotate(a);
+      c.beginPath();
+      c.ellipse(0, 0, r * wide * 0.72, r * wide, 0, 0, 7);
+      c.fillStyle = fill;
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+  ball(c, x, y, r * 0.16, fill);
+}
+/** Scales that lean so much, and a flower on each side. */
+function scales(c: Pen, leans: number, left: string, right: string) {
+  lines(
+    c,
+    [
+      [50, 18],
+      [50, 88],
+    ],
+    [
+      [34, 90],
+      [66, 90],
+    ],
+    [
+      [20, 22 - leans],
+      [80, 22 + leans],
+    ],
+    [
+      [20, 22 - leans],
+      [20, 38 - leans],
+    ],
+    [
+      [80, 22 + leans],
+      [80, 38 + leans],
+    ],
+  );
+  c.lineWidth = THIN;
+  blossom(c, 20, 54 - leans, 18, left);
+  blossom(c, 80, 54 + leans, 18, right);
+}
+/** A trumpet, in a square of 100. Also in the glass (things.ts). */
+export function horn(c: Pen, fill: string) {
+  const edge = c.strokeStyle;
+  // Its tube is bent: first the line around it, and then the metal.
+  for (const [colour, wide] of [
+    [edge, 13],
+    [fill, 6],
+  ] as const) {
+    c.strokeStyle = colour;
+    c.lineWidth = wide;
+    c.beginPath();
+    c.moveTo(10, 44);
+    c.lineTo(66, 44);
+    c.moveTo(60, 44);
+    c.lineTo(28, 44);
+    c.bezierCurveTo(14, 46, 14, 70, 28, 70);
+    c.lineTo(56, 70);
+    c.bezierCurveTo(68, 70, 68, 46, 56, 44);
+    c.stroke();
+    c.beginPath();
+    for (const x of [34, 44, 54]) {
+      c.moveTo(x, 30);
+      c.lineTo(x, 66);
+    }
+    c.stroke();
+  }
+  c.strokeStyle = edge;
+  c.lineWidth = THIN;
+  c.fillStyle = fill;
+  c.beginPath();
+  c.moveTo(64, 40.5);
+  c.quadraticCurveTo(82, 40, 92, 22);
+  c.lineTo(92, 66);
+  c.quadraticCurveTo(82, 48, 64, 47.5);
+  c.closePath();
+  c.fill();
+  c.stroke();
 }
 /** A bar of metal, from its lower left corner. */
 function bar(c: Pen, x: number, y: number, wide: number, fill: string) {
@@ -289,6 +377,62 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     arrow(c, [58, 54], [66, 16], 9);
     arrow(c, [68, 56], [90, 40], 9);
   },
+  /** Both weigh the same. */
+  even(c, { brass, gold }) {
+    scales(c, 0, brass, gold);
+  },
+  /** The one of gold is heavier. */
+  heavy(c, { brass, gold }) {
+    scales(c, 12, brass, gold);
+  },
+  /** It shines as on the first day. */
+  shines(c, { brass }) {
+    c.lineWidth = THIN;
+    blossom(c, 46, 56, 38, brass);
+    arrow(c, [84, 10], [84, 30], 0);
+    arrow(c, [74, 20], [94, 20], 0);
+  },
+  /** It grew brown and green. */
+  dull(c) {
+    c.lineWidth = THIN;
+    blossom(c, 50, 50, 42, "#5f8a78");
+  },
+  /** Many atoms of gold, and few of brass. */
+  many(c, { gold }) {
+    c.lineWidth = THIN;
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) ball(c, 20 + x * 18 + (y % 2) * 6, 22 + y * 18, 8, gold);
+  },
+  /** One atom of gold is as heavy as three of copper. */
+  atom(c, { copper, gold }) {
+    lines(c, [
+      [8, 62],
+      [92, 62],
+    ]);
+    lines(c, [
+      [50, 62],
+      [38, 86],
+      [62, 86],
+      [50, 62],
+    ]);
+    c.lineWidth = THIN;
+    ball(c, 24, 42, 17, gold);
+    for (const [x, y] of [
+      [66, 50],
+      [86, 50],
+      [76, 32],
+    ] as const)
+      ball(c, x, y, 9.5, copper);
+  },
+  /** Only its colour. */
+  gold(c, { gold }) {
+    c.lineWidth = THIN;
+    blossom(c, 50, 50, 42, gold);
+  },
+  /** A trumpet. */
+  horn(c, { brass }) {
+    horn(c, brass);
+  },
   /** A star: whoever is told about. */
   star(c, { gold }) {
     c.beginPath();
@@ -501,6 +645,7 @@ export const reasonDrawing = (draw: string) => (c: Pen, wide: number) => {
     bronze: metal("bronze"),
     gold: metal("gold"),
     silver: metal("silver"),
+    brass: metal("brass"),
   };
   const paint = drawings[draw];
   if (paint) paint(c, paints);

@@ -11,8 +11,10 @@ import { GLASS, soft, THINGS } from "./things";
  * atoms, but what gold is good for: a ring, and the contacts of a computer.
  * `hard`: with a lot of tin nothing slides, and a push that is too hard breaks it. `plays`: cymbals, of the same bronze
  * as a bell. `light`: rays on metal that is rough, and then smooth. `stars`: a telescope with a mirror of metal.
+ * `steam`: zinc leaves its stone and goes between the atoms of copper. `horn`: a trumpet of brass.
  */
-export type Inside = "tin" | "hammer" | "cool" | "alike" | "good" | "hard" | "plays" | "light" | "stars";
+export type Inside =
+  "tin" | "hammer" | "cool" | "alike" | "good" | "hard" | "plays" | "light" | "stars" | "steam" | "horn";
 type Pen = CanvasRenderingContext2D;
 /** The size of the picture: the glass is round and as wide as it, and the letters stand under it. */
 export const SIZE = { wide: 212, high: 240 };
@@ -27,7 +29,18 @@ export const LONG: Record<Inside, number> = {
   plays: 4,
   light: 10,
   stars: 6,
+  steam: 11,
+  horn: 5,
 };
+/** Of what it is, when it isn't atoms of bronze. */
+const OF = {
+  good: "gold",
+  plays: "bronze",
+  light: "bronze",
+  stars: "bronze",
+  steam: "brass",
+  horn: "brass",
+} as const;
 /** Where each stands still for whoever asked for less motion: at the end of what it tells. */
 const STILL: Record<Inside, number> = {
   tin: 7.6,
@@ -39,6 +52,8 @@ const STILL: Record<Inside, number> = {
   plays: 0,
   light: 8,
   stars: 5.4,
+  steam: 8.5,
+  horn: 0,
 };
 
 const R = 13;
@@ -117,7 +132,7 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   const thing = THINGS[which as keyof typeof THINGS];
   if (thing) {
     const t = calm ? STILL[which] : time % LONG[which];
-    return round(c, () => thing(c, t), which === "good" ? LETTERS.gold : LETTERS.bronze);
+    return round(c, () => thing(c, t), LETTERS[OF[which as keyof typeof THINGS]]);
   }
   const t = calm ? STILL[which] : time % LONG[which];
   const alike = which === "alike";

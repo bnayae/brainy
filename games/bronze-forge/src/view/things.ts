@@ -1,4 +1,4 @@
-import { token } from "./reasons";
+import { ball, horn, token } from "./reasons";
 
 /** What one sees in the glass (inside.ts) when it isn't atoms. Its middle is the middle of the glass, and time is in seconds. */
 type Pen = CanvasRenderingContext2D;
@@ -219,4 +219,77 @@ function telescope(c: Pen, time: number) {
   }
   c.restore();
 }
-export const THINGS = { good: uses, plays: cymbals, light: rays, stars: telescope };
+/** Copper on top and a stone with zinc below, in a closed pot over the fire. Zinc rises from the stone and goes into the copper. */
+function steam(c: Pen, time: number) {
+  const [copper, zinc, ink] = [token("--metal-copper"), token("--metal-zinc"), token("--metal-line")].map(
+    (v) => v || "gray",
+  ) as [string, string, string];
+  const R = 11;
+  // The fire under it, and the stone.
+  c.fillStyle = token("--metal-gold") || "gold";
+  c.globalAlpha = 0.5;
+  for (let i = -3; i <= 3; i++) {
+    const h = 15 + 5 * Math.sin(time * 7 + i * 2);
+    c.beginPath();
+    c.moveTo(i * 19 - 11, GLASS);
+    c.quadraticCurveTo(i * 19 - 7, GLASS - h, i * 19, GLASS - h * 1.7);
+    c.quadraticCurveTo(i * 19 + 9, GLASS - h, i * 19 + 11, GLASS);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  c.strokeStyle = ink;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-58, 72);
+  for (const [x, y] of [
+    [-46, 50],
+    [-18, 42],
+    [20, 46],
+    [44, 40],
+    [60, 58],
+    [56, 74],
+  ] as const)
+    c.lineTo(x, y);
+  c.closePath();
+  c.fillStyle = "#8d8496";
+  c.fill();
+  c.stroke();
+  // The atoms of copper. Those that zinc takes the place of fade while it comes.
+  const high = R * Math.sqrt(3);
+  const places: [number, number][] = [];
+  for (let row = 0; row < 4; row++)
+    for (let i = -4; i <= 4; i++) places.push([i * 2 * R + (row % 2) * R, -28 - row * high]);
+  const taken = [3, 11, 15, 23, 28, 33];
+  for (const [n, [x, y]] of places.entries()) {
+    const k = taken.indexOf(n);
+    const comes = k < 0 ? 0 : soft(1 + k * 0.75, 3.6 + k * 0.75, time);
+    c.globalAlpha = comes > 0.8 ? 1 - (comes - 0.8) * 5 : 1;
+    if (comes < 1) ball(c, x, y, R, copper);
+    c.globalAlpha = 1;
+    if (k < 0 || comes <= 0) continue;
+    // It rises and sways on its way, like steam.
+    const from = -40 + k * 16;
+    const sway = Math.sin(comes * 9 + k) * 9 * (1 - comes);
+    ball(c, from + (x - from) * comes ** 1.5 + sway, 44 + (y - 44) * comes, R * (0.7 + 0.3 * comes), zinc);
+  }
+}
+/** A trumpet, and its sound. */
+function trumpet(c: Pen, time: number) {
+  c.save();
+  c.translate(-70, -56);
+  c.scale(1.28, 1.28);
+  c.strokeStyle = token("--metal-line") || "black";
+  horn(c, token("--metal-brass") || "gold");
+  c.restore();
+  c.strokeStyle = token("--line") || "white";
+  c.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    const far = (time * 0.8 + i / 3) % 1;
+    c.globalAlpha = Math.sin(far * Math.PI) * 0.9;
+    c.beginPath();
+    c.arc(30, 0, 30 + far * 34, -0.42, 0.42);
+    c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+export const THINGS = { good: uses, plays: cymbals, light: rays, stars: telescope, steam, horn: trumpet };

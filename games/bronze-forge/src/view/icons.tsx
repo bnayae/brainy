@@ -59,9 +59,19 @@ export const Rings = () => (
 /** One bar, as it lies on the bench. */
 export const Bar = ({ metal }: { metal: Metal }) => (
   <svg className="bf-bar" data-metal={metal} viewBox="0 0 64 36" aria-hidden="true">
-    <path className="bf-bar-front" d="M4 32 12 16h40l8 16z" />
-    <path className="bf-bar-top" d="M12 16 19 5h26l7 11z" />
-    <path className="bf-bar-shine" d="M17 28l5-9h6l-5 9z" />
+    {metal === "zinc" ? (
+      <>
+        <path className="bf-bar-front" d="M6 31 9 18l10-9 15-4 14 5 9 11-3 11-20 2z" />
+        <path className="bf-bar-top" d="M9 18l10-9 15-4 14 5-9 7-16 1z" />
+        <path fill="none" d="M39 17l15 4M23 18l6 16" />
+      </>
+    ) : (
+      <>
+        <path className="bf-bar-front" d="M4 32 12 16h40l8 16z" />
+        <path className="bf-bar-top" d="M12 16 19 5h26l7 11z" />
+        <path className="bf-bar-shine" d="M17 28l5-9h6l-5 9z" />
+      </>
+    )}
   </svg>
 );
 /** A cloth that goes round. */
@@ -79,6 +89,15 @@ export const turn = (
     <path
       strokeWidth="3.4"
       d="M39 19c-3-4-9-6-15-6-9 0-17 4-17 10s8 11 17 11c3 0 6 0 9-1M39 9v10H29M28 27l6 6-6 7"
+    />
+  </Draw>
+);
+/** Two things hang on it. */
+export const balance = (
+  <Draw>
+    <path
+      strokeWidth="3.4"
+      d="M24 8v32M15 41h18M9 13l30-3M9 13 4 25h10zM39 10l-5 14h10zM4 25c0 6 10 6 10 0M34 24c0 6 10 6 10 0"
     />
   </Draw>
 );

@@ -1,4 +1,4 @@
-export const metals = ["copper", "tin", "bronze", "gold", "silver", "electrum"] as const;
+export const metals = ["copper", "tin", "bronze", "gold", "silver", "electrum", "zinc", "brass"] as const;
 export type Metal = (typeof metals)[number];
 /** How many parts of each: much of the first metal, and a little of the second. */
 export interface Mix {

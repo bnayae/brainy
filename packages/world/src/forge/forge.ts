@@ -8,6 +8,7 @@ import { Plate as Casting } from "./cast";
 import { burst, daylight, fire, molten, smoke, sparks } from "./glow";
 import { Heap, type Thing } from "./heap";
 import { Ink } from "./ink";
+import { ore } from "./ore";
 import { Pair } from "./pair";
 import {
   ANVIL,
@@ -47,6 +48,8 @@ const weighs: Record<Metal, number> = {
   gold: 19.3,
   silver: 10.5,
   electrum: 16,
+  zinc: 4,
+  brass: 8.6,
 };
 /** How big the hammer is in the hands, next to how it was made. */
 export const HAMMER = 0.82;
@@ -70,6 +73,7 @@ const BRINGS: Record<Making, () => Promise<{ make(): Promise<Work> }>> = {
   shield: () => import("./things/shield-work"),
   bell: () => import("./things/bell-work"),
   mirror: () => import("./things/mirror-work"),
+  flower: () => import("./things/flower-work"),
 };
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
@@ -141,7 +145,8 @@ export class Forge implements Live {
       scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" });
     // In the light of a fire what is cold gets dark, and tin has to stay the bright one: whatever is bluish gets more light.
     const tint = "(1.+vec3(1.25,1.15,1.05)*smoothstep(.0,.05,t.b-t.r)*smoothstep(.35,.6,t.b))";
-    this.#shop = new Heap(parts, scene.painted(tex.shop, { tint }));
+    const bar = parts.find((p) => p.name === BARS.tin);
+    this.#shop = new Heap(bar ? [...parts, ore(bar)] : parts, scene.painted(tex.shop, { tint }));
     this.#hearth = new Heap(parts, paint("hearth"));
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));

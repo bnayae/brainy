@@ -10,6 +10,9 @@ export const TONES = {
   bell: [0.775, 0.585, 0.36],
   /** With a third as much tin as copper it is nearly white. */
   mirror: [0.79, 0.745, 0.64],
+  brass: [0.885, 0.69, 0.27],
+  /** Brass with a lot of zinc in it. */
+  zinc: [0.86, 0.85, 0.76],
   copper: [0.8, 0.45, 0.3],
   tin: [0.78, 0.77, 0.72],
   glass: [0.204, 0.337, 0.627],

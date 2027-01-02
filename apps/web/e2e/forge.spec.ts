@@ -705,6 +705,68 @@ test.describe("in the forge of Hephaestus", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the flower: blows open it, and the balance and the years tell it from gold", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell","mirror"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש פרח");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const zinc = text.includes("ביחד") ? n / 5 : text.includes("חלקי נחושת, ועל") ? n / 4 : n;
+    await cast(page, zinc * 4, zinc, ["copper", "zinc"]);
+    await shot(page, "flower-1-mix");
+    await button(page, "ליצוק").click();
+    await says(page, "פותחים את הפרח");
+    for (const [i, name] of ["אטומים", "חצוצרה"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `flower-2-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "להכות בפטיש").click();
+    await says(page, "פרח צהוב, כמו זהב");
+    await fits(page);
+    await shot(page, "flower-3-open");
+    await button(page, "הלאה").click();
+    await says(page, "איך יודעים מי הזהב?");
+    await fits(page);
+    await reason(page, 0, "הם ישקלו אותו דבר");
+    await button(page, "לשחרר את המאזניים").click();
+    await says(page, "הזהב ירד, הפליז עלה");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "flower-4-weigh");
+    await button(page, "הלאה").click();
+    await says(page, "מה יקרה לו עם השנים?");
+    await reason(page, 1, "הוא יתכהה");
+    await button(page, "לתת לשנים לעבור").click();
+    await says(page, "הפליז התכהה, הזהב לא");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "flower-5-years");
+    await button(page, "הלאה").click();
+    await says(page, "הם באותו גודל. למה הזהב כבד יותר?");
+    const right = "כל אטום שלו כבד פי 3";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "הפרח עף למקום שלו").click();
+    await says(page, "הפרח במקום");
+    await shot(page, "flower-6-kept");
+    expect(errors).toEqual([]);
+  });
+
   test("a story to read, forward and back, and the test", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

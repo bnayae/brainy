@@ -61,7 +61,7 @@ export const BLOWS: readonly (readonly [number, number])[] = [
 /** The eight parts of the giant that are missing at first, in the order that they are made. */
 export const PLATES = ["foot", "shin", "thigh", "belly", "shoulder", "upper", "fore", "face"] as const;
 export type Plate = (typeof PLATES)[number];
-export const METALS = ["copper", "tin", "bronze", "gold", "silver", "electrum"] as const;
+export const METALS = ["copper", "tin", "bronze", "gold", "silver", "electrum", "zinc", "brass"] as const;
 export type Metal = (typeof METALS)[number];
 /** What each is made of, in letters. Bronze is a mixture, so it has the letters of both. */
 export const LETTERS: Record<Metal, string> = {
@@ -71,6 +71,8 @@ export const LETTERS: Record<Metal, string> = {
   gold: "Au",
   silver: "Ag",
   electrum: "Au + Ag",
+  zinc: "Zn",
+  brass: "Cu + Zn",
 };
 /** The bar of each. Silver is as bright as tin, and its letters say which it is. Nothing is made of what comes out. */
 export const BARS: Record<Metal, string> = {
@@ -80,9 +82,12 @@ export const BARS: Record<Metal, string> = {
   gold: "bar-gold",
   silver: "bar-tin",
   electrum: "bar-gold",
+  // A stone with zinc in it (ore.ts).
+  zinc: "ore-zinc",
+  brass: "bar-gold",
 };
 /** The things that are made here beside the giant. Each has its file in things/. */
-export const THINGS = ["shield", "bell", "mirror"] as const;
+export const THINGS = ["shield", "bell", "mirror", "flower"] as const;
 export type Making = (typeof THINGS)[number];
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";

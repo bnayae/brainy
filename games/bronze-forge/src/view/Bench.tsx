@@ -4,7 +4,7 @@ import { Formula } from "@brainy/world/formula";
 import { lazy, Suspense, useState } from "react";
 import { fill, type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
 import { Glass } from "./Glass";
-import { Bar, cloth, flame, hammer, turn, yes } from "./icons";
+import { Bar, balance, cloth, flame, hammer, turn, yes } from "./icons";
 import type { Inside } from "./inside";
 import { lineOf } from "./lines";
 
@@ -19,11 +19,14 @@ const looksInside: Record<string, string> = {
   plays: "M3 9c5-3 13-3 18 0M3 9c5 2.500 13 2.500 18 0M12 7.500V21M8 21h8",
   light: "M4 4l7 13M20 4l-7 13M7 4.500 4 4l-.5 3M3 19.500h18",
   stars: "M4 14.500 15 6l3.500 4.500L7.500 19zM13 15l4 6M11 16.500 8 22M19 3v3M17.500 4.500h3",
+  steam:
+    "M4 20h16M6 20v-5a6 4 0 0 1 12 0v5M8 9c-1.500-2 1.500-3 0-5.500M12.500 8.500c-1.500-2 1.500-3 0-5.500M17 9c-1.500-2 1.500-3 0-5.500",
+  horn: "M3 10.500h11c3 0 5-1.500 7-4.500v11c-2-3-4-4.500-7-4.500M3 9v5M7 10.500v6.500h6v-4.500M9 8v2.500M12 8v2.500",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
 
 /** What is in the hands of whoever does it. */
-const tools = { hammer, cloth, turn };
+const tools = { hammer, cloth, turn, balance };
 
 /** A bar in words, without telling which metal it is. */
 const looks: Record<Metal, string> = {
@@ -33,6 +36,8 @@ const looks: Record<Metal, string> = {
   gold: "מטיל צהוב מבריק",
   silver: "מטיל בהיר מבריק",
   electrum: "מטיל צהוב בהיר",
+  zinc: "אבן אפורה",
+  brass: "מטיל צהוב",
 };
 export const FACE = new URL("../assets/face.webp", import.meta.url).href;
 

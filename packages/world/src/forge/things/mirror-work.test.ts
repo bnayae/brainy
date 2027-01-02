@@ -68,7 +68,7 @@ test("whoever comes back to what was tried sees the same as whoever stayed", asy
 test("each half says its parts, and nobody needs a hammer", async () => {
   const work = new MirrorWork();
   await work.tries("half", hand(), () => {});
-  expect(work.letters().map((l) => l.name)).toEqual(["Cu : Sn", "3 : 1", "9 : 1"]);
+  expect(work.letters().map((l) => l.name)).toEqual(["3 Cu : 1 Sn", "9 Cu : 1 Sn"]);
   expect(work.rubs).toBe(true);
   expect(work.blows()).toHaveLength(0);
 });

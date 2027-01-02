@@ -11,6 +11,7 @@ interface Pose {
   size: number;
 }
 const SIZE = 0.38;
+const APART = 0.38;
 /** It stands on the anvil, and looks half way between the camera and whoever plays (`shots.mirror` in place.ts). */
 const STANDS: Pose = { at: [ANVIL.x, ANVIL.y + DEEP * SIZE, ANVIL.z], turn: 1.136, size: SIZE };
 const KEPT: Pose = { at: [GIANT[0] + 4.1, DEEP * 1.2, GIANT[2] + 2.9], turn: -0.12, size: 1.2 };
@@ -151,12 +152,11 @@ export class MirrorWork implements Work {
     const { at, size, turn } = this.#pose;
     const over = size + 0.14;
     if (!this.#halves) return [{ key: "thing", name: "Cu + Sn", at, over }];
-    // Over each half how many parts it has of the two that stand above them.
-    const [x, z] = [Math.cos(turn) * size * 0.55, -Math.sin(turn) * size * 0.55];
+    // Over each half what it is made of, as far apart as the words need.
+    const [x, z] = [Math.cos(turn) * APART, -Math.sin(turn) * APART];
     return [
-      { key: "thing", name: "Cu : Sn", at, over: over + 0.15 },
-      { key: "ours", name: "3 : 1", at: [at[0] + x, at[1], at[2] + z], over },
-      { key: "other", name: "9 : 1", at: [at[0] - x, at[1], at[2] - z], over },
+      { key: "ours", name: "3 Cu : 1 Sn", at: [at[0] + x, at[1], at[2] + z], over },
+      { key: "other", name: "9 Cu : 1 Sn", at: [at[0] - x, at[1], at[2] - z], over },
     ];
   }
   dispose() {
