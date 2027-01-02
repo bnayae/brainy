@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import game from "..";
+import journeys from "../packs/journeys.json";
 import {
   type Aim,
   aimAt,
@@ -28,8 +28,8 @@ import {
   type Vehicle,
 } from ".";
 
-// The whole journeys. The other pack is one leg of them (session.test.ts).
-const plans = game.packs.find((p) => p.id === "journeys")?.items ?? [];
+// The whole journeys. What is played now is one leg of them (session.test.ts).
+const plans = journeys.items.map((p) => plan.parse(p));
 const named = (id: string) => plans.find((p) => p.id === id) as Plan;
 /** Plays a journey to its end: `take` picks one of the vehicles that pass. */
 function play(of: Plan, take: (t: Trip) => Vehicle, order?: Land[]): Trip {

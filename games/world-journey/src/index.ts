@@ -1,7 +1,6 @@
 import { type ContentPack, defineGame } from "@brainy/game-sdk";
 import { type Plan, plan } from "./logic";
 import leg from "./packs/first-leg.json";
-import journeys from "./packs/journeys.json";
 import { sign } from "./sign";
 
 export type { Plan } from "./logic";
@@ -18,5 +17,6 @@ export default defineGame<Plan>({
   players: { min: 1, max: 1 },
   ownScreen: true,
   item: plan,
-  packs: [leg, journeys] as ContentPack<unknown>[] as ContentPack<Plan>[],
+  // The whole journeys (packs/journeys.json) come in when they can be played. With one pack the game opens at once.
+  packs: [leg] as ContentPack<unknown>[] as ContentPack<Plan>[],
 });
