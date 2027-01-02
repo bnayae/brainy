@@ -2,7 +2,7 @@ import * as T from "three";
 import { type Word, Words } from "../physics/words";
 import { Circles as Floor, RADIUS } from "../street/circles";
 import type { Rings } from "../town/live";
-import { spots } from "./place";
+import { only, sizes, spots } from "./place";
 
 /** As everywhere where one learns by choosing (town/plays/choices.ts). */
 const PAINT = { inked: false, line: "#fffaf0", fill: ["#1d6f78"], wear: 0.25 };
@@ -45,6 +45,7 @@ export class Circles implements Rings {
   show(words: readonly (string | null)[], wheel: boolean) {
     if (!this.#now.some(Boolean) && !this.#wheel) this.#time = 0;
     [this.#now, this.#wheel] = [words, wheel];
+    only([...spots.keys()].map((i) => this.has(i)));
     for (const i of spots.keys()) this.#floor.show(i, this.has(i));
   }
   has(i: number) {
@@ -55,11 +56,12 @@ export class Circles implements Rings {
     this.#inside = this.has(inside) ? inside : -1;
     this.#time += dt;
     for (const [i, s] of spots.entries()) {
+      const r = sizes[i] ?? 0;
       this.#floor.place(i, s.x, s.z);
       const k = calm || !this.has(i) ? 1 : clamp((this.#time - (i % 3) * BETWEEN) / JUMP);
       const come = 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
-      this.#floor.jump(i, Math.sin(Math.PI * k) * 0.3, (come * s.r) / RADIUS);
-      if (k === 1) this.#floor.size(i, s.r / RADIUS);
+      this.#floor.jump(i, Math.sin(Math.PI * k) * 0.3, (come * r) / RADIUS);
+      if (k === 1) this.#floor.size(i, r / RADIUS);
     }
     this.#floor.step(dt, this.#inside, calm);
   }
@@ -72,8 +74,8 @@ export class Circles implements Rings {
       const cut = text.length > 7 ? between(text) : -1;
       const lines = cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
       return lines.map((line, k) => {
-        const down = (k - (lines.length - 1) / 2) * s.r * 0.95;
-        const at = new T.Vector3(s.x, 0.1, s.z - s.r * 0.38 + down);
+        const down = (k - (lines.length - 1) / 2) * (sizes[i] ?? 0) * 0.95;
+        const at = new T.Vector3(s.x, 0.1, s.z - (sizes[i] ?? 0) * 0.38 + down);
         return { key: "in", text: line, lies: true as const, at, size: 16, show: this.#floor.seen(i) };
       });
     });

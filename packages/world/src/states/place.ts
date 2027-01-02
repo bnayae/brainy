@@ -26,7 +26,7 @@ export const WHEEL = { x: -1.05, y: 1.12, z: -2.6, r: 0.84, before: 0.37, beside
 /** The picture of the valley was made for eyes that stand about here, so the camera never goes far from it. */
 const over = {
   wide: { from: [0, 4.1, 6.0], to: [0.22, 1.45, -7], fov: 41 },
-  tall: { from: [-0.12, 3.95, 5.25], to: [0.08, 0.95, -7], fov: 55 },
+  tall: { from: [-0.2, 3.95, 5.25], to: [0, 0.95, -7], fov: 55 },
 } satisfies View;
 const turn = Math.PI;
 export const views = {
@@ -35,6 +35,8 @@ export const views = {
   /** One holds the wheel, or looks at what comes of it. */
   wheel: {
     ...over,
+    // In a tall picture the wheel and whoever holds it stand at its edge, so the camera goes a little to them.
+    tall: { ...over.tall, from: [-0.4, 3.95, 5.25], to: [-0.22, 0.95, -7] },
     stand: {
       wide: [WHEEL.x + WHEEL.beside, WHEEL.z + WHEEL.before, turn],
       tall: [WHEEL.x + WHEEL.beside, WHEEL.z + WHEEL.before, turn],
@@ -49,12 +51,22 @@ const MIDDLE: Both = { wide: -0.5, tall: 0 };
 /** Three circles from right to left, as one reads, and the one before the wheel. */
 export const spots: readonly (Spot & { id: string; r: number })[] = [
   ...[0, 1, 2].map((i) => ({ id: `choice-${i}`, x: 0, z: -1.6, r: 0 })),
-  { id: "wheel", x: WHEEL.x + WHEEL.beside, z: WHEEL.z + WHEEL.before + 0.06, r: 0.42 },
+  { id: "wheel", x: WHEEL.x + WHEEL.beside, z: WHEEL.z + WHEEL.before + 0.06, r: 0 },
 ];
+const WHEEL_RING = 0.42;
+/** How wide each of them is when it is there. */
+export const sizes = [0, 0, 0, WHEEL_RING];
+let there = [false, false, false, false];
 /** In a tall picture they stand closer, so that all of them are seen. */
 export function arrange(tall: boolean) {
   const way = tall ? "tall" : "wide";
   for (const [i, s] of spots.entries())
-    if (i < 3) [s.x, s.r] = [MIDDLE[way] + (1 - i) * APART[way], RING[way]];
+    if (i < 3) [s.x, sizes[i]] = [MIDDLE[way] + (1 - i) * APART[way], RING[way]];
+  only(there);
+}
+/** Nobody stands in a circle that isn't there now: those to choose from reach over the one before the wheel. */
+export function only(now: readonly boolean[]) {
+  there = [...now];
+  for (const [i, s] of spots.entries()) s.r = there[i] ? (sizes[i] ?? 0) : -1;
 }
 arrange(false);

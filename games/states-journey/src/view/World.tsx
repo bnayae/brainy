@@ -1,6 +1,6 @@
 import { Loading } from "@brainy/ui";
 import { characterById } from "@brainy/world/characters/list";
-import { arrange, states as place, States, spots } from "@brainy/world/states";
+import { arrange, states as place, States, spots, views } from "@brainy/world/states";
 import type { Sound } from "@brainy/world/street";
 import { carried, pass, Town, take } from "@brainy/world/town";
 import { useEffect, useRef, useState } from "react";
@@ -54,8 +54,10 @@ export function World({
         place,
         adapt: true,
         spots,
+        opens: views.ledge,
         live: (stage) => {
           valley = new States(stage);
+          valley.hears(first.current.sound);
           valley.rings.light(characterById(first.current.character).power.color);
           live.current = valley;
           return valley;

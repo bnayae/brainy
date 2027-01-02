@@ -2,11 +2,13 @@ import * as T from "three";
 import type { Doer, Doing } from "../characters/strike";
 import { Moves } from "../physics/moves";
 import { type Word, Words } from "../physics/words";
+import type { Sound } from "../street/sound";
 import type { Live, Stage } from "../town/live";
 import { Lens } from "./lens";
 import { Circles } from "./rings";
 import { gauge, spray } from "./spray";
 import { began, type Now, type Valley, valley } from "./valley";
+import { Voice } from "./voice";
 import { type Turned, Turns, Wheel } from "./wheel";
 
 /** What is seen when nothing moves. */
@@ -50,6 +52,7 @@ export class States implements Live {
   #to = 0;
   #holds = false;
   #flood = false;
+  #voice?: Voice;
   /** How much heat is in the snow. */
   heat = 0;
 
@@ -103,6 +106,10 @@ export class States implements Live {
   /** The snow from near, or not. */
   near(on: boolean) {
     this.#lens.on = on;
+  }
+  /** The water is heard with the sounds of the game. */
+  hears(sound: Pick<Sound, "mixer">) {
+    this.#voice = new Voice(sound);
   }
   halt() {
     this.#moves.halt();
@@ -161,6 +168,7 @@ export class States implements Live {
     this.#moves.step(dt, calm);
     if (broke.value >= 0) broke.value = calm ? 30 : broke.value + dt;
     this.#spray.visible = broke.value >= 0;
+    this.#voice?.step(level.value, calm && broke.value >= 0 ? 30 : broke.value);
     const [stones, ink] = this.#land.flying;
     ink.visible = broke.value >= 0 && broke.value < 4;
     stones.visible = broke.value < 4;
@@ -201,6 +209,7 @@ export class States implements Live {
   }
   dispose() {
     this.halt();
+    this.#voice?.dispose();
     this.#land.dispose();
     this.#wheel.dispose();
     this.#lens.dispose();
