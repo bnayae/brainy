@@ -343,9 +343,9 @@ describe.each([...places, ...secrets].map((p) => [p.id, p] as const))("%s", (id,
 });
 
 test("only what stands at a wall is open from fewer sides", () => {
-  // Two in the wall of a house in the square, and the ring in the wall of the street of the body.
+  // Two in the wall of a house in the square, the low wall along the stream, and the ring in the wall of the street of the body.
   expect(walls).toEqual(
-    ["square times", "square fractions", "body biology"].map((w) => `${w}: front left right`),
+    ["square times", "square fractions", "square sea", "body biology"].map((w) => `${w}: front left right`),
   );
 });
 test("a table hides the circle behind it, and the open floor doesn't", () => {

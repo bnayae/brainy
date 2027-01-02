@@ -4,12 +4,11 @@ import type { Shot, Stage } from "../live";
 import { Mark } from "./choices";
 import { Craft, INK } from "./craft";
 import { type Hue, sign } from "./paint";
+import { JETS_ROW } from "./stands";
 import { bright, drawn } from "./things";
 
 /** In the water before the ring of the fountain. z comes nearer. */
-const GROUND = [0, 1, 0] as const;
-const CALLS = 7.9;
-const PADS = 5.25;
+const { ground: GROUND, pads: PADS } = JETS_ROW;
 const NEXT = 1.68;
 const MOST = 10;
 /** More than these have no room for words on them. */
@@ -488,5 +487,3 @@ function ribbon(ways: readonly T.Vector3[][]): T.BufferGeometry {
   g.setIndex(index);
   return g;
 }
-/** Where the jets are, and the circle that calls one in. */
-export const JETS_ROW = { ground: GROUND, line: CALLS, pads: PADS } as const;

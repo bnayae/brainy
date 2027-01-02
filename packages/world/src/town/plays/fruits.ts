@@ -34,6 +34,162 @@ export const orange = () =>
     leaf([0.15, 0.53, 0], [0, 0, 0.25]),
     put(new T.CylinderGeometry(0.05, 0.07, 0.05, 6), "#3e5a22", [0, 0.5, 0]),
   ]);
+const APPLE = [
+  [0.02, -0.4],
+  [0.13, -0.46],
+  [0.3, -0.42],
+  [0.43, -0.24],
+  [0.5, 0.06],
+  [0.47, 0.28],
+  [0.34, 0.43],
+  [0.18, 0.45],
+  [0.06, 0.38],
+  [0, 0.33],
+] as const;
+const lathe = (points: readonly (readonly [number, number])[], n: number) =>
+  new T.LatheGeometry(
+    points.map(([r, y]) => new T.Vector2(r, y)),
+    n,
+  );
+const stem = () =>
+  joined([
+    hose(
+      [
+        [0, 0.33, 0],
+        [0.02, 0.5, 0],
+        [0.07, 0.6, 0],
+      ],
+      0.024,
+      "#4a2d17",
+      4,
+    ),
+    leaf([0.17, 0.53, 0], [0, 0, 0.3]),
+  ]);
+/** An apple, as wide as 1, with its stem up. Its skin is painted with `blush`. `round`: how smooth it is. */
+export const apple = (round = 12) => {
+  const side = new T.SplineCurve(APPLE.map(([r, y]) => new T.Vector2(r, y))).getPoints(round > 20 ? 30 : 9);
+  return joined([
+    toned(
+      lathe(
+        side.map(({ x, y }) => [Math.max(0, x), y] as const),
+        round,
+      ),
+      "#ffffff",
+    ),
+    stem(),
+  ]);
+};
+/** Half of it, cut across the middle: with its cut side up, and the rest of it under that. */
+export const appleHalf = () =>
+  toned(
+    lathe(
+      APPLE.slice(0, 5).map(([r, y]) => [r, y - 0.06]),
+      30,
+    ),
+    "#ffffff",
+  );
+/** Red skin with streaks of yellow. What is at the left of the sheet is the stem, which has a colour of its own. */
+export function blush(craft: Craft): T.Texture {
+  const [w, h] = [256, 64];
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [w, h];
+  const c = canvas.getContext("2d");
+  if (c) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    for (const [at, color] of [
+      [0, "#e9b93e"],
+      [0.14, "#d5402f"],
+      [0.5, "#c9242b"],
+      [0.84, "#cc3a2c"],
+      [1, "#dfae45"],
+    ] as const)
+      g.addColorStop(at, color);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+    c.lineCap = "round";
+    for (let i = 0; i < 90; i++) {
+      const x = (i * 53.7) % w;
+      const from = 4 + 18 * Math.abs(Math.sin(i * 3.1));
+      c.strokeStyle = i % 3 ? "rgb(255 196 92 / 0.3)" : "rgb(120 8 24 / 0.3)";
+      c.lineWidth = 1.2 + Math.abs(Math.sin(i)) * 1.6;
+      c.beginPath();
+      c.moveTo(x, from);
+      c.lineTo(x + 2 * Math.sin(i * 2), from + 16 + 20 * Math.abs(Math.sin(i * 1.3)));
+      c.stroke();
+    }
+    c.fillStyle = "rgb(255 232 170 / 0.6)";
+    for (let i = 0; i < 60; i++) c.fillRect((i * 37.3) % w, 10 + ((i * 17.9) % (h - 20)), 1.6, 1.2);
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.NoColorSpace;
+  return map;
+}
+/** An apple that was cut across: five seeds, each in its own small room, and together they are a star. */
+export function starred(craft: Craft): T.Texture {
+  const W = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = W;
+  const c = canvas.getContext("2d");
+  if (c) {
+    const m = W / 2;
+    const round = (r: number, color: string | CanvasGradient) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.arc(m, m, r * m, 0, 7);
+      c.fill();
+    };
+    c.fillStyle = "#c9242b";
+    c.fillRect(0, 0, W, W);
+    const pale = c.createRadialGradient(m * 0.85, m * 0.8, 0, m, m, m * 0.95);
+    for (const [at, color] of [
+      [0, "#fffbe9"],
+      [0.6, "#fdf1cd"],
+      [1, "#f2dc9f"],
+    ] as const)
+      pale.addColorStop(at, color);
+    round(0.955, pale);
+    // A thin green line of veins goes around the core.
+    c.strokeStyle = "rgb(150 170 70 / 0.55)";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    for (let i = 0; i <= 80; i++) {
+      const a = (i / 80) * Math.PI * 2 - Math.PI / 2;
+      const r = m * (0.56 + 0.055 * Math.cos(a * 5 + (Math.PI / 2) * 5));
+      c.lineTo(m + Math.cos(a) * r, m + Math.sin(a) * r);
+    }
+    c.stroke();
+    for (let i = 0; i < 5; i++) {
+      c.save();
+      c.translate(m, m);
+      c.rotate((i / 5) * Math.PI * 2);
+      // The room, which ends in a point, and the seed in it.
+      c.beginPath();
+      c.moveTo(0, -m * 0.07);
+      c.bezierCurveTo(m * 0.17, -m * 0.16, m * 0.13, -m * 0.34, 0, -m * 0.48);
+      c.bezierCurveTo(-m * 0.13, -m * 0.34, -m * 0.17, -m * 0.16, 0, -m * 0.07);
+      c.fillStyle = "#dcb76c";
+      c.fill();
+      c.strokeStyle = "#a9793a";
+      c.lineWidth = 2.6;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(0, -m * 0.125);
+      c.bezierCurveTo(m * 0.1, -m * 0.17, m * 0.085, -m * 0.3, 0, -m * 0.37);
+      c.bezierCurveTo(-m * 0.085, -m * 0.3, -m * 0.1, -m * 0.17, 0, -m * 0.125);
+      c.fillStyle = "#4a2413";
+      c.fill();
+      c.beginPath();
+      c.ellipse(-m * 0.025, -m * 0.24, m * 0.014, m * 0.055, 0.15, 0, 7);
+      c.fillStyle = "rgb(255 220 170 / 0.55)";
+      c.fill();
+      c.restore();
+    }
+  }
+  const map = craft.own(new T.CanvasTexture(canvas));
+  map.colorSpace = T.NoColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
 /** The stripes around a watermelon. */
 export function stripes(craft: Craft): T.Texture {
   const canvas = document.createElement("canvas");

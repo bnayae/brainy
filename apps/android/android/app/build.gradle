@@ -16,7 +16,7 @@ android {
         applicationId "com.eshet.byebored"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode((System.getenv("VERSION_CODE") ?: "1").toInteger())
-        versionName "1.10.0"
+        versionName "1.12.0"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -30,7 +30,7 @@ android {
             release.manifest.srcFile "src/voice/AndroidManifest.xml"
         }
     }
-    assetPacks = [":body", ":countries", ":mouths", ":music", ":physics", ":places", ":sketch"]
+    assetPacks = [":body", ":countries", ":languages", ":mouths", ":music", ":physics", ":places", ":sea", ":sketch"]
     signingConfigs {
         upload {
             if (signingFile) {

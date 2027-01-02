@@ -46,9 +46,14 @@ const together = {
     "characters/hands",
     "characters/powers/sparks",
     "characters/powers/strokes",
+    "sea/boat",
+    "sea/paint",
+    "sea/place",
+    "sea/sits",
     "street/looks/parts",
     "street/marks",
     "street/meter",
+    "street/place/place",
     "street/rooftops/places",
     "street/scenery",
     "town/crossings",
@@ -70,6 +75,20 @@ const together = {
     "/packages/world/src/town/lab/glassware.ts",
     "/packages/world/src/town/lab/names.ts",
     "/packages/world/src/town/plays/things.ts",
+  ],
+};
+
+/** Two streets have so much to learn from beside the way that it is a file of its own, which comes together with theirs. */
+const beside = {
+  maps: [
+    /\/games\/street-tasks\/src\/(logic|view\/countries)\/(heights|hours|plates|sizes|trove)/,
+    /\/games\/street-tasks\/src\/packs\/geo-(heights|hours|plates|sizes|trove)\.json/,
+    /\/packages\/world\/src\/town\/plays\/(hours|island|plates|sizes|trove)\.ts/,
+  ],
+  pots: [
+    /\/games\/street-tasks\/src\/(logic|view)\/(nights|plants)/,
+    /\/games\/street-tasks\/src\/packs\/garden-nights\.json/,
+    /\/packages\/world\/src\/town\/plays\/(plant|pots)\.ts/,
   ],
 };
 
@@ -97,6 +116,10 @@ export default defineConfig({
             ...Object.entries(together).map(([name, files]) => ({
               name,
               test: (id: string) => files.some((file) => id.replaceAll("\\", "/").endsWith(file)),
+            })),
+            ...Object.entries(beside).map(([name, files]) => ({
+              name,
+              test: (id: string) => files.some((file) => file.test(id.replaceAll("\\", "/"))),
             })),
             // What the first file needs comes as one file too, and not in ten.
             { name: "first", tags: ["$initial" as const] },

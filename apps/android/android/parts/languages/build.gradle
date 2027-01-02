@@ -1,0 +1,9 @@
+apply plugin: 'com.android.asset-pack'
+
+// The street of the words, with what one sees and hears there. It comes when someone is in the square, where its gate stands.
+assetPack {
+    packName = "languages"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

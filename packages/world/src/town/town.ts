@@ -26,7 +26,7 @@ import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
-import { type Lead, movedBy, painted, type Ready, readyWays, viewOf, Ways } from "../ways";
+import { gapsOf, type Lead, movedBy, painted, type Ready, readyWays, viewOf, Ways } from "../ways";
 import { FAR, type Tool } from "../ways/way";
 import type { Body } from "./body";
 import type { Falls } from "./breaking";
@@ -376,15 +376,25 @@ export class Town {
     this.#data = data;
     const falls = breaks?.fallsOf(parts) ?? [];
     const stands = parts.filter((p) => !falls.includes(p));
-    this.#place = new PlaceScene(data, stands, tex, small, ways.length > 0, lab?.Lab, {
-      onTask: (task) => {
-        if (task) this.hush();
-        this.#o.onTask?.(task);
+    this.#place = new PlaceScene(
+      data,
+      stands,
+      tex,
+      small,
+      ways.length > 0,
+      lab?.Lab,
+      {
+        onTask: (task) => {
+          if (task) this.hush();
+          this.#o.onTask?.(task);
+        },
+        onSound: (name) => this.#o.sound.play(name),
+        over: (make) => this.over(make),
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.lab?.over),
       },
-      onSound: (name) => this.#o.sound.play(name),
-      over: (make) => this.over(make),
-      compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.lab?.over),
-    });
+      false,
+      gapsOf(ways),
+    );
     this.#ways = new Ways({
       scene: this.#place,
       ways,
@@ -512,6 +522,7 @@ export class Town {
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();
+    void this.#waiting();
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
@@ -587,6 +598,8 @@ export class Town {
       onSound: (name) => this.#o.sound.play(name),
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
+      over: (make) => this.over(make),
+      come: (x, z) => void this.#run("", [x, z]),
       door: (to) => this.#ways.door(to),
       leads: (to) => this.#leads(to),
       go: (to) => {
@@ -745,6 +758,28 @@ export class Town {
     }
   }
 
+  /** What waits at the ways through, such as a boat. It comes with the street behind it, and nobody waits for it. */
+  async #waiting() {
+    const { signal } = this.#bin;
+    const all = this.#ways.brings(
+      { bytes: (url) => bytes(url, undefined, signal), picture: (url) => this.#picture(url) },
+      (to) => !this.#o.closed?.(to),
+    );
+    if (!all.length) return;
+    await new Promise((done) => setTimeout(done, 700));
+    for (const bring of all) {
+      if (this.#dead) return;
+      try {
+        const it = await bring();
+        if (this.#dead) return;
+        await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
+        if (!this.#dead) it.visible = true;
+      } catch (e) {
+        if (!this.#dead) console.warn("What waits at a way through can't come:", e);
+      }
+    }
+  }
+
   /** How much of what comes behind the closed gates is here, from 0 to 1. Those whose place has come open. */
   coming(share: number) {
     if (!this.#raf || this.#dead) return;
@@ -752,6 +787,7 @@ export class Town {
     this.#open();
   }
   #open() {
+    void this.#waiting();
     if (!this.#data.gates.some(({ to }) => !this.#shown.has(to) && !this.#o.closed?.(to))) return;
     void this.#views();
   }
@@ -1309,7 +1345,7 @@ export class Town {
     }
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
-    const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
+    const went = dt > 0 ? (lead && !want ? (lead.rides ? 0 : quick) : Math.min(this.#speed, quick)) : 0;
     const upright = this.#camera.aspect < 1;
     this.#who.move(
       dt,
