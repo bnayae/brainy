@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { choose, help } from "./menu";
-import { tells } from "./pace";
+import { pace, tells } from "./pace";
+import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
+/** Where one stands at the bench: WORK in packages/world/src/forge/site.ts. */
+const WORK = [0.9, 12.6] as const;
 const { picture } = JSON.parse(readFileSync(new URL("../../../budgets.json", import.meta.url), "utf8")) as {
   picture: { calls: number; triangles: number };
 };
@@ -188,6 +191,16 @@ async function rise(page: Page) {
   await button(page, "לקום מהשולחן").click();
   await expect(page.locator(".bf-bench")).toBeHidden(slow);
 }
+/** Back to what was begun, as a player does it: to the circle of the bench, and its button. The menu would begin anew. */
+async function comesBack(page: Page) {
+  const there = button(page, "לשולחן העבודה");
+  await expect(async () => {
+    if (!(await there.isVisible())) await walk(page, WORK, 0.5);
+    await there.click({ timeout: 5000 });
+  }).toPass(slow);
+  // The walk took many steps in each picture. What is shown goes at its usual pace again.
+  await pace(page, 3);
+}
 /** From the menu one is at the bench at once. */
 async function toBench(page: Page) {
   await button(page, "הגדרות").click();
@@ -196,13 +209,18 @@ async function toBench(page: Page) {
 
 /** Presses a circle of a question on the floor, waits until the player stands in it, and chooses it. */
 async function reason(page: Page, i: number, text: string) {
+  /** Where the circle is once the camera has come to rest. On its way there the circle may lie under the stick. */
   const at = () =>
-    page.evaluate((i) => {
+    page.evaluate(async (i) => {
       type Place = HTMLCanvasElement & { picks?(): ({ x: number; y: number } | null)[] };
       const canvas = [...document.querySelectorAll<Place>("canvas")].find((c) => c.picks);
-      const box = canvas?.getBoundingClientRect();
+      const drawn = () => new Promise(requestAnimationFrame);
+      const before = canvas?.picks?.()[i];
+      for (let n = 0; n < 3; n++) await drawn();
       const p = canvas?.picks?.()[i];
-      return p && box ? { x: box.x + p.x, y: box.y + p.y } : null;
+      const box = canvas?.getBoundingClientRect();
+      if (!p || !before || !box || Math.hypot(p.x - before.x, p.y - before.y) > 1) return null;
+      return { x: box.x + p.x, y: box.y + p.y };
     }, i);
   await expect
     .poll(at, slow)
@@ -919,11 +937,16 @@ test.describe("in the forge of Hephaestus", () => {
         if (now && !went.at(-1)?.endsWith(now))
           went.push(`${Math.round((Date.now() - began) / 1000)}s ${now}`);
         if (await ready()) return;
+        // Whoever came too far from the bench goes back to it.
+        if (await page.locator(".bf-bench").isHidden()) {
+          await comesBack(page);
+          continue;
+        }
         // In the middle of what is shown one walks away, and comes back to what it came to.
         if (!left && /^(אותן מכות על שניהם|מסובבים ובודקים|תולים ומשחררים)$/.test(now ?? "")) {
           if (!(await page.locator(".b-frame .b-action").isVisible())) {
             await walkAway(page);
-            await toBench(page);
+            await comesBack(page);
             left = true;
             continue;
           }

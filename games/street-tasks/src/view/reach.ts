@@ -116,8 +116,17 @@ export const reach = {
 /** At one of the two things beside the way of the countries: the earth in the sun, or the mountain. */
 export const beside = (what: "sun" | "hill", on: boolean, x: number, z: number) =>
   close((what === "sun" ? SUN : HILL).circles[1], x, z) < NEAR + (on ? 1 : 0);
+/** Where the five things to do in the laboratory lie in two rows, before the glass: to the right, and towards whoever looks. */
+export const FIRST_ROWS: readonly (readonly [number, number])[] = [
+  [-1.75, 2.1],
+  [0, 2.1],
+  [1.75, 2.1],
+  [-0.7, 4.3],
+  [1.2, 4.3],
+];
 /** Before the laboratory of the living garden, which stands beside the way to the tower. */
 export const atLab = (on: boolean, x: number, z: number) => {
   const [right, near] = fromLab(GARDEN_LAB, x, z);
-  return Math.abs(right) < (on ? 4.6 : 3.7) && near > 1.9 && near < (on ? 9.5 : 8.5);
+  // Whoever stands on the far side of a circle of the first row is still at it (FIRST_ROWS).
+  return Math.abs(right) < (on ? 4.6 : 3.7) && near > (on ? 1.2 : 1.9) && near < (on ? 9.5 : 8.5);
 };

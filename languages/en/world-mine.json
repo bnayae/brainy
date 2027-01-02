@@ -1,0 +1,13 @@
+{
+  "packages/world/src/mine/mine.ts": {
+    "{0} מטר": "{0} meters",
+    "חם וקל": "Warm and light",
+    "קר וכבד": "Cold and heavy",
+    "קצרה": "Short",
+    "ארוכה": "Long"
+  },
+  "packages/world/src/mine/place.ts": {
+    "המכרה": "The Mine",
+    "מעלית אחת, ושני אולמות עמוק מתחת לאדמה. למעלה מביאים אוויר, ולמטה מקשיבים לכנרית": "One elevator, and two halls deep under the ground. In the upper one you bring air, and in the lower one you listen to a canary"
+  }
+}

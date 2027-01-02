@@ -8,9 +8,11 @@ import {
   BERRY_STAND,
   FERRY_QUAY,
   FRUIT,
+  GARDEN_LAB,
   HOURS,
   ISLAND,
   JETS_ROW,
+  labAt,
   NIGHTS,
   PLATES,
   SIZES,
@@ -26,7 +28,7 @@ import { atHours } from "./countries/hours";
 import { atPlates } from "./countries/plates";
 import { atSizes } from "./countries/sizes";
 import { atTrove } from "./countries/trove";
-import { atLab, beside, reach } from "./reach";
+import { atLab, beside, FIRST_ROWS, reach } from "./reach";
 
 const file = (url: string) =>
   new URL(url, "file:///").pathname.replace(/^.*?(?=packages\/world\/assets\/)/, "");
@@ -105,6 +107,14 @@ test("in the living garden one is at the ladder, at the laboratory or at the pot
     for (let z = -29; z <= 28; z += 0.5) {
       const all = [reach.biology(true, x, z), atLab(true, x, z), reach.nights(true, x, z)];
       expect(all.filter((on) => on).length, `${x} ${z}`).toBeLessThan(2);
+    }
+});
+
+test("whoever stands anywhere in a circle of the laboratory is still at the laboratory", () => {
+  for (const [right, near] of FIRST_ROWS)
+    for (let turn = 0; turn < 6.3; turn += 0.3) {
+      const [x, z] = labAt(GARDEN_LAB, right + Math.cos(turn) * 0.75, near + Math.sin(turn) * 0.75);
+      expect(atLab(true, x, z), `${right} ${near}, to ${turn}`).toBe(true);
     }
 });
 

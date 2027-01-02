@@ -1,4 +1,5 @@
 import type { Link } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import { Button, Close, Go, Steps } from "@brainy/ui";
 import { SCALE } from "@brainy/world/potions";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -168,7 +169,7 @@ export function Guide({
       <h2>פותרים יחד אחד אחר</h2>
       <div className="po-page" aria-live="polite">
         <Picture task={task} shows={step.shows} />
-        <p>{step.say}</p>
+        <p>{sentence(step.say)}</p>
       </div>
       <div className="po-turn">
         <Go to="back" look="quiet" name="הקודם" disabled={!page.step} onClick={() => onTurn(-1)} />

@@ -8,7 +8,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 // Before the door of the house whose flask one sees from everywhere.
-const GATE = { to: "potions", x: -6.3, z: 7.1, turn: 0.06 };
+// The sign of the street stands right before it, so whoever comes out looks past it, into the street.
+const GATE = { to: "potions", x: -6.3, z: 7.1, turn: 0.06, looks: 1.75 };
 /** Where the board is in the picture of the boards (potions-board.py), and half of its width, height and depth in metres. */
 const SIGN = { u: [0.6436, 0.9912], v: [0.335, 0.4111], half: [1.25, 0.3, 0.05] };
 

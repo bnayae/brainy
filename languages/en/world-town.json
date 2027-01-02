@@ -1092,7 +1092,9 @@
     "השיט ברוח": "Sailing with the Wind",
     "המסע בכלי הדם": "Journey Through the Blood",
     "הטעות קמה לחיים": "The Mistake Comes Alive",
-    "מרוץ לפי האוזן": "Race by ear"
+    "חדר השיקויים": "The Potion Room",
+    "מרוץ לפי האוזן": "Race by ear",
+    "המכרה": "The Mine"
   },
   "packages/world/src/town/plays/copying.ts": {
     "הרבה דורות": "Many generations"

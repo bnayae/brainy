@@ -12,6 +12,7 @@
   ],
   "dependencies": {
     "@brainy/game-sdk": "0.1.0",
+    "@brainy/language": "0.1.0",
     "@brainy/ui": "0.1.0",
     "@brainy/world": "0.1.0"
   },

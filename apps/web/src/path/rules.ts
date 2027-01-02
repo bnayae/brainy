@@ -144,6 +144,12 @@ export const rounds: Readonly<Record<string, Of>> = {
     [/^made-total-/, "ratio-whole"],
     [/^test$/],
   ],
+  // A potion is a few tasks, one after the other.
+  potions: [
+    [/^light$/, "chemistry-warm-is-faster", "chemistry-halving"],
+    [/^ice$/, "chemistry-crystal-grows", "chemistry-even-pace"],
+    [/^colour$/, "chemistry-what-is-left", "chemistry-tenfold"],
+  ],
 };
 
 /** What is one whole discovery: whoever went through it to its end has it, however many tries it took. */
@@ -201,6 +207,25 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^close$/, "angle-to-the-wind", "balance-of-forces"],
     [/^turning-wind$/, "trims-a-sail", "angle-to-the-wind"],
     [/^(one-turn|strait|storm)$/, "plans-a-zigzag"],
+  ],
+  potions: [
+    [/^(need|mend|gone|fast)$/, "chemistry-warm-is-faster"],
+    [/^half$/, "chemistry-halving"],
+    [/^(last|meet)$/, "chemistry-crystal-grows"],
+    [/^when$/, "chemistry-even-pace"],
+    [/^(left|hid|even|rules)$/, "chemistry-what-is-left"],
+    [/^water$/, "chemistry-tenfold"],
+    // The warmth of the ice is told there, and isn't a skill of the room.
+    [/^(heat|melt)$/],
+  ],
+  mine: [
+    [/^(enters|moved)$/, "warm-air-rises"],
+    [/^(turns|door)$/, "wind-easy-way"],
+    [/^half$/, "gauge-by-halves"],
+    // Three tunnels and the wind for only one of them: the floors before it together.
+    [/^wash$/, "lead-the-wind"],
+    // What one sees, hears or shares out on the way, and isn't a skill of the mine.
+    [/^(feather|crews|down|cage|listen|tired|first)$/],
   ],
 };
 

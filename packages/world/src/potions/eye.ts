@@ -86,13 +86,15 @@ export interface Part {
 /** So many units are seen from side to side on a screen that is wider than high, and down to here the floor is seen. */
 const SIDE = 940;
 const LOW = 690;
+/** On a screen that is higher than wide the top goes off a little, so that the names of the places stay over the stick. */
+const UP = 0.97;
 /** `near`: from 0 to 1, how close one looks at the cauldron. */
 export function partOf(w: number, h: number, near = 0): Part {
-  const wide = w > h * 1.05 ? SIDE : Math.min(WIDE, (HIGH * w) / h);
+  const wide = w > h * 1.05 ? SIDE : Math.min(WIDE, (HIGH * UP * w) / h);
   const high = (wide * h) / w;
   const all: Part = {
     x: (WIDE - wide) / 2 + (w > h * 1.05 ? 10 : 0),
-    y: Math.max(0, Math.min(HIGH, Math.max(LOW, high)) - high),
+    y: Math.max(0, (w > h * 1.05 ? Math.min(HIGH, Math.max(LOW, high)) : HIGH) - high),
     w: wide,
     h: high,
   };
