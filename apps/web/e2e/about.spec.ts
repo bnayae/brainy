@@ -52,6 +52,8 @@ for (const [look, address, ask] of [
     const outside: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => {
+      // Except for the board of wishes, which is asked for with nothing of the player (wishes.spec.ts).
+      if (r.url().endsWith("/functions/v1/wishes")) return;
       if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:)/.test(r.url())) outside.push(r.url());
     });
     await page.addInitScript((skin) => {
