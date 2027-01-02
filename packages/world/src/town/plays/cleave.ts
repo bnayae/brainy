@@ -334,11 +334,12 @@ export class Cleave extends Feat {
       // Both hands before its eyes. Now and then it looks through them.
       const peeps = now === "cut" && Math.sin(b.t * 1.7) > 0.75 ? 0.055 : 0;
       m.plays = {
-        left: v(-0.05 - peeps, 0.665, 0.1),
-        right: v(0.08, 0.665, 0.1),
+        left: v(-0.06 - peeps, 0.64, 0.1),
+        right: v(0.07, 0.64, 0.1),
         nod: 0.16,
         side: 0,
         tilt: 0.05,
+        face: "thinks",
         palms: { left: [0.1, 0, -1], right: [-0.1, 0, -1] },
         grips: { left: 0.2, right: 0.2 },
       };

@@ -47,9 +47,12 @@ export class Hangs {
     this.#time += dt;
     const t = this.#time;
     const g = this.#goes;
-    g.soft = busy ? 0.75 : 0.09;
-    if (!this.#calm && dt > 0)
-      g.step(dt, busy ? [0, 0] : [0.035 * Math.sin(t * 0.63), 0.045 * Math.sin(t * 0.47 + 1)]);
+    g.soft = busy ? 0.3 : 0.09;
+    if (!this.#calm && dt > 0) {
+      // What it does with its hand goes through it up to what it holds on to.
+      g.push([0, this.#monkey.pulls * dt * -0.22]);
+      g.step(dt, [(busy ? 0.01 : 0.035) * Math.sin(t * 0.63), (busy ? 0.03 : 0.05) * Math.sin(t * 0.47 + 1)]);
+    }
     const [front = 0, side = 0] = this.#calm ? [0, 0] : g.now;
     const { group } = this.#monkey;
     const turn = new T.Quaternion().setFromEuler(new T.Euler(-front, 0, side));
@@ -62,6 +65,8 @@ export class Hangs {
       this.#craft.group.localToWorld(
         new T.Vector3(HOOK.x + Math.sin(swings) * down, HOOK.y - Math.cos(swings) * down, HOOK.z),
       );
+    // Without turning with it, since it only looks there.
+    this.#monkey.keeps.copy(this.basket).sub(group.position).divideScalar(SIZE);
     this.#craft.group.updateWorldMatrix(true, false);
     this.#limbs.forEach((l, i) => {
       const of = ([x, y]: readonly [number, number]) => [x, i ? (y - FRONT) / (1 - FRONT) : y] as const;

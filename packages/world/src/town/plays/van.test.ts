@@ -62,3 +62,18 @@ it("isn't drawn for whoever looks the other way", () => {
   };
   expect([looks(0), looks(30), looks(0)]).toEqual([true, false, true]);
 });
+it("swings from one picture to the next, and never jumps", () => {
+  const { monkey, go } = made(false);
+  go([0, 6], 2);
+  let [hand, mouth] = [monkey.palm, monkey.mouth()];
+  for (const mood of ["waits", "eats", "takes", "sits"] as const) {
+    monkey.do(mood);
+    for (let i = 0; i < 45; i++) {
+      go([0, 6], 1 / 30);
+      const [now, lips] = [monkey.palm, monkey.mouth()];
+      expect(now.distanceTo(hand), mood).toBeLessThan(0.16);
+      expect(lips.distanceTo(mouth), mood).toBeLessThan(0.05);
+      [hand, mouth] = [now, lips];
+    }
+  }
+});

@@ -149,7 +149,19 @@ export class Toss extends Feat {
       left: m.hung ? new T.Vector3(...ALONE) : new T.Vector3(-0.24, 0.36, 0.4),
       right: new T.Vector3(0.24, 0.36, 0.4),
     };
-    if (now === "throws" && b.t >= LETS) {
+    if (now === "throw" || (now === "throws" && b.t < LETS)) {
+      // It sees what is about to come, and holds out its hand for it.
+      const bobs = b.calm ? 0 : 0.02 * Math.sin(b.t * 4.2);
+      m.plays = {
+        left: new T.Vector3(-0.36, 0.5 + bobs, 0.3),
+        right: new T.Vector3(0.3, 0.5 - bobs, 0.3),
+        nod: 0.35,
+        side: -0.15,
+        tilt: 0.1,
+        palms: { left: [0.1, 1, 0.2], right: [-0.1, 1, 0.2] },
+        grips: { left: 0.12, right: 0.12 },
+      };
+    } else if (now === "throws") {
       // It sees it come, and opens its arms.
       const k = this.part(LETS, FLIES);
       m.plays = {
@@ -164,21 +176,22 @@ export class Toss extends Feat {
       const ends = PLAYS + n * JOINS;
       const round = 0.72 + n * 0.1;
       const beat = (b.t / round) * n * Math.PI * 2;
-      const up = Math.sin(beat) * 0.045;
+      const up = Math.sin(beat) * (m.hung ? 0.085 : 0.06);
       const goes = b.t < ends;
       m.plays = {
         left: new T.Vector3(hands.left.x, hands.left.y - up, hands.left.z),
         right: new T.Vector3(hands.right.x, hands.right.y + up, hands.right.z),
-        nod: goes ? -0.24 : 0.1,
-        side: goes ? Math.sin(b.t * 2.3) * 0.1 : 0,
-        tilt: goes ? Math.sin(b.t * 2.3) * 0.07 : 0,
+        // It looks up at them, and goes with them.
+        nod: goes ? -0.24 + 0.16 * Math.sin(beat - 0.6) : 0.1,
+        side: goes ? Math.sin(b.t * 2.3) * 0.28 : 0,
+        tilt: goes ? Math.sin(b.t * 2.3) * 0.16 : 0,
+        rocks: goes ? 0.12 * Math.sin(b.t * 3.3) : 0,
         face: "open",
         palms: { left: [0.1, 1, 0.1], right: [-0.1, 1, 0.1] },
       };
     } else m.plays = null;
     let seen = 0;
     if (now === "plays") {
-      const s = m.group.scale.x;
       const ends = PLAYS + n * JOINS;
       const round = 0.72 + n * 0.1;
       // The ring is as large as they need it, so that one can count them.
@@ -192,7 +205,7 @@ export class Toss extends Feat {
         // Most of the time it is in the air, and it goes quickly from one hand to the other.
         const a = p < 0.86 ? (p / 0.86) * Math.PI : Math.PI + ((p - 0.86) / 0.14) * Math.PI;
         const low = a > Math.PI;
-        const at = (
+        const at = m.out(
           m.hung
             ? // Up on the one side of its one hand, and down on the other.
               new T.Vector3(
@@ -204,10 +217,8 @@ export class Toss extends Feat {
                 Math.cos(a) * (0.24 + (low ? 0 : Math.sin(a) * (wide - 0.24 + 0.14))),
                 0.5 + (low ? Math.sin(a) * 0.05 : Math.sin(a) * high),
                 0.42,
-              )
-        )
-          .multiplyScalar(s)
-          .add(m.group.position);
+              ),
+        );
         const from = basket.clone();
         from.x += 0.1 * Math.cos(i * 2.4);
         from.z += 0.1 * Math.sin(i * 2.4);

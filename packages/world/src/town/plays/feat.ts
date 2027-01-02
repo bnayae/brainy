@@ -19,7 +19,7 @@ export class Friend {
     const { monkey: m } = this;
     if (!m) return new T.Vector3();
     if (part === "hand") return m.hand;
-    return (part === "lips" ? m.lips : m.mouth()).multiplyScalar(m.group.scale.x).add(m.group.position);
+    return m.out(part === "lips" ? m.lips : m.mouth());
   }
 }
 /** What a stand asks of whoever plays: what their body does, and to go and stand somewhere. */

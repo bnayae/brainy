@@ -161,14 +161,15 @@ export class BerryVan {
   }
   /** As long as it has nothing else to do a strawberry lies in its open hand. */
   #holds() {
-    const { idle, palm, group } = this.monkey;
-    if (!idle) {
+    const { monkey } = this;
+    const own = monkey.treat;
+    if (!own) {
       this.#kept.done(KEPT);
       return;
     }
-    const at = palm.multiplyScalar(group.scale.x).applyQuaternion(group.quaternion).add(group.position);
+    const at = monkey.out(own);
     M.makeRotationFromEuler(E.set(0.2, 0.4, 0.25));
-    this.#kept.set(KEPT, M.scale(S.setScalar(0.2)).setPosition(at.x, at.y + 0.07, at.z + 0.06));
+    this.#kept.set(KEPT, M.scale(S.setScalar(0.2)).setPosition(at.x, at.y, at.z + 0.03));
     this.#kept.done(KEPT + 1);
   }
   dispose() {

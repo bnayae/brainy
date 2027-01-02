@@ -77,8 +77,6 @@ export class Catch extends Feat {
       return;
     }
     if (now === "ready" || now === "flies") this.faces = SIDE;
-    const s = m.group.scale.x;
-    const up = (at: T.Vector3) => at.multiplyScalar(s).add(m.group.position);
     const swing = now === "flies" ? this.part(0, SWINGS * 0.55) : 0;
     const lets = now === "flies" ? this.part(SWINGS * 0.55, SWINGS * 0.45) : now === "gone" ? 1 : 0;
     const comes = now === "ready" ? this.part(0.2, 0.55) : 1;
@@ -97,9 +95,11 @@ export class Catch extends Feat {
       side: -0.25,
       tilt: 0.08,
       face: now === "ready" ? "smile" : "happy",
+      uses: true,
     };
     one.scale.setScalar(this.#wide);
-    const from = up(hand.clone().add(v(0, 0.1, 0.03)));
+    // It is where its hand really is, and not where that wants to be.
+    const from = m.out((m.hung ? m.palm : m.other).add(v(0, 0.08, 0.03)));
     const after = now === "flies" ? b.t - SWINGS - FLIES : 0;
     const bites =
       after > 0 ? this.part(SWINGS + FLIES + 0.5, 0.4) * (1 - this.part(SWINGS + FLIES + 1.3, 0.35)) : 0;
