@@ -146,13 +146,14 @@ export class Scene {
       const reasons = order.why?.reasons ?? [];
       const draw =
         phase === "origin"
-          ? (origin?.of ?? []).map((p) => placeDrawing(p, wordOf(p)))
+          ? (origin?.of ?? []).map(placeDrawing)
           : phase === "why"
             ? reasons.map((r) => reasonDrawing(r.draw))
             : phase === "trial"
               ? PAIR.map(plateDrawing)
               : (ask?.of ?? []).map((m) => barDrawing(m, !ask?.scale));
-      town.choose({ ...PICKS[which], draw });
+      const words = phase === "origin" ? origin?.of.map(wordOf) : undefined;
+      town.choose({ ...PICKS[which], draw, ...(words && { words }) });
     }
     for (const i of choice.wrong) if (!was?.wrong.includes(i)) town.chose(i, false);
     if (choice.found < 0 || choice.found === was?.found) return;

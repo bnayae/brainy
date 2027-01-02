@@ -348,27 +348,14 @@ const places: Record<Place, string> = {
   ground: PICK,
   here: PICK,
 };
-/** That drawing, and its word under it. */
-export const placeDrawing = (of: Place, word: string) => (c: Pen, wide: number) => {
-  c.strokeStyle = c.fillStyle = token("--line") || "white";
+/** That drawing. Its word is under the circle. */
+export const placeDrawing = (of: Place) => (c: Pen, wide: number) => {
+  c.strokeStyle = token("--line") || "white";
   c.lineCap = c.lineJoin = "round";
   const k = wide / 48;
-  c.save();
   c.scale(k, k);
-  c.translate(9, 1.5);
-  c.scale(0.62, 0.62);
-  c.lineWidth = 3.4;
+  c.translate(5.5, 5.5);
+  c.scale(0.77, 0.77);
+  c.lineWidth = 3.2;
   c.stroke(new Path2D(places[of]));
-  c.restore();
-  c.direction = "rtl";
-  c.textAlign = "center";
-  c.textBaseline = "alphabetic";
-  // As large as fits where the circle is already narrower.
-  const font = (size: number) => {
-    c.font = `700 ${size}px ${token("--font-text")}`;
-  };
-  font(wide * 0.2);
-  const size = Math.min(wide * 0.2, (wide * 0.2 * wide * 0.78) / c.measureText(word).width);
-  font(size);
-  c.fillText(word, wide / 2, wide * 0.83);
 };

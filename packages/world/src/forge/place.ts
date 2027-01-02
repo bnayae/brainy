@@ -141,7 +141,7 @@ export const PICKS = {
     ]),
     size: 0.62,
     reach: 3.4,
-    start: [-0.75, 14.35],
+    start: [-0.75, 11.95],
   },
 } as const satisfies Record<string, Omit<Offer, "draw">>;
 
