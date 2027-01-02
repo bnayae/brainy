@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { help } from "./menu";
 import { pace, quick } from "./pace";
 import { does, press, says, shooter, slow, told, walk, watch } from "./walk";
 
@@ -174,6 +175,42 @@ test.describe("the stations of the fractions", () => {
       await leaves(page, name, away);
       expect(errors).toEqual([]);
     });
+
+  test("boards: help solves another one step by step, and one's own waits for whoever plays", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await arrive(page);
+    await along(page, [...east, [6.6, -17]]);
+    const at = before([11.6, -23.5, -quarter]);
+    await walk(page, at(0, 3.1), 0.4);
+    await expect(told(page)).toContainText("= ?", slow);
+    const own = await says(page);
+    await help(page, "לראות דוגמה דומה");
+    await expect(told(page)).toContainText("דוגמה", slow);
+    expect(await says(page)).not.toContain(own.split("?")[0]);
+    const ends = page.getByRole("button", { name: "עכשיו תורי", exact: true });
+    for (let i = 1; !(await ends.isVisible()); i++) {
+      await page.waitForTimeout(1500);
+      await shot(page, `boards-help-${i}`);
+      await does(page, "הבא");
+    }
+    await shot(page, "boards-help-last");
+    // Each step waits, and one can look at the one before again.
+    await does(page, "הקודם");
+    await does(page, "הבא");
+    await press(page, "עכשיו תורי");
+    await expect(told(page)).not.toContainText("דוגמה", slow);
+    expect(await says(page)).toBe(own);
+    // Whoever walks away from an example is out of it, and finds the same question again.
+    await help(page, "לראות דוגמה דומה");
+    await walk(page, [6.6, -17]);
+    await expect(told(page)).toBeHidden(slow);
+    await walk(page, at(0, 3.1), 0.4);
+    await expect(told(page)).toContainText(own.split("?")[0] ?? own, slow);
+    await expect(told(page)).not.toContainText("דוגמה");
+    expect(errors).toEqual([]);
+  });
 
   test("bridge: one stands on the number, and walks back to count the jumps", async ({ page }) => {
     const errors = watch(page);

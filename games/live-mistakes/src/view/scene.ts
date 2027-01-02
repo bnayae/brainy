@@ -4,8 +4,10 @@ import { at, keyTime, long, real, type Session, type State, slowly, type Word } 
 
 /** How long one hears the chosen mouth before one sees what came of it, in milliseconds. */
 const SAYS = 1150;
-/** How long the mirror of a hint shines. */
+/** How long the mirrors shine while a hint is heard. */
 const SHINES = 2600;
+/** And from what one of them says until the other one says its word. */
+const NEXT = 1700;
 /** A word as the mirrors say it. */
 export const saidOf = (w: Word): Said => ({
   id: w.id,
@@ -156,11 +158,14 @@ export class Scene {
   woke() {
     if (this.#voice?.missed) this.again();
   }
-  /** The mirror of the word that she wants shines and says it. By ear there is nothing to show, so one only hears it again. */
+  /** What she wants is heard again, and then what each mirror says, so that one compares. None of them is shown as the right one. */
   #hint() {
     this.again();
-    this.#later(SHINES + 600, () => this.#session.hinted());
-    if (this.#session.state.step === "ear") return;
-    this.#later(700, () => this.#says(this.#session.answer));
+    const { step, chosen } = this.#session.state;
+    const sides = step === "ear" ? [] : ([0, 1] as const).filter((side) => step !== "see" || side !== chosen);
+    sides.forEach((side, i) => {
+      this.#later(900 + i * NEXT, () => this.#says(side));
+    });
+    this.#later(SHINES + (sides.length > 1 ? NEXT : 0), () => this.#session.hinted());
   }
 }

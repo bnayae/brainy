@@ -1,265 +1,299 @@
 import * as T from "three";
-import type { PlaceScene } from "../scene";
-import { type Friend, one } from "./friends";
+import { Cast, Eye } from "./cast";
+import type { Friend } from "./friends";
 import { Model, own } from "./goods";
-import { Kit } from "./kit";
+import type { Happens } from "./happens";
+import { answerOf, helps, over } from "./helps";
 import { type Amid, type Lacks, midst, type Rings, type When, whens } from "./midst";
-import { Shelves } from "./models";
+import type { Shelves } from "./models";
 import { mixed } from "./rounds";
+import { scenes } from "./scenes";
+import { type Turn, turns } from "./seen";
 import { DONE } from "./sofar";
-import { plain } from "./spots";
 import type { Hands, Now, Shot } from "./stage";
 import { type Beat, type Question, Station } from "./station";
 import type { Tenses } from "./tenses";
 
-/** A strip on the ground behind the stall, into the street as time goes: the coloured part is as long as somebody does it. */
-const X = 5.6;
-/** Its nearer end. */
-const Z = -5.6;
-const [BEGINS, ENDS] = [Z - 1.7, Z - 8.1];
-const [FROM, TO] = [Z, Z - 9.8];
-const WIDE = 1.5;
-/** Before each of the three times is a circle. */
-const ASIDE = -2.1;
-const MIDDLE = (BEGINS + ENDS) / 2;
-const AT: Record<When, number> = { starts: BEGINS, midst: MIDDLE, stops: ENDS };
-/** Whoever doesn't run does it beside the strip. */
-const BESIDE = [X + 1.9, MIDDLE - 0.6] as const;
+/** Behind the stall. The same thing stands there three times, as it was when the bell rang. */
+const X = 5;
+const NEXT = 1.75;
+const ROW = -11.4;
+const BACK = -13.6;
+const at = (i: number) => X + (i - 1) * NEXT;
+const [MIDST, STOPS] = [1, 2];
+const OFF = [X + 4.4, -14.2] as const;
 /** Where one comes to. */
-export const BELL = [X - 2.7, Z + 0.3] as const;
-/** How fast time goes, in metres a second, and how long the bell swings, in seconds. */
-const FAST = 2.3;
-const SWINGS = 1.6;
-const DOTS = [192, 1254] as const;
+export const BELL = [X - 0.6, -9.5] as const;
+/** So much of it was done when the bell rang. */
+const DONE_BY: Record<When, number> = { starts: 0, midst: 0.48, stops: 1 };
+/** Before it begins one looks for so long, in seconds, and for so long everything stands while it rings. */
+const WAITS = 0.9;
+const RINGS = 1.5;
+/** How long the bell swings. */
+const SWINGS = 1.9;
+type Three = [Happens, Happens, Happens];
 
-/** When something happened while something else was going on: one puts the bell on the strip of time. */
+/** When something happened while something else was going on: how was it when the bell rang? */
 export class Bell extends Station<Amid> {
-  readonly middle = [X, MIDDLE] as const;
+  readonly middle = [X, BACK] as const;
   readonly next = {
-    of: "הדלת",
+    of: "כבר",
     text: "עכשיו אל מה שכבר נעשה, ורואים אותו.",
     at: DONE,
     opens: "done",
   } as const;
-  readonly #kit: Kit;
   readonly #shelves: Shelves;
-  readonly #strip: T.Mesh;
-  readonly #light: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
-  readonly #glows = { value: 0 };
+  /** Each scene three times. All of them wait here, so that nothing has to be made in between. */
+  readonly #scenes = new Map(turns.map((t) => [t, whens.map(() => new scenes[t]()) as Three] as const));
+  #act: Turn = "paint";
+  #wants: Turn = "paint";
+  #show = 0;
+  #laid = false;
+  readonly #cast = new Cast(OFF);
+  readonly #eye = new Eye();
   readonly #bell = new Model();
-  #her: Friend | undefined;
   #big = 0;
-  /** Where the bell is, and where time is, in metres into the street. Nothing: time stands. */
-  #rings: When | null = null;
-  #time: number | null = null;
   #rang = 9;
-  #pick = -1;
+  /** The one that is looked at from close by, or -1, and only this one is there, or -1. */
+  #near = -1;
+  #alone = -1;
+  /** It happens once more before one's eyes: since when, and whether the bell has rung. */
+  #t = 0;
+  #rung = false;
+  #calm = false;
 
-  constructor(scene: PlaceScene, hands: Hands, signal: AbortSignal) {
+  constructor(hands: Hands, shelves: Shelves) {
     super(
       hands,
       "bell",
-      whens.map((w) => [X + ASIDE, AT[w]] as const),
+      whens.map((_, i) => [at(i), ROW] as const),
     );
-    this.#kit = new Kit(scene);
-    this.#shelves = new Shelves(signal);
-    this.#strip = this.#kit.mesh(
-      new T.PlaneGeometry(WIDE, FROM - TO).rotateX(-Math.PI / 2).translate(X, 0.022, (FROM + TO) / 2),
-      this.#kit.painted(strip()),
-    );
-    this.#light = new T.Mesh(
-      new T.PlaneGeometry(WIDE + 0.5, 0.9).rotateX(-Math.PI / 2),
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: T.AdditiveBlending,
-        uniforms: { much: this.#glows },
-        vertexShader:
-          "varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-        fragmentShader:
-          "uniform float much;varying vec2 q;void main(){float a=smoothstep(1.,0.,abs(q.y))*smoothstep(1.,.8,abs(q.x));gl_FragColor=vec4(vec3(1.,.9,.6)*a*much,1.);}",
-      }),
-    );
-    this.#light.position.set(X, 0.04, FROM);
-    this.#light.renderOrder = 2;
+    this.#shelves = shelves;
+    for (const three of this.#scenes.values()) this.ground.add(...three.map((s) => s.group));
     this.#bell.mesh.visible = false;
-    this.ground.add(this.#strip, this.#light, this.#bell.mesh);
+    this.#bell.mesh.position.set(X, 2.5, BACK);
+    this.ground.add(this.#bell.mesh);
   }
   override takes(friends: readonly Friend[], mine: boolean) {
     if (mine && !this.mine) {
-      this.#her = one(friends, [X, BEGINS]);
+      this.#cast.takes(friends);
       void this.#things();
     }
     super.takes(friends, mine);
   }
   async #things() {
-    const shelf = await this.#shelves.bring("past");
-    const shape = shelf?.shapes.get("bell");
-    if (!shelf || !shape) return;
-    const { x, y, z } = this.#bell.lay(shape, shelf.painting);
-    this.#big = 0.95 / Math.max(x, y, z);
+    const [shelf, bells] = await Promise.all([this.#shelves.bring("thrice"), this.#shelves.bring("bell")]);
+    const shape = bells?.shapes.get("bell");
+    if (!shelf || !bells || !shape) return;
+    for (const three of this.#scenes.values()) for (const s of three) s.lay(shelf);
+    const { x, y, z } = this.#bell.lay(shape, bells.painting);
+    this.#big = 0.62 / Math.max(x, y, z);
+    this.#laid = true;
   }
-  protected all({ midst: { asks } }: Tenses) {
-    return asks;
+  #first(act: Turn) {
+    return (this.#scenes.get(act) as Three)[0];
+  }
+  get #three() {
+    return this.#scenes.get(this.#act) as Three;
+  }
+  #x(i: number) {
+    return this.#alone < 0 ? at(i) : X;
+  }
+  protected all(_: Tenses) {
+    return midst.asks((id) => this.met(id), Math.random);
+  }
+  /** Another thing, and how it was there. */
+  protected override like(_: Tenses, now: Amid) {
+    return midst.others(now);
+  }
+  protected answer(now: Amid) {
+    return answerOf.bell(now);
+  }
+  protected override extra(now: Amid) {
+    return now.kind === "gap" && now.what === "rang" ? over() : null;
+  }
+  /** At the end of an example it happens once more, and one hears when it rings. */
+  protected override turns(step: number, now: Amid | null) {
+    if (now && step === 2) this.#happens(now.act, now.kind === "gap" ? MIDST : whens.indexOf(now.when));
+    else this.plays();
   }
   protected over(up: boolean) {
-    return up ? ([X - 0.6, 0.9, Z - 11.9] as const) : ([X - 6.2, 0.5, Z - 4.7] as const);
+    const x = this.#x(this.#near);
+    return this.#near < 0
+      ? ([X, up ? 3.35 : 3.15, BACK - 0.8] as const)
+      : up
+        ? ([x + 0.05, 2.5, BACK - 0.4] as const)
+        : ([x + 1.3, 1.95, BACK - 0.4] as const);
   }
   holds(x: number, z: number, was: boolean, still: boolean) {
     const more = was ? 0.6 : 0;
     return (
       !!this.tenses &&
-      x > X - 3.9 - more &&
-      x < X + 2.8 + more &&
-      z < Z + 1.7 + more &&
-      z > TO - more &&
+      Math.abs(x - X) < 2.5 + more &&
+      z > ROW - 1.1 - more &&
+      z < ROW + 2.9 + more &&
       (was || still)
     );
   }
-  view(up: boolean): Shot {
+  #shot(up: boolean): Shot {
+    if (this.#near < 0)
+      return up
+        ? { at: [X + 0.1, 4.8, BACK + 11.6], to: [X, 1.2, BACK], fov: 58 }
+        : { at: [X + 0.1, 3.7, BACK + 9.2], to: [X, 1.3, BACK], fov: 44 };
+    const x = this.#x(this.#near);
     return up
-      ? { at: [X - 1.2, 8.4, Z + 6.5], to: [X - 0.5, 0, Z - 5.6], fov: 56 }
-      : { at: [X - 1.6, 7.6, Z + 4.1], to: [X - 1.3, 0, Z - 5.8], fov: 50 };
+      ? { at: [x + 2, 2.9, BACK + 6.4], to: [x - 0.1, 0.78, BACK], fov: 50 }
+      : { at: [x + 2, 2.2, BACK + 4.9], to: [x + 0.1, 1.15, BACK], fov: 36 };
+  }
+  view(up: boolean): Shot {
+    return this.#eye.sees(this.#shot(up));
   }
   facing(x: number, z: number) {
-    return Math.atan2(X - x, MIDDLE - z);
+    return Math.atan2(X + Math.round((x - X) / NEXT) * NEXT - x, BACK - z);
   }
-  get #runs() {
-    return this.round?.now.act === "run";
+  /** From close by nobody chooses. */
+  protected override get closed() {
+    return this.#near >= 0;
   }
-  #knows(when: When) {
-    const asks = midst.asks.filter((a) => a.kind === "bell" && a.when === when);
-    return this.met(when) || asks.some((a) => this.met(a.id));
+  /** As it was when the bell rang, three times or only one of them. */
+  #rest(act: Turn, alone = -1) {
+    this.#wants = act;
+    this.#alone = alone;
+    this.#near = -1;
+    this.#come(act, MIDST);
+  }
+  #come(act: Turn, by: number) {
+    this.#cast.come(midst.who(act), [this.#x(by), BACK], (many) => this.#first(act).stands(many));
+  }
+  /** It happens once more, and the bell rings where it rang. */
+  #happens(act: Turn, i: number) {
+    this.#near = i;
+    this.#t = 0;
+    this.#rung = false;
+    this.#come(act, i);
+  }
+  #lasts(act: Turn) {
+    return WAITS + this.#first(act).lasts + RINGS;
+  }
+  #rings() {
+    this.#rang = 0;
+    this.hands.say("bell");
   }
   /** One thing in the middle of another, in one look. */
   protected override sums() {
     return {
-      name: `${own("was")} ו-${own("ing")}: היא הייתה באמצע`,
-      under: [null, "She {was}\nrunn{ing}", null],
+      name: `${own("was")} ו-${own("ing")}: באמצע, כשהפעמון צלצל`,
+      under: ["He {painted}\nthe wall.", "He {was}\npaint{ing}\nthe wall.", "He {finished}."],
     };
   }
-  /** The first time a friend shows how one plays, and what is new comes with its meaning. */
-  protected override teaches(now: Amid, again: boolean): readonly Beat[] {
+  /** The first time one is shown how one plays, and what is new comes with its meaning. */
+  protected override teaches(now: Amid): readonly Beat[] {
     if (now.kind !== "bell") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const beats: Beat[] = [];
-    const rest = () => {
-      this.#rings = null;
-      this.#time = null;
-      this.#her?.does(null);
-      if (this.#runs) this.#her?.put(X, BEGINS);
-      else this.#her?.put(...BESIDE);
-    };
+    const rest = () => this.#rest(now.act);
     if (first) {
-      const when = now.when === "midst" ? "starts" : "midst";
-      const { text: shows, clip } = midst.says(now.act, when);
-      const guide = this.comes([X - 5.6, Z - 0.3]);
+      const act: Turn = now.act === "paint" ? "eat" : "paint";
+      const { text: shows, clip } = midst.says(act, "midst");
       beats.push(
+        {
+          name: "הפעמון צלצל!",
+          text: "ככה זה נראה בדיוק אז.",
+          shows: "",
+          lasts: 2.6,
+          begins: () => {
+            this.#rest(act);
+            this.#rings();
+          },
+        },
         ...this.demo({
-          friend: guide.friend,
-          from: [X - 3.3, Z - 1.5],
-          of: whens.indexOf(when),
+          from: BELL,
+          of: MIDST,
           shows,
           clip,
-          goes: "ורצים אל המקום של הפעמון",
-          good: midst.means(now.act, when),
-          begins: () => {
-            rest();
-            guide.in();
-          },
-          acts: {
-            name: "לוחצים, והזמן עובר",
-            text: "",
-            shows,
-            lasts: (FROM - TO) / FAST + 0.5,
-            begins: () => {
-              this.hands.sound("place");
-              this.#go(when);
-            },
-          },
+          goes: "ורצים אל איך שזה נראה כשהוא צלצל",
+          good: midst.means(act, "midst"),
+          begins: () => this.#rest(act),
+          looks: { lasts: this.#lasts(act) + 0.6, begins: () => this.#happens(act, MIDST) },
           ends: () => {
             rest();
-            this.meets(when);
-            guide.out();
+            this.meets("midst");
           },
         }),
       );
     }
-    if (!again && !this.#knows(now.when)) {
-      const { text, clip } = midst.says(now.act, now.when);
+    const id = now.when;
+    if (!this.met(id) && !(first && id === "midst")) {
+      const { text, clip } = midst.says(now.act, id);
       beats.push({
-        name: midst.means(now.act, now.when),
+        name: midst.means(now.act, id),
         text: "",
         shows: text,
         clip,
         lasts: 3.4,
         begins: () => {
           rest();
-          this.meets(now.when);
+          this.meets(id);
         },
       });
     }
     return beats;
   }
   protected plays() {
-    const now = this.round?.now;
-    const her = this.#her;
-    if (!now || !her || this.phase === "acts") return;
-    if (this.#runs) her.put(X, BEGINS);
-    else her.put(...BESIDE);
-    const gap = now.kind === "gap" && this.phase !== "done" && !this.proof;
-    her.does(gap ? now.act : null);
-    if (now.kind === "bell" && !this.proof && this.phase === "ask") this.#rings = null;
-    if (this.phase === "done") this.#rings = "midst";
-  }
-  /** Time goes on, and the bell rings where it is. */
-  #go(when: When) {
-    this.#rings = when;
-    this.#time = FROM;
-    this.#rang = 9;
+    const { now } = this;
+    if (!now) return;
+    if (this.phase === "done") return this.#rest("paint");
+    if (this.phase === "ask") {
+      this.#rest(now.act, now.kind === "gap" ? MIDST : -1);
+      if (now.kind === "gap") this.#rang = 0;
+    } else if (this.phase === "right")
+      this.#happens(now.act, now.kind === "gap" ? MIDST : whens.indexOf(now.when));
   }
   protected ask(now: Amid): Question {
-    this.#time = null;
-    this.#rings = now.kind === "gap" ? "midst" : null;
-    if (now.kind === "gap") return this.#missing(now);
-    return this.#where(now);
+    return now.kind === "gap" ? this.#missing(now.act, now.what) : this.#where(now.act, now);
   }
-  #where({ act, when }: Rings): Question {
+  #where(act: Turn, { when }: Rings): Question {
     const line = midst.says(act, when);
     const means = midst.means(act, when);
-    const key = own(midst.key(act, when));
     return {
-      name: "מתי צלצל הפעמון?",
-      text: "רצים אל המקום שלו. הפס האדום: הזמן שבו היא עושה את זה.",
+      name: "איך זה נראה כשהפעמון צלצל?",
+      text: "",
       shows: line.text,
       whole: line.text,
       asks: line.clip,
       told: line.clip,
-      choices: ["", "", ""],
+      choices: ["עוד לא התחיל", "באמצע", "נגמר"],
       right: whens.indexOf(when),
-      hints: [`${key}, ובעברית: ${means}.`, `${means}. העיגול מאיר.`],
+      ...helps.bell({ kind: "bell", act, when }),
       good: `נכון. ${means}.`,
       bad: (i) => {
-        const other = midst.says(act, whens[i] as When);
+        const other = whens[i] as When;
+        const said = other !== "stops" || midst.ends(act) ? midst.means(act, other) : "זה כבר היה גמור";
         return {
-          name: "לא, זה מה שראינו:",
-          text: `${midst.means(act, whens[i] as When)}.`,
-          clip: other.clip,
+          name:
+            other === "midst"
+              ? "לא, כאן זה כבר באמצע"
+              : other === "starts"
+                ? "לא, כאן זה עוד לא התחיל"
+                : "לא, כאן זה כבר נגמר",
+          text: `${said}.`,
+          clip: other !== "stops" || midst.ends(act) ? midst.says(act, other).clip : line.clip,
         };
       },
     };
   }
-  #missing(now: Lacks): Question {
-    const { what, many } = now;
-    const { text, whole, of } = midst.missing(now);
-    const order = mixed(of, Math.random);
+  #missing(act: Turn, what: Lacks["what"]): Question {
+    const { text, whole, of } = midst.missing(act, what);
+    const many = midst.who(act) === "they";
+    const was = own(midst.was(act));
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const right = own(of[0] as string);
     const why =
       what === "was"
-        ? `${right}, כי זה היה, ${many ? "והם כמה" : "והיא אחת"}.`
+        ? `${right}, כי זה היה, ו${many ? "הם כמה" : "זה אחד"}.`
         : what === "ing"
-          ? `${own("was")} ו-${own("ing")} ביחד: היא הייתה באמצע.`
+          ? `${was} ו-${own("ing")} ביחד: באמצע.`
           : `${right}, כי גם הצלצול כבר היה.`;
     return {
       name: "מה חסר? רצים אל המילה",
@@ -270,7 +304,7 @@ export class Bell extends Station<Amid> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: ["הכול קרה כבר: גם מה שעשו, וגם הצלצול.", `${why} העיגול מאיר.`],
+      ...helps.bell({ kind: "gap", act, what }),
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),
@@ -278,143 +312,103 @@ export class Bell extends Station<Amid> {
           what === "was"
             ? many === (choices[i] === "are")
               ? "זה למה שקורה עכשיו. וכאן זה כבר היה."
-              : "סופרים: אחת, או כמה? מקשיבים שוב."
+              : "סופרים: אחד, או כמה? מקשיבים שוב."
             : what === "ing"
-              ? `אחרי ${own("was")} באה ${own("ing")}. מקשיבים שוב.`
+              ? `אחרי ${was} באה ${own("ing")}. מקשיבים שוב.`
               : "זה למה שקורה שוב ושוב. מקשיבים שוב.",
       }),
     };
   }
-  /** The bell rings at another time, and so another sentence is true. */
-  protected prove(now: Amid): Question | null {
-    if (now.kind !== "bell" || now.when === "stops" || now.act === "read") return null;
-    const { act } = now;
-    const when = now.when === "midst" ? "starts" : "midst";
-    const [yes, no] = [midst.says(act, when), midst.says(act, now.when)];
-    const first = Math.random() < 0.5;
-    const short = (text: string) => text.replace(" when", "\nwhen");
-    this.#go(when);
-    return {
-      name: "ועכשיו? מה נכון?",
-      text: "מסתכלים מתי הוא מצלצל, ורצים אל המשפט הנכון.",
-      shows: "",
-      whole: yes.text,
-      asks: first ? `${yes.clip} ${no.clip}` : `${no.clip} ${yes.clip}`,
-      told: yes.clip,
-      choices: first ? [short(yes.text), null, short(no.text)] : [short(no.text), null, short(yes.text)],
-      right: first ? 0 : 2,
-      hints: [
-        when === "midst" ? "כשהפעמון צלצל, היא כבר התחילה?" : "מה היה קודם: הצלצול, או מה שהיא עשתה?",
-        `${midst.means(act, when)}. העיגול מאיר.`,
-      ],
-      good: `נכון. ${midst.means(act, when)}.`,
-      bad: () => ({
-        name: own(plain(no.text)),
-        text: `זה היה קודם: ${midst.means(act, now.when)}. ועכשיו?`,
-        clip: no.clip,
-      }),
-    };
+  protected prove() {
+    return null;
   }
-  override act() {
-    const now = this.round?.now;
-    if (now?.kind === "bell" && !this.proof && this.phase === "ask" && this.at >= 0) {
-      this.#pick = this.at;
-      this.phase = "acts";
-      this.hands.say("");
-      this.hands.sound("place");
-      return this.#go(whens[this.at] as When);
+  /** Another thing comes once the one before has gone. */
+  #stands(dt: number, seen: boolean) {
+    const stays = seen && this.#laid && this.#wants === this.#act;
+    this.#show = T.MathUtils.clamp(this.#show + (stays ? dt : -dt) / (this.#calm ? 0.01 : 0.26), 0, 1);
+    if (this.#show === 0 && this.#act !== this.#wants) {
+      for (const s of this.#three) s.group.visible = false;
+      this.#act = this.#wants;
+      this.#three.forEach((s, i) => {
+        s.much = DONE_BY[whens[i] as When];
+      });
     }
-    if (this.phase === "acts") return;
-    // Whoever wants to hear the two sentences again sees it once more too.
-    if (this.proof && this.at < 0 && this.phase === "ask" && this.#rings) this.#go(this.#rings);
-    super.act();
+    const k = T.MathUtils.smoothstep(this.#show, 0, 1);
+    this.#three.forEach((s, i) => {
+      s.group.visible = k > 0.01 && (this.#alone < 0 || this.#alone === i);
+      s.group.scale.setScalar(Math.max(0.01, k));
+      s.group.position.set(this.#x(i), 0, BACK);
+    });
+  }
+  #goes(dt: number) {
+    const near = this.#near;
+    const there = this.#cast.there;
+    this.#three.forEach((s, i) => {
+      const when = whens[i] as When;
+      const rings = DONE_BY[when];
+      s.pale = near >= 0 && i !== near;
+      s.edge = i === 0 && near < 0;
+      s.goes = false;
+      this.#cast.mouths(s);
+      if (i !== near) {
+        s.much += T.MathUtils.clamp(rings - s.much, -dt / 0.4, dt / 0.4);
+        return;
+      }
+      if (!there) {
+        // It goes back to its beginning while they come.
+        s.much = Math.max(0, s.much - dt / 0.35);
+        return;
+      }
+      if (this.#t === 0 && s.much > 0) {
+        s.much = Math.max(0, s.much - dt / 0.35);
+        return;
+      }
+      this.#t += dt;
+      if (this.#t < (when === "starts" ? 0.35 : WAITS)) return;
+      if (!this.#rung) {
+        s.much = Math.min(rings, s.much + dt / s.lasts);
+        if (s.much < rings) return;
+        this.#rung = true;
+        this.#rings();
+      }
+      // Everything stands while it rings, and then it goes on.
+      if (this.#rang < RINGS * 0.75) return;
+      s.much = Math.min(1, s.much + dt / s.lasts);
+    });
+    const by = near < 0 ? MIDST : near;
+    const s = this.#three[by] as Happens;
+    const acts = near < 0 || (this.#t > 0 && (near !== STOPS || !this.#rung));
+    this.#cast.holds(acts && there && this.#act === this.#wants ? s : null);
   }
   override step(now: Now) {
     super.step(now);
     const { dt, her, here, calm } = now;
-    const near = Math.hypot(her.x - X, her.z - MIDDLE) < 34 && !!this.tenses;
-    // While another sentence is read it isn't a part of the picture: it sinks into the ground.
-    this.#strip.position.y +=
-      ((now.free || here ? 0 : -0.1) - this.#strip.position.y) * (1 - Math.exp(-dt * 6));
-    this.#strip.visible = near && this.#strip.position.y > -0.05;
-    if (!here && this.phase === "acts") {
-      this.phase = "ask";
-      this.#time = null;
-      this.plays();
+    this.#calm = calm;
+    const close = this.mine && Math.hypot(her.x - X, her.z - BACK) < 24;
+    this.#stands(dt, close && !!this.round);
+    if (this.mine) {
+      this.#goes(dt);
+      for (const s of this.#three) if (s.group.visible) s.step(dt, calm);
     }
-    this.#goes(dt);
     this.#rang += dt;
-    this.#glows.value += ((this.#time === null ? 0 : 0.8) - this.#glows.value) * (1 - Math.exp(-dt * 8));
-    this.#light.visible = near && this.#glows.value > 0.02;
-    this.#light.position.z = this.#time ?? TO;
-    const mesh = this.#bell.mesh;
-    mesh.visible = near && this.mine && !!this.#rings && this.#big > 0;
-    if (!mesh.visible || !this.#rings) return;
-    const swing = calm ? 0 : 0.5 * Math.max(0, 1 - this.#rang / SWINGS) * Math.sin(this.#rang * 15);
-    mesh.scale.setScalar(this.#big);
-    mesh.rotation.set(0, 0.3, swing);
-    mesh.position.set(X - WIDE / 2 - 0.25, 1.05, AT[this.#rings] - 0.5);
+    this.#hangs(dt, close && here);
+    this.#eye.step(dt, this.#shot(now.up), calm || now.look === 0);
   }
-  #goes(dt: number) {
-    if (this.#time === null) return;
-    const now = this.round?.now;
-    const was = this.#time;
-    this.#time -= dt * FAST;
-    const passed = (z: number) => was > z && (this.#time as number) <= z;
-    const ring = this.#rings && AT[this.#rings];
-    if (ring && passed(ring)) {
-      this.#rang = 0;
-      this.hands.say("bell");
-    }
-    const does = this.#time <= BEGINS && this.#time > ENDS;
-    const her = this.#her;
-    if (now && her) {
-      if (this.#runs) her.runs(Math.min(BEGINS, Math.max(ENDS, this.#time)), does ? FAST : 0);
-      else if (does !== (her.act === now.act)) her.does(does ? now.act : null);
-    }
-    if (this.#time > TO) return;
-    this.#time = null;
-    if (this.phase === "acts") this.settle(this.#pick);
+  /** High over the three of them, or beside the one that is looked at. */
+  #hangs(dt: number, shown: boolean) {
+    const { mesh } = this.#bell;
+    const big = this.#big * (shown && this.#big > 0 ? T.MathUtils.smoothstep(this.#show, 0, 1) : 0);
+    mesh.visible = big > 0.001;
+    const k = this.#calm || !mesh.visible ? 1 : 1 - Math.exp(-dt * 4);
+    const near = this.#near >= 0;
+    mesh.position.x += (this.#x(near ? this.#near : MIDST) - (near ? 0.74 : 0) - mesh.position.x) * k;
+    mesh.position.y += ((near ? 1.97 : 2.42) - mesh.position.y) * k;
+    const swing = this.#calm ? 0 : 0.55 * Math.max(0, 1 - this.#rang / SWINGS) * Math.sin(this.#rang * 15);
+    mesh.scale.setScalar(big * (near ? 1.05 : 1) * (1 + 0.12 * Math.max(0, 1 - this.#rang / 0.4)));
+    mesh.rotation.set(0, 0.3, swing);
   }
   override dispose() {
     super.dispose();
-    this.#kit.dispose();
-    this.#light.geometry.dispose();
-    this.#light.material.dispose();
-    this.#shelves.dispose();
+    for (const three of this.#scenes.values()) for (const s of three) s.dispose();
   }
-}
-
-/** The strip: pale where nothing happens yet or any more, and a warm red with arrows as long as it goes on. */
-function strip() {
-  const [w, h] = DOTS;
-  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
-  const c = canvas.getContext("2d") as CanvasRenderingContext2D;
-  /** From metres into the street to dots from the top, where the end is. */
-  const y = (z: number) => ((z - TO) / (FROM - TO)) * h;
-  c.fillStyle = "#e9dcbb";
-  c.fillRect(0, 0, w, h);
-  const g = c.createLinearGradient(0, y(ENDS), 0, y(BEGINS));
-  g.addColorStop(0, "#d4553f");
-  g.addColorStop(1, "#b93a33");
-  c.fillStyle = g;
-  c.fillRect(0, y(ENDS), w, y(BEGINS) - y(ENDS));
-  c.fillStyle = "rgba(255,240,214,.42)";
-  for (let z = BEGINS - 0.7; z > ENDS + 0.3; z -= 0.95) {
-    c.beginPath();
-    c.moveTo(w / 2, y(z) - 26);
-    c.lineTo(w / 2 + 40, y(z) + 14);
-    c.lineTo(w / 2, y(z) + 2);
-    c.lineTo(w / 2 - 40, y(z) + 14);
-    c.fill();
-  }
-  c.fillStyle = "#fff8e6";
-  for (const z of [BEGINS, ENDS]) c.fillRect(0, y(z) - 5, w, 10);
-  c.strokeStyle = "#4a3a2c";
-  c.lineWidth = 8;
-  c.strokeRect(4, 4, w - 8, h - 8);
-  c.strokeStyle = "#fff8e6";
-  c.lineWidth = 6;
-  c.strokeRect(11, 11, w - 22, h - 22);
-  return canvas;
 }

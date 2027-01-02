@@ -6,3 +6,6 @@ export function buildOf(three: string): string {
   const [a = -1, b = -1, c = -1] = [...three].map((l) => ORDER.indexOf(l));
   return Math.min(a, b, c) < 0 ? "" : (TABLE[a * 16 + b * 4 + c] ?? "");
 }
+/** All the threes that build this link, in the order of the table. */
+export const threesOf = (link: string): readonly string[] =>
+  [...TABLE].flatMap((l, i) => (l === link ? [`${ORDER[i >> 4]}${ORDER[(i >> 2) & 3]}${ORDER[i & 3]}`] : []));

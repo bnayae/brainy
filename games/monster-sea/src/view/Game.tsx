@@ -20,7 +20,7 @@ import { files as made, type Sea } from "@brainy/world/sea";
 import { has3D, Sound } from "@brainy/world/street";
 import { placeById } from "@brainy/world/town/places";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Round, Session, type State } from "../logic";
+import { type Round, Session, type State, soFar } from "../logic";
 import { Flat, names } from "./Flat";
 import { useKeys } from "./keys";
 import { Guide, Taste } from "./Pages";
@@ -219,6 +219,7 @@ export default function Game({
               help={help}
               about={`${round.id} ${state.fed.length} ${state.misses}`}
               missed={!!state.missed}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: "איך יודעים מה יקרה?", go: () => setGuide(true) }}
             />
@@ -362,7 +363,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>

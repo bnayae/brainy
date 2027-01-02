@@ -2,6 +2,7 @@ import type { GameProps, MenuTopic } from "@brainy/game-sdk";
 import {
   Action,
   Button,
+  Door,
   Frame,
   Help,
   Menu,
@@ -20,13 +21,13 @@ import {
 import { Found } from "@brainy/ui/cards";
 import { type Forge, forge } from "@brainy/world/forge";
 import { has3D, Sound } from "@brainy/world/street";
-import type { Town } from "@brainy/world/town";
+import type { Door as At, Town } from "@brainy/world/town";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { keptOf, type Order, Session, type Story, waitsOf } from "../logic";
+import { keptOf, type Order, Session, type Story, soFar, waitsOf } from "../logic";
 import tales from "../packs/stories.json";
 import { Bench, FACE } from "./Bench";
 import greece from "./cards";
-import { Bar, enter, Rings, read, work } from "./icons";
+import { Bar, Rings, read, work } from "./icons";
 import { useKeys } from "./keys";
 import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
@@ -175,7 +176,7 @@ export default function Game({
   const [town, setTown] = useState<Town | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
-  const [gate, setGate] = useState<string | null>(null);
+  const [door, setDoor] = useState<At | null>(null);
   /** On which side the circle of the bench is, while it isn't in the picture. */
   const [side, setSide] = useState<"left" | "right" | null>(null);
   /** The circle of a question that the player stands in, or -1. */
@@ -224,12 +225,12 @@ export default function Game({
   const tell = (id: string) => setTale(stories.find((s) => s.id === id) ?? null);
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
   const act = useCallback(() => {
-    if (gate) return town?.enter();
     if (session.state.open && session.choice) return session.choice.pick(pick);
     if (session.state.open) return session.strike();
     if (spot === BENCH) return session.come();
-    if (spot) setTale(stories.find((s) => s.id === spot) ?? null);
-  }, [gate, spot, pick, town, session]);
+    if (spot) return setTale(stories.find((s) => s.id === spot) ?? null);
+    town?.goIn();
+  }, [spot, pick, town, session]);
   const onWalk = useCallback(() => {
     setWalked(true);
     // Between the circles of a question one walks, and only whoever goes further leaves it.
@@ -278,25 +279,24 @@ export default function Game({
 
   const shown = tale || card || taste || sky ? null : spot;
   const story = stories.find((s) => s.id === spot);
-  const action = gate
-    ? { name: "חזרה לכיכר", drawing: enter }
-    : spot === BENCH
+  const action =
+    spot === BENCH
       ? { name: "לשולחן העבודה", drawing: work }
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
-  const say = gate
-    ? "כאן חוזרים לכיכר."
-    : spot === BENCH
+  const say =
+    spot === BENCH
       ? "כאן יוצקים ברונזה. לוחצים על הסדן."
       : story
         ? `כאן מחכה הסיפור על ${story.title}.`
-        : walked
-          ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
-          : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
+        : door
+          ? "כאן חוזרים לכיכר."
+          : walked
+            ? "ליד העיגול שמאיר, מול השולחן, יוצקים ברונזה לענק."
+            : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
   // The one short line of what to do here, in every state. First what was reached, and then what comes next.
   const [said, next] = walkLine(waitsOf(session, kept.made ?? 0), session);
-  const task = gate
-    ? "לוחצים על הטבעת וחוזרים לכיכר"
-    : spot === BENCH
+  const task =
+    spot === BENCH
       ? said
         ? `${said} לוחצים על הסדן וממשיכים`
         : "לוחצים על הסדן ומתחילים"
@@ -338,6 +338,7 @@ export default function Game({
               help={help}
               about={`${order.id} ${phase} ${state.know.at}`}
               missed={state.open && (state.missed || (phase === "know" && state.know.wrong.length > 0))}
+              so={soFar(state)}
               hint={
                 state.open &&
                 phase === "mix" &&
@@ -362,7 +363,7 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
-              onGate={setGate}
+              onDoor={setDoor}
               onPick={setPick}
               onAway={() => session.leave()}
               onAside={setSide}
@@ -397,7 +398,8 @@ export default function Game({
           )}
           {town && !state.open && !over && (
             <>
-              {(gate || shown) && (
+              {door && <Door name="חזרה לכיכר" ready beside={!!shown} onPress={() => town.goIn()} />}
+              {shown && (
                 <Action name={action.name} calls ready onPress={act}>
                   {action.drawing}
                 </Action>
@@ -406,14 +408,14 @@ export default function Game({
                 <img src={FACE} alt="" width="72" height="72" />
                 <p>{task}</p>
               </div>
-              {side && !gate && !shown && (
+              {side && !shown && (
                 <Signpost side={side} title="אל השולחן" onPress={() => town.goToSpot(BENCH)}>
                   {work}
                 </Signpost>
               )}
               {tips && <Tip text={say} />}
               <p className="bf-heard" role="status">
-                {gate || spot ? action.name : ""}
+                {spot ? action.name : door ? "חזרה לכיכר" : ""}
               </p>
             </>
           )}
@@ -471,7 +473,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>

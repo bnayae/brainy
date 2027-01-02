@@ -92,7 +92,7 @@ jobs:
           export VITE_WAITING_GAMES=1
           npm run build
           # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|forge.spec|rain.spec|vessel.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|speed.spec"
+          E2E_BACKEND=1 npm run e2e -- --grep-invert "areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|characters.spec|town.spec|crossings.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|speed.spec|tablet.spec"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, chemistry, hints, globe, sheets, tenses, waiting, places]
+        what: [ways, crossings, chemistry, hints, globe, sheets, tenses, waiting, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,9 +153,10 @@ jobs:
           WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
           GLOBE="the globe|Peru"
           SHEETS="its history hangs on painted sheets"
-          TENSES="what happens every day|a friend in the street of words" WAITING="a cloud what is going to happen|a door shows what she has done"
+          TENSES="what happens every day|a friend in the street of words|stands there in three times" WAITING="the bell rings in the midst of things"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
+            crossings) ;;
             chemistry) PART=(--grep "$CHEMISTRY") ;;
             hints) PART=(--grep "$HINTS") ;;
             globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
@@ -166,7 +167,11 @@ jobs:
             places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES|$WAITING") ;;
           esac
           npm run build
-          npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          if [ "${{ matrix.what }}" = crossings ]; then
+            npm run e2e -- crossings.spec --project=${{ matrix.size }}
+          else
+            npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -370,6 +375,68 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
+  play-physics:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-physics')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: Let the apple fall, and throw it round the earth, on ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- physics.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-physics-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
+  play-sea:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-sea')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [galaxy-a16, galaxy-a16-sideways, desktop]
+        what: [sea, sailing]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: Sail between the monsters, and by the wind, on ${{ matrix.size }}
+        run: |
+          export VITE_WAITING_GAMES=1
+          npm run build
+          if [ "${{ matrix.what }}" = sea ]; then
+            npm run e2e -- sea.spec --project=${{ matrix.size }}
+          else
+            npm run e2e -- sailing.spec --project=${{ matrix.size }}
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-${{ matrix.what }}-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
   play-mirrors:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-mirrors')
@@ -398,6 +465,34 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
+  play-tablet:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'play-tablet')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [tablet, tablet-sideways, tablet-large]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: Every place and every game has all of it on a ${{ matrix.size }}
+        run: |
+          npm run build
+          npm run e2e -- tablet.spec --project=${{ matrix.size }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens-tablet-${{ matrix.size }}
+          path: |
+            apps/web/shots
+            apps/web/playwright-report
+          retention-days: 14
+
   play-streets:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-streets')
@@ -406,8 +501,8 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, lands, maps, ground, letters, jellyfish, table]
-    timeout-minutes: 30
+        what: [first, second, board, hands, lands, maps, ground, quays, letters, jellyfish, table]
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -423,15 +518,21 @@ jobs:
           LANDS="what grows in the lands|what time it is there"
           MAPS="the map that lies|the map, the compass and the treasure"
           GROUND="an island and its map|the plates of the ground|the doors of the geometry"
+          QUAYS="one calls boats until|seven nights go by|the jets come one by one"
+          BOARD="the board in the square"
+          HANDS="the fruit stand|what one learns beside the pots|after two mistakes one may"
           case "${{ matrix.what }}" in
-            first) PART=(--grep "$FIRST") ;;
+            first) PART=(--grep "$FIRST" --grep-invert "$HANDS") ;;
+            board) PART=(--grep "$BOARD") ;;
+            hands) PART=(--grep "$HANDS") ;;
             letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
             jellyfish) PART=(--grep "$LAB" --grep-invert "changes letters|into a cell") ;;
             table) PART=(--grep "$TABLE") ;;
             lands) PART=(--grep "$LANDS") ;;
             maps) PART=(--grep "$MAPS") ;;
             ground) PART=(--grep "$GROUND") ;;
-            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS|$GROUND") ;;
+            quays) PART=(--grep "$QUAYS") ;;
+            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS|$GROUND|$QUAYS|$BOARD|$HANDS") ;;
           esac
           npm run build
           npm run e2e -- streets.spec --project=${{ matrix.size }} "${PART[@]}"
@@ -619,7 +720,10 @@ jobs:
         play-mosaic,
         play-forge,
         play-rain,
+        play-physics,
+        play-sea,
         play-mirrors,
+        play-tablet,
         play-streets,
         play-fractions,
         play-speed,

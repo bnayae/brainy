@@ -1,13 +1,14 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
-import { Loading, type MenuPage, MenuPageContext, type Voice, VoiceContext } from "@brainy/ui";
+import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
-import { inside, placeById, places, titles } from "@brainy/world/town/places";
+import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
+import { Here as Counted, tell } from "./count/tell";
 import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
@@ -34,7 +35,7 @@ const WHO = "brainy.character";
 const about: MenuPage = {
   name: he.title,
   Page: ({ inside, onInside, onBack }) => (
-    <About accounts={!!backend} texts={inside} onTexts={onInside} onBack={onBack} />
+    <About accounts={!!backend} inside={inside} onInside={onInside} onBack={onBack} />
   ),
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
@@ -52,7 +53,9 @@ export function App() {
   }, []);
   return (
     <VoiceContext value={voice}>
-      <Screens />
+      <SaysContext value={tell}>
+        <Screens />
+      </SaysContext>
     </VoiceContext>
   );
 }
@@ -66,12 +69,13 @@ function Screens() {
   const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
   const body = usePart("body", near("body"));
   const mouths = usePart("mouths", near("mouths"));
+  const orchard = usePart("physics", near("physics"));
   const sea = usePart("sea", near("sea"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
     const part = far.here ? partFor(to) : undefined;
-    return part === "body" ? body : part === "mouths" ? mouths : part === "sea" ? sea : far;
+    return { body, mouths, physics: orchard, sea }[part as string] ?? far;
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
@@ -106,7 +110,7 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || [far, body, mouths, sea].some((part) => part.here === undefined)) return <Loading />;
+  if (!skin || [far, body, mouths, orchard, sea].some((part) => part.here === undefined)) return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -179,7 +183,8 @@ function Screens() {
     return (
       <MenuPageContext value={about}>
         <Suspense fallback={<Loading />}>
-          {map(here)}
+          {map(outside(here) ?? here)}
+          <Counted at={here} covered={!!mapOpen} />
           <Town
             key={here}
             id={here}
@@ -214,6 +219,7 @@ function Screens() {
   return (
     <MenuPageContext value={about}>
       {map(gateTo(game.id) ?? "geometry")}
+      <Counted at={gateTo(game.id) ?? game.id} game covered={!!mapOpen} />
       <Suspense fallback={<Loading />}>
         <GameScreen
           key={game.id}

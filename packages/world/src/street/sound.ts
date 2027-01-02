@@ -12,12 +12,19 @@ type Name =
   | "bell"
   | "pour"
   | "wind"
-  | "rain";
+  | "rain"
+  | "enter"
+  | "leave";
 const KEY = "brainy.sound";
+/** Whoever goes somewhere hears it once, in seconds: not at the gate, and again when the street behind them closes. */
+const ONCE = 6;
 
 export class Sound {
   #ctx?: AudioContext;
   #out?: GainNode;
+  /** For going in and out: it rings on for a moment after all the rest has ended. */
+  #way?: GainNode;
+  #went = Number.NEGATIVE_INFINITY;
   #city?: GainNode;
   #noise?: AudioBuffer;
   #on = localStorage.getItem(KEY) !== "off";
@@ -41,7 +48,8 @@ export class Sound {
     this.#level();
   }
   #level() {
-    this.#out?.gain.setTargetAtTime(this.#on && !this.#hushed ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
+    for (const out of [this.#out, this.#way])
+      out?.gain.setTargetAtTime(this.#on && !this.#hushed ? 0.7 : 0, this.#ctx?.currentTime ?? 0, 0.03);
   }
 
   /** Where another part of the world can play music of its own, or null while there is no sound. */
@@ -61,6 +69,8 @@ export class Sound {
     this.#ctx = c;
     this.#out = new GainNode(c, { gain: this.#on && !this.#hushed ? 0.7 : 0 });
     this.#out.connect(c.destination);
+    this.#way = new GainNode(c, { gain: this.#out.gain.value });
+    this.#way.connect(c.destination);
     const n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -77,13 +87,17 @@ export class Sound {
   sleep() {
     void this.#ctx?.suspend();
   }
-  /** Whoever leaves takes all of it along, in a moment that is too short to hear and long enough not to click. */
+  /**
+   * Whoever leaves takes all of it along, in a moment that is too short to hear and long enough not to click. Only the
+   * sound of going out is still heard, whichever way one went: through a gate, by the map or from the menu.
+   */
   close() {
+    this.play("leave");
     const c = this.#ctx;
     this.#ctx = undefined;
     if (!c) return;
     this.#out?.gain.setTargetAtTime(0, c.currentTime, 0.02);
-    setTimeout(() => void c.close(), 120);
+    setTimeout(() => void c.close(), 700);
   }
   /** The city goes quiet for a question, and comes back with the action. */
   quiet(quiet: boolean) {
@@ -101,6 +115,15 @@ export class Sound {
     if (name === "throw") {
       this.#puff(t, 0.42, 500, 0.12, 1.2, 2200);
       this.#tone(t, 240, 0.4, 0.14, 720);
+    }
+    // Into a street the air rises, as with the energy, and out of it the same air falls, and softer.
+    if (name === "enter" || name === "leave") {
+      if (t - this.#went < ONCE) return;
+      this.#went = t;
+      const into = name === "enter";
+      const loud = into ? 1 : 0.6;
+      this.#puff(t, 0.42, into ? 500 : 2200, 0.12 * loud, 1.2, into ? 2200 : 500, this.#way);
+      this.#tone(t, into ? 240 : 720, 0.4, 0.14 * loud, into ? 720 : 240, this.#way);
     }
     if (name === "hit") {
       this.#tone(t, 150, 0.24, 0.42, 80);
@@ -147,29 +170,29 @@ export class Sound {
     if (name === "right")
       for (const [i, f] of [523, 659, 784, 1047].entries()) this.#tone(t + i * 0.085, f, 0.34, 0.17);
   }
-  #envelope(t: number, long: number, loud: number) {
+  #envelope(t: number, long: number, loud: number, out = this.#out) {
     const g = new GainNode(this.#ctx as AudioContext, { gain: 0 });
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(loud, t + 0.006);
     g.gain.exponentialRampToValueAtTime(0.0008, t + long);
-    g.connect(this.#out as GainNode);
+    g.connect(out as GainNode);
     return g;
   }
-  #tone(t: number, f: number, long: number, loud: number, to = f) {
+  #tone(t: number, f: number, long: number, loud: number, to = f, out = this.#out) {
     const o = new OscillatorNode(this.#ctx as AudioContext, { type: "triangle", frequency: f });
     o.frequency.setValueAtTime(f, t);
     o.frequency.exponentialRampToValueAtTime(to, t + long);
-    o.connect(this.#envelope(t, long, loud));
+    o.connect(this.#envelope(t, long, loud, out));
     o.start(t);
     o.stop(t + long + 0.02);
   }
-  #puff(t: number, long: number, f: number, loud: number, q: number, to = f) {
+  #puff(t: number, long: number, f: number, loud: number, q: number, to = f, out = this.#out) {
     const c = this.#ctx as AudioContext;
     const s = new AudioBufferSourceNode(c, { buffer: this.#noise ?? null });
     const b = new BiquadFilterNode(c, { type: "bandpass", frequency: f, Q: q });
     b.frequency.setValueAtTime(f, t);
     b.frequency.exponentialRampToValueAtTime(to, t + long);
-    s.connect(b).connect(this.#envelope(t, long, loud * 2.4));
+    s.connect(b).connect(this.#envelope(t, long, loud * 2.4, out));
     s.start(t, Math.random());
     s.stop(t + long + 0.02);
   }

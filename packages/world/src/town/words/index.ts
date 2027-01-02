@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
@@ -32,10 +33,9 @@ const NEAR = 30;
 const TIMES: Record<string, string> = {
   עכשיו: "now",
   "כל יום": "days",
-  אתמול: "before",
-  "עוד מעט": "soon",
+  "שלושה זמנים": "thrice",
   הפעמון: "bell",
-  הדלת: "done",
+  כבר: "done",
 };
 /** From how near a place has its name over it, in metres. */
 const CLOSE = 11;
@@ -166,10 +166,9 @@ export class WordStreet {
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
-        ["אתמול", -4.9, 2.4, 2.8],
-        ["עוד מעט", -1.1, 2.7, -18.8],
-        ["הפעמון", 5.6, 1.9, -11],
-        ["הדלת", -5.5, 2.7, -24.6],
+        ["שלושה זמנים", -4.9, 2.4, 2.8],
+        ["הפעמון", 5, 2.9, -13.6],
+        ["כבר", -5.5, 2.7, -24.6],
         ["שיחה", ...Talk.sign],
       ] as const
     ).flatMap(([name, ...at]) => {
@@ -228,6 +227,12 @@ export class WordStreet {
   }
   hint() {
     if (this.#here) this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
+  }
+  easier() {
+    if (this.#here) this.#now?.easier?.();
   }
   get asks() {
     return this.#here;

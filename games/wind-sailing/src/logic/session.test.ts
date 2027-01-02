@@ -12,6 +12,7 @@ import {
   round,
   Session,
   shows,
+  soFar,
   wayOf,
   windAt,
 } from ".";
@@ -258,4 +259,10 @@ test("the helm holds a course that the wind allows", () => {
     const course = courseTo({ ...boat, turn, side: offOf(turn, 0) >= 0 ? 1 : -1 }, { x: 0, z: -40 }, 0);
     expect(Math.abs(offOf(course, 0))).toBeGreaterThan(NEAR + 8);
   }
+});
+
+test("a guess that the boat tries is never told as a mistake", () => {
+  const s = open();
+  s.guess("tight");
+  expect(soFar(s.state)).toEqual({ wrong: 0, right: 0, over: false, at: s.state.round.id });
 });

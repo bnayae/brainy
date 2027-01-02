@@ -181,7 +181,9 @@ export interface LandsOptions {
   keep(kept: LandsKept): void;
   random?(): number;
 }
-export const LANDS_HINTS = 3;
+export const LANDS_HINTS = 2;
+/** After so many mistakes one is also offered an easier one. */
+export const LANDS_HARD = 2;
 
 /** What grows where, and why, without anything that is seen. */
 export class Lands {
@@ -265,7 +267,28 @@ export class Lands {
   }
   hint() {
     const s = this.#state;
-    if (s.phase === "done" || s.hints >= LANDS_HINTS) return;
+    if (!this.more) return;
     this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
+  }
+  get more() {
+    return this.#state.phase !== "done" && this.#state.hints < LANDS_HINTS;
+  }
+  get hard() {
+    return this.#state.phase !== "done" && this.#state.missed >= LANDS_HARD;
+  }
+  /** One looked at how another one is solved. */
+  helped() {
+    this.#state = { ...this.#state, helped: this.#state.helped + 1 };
+  }
+  /** Leaves this one and takes an easier one. Nothing is counted. */
+  easier() {
+    const { solved, task } = this.#state;
+    this.#rung = {
+      at: Math.max(0, this.#rung.at - 1),
+      run: 0,
+      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+    };
+    this.#o.keep(this.#rung);
+    this.#state = this.#begin(solved);
   }
 }

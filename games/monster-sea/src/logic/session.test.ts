@@ -1,7 +1,17 @@
 import { describe, expect, test } from "vitest";
 import game from "../index";
 import guide from "../packs/guide.json";
-import { breathAt, type Cross, caughtAt, downAt, type Feed, nextAfter, Session, wholeOf } from "./index";
+import {
+  breathAt,
+  type Cross,
+  caughtAt,
+  downAt,
+  type Feed,
+  nextAfter,
+  Session,
+  soFar,
+  wholeOf,
+} from "./index";
 
 const rounds = game.packs[0]?.items ?? [];
 const DT = 0.05;
@@ -194,4 +204,17 @@ test("every line is there, and the guide has its signs", () => {
       expect(r.hints[w]).toBeTruthy();
   }
   expect(guide.every((g) => g.say.length > 20 && g.sign)).toBe(true);
+});
+
+test("whoever listens hears how it goes: each head that has eaten, each miss, and that a round is over", () => {
+  const { s, feeds, wait } = begin();
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 0, over: false });
+  wait(0.6);
+  s.mark(s.down as number);
+  s.throws();
+  wait(2);
+  expect(soFar(s.state).wrong).toBe(1);
+  feeds();
+  expect(soFar(s.state)).toMatchObject({ over: true, at: s.state.round.id });
+  expect(soFar(s.state).right).toBeGreaterThan(1);
 });

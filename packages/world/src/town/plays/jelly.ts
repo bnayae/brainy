@@ -1,5 +1,6 @@
 import * as T from "three";
 import { INK as ELEMENTS } from "../lab/elements";
+import { bead, hueOfLink, LIGHTS, type LightName, ring } from "./beads";
 import { INK, KIND, type Letter, tube } from "./garden";
 import { FITS, fading, GLASS, half, halo, type LabSpot, OUT, PER, STRIP, see, strand } from "./lab";
 import { sign } from "./paint";
@@ -20,20 +21,7 @@ const CHAIN = { wide: 5.9, high: 1.94, y: 3.69, link: 0.36, round: 0.27 };
 /** A low picture has room at its sides, and needs larger letters for the same size on the screen. */
 export const SIDEWAYS = 1.35;
 
-/** The colours of the links, so that one knows each again. Nature has none for them, and the name stands beside it. */
-const HUES: Readonly<Record<string, string>> = {
-  S: "#5fc6c0",
-  Y: "#f0a04c",
-  G: "#b98af0",
-  H: "#6f9cf5",
-  F: "#e88aa8",
-  L: "#a9c95e",
-  I: "#d7b45c",
-  W: "#e57a62",
-  V: "#8fb0c8",
-};
 const goal = new T.Color();
-const LIGHTS = { green: "#5dff8e", blue: "#4f9dff" } as const;
 
 /** Three letters in a circle on the ground, large enough to be read, and which of them is meant, if one is. */
 export const threeOf = (three: string, meant?: number) => (c: Draw, size: number) => {
@@ -42,7 +30,7 @@ export const threeOf = (three: string, meant?: number) => (c: Draw, size: number
     c.save();
     // The one that is meant is larger, and the two beside it step back.
     if (meant !== undefined) c.globalAlpha = i === meant ? 1 : 0.6;
-    c.translate(size / 2 + (i - 1) * w * 1.03, size * 0.56);
+    c.translate(size / 2 + (i - (three.length - 1) / 2) * w * 1.03, size * 0.56);
     if (i === meant) c.scale(1.12, 1.12);
     c.beginPath();
     c.roundRect(-w / 2, -h / 2, w, h, w * 0.12);
@@ -66,6 +54,19 @@ export const threeOf = (three: string, meant?: number) => (c: Draw, size: number
   }
 };
 
+/** One letter in a circle on the ground. */
+export const oneOf = (letter: string) => (c: Draw, size: number) => {
+  c.save();
+  c.beginPath();
+  c.rect(size * 0.24, size * 0.18, size * 0.52, size * 0.72);
+  c.clip();
+  c.translate(size / 2, size * 0.53);
+  c.scale(1.72, 1.72);
+  c.translate(-size / 2, -size * 0.56);
+  threeOf(letter)(c, size);
+  c.restore();
+};
+
 /** What is shown there now. */
 export interface JellyShown {
   /** The letters that are there, and after them empty places. */
@@ -75,7 +76,9 @@ export interface JellyShown {
   tried: string | null;
   /** The link that one reads the name of, and what it is made of. */
   named: { at: number; name: string; formula: string } | null;
-  light: keyof typeof LIGHTS | null;
+  light: LightName | null;
+  /** The three in the middle are the ones that one changes, and they have a frame. */
+  frame?: boolean;
 }
 
 /** How it is seen now. */
@@ -90,6 +93,8 @@ export interface JellySeen {
   wave: number;
   /** The picture is lower than it is wide. */
   low: boolean;
+  /** Something lies over the glass, so what is on it isn't drawn. */
+  behind: boolean;
 }
 
 /** Words that stand in the air, with a soft shade. */
@@ -177,17 +182,15 @@ function chain(c: Draw, w: number, h: number, { links, tried, named, light }: Je
     }
     c.fill();
     if (link) {
-      const hue = HUES[link] ?? "#8fb0c8";
-      const g = c.createRadialGradient(at(i) - r * 0.35, y - r * 0.4, 0, at(i), y, r * 1.05);
-      g.addColorStop(0, "#ffffff");
-      g.addColorStop(0.25, hue);
-      g.addColorStop(0.7, hue);
-      g.addColorStop(1, "#1b2740");
-      c.fillStyle = g;
       // One that doesn't belong there is smaller than its place.
-      c.beginPath();
-      c.arc(at(i), y, there ? r : r * 0.66, 0, 7);
-      c.fill();
+      bead(c, at(i), y, there ? r : r * 0.66, hueOfLink(link));
+      ring(c, at(i), y, (there ? r : r * 0.66) * 1.22, link);
+    } else if (there) {
+      // It was changed, and nobody tried it yet.
+      c.save();
+      c.direction = "ltr";
+      soft(c, "?", at(i), y + 4, 62, sign.text);
+      c.restore();
     }
     c.lineWidth = 5;
     c.strokeStyle = there ? INK : "#ffffff";
@@ -201,7 +204,8 @@ function chain(c: Draw, w: number, h: number, { links, tried, named, light }: Je
   // Where the glass is narrower its words stand nearer to the middle.
   const x = w / 2 + linkX(named.at) * PER * 0.6;
   soft(c, named.name, x, y + r + 42, 66, sign.text);
-  formula(c, named.formula, x, y + r + 110, 66);
+  // The longest of them has to stay on the glass.
+  formula(c, named.formula, x, y + r + 110, named.formula.length > 8 ? 54 : 66);
 }
 /** The nine letters, each with the half that it fits, and the empty places after them. */
 export function strip(
@@ -238,6 +242,23 @@ export function strip(
       [34, mid + s * out],
       [w - 34, mid + s * out],
     ]);
+}
+
+/** A thin line of light around the three letters in the middle. */
+function frame(c: Draw, w: number, h: number) {
+  const [x, wide] = [w / 2 + wordX(1) * PER, 3 * EACH * PER + 8];
+  const high = 2 * OUT * h + 44;
+  c.save();
+  c.strokeStyle = "#e9fbff";
+  c.shadowColor = "#8feaff";
+  c.lineWidth = 7;
+  for (const blur of [26, 10]) {
+    c.shadowBlur = blur;
+    c.beginPath();
+    c.roundRect(x - wide / 2, h / 2 - high / 2, wide, high, 18);
+    c.stroke();
+  }
+  c.restore();
 }
 
 /** From the middle of a picture of it: the bell, its thin lines, its threads, and apart from it what gives light. */
@@ -431,7 +452,10 @@ export class Jelly {
       });
       return plane(wide, high, map, order);
     };
-    this.#strip = written([CHAIN.wide, STRIP.high], 9, (c, w, h, s) => strip(c, w, h, s.letters));
+    this.#strip = written([CHAIN.wide, STRIP.high], 9, (c, w, h, s) => {
+      strip(c, w, h, s.letters);
+      if (s.frame) frame(c, w, h);
+    });
     this.#chain = written([CHAIN.wide, CHAIN.high], 10, chain);
     this.#hot = plane(1, 1, halo("200,240,255"), 8);
     this.#hot.position.set(0, STRIP.y, STRIP.near - 0.02);
@@ -463,15 +487,15 @@ export class Jelly {
     this.#draw();
   }
   #draw() {
-    const { letters, ...rest } = this.#shown;
+    const { letters, frame: framed, ...rest } = this.#shown;
     for (const [i, m] of this.#maps.entries()) {
-      const key = i ? JSON.stringify(rest) : letters;
-      if (m.key === key && letters) continue;
+      const key = i ? JSON.stringify(rest) : framed ? `${letters} framed` : letters;
+      if (m.key === key && (i || letters)) continue;
       m.key = key;
       m.draw(this.#shown);
     }
   }
-  step(dt: number, { on, strip, hot, wide, wave, low }: JellySeen) {
+  step(dt: number, { on, strip, hot, wide, wave, low, behind }: JellySeen) {
     const large = low ? SIDEWAYS : 1;
     if (large !== this.#large) this.#fit(large);
     const go = (k: number) => (this.#calm ? 1 : 1 - Math.exp(-dt * k));
@@ -486,13 +510,16 @@ export class Jelly {
       if (one) one.value = v;
     };
     const was = u.lit?.value ?? 0;
-    set("lit", was + ((light ? 1 : 0) - was) * go(3.2));
+    set("lit", was + ((light === "faint" ? 0.3 : light ? 1 : 0) - was) * go(3.2));
     if (light && hue)
       (hue.value as T.Color).lerp(goal.setStyle(LIGHTS[light], T.LinearSRGBColorSpace), go(4));
     set("time", this.#time);
     set("wave", wave);
     set("much", this.#much);
-    for (const m of [this.#strip, this.#chain]) see(m, this.#much * strip);
+    see(this.#strip, this.#much * strip);
+    // In a low picture the glass before it is larger than this one, and leaves nothing of it to see.
+    see(this.#chain, behind ? 0 : this.#much * strip);
+    this.#glass.visible = !behind;
     if (hot !== null) this.#hot.position.x += (hot - this.#hot.position.x) * go(12);
     this.#hot.scale.set(wide * large, 2.5 * large, 1);
     see(this.#hot, hot === null ? 0 : 0.8 * this.#much * strip);

@@ -59,12 +59,14 @@ function insets(
   w: number,
   h: number,
   asked: number,
+  thumbs: boolean,
 ): [top: number, bottom: number, left?: number, right?: number, beside?: boolean] {
   // Upright there is room under the circles for the dial, and under it are the stick and the action. When it is short, as
   // inside another app, the dial is beside the circle.
-  if (w <= 560) return h >= 740 ? [Math.max(130, asked + 12), 300] : [asked + 10, 156, 0, 0, true];
+  if (w <= 560 || w < h) return h >= 740 ? [Math.max(130, asked + 12), 300] : [asked + 10, 156, 0, 0, true];
   if (h <= 480) return [Math.max(62, asked + 8), 8, 136, 112];
-  return [Math.max(130, asked + 16), 70];
+  // On a tablet the stick and the action are in the corners, and the ground is between them.
+  return thumbs ? [Math.max(130, asked + 16), 30, 166, 140] : [Math.max(130, asked + 16), 70];
 }
 
 /** One task on the screen. What is shown comes from `task`, and what is pressed goes to `session`. */
@@ -192,8 +194,8 @@ export function Play<K extends Kind, G extends GroundOf<K>>({
     const about = session.state.demo ? "demo" : session.state.id;
     asked.current = { about, low: asked.current.about === about ? Math.max(asked.current.low, low) : low };
     const { width, height } = size.current;
-    if (width) yard.setInsets(...insets(width, height, asked.current.low));
-  }, [yard, session]);
+    if (width) yard.setInsets(...insets(width, height, asked.current.low, hand === "touch"));
+  }, [yard, session, hand]);
   useEffect(() => {
     const [all, tell] = [box.current, words.current];
     if (!yard || !all || !tell) return;

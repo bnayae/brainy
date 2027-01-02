@@ -404,3 +404,6 @@ export const wayOf = (r: Round) =>
     (b) => farOf(b, r.goal) < THERE,
     120,
   );
+
+/** How it goes, for whoever listens around the game. A guess that the boat tries is never a mistake. */
+export const soFar = (s: State) => ({ wrong: s.misses, right: Number(s.done), over: s.done, at: s.round.id });

@@ -266,6 +266,8 @@ export const kind: WayKind = {
   stand: [0, 1.2],
   tall: { from: [-3.9, 4.2, 4.2], to: [0.26, 0.25, -0.865], fov: 57 },
   wide: { from: [-4.6, 3.3, 3.5], to: [0.9, 0.1, -1.5], fov: 44 },
+  // The mirror stands across from the stream, so who comes back out of the boat is closer to it.
+  out: 4.7,
   beyond: 0,
   // The sea is as high there as the stream is here.
   ends: [FAR, WATER + 0.05 * BIG, GONE, AHEAD],
@@ -275,6 +277,8 @@ export const kind: WayKind = {
   gap: [-HALF, HALF, -0.48, 0.49, 0.4],
   least: 3.4,
   stops: [],
+  // The stones in the wall that go down.
+  size: [HALF, 0.34],
   step,
   build: (kit, far) => new Stream(kit, far),
 };

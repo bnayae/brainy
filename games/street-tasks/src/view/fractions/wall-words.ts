@@ -1,4 +1,4 @@
-import { wall } from "../../logic";
+import { type WallTask, wall } from "../../logic";
 import { fits, many, one, over, SAYS } from "./say";
 import type { Words } from "./station";
 
@@ -19,8 +19,8 @@ export function words(s: wall.State): Words {
       name: `✓ ${over(from)} הם ${over(equal)}`,
       text: hints
         ? does === "glue"
-          ? `כל ${by} נדבקו לאחת, גם למעלה וגם למטה`
-          : `מכל חלק יצאו ${by}, ולכן שני המספרים גדלו`
+          ? "יש פחות לבנים, וכל אחת גדולה יותר. מה קרה למספרים?"
+          : "יש יותר לבנים, וכל אחת קטנה יותר. מה קרה למספרים?"
         : next("מה עשינו למספרים? הולכים אל הדרך"),
     };
   const wrong = reasons?.all[chosen ?? -1];
@@ -43,18 +43,17 @@ export function words(s: wall.State): Words {
       ? [
           `${one(to)} ${fits(to, "ארוך", "ארוכה")} כמו כמה ${many(from.of)}?`,
           `בשלם יש ${from.of} ${many(from.of)}, ורק ${to} ${many(to)}`,
-          `${from.of} לחלק ל-${to} הם ${by}`,
         ]
       : does === "break"
         ? [
             `כמה ${many(to)} ${fits(to, "נכנסים", "נכנסות")} ב-${over({ n: 1, of: from.of })}?`,
             `בשלם יש ${to} ${many(to)}, ורק ${from.of} ${many(from.of)}`,
-            `${to} לחלק ל-${from.of} הם ${by}`,
           ]
         : [
             `כמה ${many(to)} ${fits(to, "נכנסים", "נכנסות")} ב-${over({ n: 1, of: from.of })}?`,
-            `ב-${over({ n: 1, of: from.of })} יש ${by}`,
-            `${from.n} פעמים ${by} הם ${equal.n}`,
+            from.n === 1
+              ? `בשלם יש ${to} ${many(to)}, ורק ${from.of} ${many(from.of)}`
+              : `וכמה יש ב-${from.n} כאלה?`,
           ];
   const hint = help[hints - 1];
   if (phase === "off" && did.pick !== null) {
@@ -82,4 +81,40 @@ export function words(s: wall.State): Words {
             : "כמה לבנות להדביק לאחת?",
       ),
   };
+}
+/** Another brick, solved step by step. */
+export function shown(task: WallTask): readonly Words[] {
+  const { from, to, does } = task;
+  const by = wall.factor(task);
+  const equal = wall.answer(task);
+  const last = {
+    name: `${over(from)} = ${over(equal)}`,
+    text: `${does === "glue" ? "מחלקים" : "כופלים"} את שני המספרים ב-${by}`,
+  };
+  if (does === "glue")
+    return [
+      {
+        name: `להדביק את ${over(from)} ל${many(to)}`,
+        text: `כמה ${many(from.of)} ${fits(from.of, "הם", "הן")} כמו ${one(to)}?`,
+      },
+      { name: `בשלם יש ${from.of} ${many(from.of)}`, text: `ורק ${to} ${many(to)}` },
+      { name: `${from.of} : ${to} = ${by}`, text: `כל ${by} לבנים נדבקות לאחת` },
+      last,
+    ];
+  const small = over({ n: 1, of: from.of });
+  return [
+    {
+      name: does === "count" ? `כמה ${many(to)} הם ${over(from)}?` : `לשבור את ${over(from)} ל${many(to)}`,
+      text: `כמה ${many(to)} ${fits(to, "נכנסים", "נכנסות")} ב-${small}?`,
+    },
+    { name: `בשלם יש ${to} ${many(to)}`, text: `ורק ${from.of} ${many(from.of)}` },
+    {
+      name: `${to} : ${from.of} = ${by}`,
+      text:
+        from.n === 1 || does === "break"
+          ? `מכל ${small} יוצאים ${by}`
+          : `בכל ${small} יש ${by}, אז ${from.n} × ${by} = ${equal.n}`,
+    },
+    last,
+  ];
 }

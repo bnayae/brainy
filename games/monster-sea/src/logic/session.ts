@@ -346,3 +346,11 @@ export class Session {
     this.#set(this.#start(at, []));
   }
 }
+
+/** How it goes, for whoever listens around the game: each head that has eaten, and a way that came to its end. */
+export const soFar = (s: State) => ({
+  wrong: s.misses,
+  right: s.fed.length + Number(s.done),
+  over: s.done,
+  at: s.round.id,
+});

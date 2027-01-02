@@ -18,7 +18,17 @@ import {
 import { type Sailing, type Spot, sailingFiles } from "@brainy/world/sea";
 import { has3D, Sound } from "@brainy/world/street";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
-import { boomOf, type Choice, offOf, type Rank, type Round, ropeOf, Session, type State } from "../logic";
+import {
+  boomOf,
+  type Choice,
+  offOf,
+  type Rank,
+  type Round,
+  ropeOf,
+  Session,
+  type State,
+  soFar,
+} from "../logic";
 import { Chart } from "./Chart";
 import { Forces } from "./Forces";
 import { useKeys } from "./keys";
@@ -241,6 +251,7 @@ export default function Game({
               help={help}
               about={`${round.id} ${phase} ${state.misses}`}
               missed={!!missed}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: "איך שטים עם הרוח?", go: () => setGuide(true) }}
             />
@@ -402,7 +413,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>

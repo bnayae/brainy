@@ -24,10 +24,8 @@ export class Pointing {
   };
   readonly #tile = { map: { value: this.#map }, show: { value: 0 }, size: { value: new T.Vector2() } };
   readonly #glow = { k: { value: 0 }, size: { value: new T.Vector2() } };
-  readonly #hint = { k: { value: 0 }, size: { value: new T.Vector2(2.7, 3) } };
   readonly #beam: T.Mesh;
   readonly #out: T.Group;
-  readonly #there: T.Mesh;
   #drawn = 0;
 
   constructor() {
@@ -80,9 +78,8 @@ export class Pointing {
     face.frustumCulled = false;
     face.renderOrder = 14;
     this.#beam = ray;
-    this.#there = halo(this.#hint, 8);
     this.#out = new T.Group().add(halo(this.#glow, 13), face);
-    this.group.add(ray, this.#out, this.#there);
+    this.group.add(ray, this.#out);
   }
 
   /**
@@ -120,12 +117,6 @@ export class Pointing {
     this.#ray.k.value = o.k;
     this.#ray.time.value = o.time;
     this.#ray.pull.value = o.took > 0 ? 1 : 0;
-  }
-  /** A light on the wall, for whoever asked where something is. */
-  hint(at: T.Vector3 | null, k: number) {
-    this.#there.visible = !!at && k > 0.01;
-    if (at) this.#there.position.copy(at);
-    this.#hint.k.value = k;
   }
   #paint({ symbol, name, number, colour }: Tile) {
     this.#drawn = number;

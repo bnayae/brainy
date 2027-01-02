@@ -62,6 +62,12 @@ export type Reason =
   | "close"
   | "land"
   | `=${string}`;
+/** What one finds out: the larger one, the latitude, how many, or which way is shorter. */
+function toldOf(t: SizesTask): string | number {
+  const right = rightOf(t);
+  if (t.ask === "larger") return largerOf(t.two) ?? "same";
+  return t.ask === "way" ? right : (t.offers[right] ?? 0);
+}
 const rules: PickRules<SizesTask, number, Reason> = {
   levels: LEVELS,
   options: () => [0, 1, 2],
@@ -79,6 +85,15 @@ const rules: PickRules<SizesTask, number, Reason> = {
     if (task.ask === "times") return mix(`=${k}×${k}`, k === 2 ? "=2+1" : `=${k}+${k}`, `=${k}×${k * 2}`);
     const all = looks(task);
     return mix(`=${all}:${k * k}`, `=${all}:${k}`, `=${all}×${k}`);
+  },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: toldOf,
+    // Neither is seen in it, or one would know how large it is.
+    tells: (t) => (t.ask === "larger" ? [toldOf(t), ...t.two] : [toldOf(t)]),
+    size: (t) =>
+      t.ask === "larger" ? -ratioOf(t.two) : t.ask === "times" || t.ask === "real" ? looks(t) : 0,
+    steps: () => [false, true, true],
   },
 };
 export type State = PickState<SizesTask, Reason>;

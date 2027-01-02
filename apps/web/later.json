@@ -3,7 +3,8 @@
   "countries": { "files": ["town/globe-*/*"], "stays": ["town/globe-*/face.webp"] },
   "mouths": { "files": ["mouth/*", "mirrors/*/*"], "stays": [] },
   "music": { "files": ["music/*.m4a"], "stays": ["music/take-the-lead-1.m4a"] },
-  "sea": { "files": ["town/sea/*", "ways/to/sea.avif"], "stays": ["town/sea/boat.*"] },
+  "physics": { "files": ["town/physics/*"], "stays": [] },
+  "sea": { "files": ["town/sea/*", "ways/to/sea.avif"], "stays": [] },
   "places": {
     "files": [
       "town/*/*",
@@ -18,8 +19,11 @@
     ],
     "stays": [
       "town/square/*",
+      "town/math/*",
       "town/geometry/*",
       "ways/to/geometry.avif",
+      "ways/to/math.avif",
+      "ways/to/square.avif",
       "town/views/*",
       "town/maps/around.webp",
       "town/maps/roofs.webp",

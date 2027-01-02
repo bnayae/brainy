@@ -14,9 +14,11 @@
     "./town/onward": "./src/town/onward.ts",
     "./town/plays": "./src/town/plays/index.ts",
     "./town/atlas": "./src/town/atlas.ts",
+    "./ways/spots": "./src/ways/spots.ts",
     "./yard": "./src/yard/index.ts",
     "./forge": "./src/forge/index.ts",
     "./rain": "./src/rain/index.ts",
+    "./physics": "./src/physics/index.ts",
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
     "./mirrors": "./src/mirrors/index.ts",
@@ -38,6 +40,7 @@
     "react": "19.3.1"
   },
   "dependencies": {
+    "@brainy/game-sdk": "0.1.0",
     "three": "0.188.0"
   },
   "devDependencies": {

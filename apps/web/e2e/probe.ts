@@ -19,7 +19,7 @@ export interface Seen {
   /** Places to draw in that are still alive. */
   screens: number;
 }
-type Probe = { look(): Omit<Seen, "heap">; built(): number };
+type Probe = { look(): Omit<Seen, "heap">; built(): number; held(): number };
 
 /** Runs in the page before anything else. It only counts, and changes nothing that is drawn. */
 function count() {
@@ -120,6 +120,7 @@ function count() {
   const sum = (m: Map<object, number>) => [...m.values()].reduce((a, b) => a + b, 0);
   const probe: Probe = {
     built: () => built,
+    held: () => mb(chips.filter((c) => c.gl).reduce((n, c) => n + sum(c.textures), 0)),
     look() {
       const alive = chips.filter((c) => c.gl);
       const was = frames;
@@ -160,6 +161,19 @@ export async function settled(page: Page) {
   while (Date.now() - since < (was ? 10_000 : 20_000)) {
     await page.waitForTimeout(250);
     const now = await page.evaluate(() => (window as unknown as { probe: Probe }).probe.built());
+    if (now !== was) [was, since] = [now, Date.now()];
+  }
+}
+/**
+ * Until no more pictures came to the graphics chip for a while. What is seen through the gates comes after one can walk,
+ * and on a slow computer that is seconds later: who looks before it came sees less memory than the place really takes.
+ */
+export async function filled(page: Page) {
+  let [was, since] = [-1, Date.now()];
+  const end = Date.now() + 60_000;
+  while (Date.now() - since < 6000 && Date.now() < end) {
+    await page.waitForTimeout(250);
+    const now = await page.evaluate(() => (window as unknown as { probe: Probe }).probe.held());
     if (now !== was) [was, since] = [now, Date.now()];
   }
 }

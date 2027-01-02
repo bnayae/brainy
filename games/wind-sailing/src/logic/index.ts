@@ -13,6 +13,7 @@ export {
   type State,
   type Step,
   shows,
+  soFar,
   THERE,
   wayOf,
 } from "./session";

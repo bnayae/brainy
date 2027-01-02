@@ -1,0 +1,392 @@
+{
+  "gameId": "garden-nights",
+  "locale": "he",
+  "credit": "Byebored",
+  "id": "garden-nights",
+  "title": "ניסוי לילה",
+  "items": [
+    {
+      "id": "nights-change-light-1",
+      "level": 0,
+      "ask": "change",
+      "about": "light",
+      "offers": ["light", "light+water", "warm"]
+    },
+    {
+      "id": "nights-change-light-2",
+      "level": 0,
+      "ask": "change",
+      "about": "light",
+      "offers": ["water", "light", "light+warm"]
+    },
+    {
+      "id": "nights-change-light-3",
+      "level": 0,
+      "ask": "change",
+      "about": "light",
+      "offers": ["light+water", "water", "light"]
+    },
+    {
+      "id": "nights-change-light-4",
+      "level": 0,
+      "ask": "change",
+      "about": "light",
+      "offers": ["light", "light+warm", "warm"]
+    },
+    {
+      "id": "nights-change-water-1",
+      "level": 0,
+      "ask": "change",
+      "about": "water",
+      "offers": ["warm", "water", "light+water"]
+    },
+    {
+      "id": "nights-change-water-2",
+      "level": 0,
+      "ask": "change",
+      "about": "water",
+      "offers": ["water+warm", "light", "water"]
+    },
+    {
+      "id": "nights-change-water-3",
+      "level": 0,
+      "ask": "change",
+      "about": "water",
+      "offers": ["water", "light+water", "light"]
+    },
+    {
+      "id": "nights-change-water-4",
+      "level": 0,
+      "ask": "change",
+      "about": "water",
+      "offers": ["warm", "water", "water+warm"]
+    },
+    {
+      "id": "nights-change-warm-1",
+      "level": 0,
+      "ask": "change",
+      "about": "warm",
+      "offers": ["light+warm", "water", "warm"]
+    },
+    {
+      "id": "nights-change-warm-2",
+      "level": 0,
+      "ask": "change",
+      "about": "warm",
+      "offers": ["warm", "water+warm", "light"]
+    },
+    {
+      "id": "nights-change-warm-3",
+      "level": 0,
+      "ask": "change",
+      "about": "warm",
+      "offers": ["light", "warm", "light+warm"]
+    },
+    {
+      "id": "nights-change-warm-4",
+      "level": 0,
+      "ask": "change",
+      "about": "warm",
+      "offers": ["water+warm", "water", "warm"]
+    },
+    {
+      "id": "nights-fair-light-water-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "light",
+      "also": "water",
+      "offers": ["water", "light", "warm"]
+    },
+    {
+      "id": "nights-fair-light-water-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "light",
+      "also": "water",
+      "offers": ["water", "warm", "light"]
+    },
+    {
+      "id": "nights-fair-light-warm-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "light",
+      "also": "warm",
+      "offers": ["light", "water", "warm"]
+    },
+    {
+      "id": "nights-fair-light-warm-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "light",
+      "also": "warm",
+      "offers": ["light", "water", "warm"]
+    },
+    {
+      "id": "nights-fair-water-light-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "water",
+      "also": "light",
+      "offers": ["water", "light", "warm"]
+    },
+    {
+      "id": "nights-fair-water-light-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "water",
+      "also": "light",
+      "offers": ["warm", "light", "water"]
+    },
+    {
+      "id": "nights-fair-water-warm-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "water",
+      "also": "warm",
+      "offers": ["warm", "light", "water"]
+    },
+    {
+      "id": "nights-fair-water-warm-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "water",
+      "also": "warm",
+      "offers": ["warm", "water", "light"]
+    },
+    {
+      "id": "nights-fair-warm-light-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "warm",
+      "also": "light",
+      "offers": ["water", "warm", "light"]
+    },
+    {
+      "id": "nights-fair-warm-light-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "warm",
+      "also": "light",
+      "offers": ["water", "warm", "light"]
+    },
+    {
+      "id": "nights-fair-warm-water-1",
+      "level": 1,
+      "ask": "fair",
+      "about": "warm",
+      "also": "water",
+      "offers": ["light", "water", "warm"]
+    },
+    {
+      "id": "nights-fair-warm-water-2",
+      "level": 1,
+      "ask": "fair",
+      "about": "warm",
+      "also": "water",
+      "offers": ["warm", "water", "light"]
+    },
+    {
+      "id": "nights-read-light-1",
+      "level": 2,
+      "ask": "read",
+      "lost": "light",
+      "offers": ["light", "water", "warm"]
+    },
+    {
+      "id": "nights-read-light-3",
+      "level": 2,
+      "ask": "read",
+      "lost": "light",
+      "offers": ["water", "light", "warm"]
+    },
+    {
+      "id": "nights-read-light-5",
+      "level": 2,
+      "ask": "read",
+      "lost": "light",
+      "offers": ["warm", "light", "water"]
+    },
+    {
+      "id": "nights-read-light-6",
+      "level": 2,
+      "ask": "read",
+      "lost": "light",
+      "offers": ["warm", "water", "light"]
+    },
+    {
+      "id": "nights-read-water-2",
+      "level": 2,
+      "ask": "read",
+      "lost": "water",
+      "offers": ["light", "warm", "water"]
+    },
+    {
+      "id": "nights-read-water-4",
+      "level": 2,
+      "ask": "read",
+      "lost": "water",
+      "offers": ["water", "warm", "light"]
+    },
+    {
+      "id": "nights-read-water-6",
+      "level": 2,
+      "ask": "read",
+      "lost": "water",
+      "offers": ["warm", "water", "light"]
+    },
+    {
+      "id": "nights-read-warm-1",
+      "level": 2,
+      "ask": "read",
+      "lost": "warm",
+      "offers": ["light", "water", "warm"]
+    },
+    {
+      "id": "nights-read-warm-3",
+      "level": 2,
+      "ask": "read",
+      "lost": "warm",
+      "offers": ["water", "light", "warm"]
+    },
+    {
+      "id": "nights-read-warm-5",
+      "level": 2,
+      "ask": "read",
+      "lost": "warm",
+      "offers": ["warm", "light", "water"]
+    },
+    {
+      "id": "nights-read-warm-6",
+      "level": 2,
+      "ask": "read",
+      "lost": "warm",
+      "offers": ["warm", "water", "light"]
+    },
+    {
+      "id": "nights-dose-leafy-1",
+      "level": 3,
+      "ask": "dose",
+      "kind": "leafy",
+      "offers": ["1", "2", "3"]
+    },
+    {
+      "id": "nights-dose-leafy-2",
+      "level": 3,
+      "ask": "dose",
+      "kind": "leafy",
+      "offers": ["3", "1", "2"]
+    },
+    {
+      "id": "nights-dose-leafy-3",
+      "level": 3,
+      "ask": "dose",
+      "kind": "leafy",
+      "offers": ["2", "3", "1"]
+    },
+    {
+      "id": "nights-dose-cactus-1",
+      "level": 3,
+      "ask": "dose",
+      "kind": "cactus",
+      "offers": ["1", "2", "3"]
+    },
+    {
+      "id": "nights-dose-cactus-2",
+      "level": 3,
+      "ask": "dose",
+      "kind": "cactus",
+      "offers": ["3", "1", "2"]
+    },
+    {
+      "id": "nights-dose-cactus-3",
+      "level": 3,
+      "ask": "dose",
+      "kind": "cactus",
+      "offers": ["2", "3", "1"]
+    },
+    {
+      "id": "nights-dose-papyrus-1",
+      "level": 3,
+      "ask": "dose",
+      "kind": "papyrus",
+      "offers": ["1", "2", "3"]
+    },
+    {
+      "id": "nights-dose-papyrus-2",
+      "level": 3,
+      "ask": "dose",
+      "kind": "papyrus",
+      "offers": ["3", "1", "2"]
+    },
+    {
+      "id": "nights-dose-papyrus-3",
+      "level": 3,
+      "ask": "dose",
+      "kind": "papyrus",
+      "offers": ["2", "3", "1"]
+    },
+    {
+      "id": "nights-design-light-1",
+      "level": 4,
+      "ask": "design",
+      "about": "light",
+      "offers": ["1:1", "3:3", "0:6"]
+    },
+    {
+      "id": "nights-design-light-2",
+      "level": 4,
+      "ask": "design",
+      "about": "light",
+      "offers": ["3:3", "0:6", "1:1"]
+    },
+    {
+      "id": "nights-design-light-3",
+      "level": 4,
+      "ask": "design",
+      "about": "light",
+      "offers": ["0:6", "1:1", "3:3"]
+    },
+    {
+      "id": "nights-design-water-1",
+      "level": 4,
+      "ask": "design",
+      "about": "water",
+      "offers": ["1:1", "3:3", "0:6"]
+    },
+    {
+      "id": "nights-design-water-2",
+      "level": 4,
+      "ask": "design",
+      "about": "water",
+      "offers": ["3:3", "0:6", "1:1"]
+    },
+    {
+      "id": "nights-design-water-3",
+      "level": 4,
+      "ask": "design",
+      "about": "water",
+      "offers": ["0:6", "1:1", "3:3"]
+    },
+    {
+      "id": "nights-design-warm-1",
+      "level": 4,
+      "ask": "design",
+      "about": "warm",
+      "offers": ["1:1", "3:3", "0:6"]
+    },
+    {
+      "id": "nights-design-warm-2",
+      "level": 4,
+      "ask": "design",
+      "about": "warm",
+      "offers": ["3:3", "0:6", "1:1"]
+    },
+    {
+      "id": "nights-design-warm-3",
+      "level": 4,
+      "ask": "design",
+      "about": "warm",
+      "offers": ["0:6", "1:1", "3:3"]
+    }
+  ]
+}

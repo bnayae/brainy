@@ -20,7 +20,7 @@ import {
 import { has3D, Sound } from "@brainy/world/street";
 import { vessel as place, type Vessel } from "@brainy/world/vessel";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { type Journey, Session, type Start } from "../logic";
+import { type Journey, Session, type Start, soFar } from "../logic";
 import words from "../packs/words.json";
 import { stepsOf } from "./flat";
 import { Guide, NAME } from "./Guide";
@@ -151,6 +151,7 @@ export default function Game({
               help={help}
               about={`${state.at} ${moment}`}
               missed={moment === "lost" || moment === "missed"}
+              so={soFar(state)}
               hint={session.hints && { more: false, go: () => session.hint() }}
               steps={{ name: NAME, go: () => setGuide(true) }}
             />
@@ -241,7 +242,7 @@ export default function Game({
               {content.title}. תוכן: {content.credit}
             </Menu>
           )}
-          {leaving && <Wash onDone={() => leaving.go()} />}
+          {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
         </div>
       </Frame>
     </div>

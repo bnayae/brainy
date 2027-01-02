@@ -2,24 +2,41 @@ import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Doer, Doing } from "../characters/strike";
 import type { Box, Pictures } from "../street/place/place";
+import { type Crossing, farFrom, LEAVES, REACH } from "../town/crossings";
 import type { PlaceScene } from "../town/scene";
 import { Far, Iris } from "./far";
 import { kinds } from "./kinds";
 import { CONTACT, clamp, colour, contact, Kit, letGo, soft } from "./kit";
 import { arrivals, sheet } from "./pictures";
 import { spots } from "./spots";
-import type { Bring, Shot, Show, Step, Way, WayKind } from "./way";
+import {
+  type Bring,
+  COMES,
+  type Door,
+  type Shot,
+  type Show,
+  type Step,
+  type Tool,
+  type Way,
+  type WayKind,
+} from "./way";
 
 /** From how near a way through wakes, in metres, and from where on it is fully awake. */
 const [WAKES, AWAKE] = [5.4, 3.6];
+/** How much one of several is awake that the button means from far away, so that one sees which one it is. */
+const MEANT = 0.7;
 /** How long a hand is off the stick until the player acts by itself, in seconds. */
 const IDLE = 0.35;
 /** No way through reaches further than this from the middle of its opening, with its lights. */
 const TALLEST = 4.4;
+/** From how far away on the wet ground doesn't show it any more, in metres. */
+const SHOWN = 16;
 /** How far before its opening its light stands, in metres. */
 const SHINES = 0.6;
 /** Who walks against it for so long is in a hurry, in seconds. */
 const HURRY = 0.8;
+/** And whoever walks off from an open one still faces it for a moment, until they have turned round. */
+const TURNS = 0.25;
 /** How long the camera takes to look at it, and how long one goes through, in seconds. */
 const LOOKS = 1.1;
 const THROUGH = 2.1;
@@ -34,6 +51,8 @@ export interface Ready {
   turn: number;
   kind: WayKind;
   sleeps: boolean;
+  /** It wakes only once it is unlocked (`Ways.door`). */
+  locked?: boolean;
 }
 /**
  * The ways through that stand in a place. The place needs to know before it is built. Whose street isn't ready yet is only
@@ -54,6 +73,27 @@ export const movedBy = (ways: readonly Ready[]) =>
 /** The holes that they need in what is painted: each from the world to the way, and how far it goes there. */
 export const gapsOf = (ways: readonly Ready[]) =>
   ways.flatMap(({ kind, ...w }) => (kind.gap ? [{ x: w.x, z: w.z, turn: w.turn, gap: kind.gap }] : []));
+/** Where each of them is, and from where it is open: on every side of it. */
+export function crossingOf({ to, x, z, turn, kind }: Ready): Crossing {
+  const { round, stops, size, calls, opens: reach } = kind;
+  if (round) return { to, x, z, turn, wide: round, deep: round, light: "around", reach, calls };
+  if (size) return { to, x, z, turn, wide: size[0], deep: size[1], light: "along", reach, calls };
+  const side = (k: 0 | 1, way: 1 | -1) =>
+    way * Math.max(0, ...stops.map((s) => way * s[k] + (s[k ? 3 : 2] as number)));
+  const [x0, x1, z0, z1] = [side(0, -1), side(0, 1), side(1, -1), side(1, 1)];
+  const [a, b, c, s] = [(x0 + x1) / 2, (z0 + z1) / 2, Math.cos(turn), Math.sin(turn)];
+  return {
+    to,
+    x: x + a * c + b * s,
+    z: z - a * s + b * c,
+    turn,
+    wide: (x1 - x0) / 2,
+    deep: (z1 - z0) / 2,
+    light: "along",
+    reach,
+    calls,
+  };
+}
 export const picturesOf = (ways: readonly Ready[]) => [...new Set(ways.flatMap((w) => w.kind.pictures))];
 /** Brings what they are painted with: one file, or none where none of them stands. */
 export async function painted(ways: readonly Ready[], pictures: Pictures, count: (n: number) => void) {
@@ -70,6 +110,7 @@ export const viewOf = (to: string) => arrivals[to]?.url;
 
 interface Standing {
   o: Ready;
+  crossing: Crossing;
   way: Way;
   far: Far;
   iris: Iris;
@@ -80,6 +121,9 @@ interface Standing {
   colour: T.Color;
   s: Show;
   doing: ((o: Doer) => Doing) | null;
+  locked: boolean;
+  /** Somebody is at it, on whatever side. */
+  beside: boolean;
 }
 interface Going {
   s: Standing;
@@ -97,6 +141,8 @@ export interface Walker {
   much: number;
   /** Nobody else leads it now, such as a trip. */
   free: boolean;
+  /** Where two are close to each other: the one that the button means. Without it, the one that somebody stands at. */
+  means?: string;
 }
 /** What the player does now, instead of what the stick says. */
 export interface Lead {
@@ -120,8 +166,9 @@ export interface WaysOptions {
 }
 
 /**
- * All the ways through of a place. They share one way of waiting: it wakes when someone comes close, and moves on as the
- * street behind it comes. Once it is open one goes in with a step, or with the action. Nobody is pulled in.
+ * All the ways through of a place. They share one way of waiting: it wakes when someone comes close, from whatever side,
+ * and moves on as the street behind it comes. Once it is open one goes in with a step, or with the button. Nobody is
+ * pulled in. What has to be opened first stays closed until somebody asks for that, or walks against it.
  */
 export class Ways {
   readonly group = new T.Group();
@@ -135,13 +182,20 @@ export class Ways {
   #acts: Standing | null = null;
   /** Someone asked to go in, and it isn't open yet. */
   #wants: string | null = null;
+  /** Someone asked to open it, and stays outside. */
+  #opens: string | null = null;
+  /** For how long that is, in seconds. */
+  #since = 0;
   #again = false;
   /** How far aside the camera stands, to keep the player in the picture. */
   #aside = 0;
   /** For how long somebody has been walking against it, in seconds. */
   #pushes = 0;
   #look = 0;
+  /** The one that it looks at, or has just looked at. */
+  #looks: Standing | null = null;
   #gone: Going | null = null;
+  readonly #brought = new Set<string>();
 
   constructor(o: WaysOptions) {
     this.#o = o;
@@ -162,6 +216,7 @@ export class Ways {
       this.group.add(way.group);
       return {
         o: w,
+        crossing: crossingOf(w),
         way,
         far,
         iris: new Iris(this.#kit, far, w.kind.light),
@@ -169,6 +224,8 @@ export class Ways {
         colour: colour(w.kind.light),
         mid: new T.Vector3(0, w.kind.hole[0], 0).applyMatrix4(place),
         mouth: new T.Vector3(...mouth).applyMatrix4(place),
+        locked: !!w.locked,
+        beside: false,
         doing: way.act ? (d: Doer) => (way.act as NonNullable<Way["act"]>)(d) : null,
         s: {
           t: 0,
@@ -196,9 +253,41 @@ export class Ways {
   has(to?: string) {
     return this.#all.some((s) => s.o.to === to && !s.o.sleeps);
   }
-  /** The player does something with its whole body there. */
-  acts(to: string) {
-    return this.#all.some((s) => s.o.to === to && !!s.doing);
+  /** How far before it one stands who has come out of it. */
+  out(to: string) {
+    const s = this.#all.find((a) => a.o.to === to);
+    return s && !s.o.sleeps ? [s.o.kind.out ?? COMES] : [];
+  }
+  /** Nobody may know of it now: it is a secret, and it isn't open. */
+  hidden(to?: string) {
+    return this.#all.some((s) => s.o.to === to && s.locked);
+  }
+  /** The one that is a secret here. */
+  get secret(): string | null {
+    return this.#all.find((s) => s.o.locked && !s.o.sleeps)?.o.to ?? null;
+  }
+  door(to: string): Door | null {
+    const s = this.#all.find((a) => a.o.to === to && a.o.locked && !a.o.sleeps);
+    if (!s) return null;
+    return {
+      get open() {
+        return s.s.open * soft(0, 0.6, s.s.near);
+      },
+      get beside() {
+        return s.beside;
+      },
+      unlock: () => {
+        s.locked = false;
+      },
+      lock: () => {
+        s.locked = true;
+      },
+    };
+  }
+  /** What opens it, as long as it is closed. Before a secret one has to find out something first. */
+  tool(to: string): Tool | undefined {
+    const s = this.#all.find((a) => a.o.to === to);
+    return s && (s.locked || !(s.way.ready?.() ?? true)) ? s.o.kind.tool : undefined;
   }
   show(to: string, view: T.Texture) {
     for (const s of this.#all) if (s.o.to === to) s.far.show(view);
@@ -207,11 +296,13 @@ export class Ways {
   get more() {
     return this.#all.flatMap(({ way }) => way.shows ?? []);
   }
-  /** What comes only once one can walk, each ready to be added to the place. */
-  brings(bring: Bring): (() => Promise<T.Object3D>)[] {
-    return this.#all.flatMap(({ way, o }) =>
-      way.brings && !o.sleeps ? [() => way.brings?.(bring) as Promise<T.Object3D>] : [],
-    );
+  /** What comes only once one can walk, each ready to be added to the place, and each only once. `here`: its street is. */
+  brings(bring: Bring, here: (to: string) => boolean): (() => Promise<T.Object3D>)[] {
+    return this.#all.flatMap(({ way, o }) => {
+      if (!way.brings || o.sleeps || this.#brought.has(o.to) || !here(o.to)) return [];
+      this.#brought.add(o.to);
+      return [() => way.brings?.(bring) as Promise<T.Object3D>];
+    });
   }
   /** Where a player waits for the way to a place. */
   spot(to: string): [number, number] | null {
@@ -229,6 +320,16 @@ export class Ways {
   enter(to: string) {
     this.#again = this.#wants === to && this.#here?.o.to === to;
     this.#wants = to;
+  }
+  /** Somebody asked for that already. */
+  wants(to: string) {
+    return this.#wants === to;
+  }
+  /** Somebody wants it to be opened with its tool, and then it waits for them. Whoever asks again is in a hurry. */
+  open(to: string) {
+    this.#again = this.#opens === to && this.#here?.o.to === to;
+    this.#opens = to;
+    this.#since = 0;
   }
   /** The street that one is going into now. */
   get going() {
@@ -249,26 +350,37 @@ export class Ways {
       show.who = { x: p.x, z: p.z };
       const far = Math.hypot(p.x, p.z);
       const rides = this.#gone?.s === s && !!s.o.kind.pace;
-      const near = s.o.sleeps ? 0 : rides ? 1 : soft(WAKES, AWAKE, far) * (p.z > -0.3 ? 1 : 0);
+      const shut = s.o.sleeps || s.locked;
+      // Fully awake where its button comes, on whatever side that is.
+      const edge = farFrom(s.crossing, who.x, who.z) - (s.crossing.reach ?? REACH);
+      s.beside = edge < LEAVES;
+      // And a little from wherever the button means it.
+      const meant = s.crossing.calls && who.means === s.o.to ? MEANT : 0;
+      const near = shut ? 0 : rides ? 1 : Math.max(soft(WAKES, AWAKE, far), soft(1.2, -0.2, edge), meant);
       show.near = this.#o.calm ? Math.round(near) : show.near + (near - show.near) * (1 - Math.exp(-dt * 6));
-      if (far > WAKES && show.near < 0.02) show.near = 0;
+      if ((shut || far > WAKES) && show.near < 0.02) show.near = 0;
       s.far.step(dt);
       const [sx, sz] = s.o.kind.stand;
-      const at = !s.o.sleeps && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
-      if (at && !this.#gone) this.#here = s;
-      const got = this.#wait(s, dt, at && !this.#gone, who);
+      const mine = !this.#gone && !shut && (who.means ?? s.o.to) === s.o.to;
+      const at = mine && Math.hypot(p.x - sx * 0.5, p.z - sz) < (s.o.kind.reach ?? 1.75) && p.z > 0.2;
+      if (at) this.#here = s;
+      const got = this.#wait(s, dt, at, mine && edge < 0, who);
       if (got) lead = got;
       s.way.step(show);
     }
     if (this.#wants && this.#wants !== this.at()) this.#wants = null;
-    if (!this.#wants) this.#again = false;
+    // Whoever walks on leaves it as it is, also when the hand was still on the stick as they asked.
+    this.#since += dt;
+    const on = this.#idle > 0 || this.#since < 0.6;
+    if (this.#opens && (!on || this.#opens !== this.at() || !this.tool(this.#opens))) this.#opens = null;
+    if (!this.#wants && !this.#opens) this.#again = false;
     if (this.#gone) return this.#go(dt, this.#gone);
-    const looks = !!this.#here && (this.#idle > IDLE || !!this.#wants);
+    const looks = !!this.#here && (this.#idle > IDLE || !!this.#wants || !!this.#opens);
     this.#look = clamp(this.#look + ((looks ? dt : -dt * 1.6) / LOOKS) * (this.#o.calm ? 99 : 1));
     return lead;
   }
-  /** The wait at one of them. */
-  #wait(s: Standing, dt: number, at: boolean, who: Walker): Lead | null {
+  /** The wait at one of them. `at`: somebody stands before it. `near`: they are at it, on whatever side. */
+  #wait(s: Standing, dt: number, at: boolean, near: boolean, who: Walker): Lead | null {
     const { s: show, o } = s;
     if (this.#gone) return null;
     const share = this.#o.share(o.to);
@@ -282,22 +394,24 @@ export class Ways {
     const pushes =
       at && who.much > 0.3 && Math.cos(who.turn - o.turn) < -0.6 && show.who.z < o.kind.stand[1] + 0.35;
     const wants = at && this.#wants === o.to;
+    const opens = at && this.#opens === o.to;
     if (at) this.#pushes = pushes ? this.#pushes + dt : 0;
     // Who only ran up to it stands against it for a moment. Who goes on wants to be through.
-    show.hurry = share >= 1 && (this.#pushes > HURRY || (wants && (this.#again || this.#o.calm)));
-    if (at || show.load > 0) {
+    show.hurry = share >= 1 && (this.#pushes > HURRY || ((wants || opens) && (this.#again || this.#o.calm)));
+    if (at || near || show.load > 0) {
       const quick = show.hurry ? 2.5 : 1;
       show.load = Math.max(show.load, Math.min(share, show.load + (dt * quick) / o.kind.least));
     }
-    if (share >= 1 && show.load >= 1 && (s.way.ready?.() ?? true) && (at || show.open > 0))
+    if (share >= 1 && show.load >= 1 && (s.way.ready?.() ?? true) && (at || near || show.open > 0))
       show.open = Math.min(1, show.open + dt / OPENING);
-    show.acts = at && (this.#idle > IDLE || wants);
+    // What one opens with a tool waits until somebody asks for it.
+    show.acts = at && (wants || opens || (this.#idle > IDLE && !this.tool(o.to)));
     // It may still hold something when one walks on, so this ends only once nobody is near.
     if ((show.acts || show.hurry) && s.doing && this.#acts !== s) {
       this.#acts = s;
       this.#o.over(s.doing);
     }
-    if (show.open >= 1 && (pushes || wants)) {
+    if (show.open >= 1 && ((pushes && this.#pushes > TURNS) || wants)) {
       this.#gone = { s, k: 0, x: show.who.x, z: show.who.z };
       // Nobody comes back to the others, and the next street needs the room.
       for (const { way, far } of this.#all)
@@ -333,8 +447,9 @@ export class Ways {
   }
   /** The light that falls out of the one that is awake, on the stones and on whoever stands there. */
   get light(): { at: T.Vector3; colour: T.Color; much: number } | null {
-    const s = this.#gone?.s ?? this.#all.find((s) => s.s.near > 0);
-    if (!s) return null;
+    const first = (a: Standing, b: Standing) => (b.s.near > a.s.near + 0.01 ? b : a);
+    const s = this.#gone?.s ?? this.#here ?? this.#all.reduce(first, this.#all[0] as Standing);
+    if (!s?.s.near) return null;
     const { near, load, open } = s.s;
     // It stays behind with the street that one leaves.
     const much = (0.25 * near + 0.75 * load + 0.5 * open) * (1 - soft(0.35, 0.7, this.#gone?.k ?? 0));
@@ -342,8 +457,10 @@ export class Ways {
   }
   /** Right before the picture of the place is drawn, once the camera stands. */
   before(gl: T.WebGLRenderer, scene: T.Scene, eye: T.PerspectiveCamera) {
-    for (const { way, s } of this.#all)
-      if (s.near > 0 && s.through < 0.5) way.look?.(gl, scene, eye);
+    // Whoever is behind it sees only its back.
+    for (const { way, s, place } of this.#all)
+      if (s.near > 0 && s.through < 0.5 && v.copy(eye.position).applyMatrix4(m.copy(place).invert()).z > 0)
+        way.look?.(gl, scene, eye);
       else way.forget?.();
   }
   /** Everything has been gone through: only the new street is left on the screen. */
@@ -356,6 +473,13 @@ export class Ways {
     this.#view(eye);
     this.#seen(eye);
   }
+  /** Those that are far away. Wet ground hardly shows them, so they aren't drawn a second time for it. */
+  far(eye: T.Camera): T.Object3D[] {
+    const { elements: m } = eye.matrixWorld;
+    return this.#all
+      .filter(({ mid }) => Math.hypot(mid.x - (m[12] ?? 0), mid.z - (m[14] ?? 0)) > SHOWN)
+      .map((s) => s.way.group);
+  }
   /** What is out of the picture isn't drawn at all. */
   #seen(eye: T.PerspectiveCamera) {
     frustum.setFromProjectionMatrix(m.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
@@ -363,7 +487,8 @@ export class Ways {
   }
   #view(eye: T.PerspectiveCamera) {
     const g = this.#gone;
-    const s = g?.s ?? this.#here ?? this.#acts;
+    const s = g?.s ?? this.#here ?? this.#acts ?? this.#looks;
+    this.#looks = this.#look > 0 ? s : null;
     if (!s || (!g && this.#look <= 0)) {
       eye.updateMatrixWorld(true);
       return;
