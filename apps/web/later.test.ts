@@ -29,6 +29,9 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("mouth/light.bin")])).toBe("mouths");
   expect(partOf([file("mirrors/words/slow-three.mp3")])).toBe("mouths");
   expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
+  // The room of potions comes to whoever is in the street of chemistry, where one sees it through its gate before.
+  expect(partOf([file("town/potions/base.avif")])).toBe("potions");
+  expect(partOf([file("town/views/potions.avif")])).toBeUndefined();
   // The race by ear has its voices and its things in a part of its own. What one sees through its gate comes with the street.
   expect(partOf([file("race/voices.mp3")])).toBe("race");
   expect(partOf([file("race/things.bin")])).toBe("race");

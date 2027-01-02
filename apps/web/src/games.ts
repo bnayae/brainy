@@ -8,6 +8,7 @@ import { fits } from "@brainy/language";
 import { sign as mistakes } from "@brainy/live-mistakes/sign";
 import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
+import { sign as potions } from "@brainy/potions/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
@@ -30,6 +31,7 @@ const made = [
   mistakes,
   race,
   physics,
+  potions,
   sea,
   winds,
 ] as unknown as [GameSign, ...GameSign[]];
@@ -86,6 +88,7 @@ export const inGames: Record<string, string> = {
   vessel: vessel.id,
   physics: physics.id,
   mirrors: mistakes.id,
+  potions: potions.id,
   race: race.id,
   sea: sea.id,
   winds: winds.id,
@@ -101,6 +104,7 @@ export const partOf: Record<string, Part> = {
   [vessel.id]: "body",
   [physics.id]: "physics",
   [mistakes.id]: "mouths",
+  [potions.id]: "potions",
   [race.id]: "race",
   [sea.id]: "sea",
   [winds.id]: "sea",
@@ -112,6 +116,7 @@ export const comesIn: Partial<Record<Part, string>> = {
   languages: "square",
   mouths: "languages",
   physics: "square",
+  potions: "chemistry",
   race: "languages",
   sea: "square",
 };

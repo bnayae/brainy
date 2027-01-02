@@ -1,0 +1,10 @@
+apply plugin: 'com.android.asset-pack'
+
+// The room of potions: the painting of the room and its light. It comes when someone comes to the street of chemistry,
+// where its gate stands.
+assetPack {
+    packName = "potions"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

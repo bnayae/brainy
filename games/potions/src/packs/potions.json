@@ -1,0 +1,12 @@
+{
+  "id": "potions",
+  "gameId": "potions",
+  "title": "שלושה שיקויים",
+  "locale": "he",
+  "credit": "Byebored",
+  "items": [
+    { "id": "light", "asks": ["need", "mend", "half"] },
+    { "id": "ice", "asks": ["last", "when", "meet"] },
+    { "id": "colour", "asks": ["left", "hid", "water"] }
+  ]
+}
