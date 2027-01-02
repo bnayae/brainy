@@ -30,7 +30,7 @@ export function Forces({ session, wind }: { session: Session; wind: number }) {
       to: [comes[0] * 70, comes[1] * 70 + 50],
       look: "wind",
       name: "רוח",
-      at: [-lee * 26, 4],
+      at: [comes[0] * 26, comes[1] * 26 + (Math.abs(comes[0]) > 0.6 ? -14 : 4)],
     },
   ];
   // Where the wind itself is asked about, its own lines show it.
@@ -45,7 +45,7 @@ export function Forces({ session, wind }: { session: Session; wind: number }) {
         to: [sail[0] - x, sail[1] - y],
         look: "air",
         name: "הרוח נדחפת",
-        at: [-lee * 10, 26],
+        at: [-lee * 56, 4],
       });
     arrows.push({
       from: sail,

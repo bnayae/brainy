@@ -301,7 +301,7 @@ export default function Game({
               onOff={() => setFlat(true)}
             />
           )}
-          {shows && open && !flat && <Forces session={session} wind={trip.wind} />}
+          {shows && open && !flat && asks?.in !== "balloon" && <Forces session={session} wind={trip.wind} />}
           {shows && (
             <div className="b-panel b-over ws-ask" data-told={mood} aria-live="polite">
               <h2>{open ? (picked?.name ?? open.name) : tells.title}</h2>

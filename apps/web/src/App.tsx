@@ -151,6 +151,9 @@ function Screens() {
     if (!closed(to)) go(inGames[to] ? `game/${inGames[to]}` : `place/${to}`);
   };
   const there = (to: string) => !!placeById(to) && !closed(to) && !shut.includes(to);
+  /** Some streets are games, and the web between the subjects leads there too. */
+  const leads = (to: string) =>
+    there(to) || (!!gameById(inGames[to] ?? "") && !closed(to) && !shut.includes(to));
   const map = (now: string) =>
     mapOpen && (
       <Suspense>
@@ -236,14 +239,14 @@ function Screens() {
           linkAfter={async (moment) => {
             // The web between the subjects grows, so it isn't in the first load.
             const { linkAfter } = await import("./links");
-            const link = linkAfter(game.id, moment, there);
+            const link = linkAfter(game.id, moment, leads);
             return (
               link && {
                 ...link,
                 go: () => {
                   // The map marks where one left, and leads back to the same point.
                   keep(game.id, { left: true });
-                  go(`place/${link.to}`);
+                  enter(link.to);
                 },
               }
             );

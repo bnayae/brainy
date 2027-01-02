@@ -200,7 +200,7 @@
   position: absolute;
   z-index: 2;
   inset-inline: 10px;
-  bottom: calc(env(safe-area-inset-bottom) + 118px);
+  bottom: calc(env(safe-area-inset-bottom) + 136px);
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
