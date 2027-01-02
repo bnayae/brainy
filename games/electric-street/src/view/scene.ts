@@ -177,6 +177,8 @@ export class Scene {
               ? this.#wall
               : `${scene === "opens"} ${exercise.id}`;
     if (this.#asks && scene !== "ask") this.#choose(null);
+    // Whoever lit all of it once finds all of it lit.
+    if (street.whole && scene !== "street") live.all(true);
     if (wall !== this.#wall) {
       this.#wall = wall;
       this.#tried = null;

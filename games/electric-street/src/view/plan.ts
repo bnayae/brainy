@@ -257,7 +257,9 @@ const FIRST: { laid: Laid; parted: Parted } = {
   laid: { side: 1, mirror: false },
   parted: { sides: [1, 1, 0], lie: [0.5, 0.72, 0.5], least: [1.9, 3.3] },
 };
-export const firstPlan = (b: Board, shows?: Plan["shows"], shown?: Shown): Plan => ({
-  ...planOf(b, lay(b, FIRST.laid, FIRST.parted), MOST, shown),
-  ...(shows && { shows }),
-});
+export const firstPlan = (b: Board, shows?: Plan["shows"], shown?: Shown): Plan => {
+  const wall = lay(b, FIRST.laid, FIRST.parted);
+  // The switch keeps its place. What has more ways than one is made smaller, until the wall has room for it.
+  const size = Math.min(MOST, isRow(b.load) ? MOST : sizeOf(wall));
+  return { ...planOf(b, wall, size, shown), ...(shows && { shows }) };
+};

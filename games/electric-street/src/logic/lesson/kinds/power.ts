@@ -168,7 +168,7 @@ const street = (many: number, lamps: number, ohms: number, tells = false): Board
     },
   });
 };
-/** The lamps that are known from the stage before, each with its cells: calm numbers, and the one of 6 volts and 2 amps comes first. */
+/** The lamps that are known from the stage before, each with its cells, in calm numbers. One begins with the lamp of 3 ohms. */
 const KNOWN = [
   { many: 2, ohms: 3 },
   { many: 1, ohms: 3 },
@@ -186,7 +186,7 @@ const adds: KindOf = {
   from: 0,
   first: true,
   make(d, level) {
-    const { many, ohms } = d.pick(KNOWN.slice(0, 3 + level));
+    const { many, ohms } = d.pick(level ? KNOWN.slice(0, 3 + level) : KNOWN.slice(0, 2));
     const v = many * CELL;
     const lamps = level === 0 ? 2 : d.whole(2, level + 2);
     const before = street(many, lamps - 1, ohms);

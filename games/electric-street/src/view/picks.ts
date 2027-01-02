@@ -1,12 +1,13 @@
 import { paintOf } from "@brainy/world/electric";
-import type { Choice, Exercise } from "../logic";
+import { type Choice, type Exercise, say } from "../logic";
 
 type Pen = CanvasRenderingContext2D;
 /** What stands in a circle: a letter, or a word of one or two syllables. */
 function word(c: Pen, wide: number, text: string) {
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.direction = "rtl";
+  // A number with a fraction, and one with its unit, are read from the left.
+  c.direction = /[א-ת]/.test(text) ? "rtl" : "ltr";
   c.lineJoin = "round";
   const font = (px: number) => {
     c.font = `700 ${px}px "Rubik Variable", sans-serif`;
@@ -88,4 +89,4 @@ export const drawingOf =
       ? shines(c, wide)
       : e.kind === "material"
         ? material(c, wide, name)
-        : word(c, wide, SHORT[id] ?? id);
+        : word(c, wide, SHORT[id] ?? say(Number(id)) ?? id);
