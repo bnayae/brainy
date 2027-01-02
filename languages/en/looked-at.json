@@ -10,5 +10,9 @@
   "חמש": "the Hebrew is one word, and English explains the Greek number",
   "שש": "the Hebrew is one word, and English explains the Greek number",
   "שבע": "the Hebrew is one word, and English explains the Greek number",
-  "הצהוב {0}, והישר {1}": "read on the phone, it fits"
+  "הצהוב {0}, והישר {1}": "read on the phone, it fits",
+  "פי 2": "double is 2 times",
+  "פי 2 לרוחב ולגובה הם פי 4 בשטח": "the 2 is said twice so that it goes with both",
+  "ב-0° חם כל השנה": "the latitude is said in words, so that it isn't read as a temperature",
+  "ב-90° קפוא כל השנה": "the latitude is said in words, so that it isn't read as a temperature"
 }
