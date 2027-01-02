@@ -6,25 +6,34 @@ import type { measured } from "./lines";
 export type Look = "gold" | "ship" | "train" | "car";
 const KIND: Record<Look, number> = { gold: 0, ship: 1, train: 2, car: 3 };
 /** How wide it is, in pixels of the page. */
-const WIDE: Record<Look, number> = { gold: 7, ship: 8, train: 10, car: 7 };
+const WIDE: Record<Look, number> = { gold: 6.5, ship: 7, train: 10, car: 6.5 };
+/** The railway and the road lie close to each other, so each of them keeps to its own side: so many pixels aside. */
+const ASIDE: Record<Look, number> = { gold: 0, ship: 0, train: 4.5, car: -4.5 };
 
-const vertexShader = `attribute vec3 a,b;attribute vec2 along;uniform vec2 size;uniform float wide,px;varying float across,d,w;
-void main(){float k=${(R * 1.004).toFixed(4)};vec4 A=modelMatrix*vec4(a*k,1.),B=modelMatrix*vec4(b*k,1.);vec3 n=normalize(mat3(modelMatrix)*a);
- if(dot(n,normalize(cameraPosition-A.xyz))<.06){gl_Position=vec4(2.,2.,2.,1.);return;}
- vec4 p=projectionMatrix*viewMatrix*A,q=projectionMatrix*viewMatrix*B;vec2 u=p.xy/p.w*size,v=q.xy/q.w*size,t=v-u;float l=length(t);t=l>1e-4?t/l:vec2(1.,0.);
- w=wide+2.;across=position.y*w*.5;d=mix(along.x,along.y,position.x)*px;
- vec4 o=position.x<.5?p:q;o.xy+=(vec2(-t.y,t.x)*position.y*.5+t*(position.x-.5)*.35)*w*o.w*2./size;gl_Position=o;}`;
-// A dark edge keeps it apart from the land and from the sea. The distances are in pixels of the screen.
-const fragmentShader = `uniform float kind,part,whole,px,lit,show,one;varying float across,d,w;
-float s(float e,float x){return smoothstep(.7,-.7,x-e);}
+// Each piece knows also the point before it and the one after, so that two pieces meet in one edge, without a gap or a corner.
+const vertexShader = `attribute vec3 o,a,b,c;attribute vec2 along;uniform vec2 size;uniform float wide,px,side,whole;varying float across,d,w,f;
+vec4 at(vec3 v){return projectionMatrix*viewMatrix*modelMatrix*vec4(v*${(R * 1.004).toFixed(4)},1.);}
+vec2 way(vec2 v){float l=length(v);return l>1e-4?v/l:vec2(0.);}
+void main(){vec3 n=normalize(mat3(modelMatrix)*a);
+ if(dot(n,normalize(cameraPosition-(modelMatrix*vec4(a*${(R * 1.004).toFixed(4)},1.)).xyz))<.06){gl_Position=vec4(2.,2.,2.,1.);return;}
+ vec4 O=at(o),A=at(a),B=at(b),C=at(c);vec2 s=size*.5,p=A.xy/A.w*s,q=B.xy/B.w*s,t=way(q-p),u=way(p-O.xy/O.w*s),v=way(C.xy/C.w*s-q);
+ bool from=position.x<.5;t=way(from?t+u:t+v);
+ w=wide+2.;across=position.y*w*.5;float l=mix(along.x,along.y,position.x);d=l*px;f=length(q-p)/max(1e-4,(along.y-along.x)*px);
+ float keep=smoothstep(0.,.07,min(l,whole-l));
+ vec4 g=from?A:B;g.xy+=vec2(-t.y,t.x)*(position.y*w*.5+side*keep)*g.w/s;gl_Position=g;}`;
+// A dark edge keeps it apart from the land and from the sea. The distances are in pixels of the screen. `f` is how much shorter
+// the way looks where the globe turns away: marks come closer there, and stay round.
+const fragmentShader = `uniform float kind,part,whole,px,lit,show,one;varying float across,d,w,f;
+float s(float e,float x){return smoothstep(.7,-.7,(x-e)*min(one,2.));}
+float near(float g,float each){return abs(fract(g/each)-.5)*each*min(f,1.);}
 void main(){float x=abs(across)/one,g=d/one,a=0.,h=w*.5/one-1.;vec3 c=vec3(1.);vec3 ink=vec3(.06,.09,.2),sun=vec3(1.,.83,.36);
  if(d>part*whole*px)discard;
- if(kind<.5){a=s(h,x);c=mix(ink,mix(sun,vec3(1.,.97,.78),s(.7,x)),s(h-1.5,x));}
+ if(kind<.5){a=s(h,x);c=mix(ink,mix(sun,vec3(1.,.97,.78),s(.7,x)),s(h-1.2,x));}
  else{vec3 on=mix(vec3(1.),sun,lit);
-  if(kind<1.5){vec2 q=vec2((fract(g/8.5)-.5)*8.5,x);float r=length(q);a=s(3.5,r);c=mix(ink,on,s(2.1,r));}
-  else if(kind<2.5){float t=abs((fract(g/6.5)-.5)*6.5),tie=s(.9,t)*s(4.4,x),rail=s(1.1,abs(x-2.2)),b=max(tie,rail);a=max(s(5.2,x)*.62,b);c=mix(ink,on,b);}
-  else{float t=s(.8,x)*step(.45,fract(g/9.));a=s(h,x);c=mix(ink,mix(on,ink,t),s(h-1.3,x));}
-  a*=mix(.86,1.,lit);}
+  if(kind<1.5){float r=length(vec2(near(g,7.5),x));a=s(3.4,r);c=mix(ink,on,s(2.2,r));}
+  else if(kind<2.5){float t=near(g,6.),b=max(s(.8,t)*s(4.2,x),s(.9,x)),k=max(s(1.8,t)*s(5.2,x),s(1.9,x));a=k;c=mix(ink,on,b);}
+  else{a=s(h,x);c=mix(ink,on,s(h-1.2,x));}
+  a*=mix(.9,1.,lit);}
  gl_FragColor=vec4(c,a*show);}`;
 
 /** A way on the globe, as sharp as the screen is. */
@@ -42,16 +51,18 @@ export class Ribbon {
     const all: number[] = [];
     for (let i = 1; i < way.at.length; i++) {
       const [a, b] = [way.at[i - 1], way.at[i]] as [T.Vector3, T.Vector3];
-      all.push(...a.toArray(), ...b.toArray(), way.far[i - 1] ?? 0, way.far[i] ?? 0);
+      for (const p of [way.at[i - 2] ?? a, a, b, way.at[i + 1] ?? b]) all.push(...p.toArray());
+      all.push(way.far[i - 1] ?? 0, way.far[i] ?? 0);
     }
-    const buffer = new T.InstancedInterleavedBuffer(new Float32Array(all), 8);
-    g.setAttribute("a", new T.InterleavedBufferAttribute(buffer, 3, 0));
-    g.setAttribute("b", new T.InterleavedBufferAttribute(buffer, 3, 3));
-    g.setAttribute("along", new T.InterleavedBufferAttribute(buffer, 2, 6));
-    g.instanceCount = all.length / 8;
+    const buffer = new T.InstancedInterleavedBuffer(new Float32Array(all), 14);
+    for (const [i, name] of ["o", "a", "b", "c"].entries())
+      g.setAttribute(name, new T.InterleavedBufferAttribute(buffer, 3, i * 3));
+    g.setAttribute("along", new T.InterleavedBufferAttribute(buffer, 2, 12));
+    g.instanceCount = all.length / 14;
     this.#u = {
       size: { value: new T.Vector2(1, 1) },
       wide: { value: 1 },
+      side: { value: 0 },
       px: { value: 1 },
       one: { value: 1 },
       kind: { value: KIND[look] },
@@ -80,6 +91,7 @@ export class Ribbon {
     u.size.value.set(w * pixels, h * pixels);
     u.one.value = pixels;
     u.wide.value = WIDE[this.look] * pixels;
+    u.side.value = ASIDE[this.look] * pixels;
     u.px.value = radian * pixels;
   }
   set part(v: number) {
