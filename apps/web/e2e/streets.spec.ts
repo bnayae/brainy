@@ -259,6 +259,48 @@ test.describe("the fruit stand", () => {
   });
 });
 
+test.describe("the cart with the apples", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the cart, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [-9.6 + side * 0.362 + near * 0.932, 15.8 - side * 0.932 + near * 0.362] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+
+  test("a monkey takes some, one finds out how many are left, and shares an apple with a star in it", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 7.6), 0.4);
+    await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
+    await shot(page, "apples-1-full");
+    await page.waitForTimeout(6000);
+    await shot(page, "apples-2-cloth");
+    await tries(page, three, /איזה חיבור בודק/, { near: 0.3 });
+    await shot(page, "apples-3-left");
+    await tries(page, three, /לוקחים אחד/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await expect(page.getByRole("button", { name: "לחתוך", exact: true, disabled: false })).toBeVisible(slow);
+    await shot(page, "apples-4-knife");
+    await does(page, "לחתוך");
+    await expect(told(page)).toContainText("כוכב של חמישה זרעים", slow);
+    await expect(page.getByRole("button", { name: "לחלק", exact: true, disabled: false })).toBeVisible(slow);
+    await shot(page, "apples-5-star");
+    await does(page, "לחלק");
+    await expect(told(page)).toContainText("חצי לך, וחצי לקוף", slow);
+    await shot(page, "apples-6-shared");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, 6]);
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("the quay of the harbour", () => {
   test.setTimeout(900_000);
   test.beforeEach(({ page }) => quick(page));
