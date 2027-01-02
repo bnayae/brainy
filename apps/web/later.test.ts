@@ -61,7 +61,9 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   ])
     expect(partOf([file(name)]), name).toBe("mine");
   for (const name of readdirSync("packages/world/assets/town/forge"))
-    expect(partOf([file(`town/forge/${name}`)]), name).toBe(/^(mouth|stones)/.test(name) ? "mine" : "places");
+    expect(partOf([file(`town/forge/${name}`)]), name).toBe(
+      /^(mouth|stones)/.test(name) ? "mine" : /\.en\./.test(name) ? "english" : "places",
+    );
   expect(partOf([file("sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/sketch-near.webp")])).toBe("sketch");
   expect(partOf([file("stage/city-near.webp")])).toBeUndefined();
