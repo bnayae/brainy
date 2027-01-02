@@ -58,15 +58,22 @@ test("the air of th, v and f leaves under the edge of the upper teeth, and never
     const air = new Air();
     air.set(poses[name], { sharp: 0, open: 0, round: 0 });
     const through: number[] = [];
+    const lips: number[] = [];
     for (let i = 0; i < 90; i++) {
       air.step(0.03, 1, true, new Vector3(9, 0, 0));
       const at = air.behind.geometry.attributes.position?.array ?? [];
       // Only what one sees: the teeth stand from here to the front, and reach up from 0.
-      for (let n = 0; n < at.length; n += 3)
-        if (Math.abs(at[n + 2] as number) < 0.3) through.push(at[n + 1] as number);
+      for (let n = 0; n < at.length; n += 3) {
+        const [y, z] = [at[n + 1] as number, at[n + 2] as number];
+        if (Math.abs(z) < 0.3) through.push(y);
+        if (z > 0.3 && z < 0.8) lips.push(y);
+      }
     }
     air.dispose();
     expect(through.length, name).toBeGreaterThan(100);
     expect(Math.max(...through), name).toBeLessThan(0.35);
+    // And it stays one thin stream between the lips.
+    expect(lips.length, name).toBeGreaterThan(100);
+    expect(Math.max(...lips) - Math.min(...lips), name).toBeLessThan(0.36);
   }
 });

@@ -61,6 +61,8 @@ export class Air {
   /** Which point of the way is the gap. */
   #gap = 0;
   #flow: Flow = { sharp: 0.17, open: 0.5, round: 0 };
+  /** How much the sound is made at the edge of the upper teeth: th, v and f. */
+  #edge = 0;
   #time = 0;
 
   constructor() {
@@ -122,6 +124,7 @@ export class Air {
       way.push([out + z, lerp(free, held, edge)]);
     this.#way = way;
     this.#flow = flow;
+    this.#edge = edge;
   }
   /** `much`: how strong it is, from 0 to 1. `clear`: the cheek is seen through. */
   step(dt: number, much: number, clear: boolean, eye: T.Vector3) {
@@ -154,8 +157,13 @@ export class Air {
         const d = (u - gap) * n;
         const wide =
           d < 0 ? lerp(narrow, 1.15, sm(0, -2.2, d)) : lerp(narrow, after * 2.4 + 0.25, sm(0, 3.4, d));
-        const high = d < 0 ? lerp(0.07, 0.34, sm(0, -2, d)) : lerp(0.07, tall * 2.2 + 0.12, sm(0, 3, d));
-        const wild = rough * sm(-0.1, 2.2, d) * 1.5;
+        // At the edge of the teeth the whole way narrows into the gap, and stays narrow until it is past the lips.
+        const edge = this.#edge;
+        const high =
+          d < 0
+            ? lerp(0.07 - 0.03 * edge, 0.34, sm(-0.5 * edge, -2 - 1.5 * edge, d))
+            : lerp(0.07 - 0.03 * edge, tall * 2.2 + 0.12, sm(0.9 * edge, 3, d));
+        const wild = rough * sm(lerp(-0.1, 0.9, edge), 2.2, d) * 1.5;
         const x = l.a * wide + wild * 0.55 * Math.sin(l.phase + u * 41 + this.#time * 7 * l.speed);
         const y = middle + l.b * high + wild * 0.5 * Math.sin(l.phase * 2.3 + u * 53 - this.#time * 9);
         // A ribbon that always turns its flat side to the eye.
