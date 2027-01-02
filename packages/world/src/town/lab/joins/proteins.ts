@@ -121,6 +121,14 @@ export class Proteins implements Stage {
   #want = 0;
   #ready = false;
   #time = 0;
+  readonly goal = {
+    id: "proteins",
+    name: "לחבר שני חלבונים",
+    drawing: "M3 6h7.500v3.200a2.800 2.800 0 0 1 0 5.600V18H3zM21 6h-6.500v1.500a5 5 0 0 1 0 9V18H21z",
+    at: [-1.4, -10.4],
+    sight: [-1.4, 0.3, -10.4],
+    hangs: [X, 2.8, Z],
+  } as const;
   #idle = 0;
   #hints = 0;
   #rang = false;

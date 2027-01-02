@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, Mosaic as Tiles } from "@brainy/world/town/plays";
 import { type FractionsTask, mosaic } from "../../logic";
+import { TILES } from "../drawings";
 import { circles } from "./circles";
 import { shown as example, words } from "./mosaic-words";
 import { holds, LINES } from "./reach";
@@ -55,6 +56,7 @@ export const mosaicStation =
     return {
       id,
       title: "רצפת האור",
+      drawing: TILES,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 2.6, 0]),

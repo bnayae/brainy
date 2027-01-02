@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { figures, fromGround, HOURS, HoursMap, type PlayOptions } from "@brainy/world/town/plays";
 import { CITIES, type HoursTask, hours } from "../../logic";
+import { CLOCK } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./hours-drawings";
 import { degOf, shown as example, REASONS, words } from "./hours-words";
@@ -97,6 +98,7 @@ export const hoursStation =
     return {
       id,
       title: "מה השעה שם?",
+      drawing: CLOCK,
       game,
       door: craft.spot(0, HOURS.line),
       name: craft.out([0, 2.6, 0]),

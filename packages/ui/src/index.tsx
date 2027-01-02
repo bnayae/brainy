@@ -18,9 +18,20 @@ export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
 export { Door } from "./Door";
 export { Help, Steps, useHelp, Verdicts } from "./Help";
-export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
+export { Drawing } from "./menu/drawings";
+export {
+  type Deaf,
+  type Listening,
+  listening,
+  reasons,
+  type Voice,
+  VoiceContext,
+  VoiceError,
+} from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
+export { Run } from "./run/Run";
+export type { Swipe } from "./run/swipe";
 export { type Says, SaysContext } from "./went";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
@@ -458,17 +469,27 @@ export function SettingsButton({ open, onPress }: { open: boolean; onPress(): vo
 export function Signpost({
   side,
   title,
+  calls,
   onPress,
   children,
 }: {
   side: "left" | "right";
   title: string;
+  /** It asks for a look now, and breathes as whatever comes next does. */
+  calls?: boolean;
   onPress(): void;
   /** The drawing of the place: an svg that uses currentColor. */
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-signpost b-over" data-side={side} aria-label={title} onClick={onPress}>
+    <button
+      type="button"
+      className="b-signpost b-over"
+      data-side={side}
+      data-next={calls || undefined}
+      aria-label={title}
+      onClick={onPress}
+    >
       <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
         <path d="M9 5 3 12l6 7" />
       </svg>

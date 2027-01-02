@@ -30,6 +30,21 @@ export const placeTopic = (
   })),
 });
 
+/** What is one's own: one door to it, the same in every menu. It opens as a page (`signs` of the app's page). */
+export const mineTopic = (cards: number): MenuTopic => ({
+  id: "mine",
+  name: "האזור שלי",
+  ask: "מה כבר גיליתי?",
+  words: ["קלפים", "קלף", "אוסף", "כוכבים", "קוד", "תודה", "הישגים", "cards", "mine"],
+  items: [
+    {
+      id: "open",
+      name: "האזור שלי",
+      note: cards ? (cards === 1 ? "קלף אחד" : `${cards} קלפים`) : "מה שגיליתי",
+    },
+  ],
+});
+
 /** Everyone one can play as. While there is only one, there is nothing to choose. */
 export const characterTopic = (
   characters: readonly Character[],

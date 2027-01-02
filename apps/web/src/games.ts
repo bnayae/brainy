@@ -26,12 +26,13 @@ export const games = [
   mistakes,
   physics,
   sea,
+  winds,
 ] as unknown as [GameSign, ...GameSign[]];
 /**
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, winds] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -41,6 +42,8 @@ interface Opened {
   Game: GameView["default"];
   view: GameView;
 }
+/** Places that something in a game leads on to, next to where one came from. */
+export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {
@@ -73,6 +76,7 @@ export const inGames: Record<string, string> = {
   physics: physics.id,
   mirrors: mistakes.id,
   sea: sea.id,
+  winds: winds.id,
 };
 
 /** The gate that leads into a game. */
@@ -86,8 +90,7 @@ export const partOf: Record<string, Part> = {
   [physics.id]: "physics",
   [mistakes.id]: "mouths",
   [sea.id]: "sea",
-  // Only where it can be opened, so that nothing of it is in the app before.
-  ...(import.meta.env.VITE_WAITING_GAMES ? { [winds.id]: "sea" as const } : {}),
+  [winds.id]: "sea",
 };
 
 /** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */

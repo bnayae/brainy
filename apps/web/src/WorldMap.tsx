@@ -12,6 +12,7 @@ import {
   plots,
   roofs,
   seats,
+  streetOf,
   titles,
   views,
 } from "@brainy/world/town";
@@ -78,7 +79,8 @@ export default function WorldMap({
 }) {
   useBack(1, onClose);
   // A game is inside the street of its gate.
-  const spot = mapOf(at) ? at : (inside[at] ?? "geometry");
+  const street = streetOf(at);
+  const spot = mapOf(street) ? street : "geometry";
   const [far, setFar] = useState<Far>(from);
   /** The place that is in the middle of the near map. */
   const [over, setOver] = useState(spot);

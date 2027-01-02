@@ -12,6 +12,7 @@ import { type BerriesTask, berries, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./berries-words";
 import { handed, saidOf, swiped } from "./by-hand";
+import { BERRY } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -80,6 +81,7 @@ export const berriesStation =
     return {
       id,
       title: "דוכן התותים",
+      drawing: BERRY,
       game,
       door: craft.spot(0, BERRY_STAND.line),
       name: craft.out([0, 3.9, 0.6]),

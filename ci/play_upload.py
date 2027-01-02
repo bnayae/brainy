@@ -5,7 +5,7 @@ Usage: PLAY_TOKEN=... play_upload.py app-release.aab
        PLAY_TOKEN=... play_upload.py --check [app-release.aab]   asks Play what it would say, and publishes nothing
 The track is fixed to "internal" on purpose; there is no option for another one.
 """
-import hashlib, json, os, sys, urllib.error, urllib.request
+import hashlib, json, os, sys, time, urllib.error, urllib.request
 
 PACKAGE = "com.eshet.byebored"
 TRACK = "internal"
@@ -76,6 +76,26 @@ def publish(aab, notes=""):
     return code, status
 
 
+def completed(edit):
+    """The version codes that are live, as Play tells them in an open edit."""
+    track = call("GET", f"/androidpublisher/v3/applications/{PACKAGE}/edits/{edit}/tracks/{TRACK}")
+    return [str(c) for r in track.get("releases", []) if r.get("status") == "completed" for c in r.get("versionCodes", [])]
+
+
+def live_now(code, tries=10, pause=6):
+    """Asks Play anew after the upload whether this version is live. So nobody builds once more only to ask."""
+    for again in range(tries):
+        if again:
+            time.sleep(pause)
+        edit = call("POST", f"/androidpublisher/v3/applications/{PACKAGE}/edits", {})["id"]
+        try:
+            if str(code) in completed(edit):
+                return True
+        finally:
+            call("DELETE", f"/androidpublisher/v3/applications/{PACKAGE}/edits/{edit}")
+    return False
+
+
 def check(aab=None):
     """Opens an edit, reads the track, asks Play to validate a release, and throws the edit away. With a bundle it is the
     release of that bundle, so a form that Play waits for is known before the upload. Without one it is what is already live.
@@ -83,8 +103,7 @@ def check(aab=None):
     app = f"/androidpublisher/v3/applications/{PACKAGE}"
     edit = call("POST", app + "/edits", {})["id"]
     try:
-        track = call("GET", f"{app}/edits/{edit}/tracks/{TRACK}")
-        live = [c for r in track.get("releases", []) if r.get("status") == "completed" for c in r.get("versionCodes", [])]
+        live = completed(edit)
         refused = None
         if aab or live:
             try:
@@ -123,6 +142,15 @@ def main():
         return 1
     if status == "completed":
         msg = f"Version {code} is out on Internal testing."
+        try:
+            seen = live_now(code)
+        except PlayError as e:  # it went up, and only the question failed
+            print(f"Play didn't answer: {e}")
+            seen = False
+        if seen:
+            msg += f" Play was asked again and answered: live on {TRACK}: {code}."
+        else:
+            print(f"::warning title=Not seen live yet::Version {code} was sent, and Play doesn't show it yet. Ask again with a rehearsal.")
     else:
         msg = (f"Version {code} is in Play as a draft. Google doesn't allow a full release yet, "
                "so one press on Internal testing in Play Console is left.")

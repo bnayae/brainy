@@ -12,6 +12,8 @@ export interface PickRules<Task, Option, Reason> {
   options(task: Task): readonly Option[];
   right(task: Task, option: Option): boolean;
   reasons(task: Task, random: () => number): Reasons<Reason>;
+  least?(level: number): number;
+  about?(task: Task): string | number | undefined;
   /** `tells`: for each step of the example whether one sees what comes out. */
   example: Omit<Rules<Task, Chosen, number, Reason>["example"], "steps"> & {
     steps(task: Task): readonly boolean[];
@@ -37,6 +39,8 @@ export class Picks<Task extends { id: string; level: number }, Option, Reason> e
           return option !== undefined && rules.right(task, option) ? null : (pick ?? -1);
         },
         reasons: rules.reasons,
+        least: rules.least,
+        about: rules.about,
         example: {
           ...rules.example,
           steps(task) {

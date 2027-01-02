@@ -265,6 +265,10 @@
     bottom: calc(env(safe-area-inset-bottom) + 108px);
   }
 }
+/* The door to the other boat stands here now, and it stands beside it. */
+.ms-helm[data-beside] {
+  right: calc(env(safe-area-inset-right) + 106px);
+}
 
 /* ---- What is read */
 .ms-sheet {
@@ -356,4 +360,16 @@
   .ms-link {
     animation: none;
   }
+}
+
+/* Without the 3D the name of the sailing has no boat to lie under, and stands by itself. */
+.ms-across[data-flat] {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 120px);
+  left: 50%;
+  translate: -50% 0;
+}
+.ms-across[data-flat] .b-way-sign {
+  visibility: visible;
+  position: static;
 }

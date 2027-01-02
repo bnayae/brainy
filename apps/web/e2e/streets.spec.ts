@@ -735,7 +735,7 @@ test.describe("the doors of the geometry", () => {
     await page.goto("/#/place/geometry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, 6.1], 0.3);
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await shot(page, "doors-1-three");
     await looksAtAnother(page, (i) => shot(page, `doors-${i}`));
     // Nobody has to press: one walks through the one on the left, and sees what it is.
@@ -747,8 +747,11 @@ test.describe("the doors of the geometry", () => {
     }
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
+    // Back beside the doors and not between them: whoever comes back through another one has tried that one too, and then
+    // its circle stays closed, as the one of the door that was walked through.
+    await walk(page, [-4.9, 1.2], 0.4, true);
+    await walk(page, [-4.9, 3.6], 0.4, true);
     await walk(page, [-2.72, 3.6], 0.3);
-    // The one that was walked through stays closed.
     const circles = [0, 2.72].map((x) => [x, 2.95] as const);
     if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
     await shot(page, "doors-3-why");
@@ -759,11 +762,78 @@ test.describe("the doors of the geometry", () => {
       { near: 0.3 },
     );
     await press(page, "הבא");
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await walk(page, [0, 11]);
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test("one is asked wherever one comes to them, and a sign leads to them from where one doesn't see them", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/geometry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const sign = page.getByRole("button", { name: "אל מכירים צורות" });
+    // From the square one sees them, so no sign is needed.
+    await expect(sign).toHaveCount(0);
+    await walk(page, [-4.3, 5]);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
+    // What a side is, and whoever has read it goes on.
+    const asked = await says(page);
+    const clue = page.locator(".tw-points button").last();
+    await clue.click();
+    await expect(clue).toHaveAttribute("aria-expanded", "true", slow);
+    await expect(told(page)).not.toHaveText(asked, slow);
+    await shot(page, "doors-4-clue");
+    await press(page, "הבנתי, לשערים");
+    await expect(told(page)).toHaveText(asked, slow);
+    // Behind a house they aren't seen.
+    await walk(page, [-6.6, -3]);
+    await expect(sign).toBeVisible(slow);
+    await shot(page, "doors-5-sign");
+    await sign.click();
+    await expect(told(page)).toHaveText(asked, slow);
+    await expect(sign).toHaveCount(0, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("in every street one knows where to go", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  // Turned away from it one sees nothing to learn from: the sign names the nearest, and a press leads into it.
+  for (const [street, name] of [
+    ["square", "מה הסילון הבא?"],
+    ["harbour", "מעמיסים שווה בשווה"],
+    ["biology", "ניסוי לילה"],
+    ["chemistry", "שולחן הניסויים"],
+    ["body", "מצאו את העצם"],
+  ] as const)
+    test(`a sign leads to what one learns from: ${street}`, async ({ page }) => {
+      const errors = watch(page);
+      await page.goto(`/#/place/${street}`);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      const sign = page.locator(".b-signpost");
+      // A finger on the picture looks around.
+      const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+      for (let i = 0; i < 12 && !(await sign.count()); i++) {
+        await page.mouse.move(width * 0.75, height * 0.3);
+        await page.mouse.down();
+        await page.mouse.move(width * 0.45, height * 0.3, { steps: 4 });
+        await page.mouse.up();
+        await page.waitForTimeout(900);
+      }
+      await expect(sign).toHaveAccessibleName(`אל ${name}`, slow);
+      await expect(told(page)).toHaveCount(0);
+      // Whoever doesn't go there is called by the sign itself, and then it rests.
+      await expect(sign).toHaveAttribute("data-next", "true", slow);
+      await shot(page, `sign-${street}`);
+      await sign.click();
+      await expect(told(page)).toBeVisible(slow);
+      await expect(sign).toHaveCount(0, slow);
+      expect(errors).toEqual([]);
+    });
 });
 
 test.describe("what grows in the lands", () => {

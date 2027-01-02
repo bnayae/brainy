@@ -62,7 +62,7 @@ test.describe("in the orchard of the street of physics", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );

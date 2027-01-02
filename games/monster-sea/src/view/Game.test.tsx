@@ -145,3 +145,15 @@ test("from the other side one sails on to the forge, or begins again", async () 
   await goes(1);
   expect(go).toHaveBeenCalledOnce();
 });
+
+test("the sailing by the wind is entered from here, and nothing tells of it where it isn't", async () => {
+  const go = vi.fn();
+  start({ ways: [{ id: "wind-sailing", title: "לשוט עם הרוח", go }] });
+  press("אל השיט ברוח");
+  await goes(1);
+  expect(go).toHaveBeenCalledOnce();
+  cleanup();
+  forget();
+  start();
+  expect(screen.queryByRole("button", { name: "אל השיט ברוח" })).toBeNull();
+});

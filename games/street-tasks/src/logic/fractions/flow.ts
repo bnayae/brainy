@@ -45,6 +45,10 @@ export interface Rules<Task, Did, Miss, Reason> {
   check(task: Task, did: Did): Miss | null;
   /** `random` puts them in another order each time. */
   reasons(task: Task, random: () => number): Reasons<Reason>;
+  /** At this level so many are solved before it goes on, because there are several things to get to know. */
+  least?(level: number): number;
+  /** What a task is about, in one word: the next one is about something that wasn't asked lately. */
+  about?(task: Task): string | number | undefined;
   /** What is alike for whoever looks at an example, and how it is solved, one step after the other. */
   example: Alike<Task> & { steps(task: Task): readonly Look<Did>[] };
 }
@@ -108,12 +112,23 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     return this.#rung.at;
   }
   #begin(solved: number): State<Task, Did, Miss, Reason> {
-    const { tasks, make } = this.#o;
+    const { make } = this.#o;
     const { at, lately } = this.#rung;
     const next = make
       ? fresh(() => make(at, this.#random), lately)
-      : pick(tasks, at, lately.slice(-LATELY), this.#random);
+      : pick(this.#others(), at, lately.slice(-LATELY), this.#random);
     return this.#fresh(next, solved);
+  }
+  /** Those about something else than the last ones, or all of them when there are none. */
+  #others(): readonly Task[] {
+    const { tasks } = this.#o;
+    const { about } = this.#rules;
+    const { at } = this.#rung;
+    if (!about) return tasks;
+    const lately = this.#rung.lately.slice(-LATELY);
+    const asked = new Set(tasks.filter((t) => lately.includes(t.id)).map(about));
+    const others = tasks.filter((t) => t.level === at && (about(t) === undefined || !asked.has(about(t))));
+    return others.length ? others : tasks;
   }
   #fresh(task: Task, solved: number): State<Task, Did, Miss, Reason> {
     return {
@@ -169,7 +184,7 @@ export class Flow<Task extends { id: string; level: number }, Did, Miss, Reason>
     }
     this.#state = { ...s, phase: "done", chosen: i, solved: s.solved + 1 };
     this.#rung = {
-      ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1),
+      ...climb(this.#rung, s.missed, s.helped, this.#rules.levels - 1, this.#rules.least?.(this.#rung.at)),
       lately: [...this.#rung.lately, s.task.id].slice(-MADE),
     };
     this.#o.keep(this.#rung);

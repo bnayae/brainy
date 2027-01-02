@@ -11,6 +11,7 @@ import {
 } from "@brainy/world/town/plays";
 import { NEEDS, type Need, type NightsTask, nights, plants } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { POT } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Button, Pads, Station } from "./fractions/station";
 import { designs, PASSING, REASONS, shown as shownOf, words } from "./nights-words";
@@ -374,6 +375,7 @@ export const nightsStation =
       id,
       more,
       title: "ניסוי לילה",
+      drawing: POT,
       game,
       door: craft.spot(0, NIGHTS.line),
       name: craft.out([0, 5.7, 0]),

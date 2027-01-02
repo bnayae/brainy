@@ -13,6 +13,7 @@ import { type ApplesTask, apples, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./apples-words";
 import { handed, saidOf, swiped } from "./by-hand";
+import { APPLE } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -90,6 +91,7 @@ export const applesStation =
     return {
       id,
       title: "דוכן התפוחים",
+      drawing: APPLE,
       game,
       door: craft.spot(0, APPLE_CART.line),
       name: craft.out([0, 3.9, 0.6]),

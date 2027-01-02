@@ -1,6 +1,9 @@
 import type { BagPage } from "@brainy/game-sdk";
 import { Bag } from "@brainy/ui/bag";
 import { useState } from "react";
+import { Stones } from "../wishes/Pocket";
+import { stones } from "../wishes/stones";
+import { he } from "../wishes/words";
 import { read } from ".";
 import { addedIn } from "./store";
 import { type Area, things } from "./things";
@@ -27,6 +30,7 @@ export default function Page({
     return many && thing ? [{ id, name: nameOf(id, many), picture: thing.picture }] : [];
   });
   const added = addedIn(bag);
+  const [held] = useState(stones);
   const thing = open ? things[open] : undefined;
   const inside = thing?.inside;
   const on = inside && there(inside.on.to) ? inside.on : undefined;
@@ -38,6 +42,7 @@ export default function Page({
       none="כאן יהיה מה שמוצאים בדרך."
       note={bag.held.milk ? area.host.after : area.host.before}
       comes={comes}
+      pocket={held.length ? { name: he.stones.pocket, what: <Stones held={held} /> } : undefined}
       open={
         open && thing
           ? {

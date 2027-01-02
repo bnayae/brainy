@@ -11,6 +11,7 @@ import {
 import { type FruitTask, fruit, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { handed, saidOf, swiped } from "./by-hand";
+import { STAND } from "./drawings";
 import { circles } from "./fractions/circles";
 import type { Pads, Station, Words } from "./fractions/station";
 import { REASONS, shown as shownOf, words } from "./fruit-words";
@@ -153,6 +154,7 @@ export const fruitStation =
     return {
       id,
       title: "דוכן הפירות",
+      drawing: STAND,
       game,
       door: craft.spot(0, FRUIT.line),
       name: craft.out([0.5, 3.9, 0.6]),
