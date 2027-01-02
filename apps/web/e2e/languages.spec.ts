@@ -323,6 +323,10 @@ test.describe("somebody who reads English", () => {
     await expect(told(page)).toContainText(/There were \d+, and the monkey took \d+/, slow);
     await shot(page, "times-7-apples");
     await fits(page, "the apple stand");
+    await walk(page, [11.1 - 7.6 * 0.949, 14.4 + 7.6 * 0.315], 0.4);
+    await expect(told(page)).toContainText(/Pack \d+ plus \d+ strawberries/, slow);
+    await shot(page, "times-8-berries");
+    await fits(page, "the strawberry stand");
     expect(errors).toEqual([]);
   });
 });
