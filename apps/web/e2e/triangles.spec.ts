@@ -17,14 +17,18 @@ const shot = (page: Page, name: string) =>
 /** Nothing runs off the screen, and everything that is pressed is big enough for a small finger. */
 async function fits(page: Page) {
   const size = page.viewportSize() as { width: number; height: number };
-  for (const button of await page.getByRole("button").all()) {
-    const box = await button.boundingBox();
-    const name = (await button.getAttribute("aria-label")) ?? (await button.innerText());
-    expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(47.9);
-    // The round places on the ground follow the camera, so a few pixels of their margin may be out.
-    expect(box?.x, name).toBeGreaterThanOrEqual(-4);
-    expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width + 4);
-  }
+  // A button may leave while they are gone over. Then they are gone over again, and nobody waits for it to come back.
+  const soon = { timeout: 2000 };
+  await expect(async () => {
+    for (const button of await page.getByRole("button").all()) {
+      const box = await button.boundingBox(soon);
+      const name = (await button.getAttribute("aria-label", soon)) ?? (await button.innerText(soon));
+      expect(Math.min(box?.width ?? 0, box?.height ?? 0), name).toBeGreaterThanOrEqual(47.9);
+      // The round places on the ground follow the camera, so a few pixels of their margin may be out.
+      expect(box?.x, name).toBeGreaterThanOrEqual(-4);
+      expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width + 4);
+    }
+  }).toPass({ timeout: 90_000 });
   // What lies on the world never lies on something else that lies on it.
   const over = await page.evaluate(() => {
     const seen = [

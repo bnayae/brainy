@@ -91,7 +91,13 @@ class Try(unittest.TestCase):
 
     def test_a_try_never_takes_the_computers_of_a_version(self):
         folder = os.path.join(os.path.dirname(__file__), "..", ".github/workflows")
-        self.assertIn("max-parallel: ${{ fromJSON(needs.plan.outputs.most) }}", open(f"{folder}/try.yml", encoding="utf-8").read())
+        text = open(f"{folder}/try.yml", encoding="utf-8").read()
+        self.assertIn("      group: try-place-${{ matrix.place }}\n      queue: max\n", text)
+        self.assertIn("max-parallel: 2 ", text)
+        for first in range(7):
+            plays = p.spread(8, first)
+            self.assertEqual([one["part"] for one in plays], list(range(1, 9)))
+            self.assertEqual({one["place"] for one in plays}, {1, 2, 3})
         self.assertEqual([f for f in os.listdir(folder) if f.startswith("try-")], [], "tries go through try.yml")
 
 

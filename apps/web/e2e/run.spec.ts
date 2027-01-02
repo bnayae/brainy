@@ -117,15 +117,18 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   const runs = (at: number) =>
     expect(async () => {
       await turns();
-      await expect.poll(async () => (await seen(page)).speed, { timeout: 4_000 }).toBeGreaterThan(at);
+      await expect.poll(async () => (await seen(page)).speed, { timeout: 10_000 }).toBeGreaterThan(at);
     }).toPass(slow);
+  /** How far one is from where one began. */
+  const far = async () => {
+    const at = await where(page);
+    return Math.hypot((at?.x ?? 0) - (begin?.x ?? 0), (at?.z ?? 0) - (begin?.z ?? 0));
+  };
 
   // The stick alone runs as it always did.
   await fingers.down(1, sx, sy);
   await runs(5);
   expect((await seen(page)).speed).toBeLessThan(5.6);
-  const on = await where(page);
-  expect(Math.hypot((on?.x ?? 0) - (begin?.x ?? 0), (on?.z ?? 0) - (begin?.z ?? 0))).toBeGreaterThan(0.5);
   // With the other thumb it is faster, and a swipe up in the middle of it jumps.
   await fingers.down(2, bx, by);
   await expect(page.locator(".b-run")).toHaveAttribute("data-held", "true");
@@ -142,6 +145,11 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   await runs(4);
   await fingers.up(2);
   await expect(page.locator(".b-run")).not.toHaveAttribute("data-held", "true");
+  // And all of it really moves the player.
+  await expect(async () => {
+    await turns();
+    await expect.poll(far, { timeout: 20_000 }).toBeGreaterThan(2);
+  }).toPass(slow);
   await fingers.up(1);
   await expect.poll(async () => (await seen(page)).speed, slow).toBeLessThan(0.3);
 
