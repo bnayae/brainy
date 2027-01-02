@@ -79,6 +79,15 @@ def part(name, v, n, f, uv, shade):
     return [dict(name=name, P=v, U=uv, S=np.clip(A(shade) * 255, 0, 255), I=f), dict(name=name + '-way', P=n, U=one, S=one[:, 0], I=[0, 0, 0])]
 
 
+def eased(v):
+    """Inside the third tunnel a boulder leaned into the way, and from the hall it looked like a sack. It goes back into the wall."""
+    x, y, z = v.T
+    soft = lambda a, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((a - lo) / (hi - lo), 0, 1))
+    k = soft(z, -9.0, -7.9) * soft(-z, 6.75, 7.1) * soft(x, 3.55, 3.85) * soft(-x, -5.2, -4.5) * soft(-y, -2.5, -1.9)
+    dent = .07 * np.sin(z * 7 + y * 4.1) + .05 * np.sin(y * 9.3 - z * 3.7)
+    return np.stack([x + k * (.5 + dent), y, z], 1)
+
+
 def main():
     parts = []
     for name, (first, second) in LIGHTS.items():
@@ -86,6 +95,8 @@ def main():
             continue
         rock, things = pickle.load(open(f'{OUT}/{name}-light.pkl', 'rb'))
         low = name.lower()
+        if low == 'song':
+            rock['v'] = eased(rock['v'])
         parts += part(f'{low}-rock', rock['v'], rock['n'], rock['f'], rock['uv'], np.zeros(len(rock['v'])))
         parts += part(f'{low}-things', things['v'], things['n'], things['f'], things['uv'], things['m'])
         for k, sizes in (('rock', (2048, 1024, 1024)), ('things', (1024, 1024, 2048))):

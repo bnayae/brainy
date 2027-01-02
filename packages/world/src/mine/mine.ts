@@ -758,7 +758,10 @@ export class Mine implements Live {
       sight.setFromProjectionMatrix(
         space.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
       );
-      me.visible = sight.intersectsSphere(round.set(v1.set(at.x, 1, at.z), 1.5));
+      me.visible =
+        sight.intersectsSphere(round.set(v1.set(at.x, 1, at.z), 1.5)) &&
+        // Nor whoever the camera passes right by: one would see only hair.
+        eye.distanceTo(v1.setY(Math.min(Math.max(eye.y, 0), 1.5))) > 1.5;
     }
     const words: Word[] = [];
     if (hall === "air") {
