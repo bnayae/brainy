@@ -1,6 +1,7 @@
 import * as T from "three";
 import { expect, test } from "vitest";
 import type { Stage } from "../live";
+import { asideOf } from "./boards";
 import { bright, flat, Many } from "./things";
 
 const stage = { calm: true } as Stage;
@@ -33,4 +34,18 @@ test("what goes somewhere else is seen there, and no more where it was", () => {
   m.step(1);
   expect(sees(m, 0, 0)).toBe(false);
   expect(sees(m, 30, 0)).toBe(true);
+});
+
+test("the name of a board that waits is written where nobody who stands in a circle hides it", () => {
+  for (const [middle, wide] of [
+    [0, 5.6],
+    [-1.75, 2.1],
+    [-1.4, 2.8],
+  ] as const) {
+    const x = middle + asideOf(middle, wide);
+    for (const pad of [-1.7, 0, 1.7]) expect(Math.abs(x - pad)).toBeGreaterThan(0.6);
+    expect(Math.abs(x - middle)).toBeLessThan(wide / 2 - 0.3);
+  }
+  // On a small one there is no room but in the middle.
+  expect(asideOf(-2.3, 0.9)).toBe(0);
 });

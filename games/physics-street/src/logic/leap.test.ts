@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import pack from "../packs/rounds.json";
-import { aimOf, buildsOf, counts, fill, heightOf, highest, hintOf, kindOf, land, lastsOf, leaves, marked, offered, PULLS, partsOf, type Step, seenOf, sumOf, type Trip, toldOf, type WorldId, worlds, written } from "./leap"; // biome-ignore format: in a line
+import { aimOf, buildsOf, counts, fill, HELPS, heightOf, highest, hintOf, kindOf, land, lastsOf, leaves, marked, offered, PULLS, partsOf, type Step, seenOf, sumOf, type Trip, toldOf, type WorldId, worlds, written } from "./leap"; // biome-ignore format: in a line
 import { type Round, round } from "./round";
 import { Session } from "./session";
 
@@ -249,12 +249,21 @@ describe("a round beside the ruler", () => {
     expect(again.state.round.id).toBe("leap");
     expect(again.state.round.choices.map((c) => c.act)).not.toContain(world);
   });
-  it("opens the six points only where one is asked, each about that world", () => {
+  it("keeps at the sides only what helps at each step, about that world, and all six have their place", () => {
     const s = begin();
     s.act("jupiter");
-    expect(s.points.map((p) => p.id)).toEqual(["tug", "arrows", "soil", "metre", "flip", "share"]);
+    const here = () => s.points.map((p) => p.id);
+    expect(here()).toEqual(["tug", "arrows", "soil", "flip"]);
+    s.point("arrows");
+    s.guess("less");
+    // What was open goes with the step that it was for.
+    expect(s.state.point).toBeNull();
+    expect(here()).toEqual(["metre", "share"]);
     s.point("share");
     expect(s.told).toMatchObject({ title: "מה זה 2 1/2?" });
+    const ids = (leap.points ?? []).map((p) => p.id);
+    expect(new Set(Object.values(HELPS).flat())).toEqual(new Set(ids));
+    for (const all of Object.values(HELPS)) expect(all.length).toBeLessThan(5);
     while (!leaves(trip(s))) sets(s);
     sets(s);
     expect(s.points).toEqual([]);

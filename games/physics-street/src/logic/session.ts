@@ -1,5 +1,5 @@
 import { leaps, type Show, shows, solves } from "./fall";
-import { counts, fill, further, hintOf, kindOf, land, leaves, marked, offered, reachOf, type Side, type Trip, testedOf, toldOf, turned, type WorldId } from "./leap"; // biome-ignore format: in a line
+import { counts, fill, further, HELPS, hintOf, kindOf, land, leaves, marked, offered, reachOf, type Side, type Trip, testedOf, toldOf, turned, type WorldId } from "./leap"; // biome-ignore format: in a line
 import { type Chance, type Made, make, ordered, told } from "./made";
 import {
   type Act,
@@ -381,13 +381,14 @@ export class Session {
     if (been.length >= WORLDS) return this.#set({ trip: null, all: true, done: true, missed: false });
     this.#set({ ...this.#start(at), opens: false, visits, been });
   }
-  /** What they say now. In another world it is about that one, and at home there are none beside the ruler. */
+  /** What they say now. In another world only those that help at this step, about that world. At home there are none beside the ruler. */
   get #points(): readonly Point[] {
     const { round, trip, done } = this.#state;
     if (round.id !== "leap") return round.points ?? [];
     if (!trip || done) return [];
     const kinds = kindOf(round, trip.world).points;
-    return (round.points ?? []).map((p) => {
+    const here = (round.points ?? []).filter((p) => HELPS[trip.step].includes(p.id));
+    return here.map((p) => {
       const it = { ...p, ...kinds?.[p.id] };
       return { ...it, title: fill(it.title, trip), more: fill(it.more, trip) };
     });

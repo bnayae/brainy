@@ -76,7 +76,8 @@ export const street =
       name: title,
       drawing,
       side,
-      at: [x, z] as const,
+      // In the far half of its circle, so that one reads what is written before one's feet.
+      at: [x - 0.3 * Math.sin(side), z - 0.3 * Math.cos(side)] as const,
       sight: [a, 1.3, b] as const,
     }));
 

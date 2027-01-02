@@ -100,8 +100,11 @@ export function figures(
   c.restore();
 }
 /** The same, in a circle on the ground. In the near half, so whoever stands there doesn't hide it. */
-export const inCircle = (text: string) => (c: CanvasRenderingContext2D, w: number) =>
-  figures(c, text, w / 2, w * 0.655, w * 0.53, { most: w * 0.64 });
+export const inCircle = (text: string) => (c: CanvasRenderingContext2D, w: number) => {
+  // What stands over the line of a fraction is the first that feet cover, so a fraction alone is a little nearer still.
+  const [y, size] = /^\d+\/\d+$/.test(text) ? [0.705, 0.46] : [0.655, 0.53];
+  figures(c, text, w / 2, w * y, w * size, { most: w * 0.64 });
+};
 
 /**
  * So that what has one plain colour is drawn together with what is painted. `plain` says it for every point of the shape:
@@ -173,6 +176,8 @@ export interface Brick {
   color: string;
   /** Written on it, as `figures` reads it. */
   top?: string;
+  /** How far to the side of its middle that is written, such as where nobody stands before it. */
+  aside?: number;
   front?: string;
   /** Of two that are alike in everything one may be worn in another way. */
   seed?: number;
@@ -313,12 +318,12 @@ export class Craft {
     }
     return new T.Mesh(made.shape, made.paint);
   }
-  #bake({ wide, high, deep, color, top, front, seed = 1 }: Brick) {
+  #bake({ wide, high, deep, color, top, aside = 0, front, seed = 1 }: Brick) {
     const px = (v: number) => Math.max(28, Math.min(900, Math.round(v * SHARP)));
     const [w, h, d] = [px(wide), px(high), px(deep)];
     const line = Math.min(6, w / 9);
     const paint = this.painted(w + d, d + h, (c) => {
-      const face = (x: number, y: number, a: number, b: number, n: number, text?: string) => {
+      const face = (x: number, y: number, a: number, b: number, n: number, text?: string, off = 0) => {
         c.save();
         c.translate(x, y);
         c.beginPath();
@@ -326,14 +331,14 @@ export class Craft {
         c.clip();
         paintFace(c, a, b, color, seed + n, line);
         if (text)
-          figures(c, text, a / 2, b / 2, Math.min(b * 0.8, a * 1.1), {
+          figures(c, text, a / 2 + off, b / 2, Math.min(b * 0.8, a * 1.1), {
             color: "#fff8e8",
             edge: "rgb(51 32 46 / 0.45)",
             most: a * 0.8,
           });
         c.restore();
       };
-      face(0, 0, w, d, 1, top);
+      face(0, 0, w, d, 1, top, (aside / wide) * w);
       face(0, d, w, h, 2, front);
       face(w, d, d, h, 3);
       c.fillStyle = color;

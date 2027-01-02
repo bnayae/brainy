@@ -8,6 +8,13 @@ const LONG = 5.6;
 const DEEP = 1.3;
 const BACK = -0.7;
 
+/** One stands before it in one of three circles, and hides what is right behind it. Between them one always sees. */
+const SEEN = [-2.45, -0.85, 0.85, 2.45];
+/** Where the name of a board that waits there is written, from its middle: as near to it as it is always seen. */
+export function asideOf(middle: number, wide: number): number {
+  const fits = SEEN.map((x) => x - middle).filter((x) => Math.abs(x) < wide / 2 - 0.35);
+  return fits.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a), fits[0] ?? 0);
+}
 /** A part of one more board: `n` of `of` parts. When it is right one sees the cuts, and what is missing of the board. */
 export interface Rest {
   n: number;
@@ -78,7 +85,11 @@ export class Boards {
       top: `${board.n}/${board.of}`,
     };
     // One board waits before the ditch, so that one sees how long it is.
-    const waits = craft.brick({ ...shape, seed: board.of });
+    const waits = craft.brick({
+      ...shape,
+      aside: asideOf(left + (one * unit) / 2, one * unit),
+      seed: board.of,
+    });
     craft.group.add(waits);
     craft.send(waits, [left + (one * unit) / 2, 0, 1.25], {
       from: [left + (one * unit) / 2, 0, 1.25],

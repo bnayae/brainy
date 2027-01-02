@@ -121,7 +121,7 @@ const together = {
   ],
 };
 
-/** Two streets have so much to learn from beside the way that it is a file of its own, which comes together with theirs. */
+/** Three streets have so much to learn from beside the way that it is a file of its own, which comes together with theirs. */
 const beside = {
   maps: [
     /\/games\/street-tasks\/src\/(logic|view\/countries)\/(heights|hours|plates|sizes|trove)/,
@@ -132,6 +132,11 @@ const beside = {
     /\/games\/street-tasks\/src\/(logic|view)\/(nights|plants)/,
     /\/games\/street-tasks\/src\/packs\/garden-nights\.json/,
     /\/packages\/world\/src\/town\/plays\/(plant|pots)\.ts/,
+  ],
+  // Only what it thinks with. What it shows needs this, and never the other way round.
+  parts: [
+    /\/games\/street-tasks\/src\/logic\/(made\/fractions|fractions\/\w+)\.ts/,
+    /\/packages\/world\/src\/town\/plays\/(lanterns|mosaic|boards)\.ts/,
   ],
 };
 

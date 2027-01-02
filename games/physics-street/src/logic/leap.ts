@@ -1,5 +1,5 @@
 import type { Chance } from "./made";
-import type { Round } from "./round";
+import type { Idea, Round } from "./round";
 
 /** The worlds that one jumps in. */
 export const worlds = ["moon", "pluto", "mars", "mercury", "jupiter", "venus", "uranus", "neptune"] as const;
@@ -222,6 +222,13 @@ export function hintOf(round: Round, trip: Trip): string | undefined {
   const text = step === "guess" || step === "share" ? builds?.hints[step] : step === "one" ? builds?.hints.one : kindOf(round, world).hint; // biome-ignore format: in a line
   return (text ?? hint) && fill(text ?? hint ?? "", trip);
 }
+/** The points that help at each step. First one looks around and asks what pulls here, and then only what one works it out with. */
+export const HELPS: Readonly<Record<Step, readonly Idea[]>> = {
+  guess: ["tug", "arrows", "soil", "flip"],
+  one: ["metre", "share"],
+  share: ["flip", "share"],
+  alone: ["soil", "flip", "share"],
+};
 /** What is said otherwise about this world. */
 export const kindOf = (round: Round, world: WorldId) => round.kinds?.[world] ?? {};
 /** Written in as it came out. */
