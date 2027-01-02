@@ -136,6 +136,17 @@ export const midst = {
     });
     return list;
   },
+  /** All of the same kind about another thing, for whoever wants to look at one. */
+  others: (now: Amid): readonly Amid[] =>
+    turns
+      .filter((act) => act !== now.act)
+      .flatMap((act): Amid[] =>
+        now.kind === "gap"
+          ? [{ id: `${now.what}-${act}`, kind: "gap", step: 1, act, what: now.what }]
+          : whens
+              .filter((when) => when !== "stops" || ends(act))
+              .map((when) => ({ id: `${when}-${act}`, kind: "bell", step: 0, act, when })),
+      ),
   who: (act: Turn): Whose => verbs[act].who,
   ends,
   /** "She was eating the cake when the bell rang." "She ate the cake when …" "She finished when …" */

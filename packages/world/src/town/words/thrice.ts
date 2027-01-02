@@ -5,6 +5,7 @@ import { Clock, line } from "./clock";
 import type { Friend } from "./friends";
 import { own } from "./goods";
 import type { Happens } from "./happens";
+import { answerOf, helps } from "./helps";
 import type { Shelves } from "./models";
 import { mixed } from "./rounds";
 import { scenes } from "./scenes";
@@ -98,6 +99,18 @@ export class Thrice extends Station<Seen> {
   protected all(_: Tenses) {
     return seen.asks((id) => this.met(id), Math.random);
   }
+  /** Another thing, and another time. */
+  protected override like(_: Tenses, now: Seen) {
+    return seen.others(now);
+  }
+  protected answer(now: Seen) {
+    return answerOf.thrice(now);
+  }
+  /** At the end of an example it happens before one's eyes. */
+  protected override turns(step: number, now: Seen | null) {
+    if (now && step === 2) this.#happens(whens.indexOf(now.when));
+    else this.plays();
+  }
   protected over(up: boolean) {
     const x = this.#x(this.#near);
     return this.#near < 0
@@ -160,13 +173,12 @@ export class Thrice extends Station<Seen> {
       under: whens.map((when) => `{${seen.form("eat", "she", when).replace("going to ", "going to}\n{")}}`),
     };
   }
-  protected override teaches(now: Seen, again: boolean): readonly Beat[] {
+  protected override teaches(now: Seen): readonly Beat[] {
     if (now.kind === "gap") return [];
-    // Whoever asks to see it again sees it with another thing, and solves their own.
-    const turn: Turn = again ? (now.turn === "plant" ? "spill" : "plant") : now.turn;
-    const first = again || this.fresh;
+    const { turn } = now;
+    const first = this.fresh;
     // What is new first is the time alone. Who it is changes with the questions.
-    const who: Whose = turn === "rain" ? "it" : again || !first ? now.who : "she";
+    const who: Whose = turn === "rain" ? "it" : first ? "she" : now.who;
     const shows = (i: number): Beat => {
       const when = whens[i] as (typeof whens)[number];
       const { text, clip } = seen.line(turn, who, when);
@@ -209,7 +221,7 @@ export class Thrice extends Station<Seen> {
     return TURNS + this.#first(turn).lasts;
   }
   protected plays() {
-    const now = this.round?.now;
+    const { now } = this;
     if (!now) return;
     const when = whens.indexOf(now.when);
     const alone = now.kind === "gap" ? when : -1;
@@ -230,10 +242,7 @@ export class Thrice extends Station<Seen> {
       told: clip,
       choices: whens.map(seen.tells),
       right: whens.indexOf(when),
-      hints: [
-        "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?",
-        `${own("yesterday")}: אתמול. ${own("now")}: עכשיו. ${own("going to")}: עוד מעט.`,
-      ],
+      ...helps.thrice(now),
       good: `נכון. ${seen.tells(when)} ${seen.means(turn, who, when)}.`,
       bad: (i) => {
         const other = whens[i] as (typeof whens)[number];
@@ -246,10 +255,11 @@ export class Thrice extends Station<Seen> {
     };
   }
   /** One sees when it is, and chooses how the verb says so. */
-  #missing({ turn, who, when }: Seen): Question {
+  #missing(now: Seen): Question {
+    const { turn, who, when } = now;
     const { text, of } = seen.missing(turn, who, when);
     const whole = seen.line(turn, who, when);
-    const order = mixed([SOON, NOW, PAST], Math.random);
+    const order = mixed([SOON, NOW, PAST], this.random);
     const said = (i: number) => own((of[i] as string).replace("\n", " "));
     return {
       name: "מסתכלים: מה חסר במשפט?",
@@ -260,10 +270,7 @@ export class Thrice extends Station<Seen> {
       told: whole.clip,
       choices: order.map((i) => of[i] as string),
       right: order.indexOf(whens.indexOf(when)),
-      hints: [
-        "מסתכלים: זה כבר קרה, קורה, או עוד יקרה?",
-        `${own("going to")}: עוד מעט. ${own("ing")}: עכשיו. בלי שניהם: כבר קרה.`,
-      ],
+      ...helps.thrice(now),
       good: `נכון. ${seen.means(turn, who, when)}.`,
       bad: (i) => {
         const other = order[i] as number;

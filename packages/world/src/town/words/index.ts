@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
@@ -226,6 +227,12 @@ export class WordStreet {
   }
   hint() {
     if (this.#here) this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
+  }
+  easier() {
+    if (this.#here) this.#now?.easier?.();
   }
   get asks() {
     return this.#here;

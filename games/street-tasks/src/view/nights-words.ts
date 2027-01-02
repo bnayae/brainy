@@ -2,7 +2,7 @@ import { type Kind, type Need, type NightsTask, nights } from "../logic";
 import { SAYS } from "./fractions/say";
 import type { Words } from "./fractions/station";
 
-const { BEST, NIGHTS, partsOf, rightOf } = nights;
+const { BEST, NIGHTS, partsOf } = nights;
 /** What is written under a reason. */
 export const REASONS: Readonly<Record<nights.Reason, string>> = {
   seeks: "מחפש אור",
@@ -31,7 +31,6 @@ const THE: Readonly<Record<Need, string>> = { light: "האור", water: "המי�
 const ONE: Readonly<Record<Need, string>> = { light: "אור", water: "מים", warm: "חום" };
 const WAS: Readonly<Record<Need, string>> = { light: "היה", water: "היו", warm: "היה" };
 const KIND: Readonly<Record<Kind, string>> = { leafy: "צמח עם עלים רכים", cactus: "קקטוס", papyrus: "גומא" };
-const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const cups = (n: number) => (n === 1 ? "כוס אחת" : n === 2 ? "שתי כוסות" : `${n} כוסות`);
 /** What is under the circles of the last level. */
 export const designs = (about: Need): Readonly<Record<string, string>> => ({
@@ -55,18 +54,13 @@ const asks = (t: NightsTask): Words => {
   }
 };
 const helps = (t: NightsTask): readonly string[] => {
-  const last = `זה העיגול ${PLACE[rightOf(t)]}`;
   switch (t.ask) {
     case "change":
-      return [
-        "שני העציצים צריכים להיות זהים, חוץ מדבר אחד",
-        `שואלים על ${THE[t.about]}, ולא על שום דבר אחר`,
-        last,
-      ];
+      return ["משווים בין שני עציצים. כמה דברים כדאי לשנות?", "ואם משנים שניים, איך יודעים מי מהם השפיע?"];
     case "fair":
-      return ["מתחת לעציץ רואים מה חסר לו", `חסר לו ${ONE[t.about]}, וגם ${ONE[t.also]}`, last];
+      return ["מתחת לעציץ רואים מה חסר לו", "על מה שואלים? רק זה צריך להישאר שונה"];
     case "read":
-      return ["בחושך צמח נמתח ומחוויר, ובלי מים הוא נבול", "בקור הוא נשאר ירוק, אבל כמעט לא גדל", last];
+      return ["משווים גובה, צבע, והאם הוא עומד זקוף", "מה קורה לצמח בלי אור? בלי מים? ובקור?"];
     case "dose":
       return [
         t.kind === "cactus"
@@ -75,10 +69,9 @@ const helps = (t: NightsTask): readonly string[] => {
             ? "גומא גדל על שפת הנהר"
             : "גם לשורשים צריך להגיע אוויר",
         "אחרי הלילות משווים: מי הכי גבוה וירוק?",
-        last,
       ];
     case "design":
-      return ["צריך עם מה להשוות", "וצמח אחד יכול להיות חולה במקרה", last];
+      return ["עם מה נשווה את הצמחים?", "ומה אם אחד מהם היה חולה עוד קודם?"];
   }
 };
 const SEEN: Readonly<Record<Need, string>> = {
@@ -190,6 +183,53 @@ function done(t: NightsTask): Words {
           };
     case "design":
       return { name: "✓ חוזרים על ניסוי כמה פעמים", text: "כי מקרה אחד יכול להטעות" };
+  }
+}
+const ONLY: Readonly<Record<Need, string>> = {
+  light: "רק האור השתנה, אז בגללו",
+  water: "רק המים השתנו, אז בגללם",
+  warm: "רק החום השתנה, אז בגללו",
+};
+const LACKS = { light: "pale", water: "dry", warm: "small" } as const;
+/** Another one, tried step by step. */
+export function shown(t: NightsTask): readonly Words[] {
+  switch (t.ask) {
+    case "change":
+      return [
+        { name: `האם צמח צריך ${ONE[t.about]}?`, text: "שני עציצים זהים, ומשנים רק דבר אחד" },
+        { name: `לוקחים רק את ${THE[t.about]}`, text: "אחרי שבעה לילות משווים בין השניים" },
+        {
+          name: t.about === "warm" ? `✓ בקור ${SEEN.warm}` : `✓ בלי ${ONE[t.about]} ${SEEN[t.about]}`,
+          text: ONLY[t.about],
+        },
+      ];
+    case "fair":
+      return [
+        { name: `בודקים רק את ${THE[t.about]}`, text: `אבל לימני חסר ${ONE[t.about]}, וגם ${ONE[t.also]}` },
+        { name: `מחזירים לו את ${THE[t.also]}`, text: `עכשיו ההבדל היחיד הוא ${THE[t.about]}` },
+        { name: "✓ עכשיו הניסוי הוגן", text: "אם הם גדלים אחרת, יודעים ממה" },
+      ];
+    case "read":
+      return [
+        { name: "מה היה חסר לצמח הימני?", text: "משווים אותו לשמאלי, שקיבל הכול" },
+        { name: `הוא ${REASONS[`looks-${LACKS[t.lost]}`]}`, text: "כל דבר שחסר משאיר סימן אחר" },
+        {
+          name: `✓ חסר לו ${ONE[t.lost]}`,
+          text: `כך נראה צמח שגדל ${t.lost === "warm" ? "בקור" : `בלי ${ONE[t.lost]}`}`,
+        },
+      ];
+    case "dose":
+      return [
+        { name: "כמה כוסות מים הכי טובות?", text: `זה ${KIND[t.kind]}. מנסים כמה כמויות` },
+        { name: "משווים אחרי שבעה לילות", text: "מי הכי גבוה וירוק? מי נבול או מצהיב?" },
+        { name: `✓ ${cups(BEST[t.kind])}`, text: done(t).text },
+      ];
+    case "design":
+      return [
+        { name: `האם צמח צריך ${ONE[t.about]}?`, text: "שמים גם כאלה שקיבלו הכול, כדי להשוות" },
+        { name: "אחד נבל, אף שקיבל הכול", text: "הוא היה חולה עוד קודם. זה קורה במקרה" },
+        { name: "✓ אבל יש עוד אחד כמוהו", text: "והוא גדל יפה. לכן לא סומכים רק על אחד" },
+      ];
   }
 }
 /** While the nights go by there is only something to look at. */

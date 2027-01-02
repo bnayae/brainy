@@ -125,7 +125,8 @@ describe("how it goes", () => {
           expect(chat.word(late.id)).toBe("wrong");
           expect(chat.glows).toBeUndefined();
           expect(chat.word(late.id)).toBe("wrong");
-          expect(chat.glows).toBe(id);
+          // Only where to begin shows itself. The rest one finds alone.
+          expect(chat.glows).toBe(i ? undefined : id);
         }
         expect(chat.word(id)).toBe("right");
         if (late) expect(chat.word(id)).toBe("had");

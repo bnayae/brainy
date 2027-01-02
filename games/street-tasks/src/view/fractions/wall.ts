@@ -5,7 +5,7 @@ import { BREAK } from "./acts";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
-import { words } from "./wall-words";
+import { shown as example, words } from "./wall-words";
 
 const GLUE: Act = {
   name: "להדביק",
@@ -55,7 +55,8 @@ export const wallStation =
         wrong: phase === "off",
         right: !game.open,
       });
-      bench.call(game.open && s.hints > 1 ? task.to / task.from.of : 0, task.to);
+      // How many of them fit is what one finds out, so only an example shows it.
+      bench.call(s.shows?.step === 1 ? task.to / task.from.of : 0, task.to);
       pads = {
         at,
         all: task.offers.map((n, i) => ({ draw: drawOf(`${n}`), off: did.tried.includes(i) })),
@@ -85,6 +86,7 @@ export const wallStation =
           return game.state.phase === "why" ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt) {
         show();

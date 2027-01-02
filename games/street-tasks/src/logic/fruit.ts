@@ -95,6 +95,18 @@ const rules: PickRules<FruitTask, Offer, Reason> = {
     const { each } = partOf(t);
     return mix(`${t.rows}×${each}`, `${t.rows}+${each}`, `${t.rows}×${t.cols}`);
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: (t) => (t.ask === "pack" || t.ask === "half" ? eachOf(t) : partOf(t).part),
+    tells: (t) =>
+      t.ask === "pack"
+        ? [eachOf(t), t.fruits / eachOf(t)]
+        : t.ask === "half"
+          ? [eachOf(t)]
+          : [partOf(t).part, partOf(t).of, fruitsOf(t)],
+    size: fruitsOf,
+    steps: () => [false, true, true],
+  },
 };
 export type State = PickState<FruitTask, Reason>;
 /** So many of the first ones end with something that one does by hand, and later one of so many. */

@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
@@ -61,6 +62,10 @@ export interface Play {
   /** So much more or less of what the task sets. Gives how much really changed. */
   turn?(by: number): number;
   hint(): void;
+  /** Another one of the same kind, whose steps one turns oneself (docs/game-patterns.md). */
+  example?(way: Showing): void;
+  /** Takes an easier one instead. */
+  easier?(): void;
   /** One of the points at the sides was pressed. */
   point?(id: string): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */

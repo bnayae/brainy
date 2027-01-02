@@ -143,6 +143,20 @@ export const seen = {
       };
     });
   },
+  /** All of the same kind about another thing, for whoever wants to look at one. */
+  others: ({ kind, turn: own, who }: Seen): readonly Seen[] =>
+    turns
+      .filter((turn) => turn !== own)
+      .flatMap((turn) =>
+        whens.map((when) => ({
+          id: `${kind}-${turn}-${when}`,
+          step: Number(kind === "gap"),
+          kind,
+          turn,
+          when,
+          who: turn === "rain" ? "it" : who === "it" ? "she" : who,
+        })),
+      ),
   /** "She spilled the milk yesterday." "They are spilling the milk now." "It is going to rain." */
   line: (turn: Turn, who: Whose, when: When): Line => {
     const { did, ing, what } = verbs[turn];

@@ -13,7 +13,7 @@ import { NEEDS, type Need, type NightsTask, nights, plants } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { circles } from "./fractions/circles";
 import type { Button, Pads, Station } from "./fractions/station";
-import { designs, PASSING, REASONS, words } from "./nights-words";
+import { designs, PASSING, REASONS, shown as shownOf, words } from "./nights-words";
 import { drawWay, NAMES, pictureOf, plantsWords, pointsOf, WAYS } from "./plants-words";
 import { reach } from "./reach";
 
@@ -228,13 +228,13 @@ export const grownOf = (pot: nights.Pot): Plant => ({
   ...(pot.kind === "cactus" ? CACTUS : FATES)[nights.fateOf(pot)],
 });
 /** What one sees of a task now. */
-export function benchOf({ task: t, phase, solved }: nights.State, offer: string | null): PotsLook {
+export function benchOf({ task: t, phase, solved, shows }: nights.State, offer: string | null): PotsLook {
   const { pots, grown } = nights.potsOf(t, offer);
   const over = phase === "why" || phase === "unsure" || phase === "done";
   const tells: readonly Need[] = t.ask === "design" ? [t.about] : NEEDS;
   return {
     // Once it is solved it is counted, and what stands there stays as it is.
-    name: `${t.id} ${phase === "done" ? solved - 1 : solved}`,
+    name: `${t.id} ${phase === "done" && !shows ? solved - 1 : solved}`,
     first: t.ask === "design" ? pots.filter((p) => p.has[t.about]).length : pots.length,
     grown,
     before: t.ask === "read",
@@ -361,7 +361,7 @@ export const nightsStation =
       },
       shows() {
         const { open, state } = learns;
-        if (!open && game.state.phase !== "done") return {};
+        if (!open && (game.state.phase !== "done" || game.state.shows)) return {};
         const step = (plants.STEPS as readonly plants.Step[]).indexOf(state.step);
         return {
           guide: { name: "הצמחים", at: craft.out([0, 1.5, 0.9]), open, back: open && !learns.first },
@@ -406,9 +406,10 @@ export const nightsStation =
       }),
       words: () =>
         learns.open ? plantsWords(learns.state) : waits === null ? words(game.state, game.picked) : PASSING,
+      example: shownOf,
       step(dt, me, cam) {
         // Whoever goes away in the middle finds it as it was.
-        if (!me) {
+        if (!me || game.state.shows) {
           waits = null;
           if (learns.open) learns.close();
         }

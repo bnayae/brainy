@@ -1,7 +1,9 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { PlaceScene } from "../scene";
 import { type Act, Does, type Friend } from "./friends";
 import { Many, own } from "./goods";
+import { answerOf, helps, NONE } from "./helps";
 import { Kit } from "./kit";
 import { Letter } from "./letter";
 import { mixed } from "./rounds";
@@ -202,6 +204,7 @@ export class Week extends Station<Ask> {
   #long = 0;
   /** A day that isn't as the sentence says. */
   #wrong = -1;
+  #laid: readonly number[] = [];
   /** Which of the friends the sentence tells about: the one on the right, or on the left. */
   #about = 0;
   /** It tells about both of them, and then the verb has no s. */
@@ -270,7 +273,7 @@ export class Week extends Station<Ask> {
     return Math.atan2(X - x, 4 - z);
   }
   get #days() {
-    const now = this.round?.now;
+    const now = this.now;
     return now?.kind === "days" && !this.proof ? now : null;
   }
   /** All whom the sentence tells about do this now, or nothing. */
@@ -298,11 +301,10 @@ export class Week extends Station<Ask> {
     if (!this.#days) return super.ways();
     return this.#lit.size ? [] : [{ x: X, z: zOf(0) }];
   }
-  /** A way to say when that is new, and the first time one is shown how one plays. */
-  protected override teaches(now: Ask, again: boolean): readonly Beat[] {
-    // What is shown again is another sentence, never the one that is asked.
-    if (now.kind !== "days" || (again && now.way === SHOWS.way)) return [];
-    const first = again || this.fresh;
+  /** A way to say when that is new, and the first time a friend shows how one plays. */
+  protected override teaches(now: Ask): readonly Beat[] {
+    if (now.kind !== "days") return [];
+    const first = this.fresh;
     const who = this.#who();
     const beats: Beat[] = [];
     if (first) {
@@ -402,7 +404,7 @@ export class Week extends Station<Ask> {
           this.#day = -1;
         },
       });
-    if (!again && PUT.some((id) => !this.met(id))) beats.push(this.#my(who, now.act, now.way));
+    if (PUT.some((id) => !this.met(id))) beats.push(this.#my(who, now.act, now.way));
     if (!this.#knows(now.way)) {
       const { text, clip } = tenses.returns(who, now.act, now.way);
       beats.push({
@@ -525,7 +527,7 @@ export class Week extends Station<Ask> {
     }
   }
   protected override mends(): readonly Beat[] {
-    const now = this.round?.now;
+    const now = this.now;
     if (now?.kind !== "gap" || now.what !== "s" || now.many) return [];
     return [this.#my(this.#who(), now.act, "every")];
   }
@@ -544,7 +546,7 @@ export class Week extends Station<Ask> {
     return this.met(way) || tenses.days.some((d) => d.kind === "days" && d.way === way && this.met(d.id));
   }
   protected plays() {
-    const now = this.round?.now;
+    const now = this.now;
     if (!now) return;
     const all = this.#many || (now.kind === "gap" && now.many);
     const acts = !this.proof && now.kind === "gap";
@@ -563,14 +565,31 @@ export class Week extends Station<Ask> {
     });
     if (this.phase !== "miss") this.#wrong = -1;
   }
+  protected answer(now: Ask) {
+    return answerOf.now(now);
+  }
+  /** The days that were lit wait while one looks at an example. */
+  override example(way: Showing) {
+    if (!this.shows) this.#laid = [...this.#lit];
+    super.example(way);
+    if (!this.shows && this.#days) for (const day of this.#laid) this.#lit.add(day);
+  }
+  /** At the end of an example its days are lit. */
+  protected override turns(step: number, now: Ask | null) {
+    if (now?.kind !== "days") return;
+    const on = tenses.on(now.way);
+    this.#lit.clear();
+    if (step === 2) for (const day of on === "some" ? [1, 4] : on) this.#lit.add(day);
+  }
   protected ask(now: Ask): Question {
     this.#lit.clear();
     this.#day = -1;
     this.#wrong = -1;
-    if (now.kind !== "who") this.#about = Math.floor(Math.random() * Math.max(1, this.#sides.length));
+    if (now.kind !== "who") this.#about = Math.floor(this.random() * Math.max(1, this.#sides.length));
+    if (now.kind !== "who") this.#about = Math.floor(this.random() * Math.max(1, this.#sides.length));
     // First with the s, and once one has put it in its place a few times also without it, in passing.
     this.#many =
-      now.kind === "days" && tenses.many(now.way) && PUT.every((id) => this.met(id)) && Math.random() < 0.34;
+      now.kind === "days" && tenses.many(now.way) && PUT.every((id) => this.met(id)) && this.random() < 0.34;
     this.#brings(now.act);
     if (now.kind === "gap") return this.#missing(now);
     return this.#which(now as Returns);
@@ -579,7 +598,6 @@ export class Week extends Station<Ask> {
     const who = this.#who();
     const line = tenses.returns(who, now.act, now.way);
     const [says, means] = [tenses.says(now.way), tenses.means(now.way)];
-    const other = now.way === SHOWS.way ? "every" : SHOWS.way;
     return {
       name: "מדליקים את הימים שבמשפט",
       text: "עומדים על יום, והוא נדלק. בסוף לוחצים.",
@@ -589,10 +607,7 @@ export class Week extends Station<Ask> {
       told: line.clip,
       choices: [null, null, null],
       right: -1,
-      hints: [
-        "מקשיבים מתי זה קורה: באיזה ימים?",
-        `לדוגמה ${own(tenses.says(other))}: ${tenses.means(other)}. ומה שומעים עכשיו?`,
-      ],
+      ...helps.now(now, who),
       good: `נכון. ${means}.`,
       bad: () => {
         if (this.#wrong < 0)
@@ -615,7 +630,7 @@ export class Week extends Station<Ask> {
     for (let day = 0; day < DAYS; day++) this.#lit.add(day);
     const who: Who = now.many ? "they" : this.#who();
     const { text, whole, of } = tenses.missing(now, who);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = [order[0] as string, null, order[1] as string];
     const why = now.many
       ? `אחרי ${own("they")} אין ${own("s")} בסוף.`
@@ -629,10 +644,7 @@ export class Week extends Station<Ask> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints: [
-        "מקשיבים לסוף של הפועל.",
-        `אחרי ${own("she")} ואחרי ${own("he")} באה ${own("s")}. אחרי ${own("they")} לא.`,
-      ],
+      ...helps.now(now, who),
       good: `נכון. ${why}`,
       bad: (i) => ({ name: own(plain(choices[i] ?? "")), text: "כמעט. מקשיבים שוב לסוף של הפועל." }),
     };
@@ -648,7 +660,7 @@ export class Week extends Station<Ask> {
     }[who] as [string, string];
     const again = who === "they" ? `בלי ${own("ing")} המשפט אומר` : "ה-s אומרת";
     const [every, is] = [tenses.returns(who, now.act, now.way), tenses.happens(who, now.act)];
-    const left = Math.random() < 0.5;
+    const left = this.random() < 0.5;
     return {
       name: `${stands} עכשיו. מה נכון?`,
       text: "רצים אל המשפט שעדיין נכון.",
@@ -658,7 +670,8 @@ export class Week extends Station<Ask> {
       told: every.clip,
       choices: left ? [narrow(every.text), null, is.text] : [is.text, null, narrow(every.text)],
       right: left ? 0 : 2,
-      hints: [`${own("ing")} אומרת: עכשיו. וזה קורה עכשיו?`, `ומה אומר המשפט השני: עכשיו, או שוב ושוב?`],
+      hints: [`${own("ing")} אומרת: עכשיו. וזה קורה עכשיו?`, "שואלים על כל משפט: הוא נכון גם מחר?"],
+      shown: NONE,
       good: `נכון. ${again}: שוב ושוב, גם אם עכשיו ${stands}.`,
       bad: () => ({
         name: own(plain(is.text)),
@@ -715,7 +728,7 @@ export class Week extends Station<Ask> {
     this.settle(on !== "some" || some ? -1 : 9);
   }
   override circles() {
-    if (!this.#days) return super.circles();
+    if (!this.#days || this.shows) return super.circles();
     return this.here && (this.phase === "ask" || this.phase === "miss")
       ? Array.from({ length: DAYS }, (_, day) => ({ x: X - 0.35, z: zOf(day) }))
       : [];
@@ -728,7 +741,7 @@ export class Week extends Station<Ask> {
       this.#on = day >= 0 && day < DAYS && on(day) ? day : -1;
       this.#since = 0;
     }
-    const asks = this.here && !!this.#days && (this.phase === "ask" || this.phase === "miss");
+    const asks = this.here && !this.shows && !!this.#days && (this.phase === "ask" || this.phase === "miss");
     // Whoever puts the s in its place stands on a day already. That stone counts only once one has left it and come back.
     if (this.#on >= 0 && !(asks && this.#asks)) this.#since = STANDS;
     this.#asks = asks;

@@ -121,7 +121,7 @@ export function jellyWords(glow: Glow, here = -1): Said {
     const more = help([
       "חלבון הוא שרשרת של חרוזים: חומצות אמינו",
       "קוראים את ה-DNA בשלשות, והסדר חשוב",
-      `מחפשים את העיגול שכתוב בו ${next.letters}, בסדר הזה`,
+      "אותן אותיות בסדר אחר בונות חרוז אחר",
     ]);
     const mine = task.links[links.length];
     return {

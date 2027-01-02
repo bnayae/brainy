@@ -4,6 +4,7 @@ import { type Done, done, type Feat, feats, type Long, type Looks, type Wants } 
 import type { Friend } from "./friends";
 import { own } from "./goods";
 import type { Happens, Stand } from "./happens";
+import { answerOf, helps, NONE } from "./helps";
 import { STORIES } from "./library";
 import type { Shelves } from "./models";
 import { mixed } from "./rounds";
@@ -155,9 +156,9 @@ export class SoFar extends Station<Done> {
     };
   }
   /** What is new, and the first time one is shown how one plays. */
-  protected override teaches(now: Done, again: boolean): readonly Beat[] {
+  protected override teaches(now: Done): readonly Beat[] {
     if (now.kind !== "looks") return [];
-    const first = again || this.fresh;
+    const first = this.fresh;
     const { feat } = now;
     const beats: Beat[] = [];
     const rest = () => this.#lay(feat, ...this.#sides);
@@ -179,7 +180,7 @@ export class SoFar extends Station<Done> {
       );
     }
     const id = `looks-${feat}`;
-    if (!this.met(id) && !again) {
+    if (!this.met(id)) {
       const { text, clip } = done.has(feat);
       beats.push({
         name: done.means(feat),
@@ -198,7 +199,7 @@ export class SoFar extends Station<Done> {
   /** Which of the two is at the left. */
   #sides: readonly [before: number, now: number] = [-1, 1];
   protected plays() {
-    const now = this.round?.now;
+    const { now } = this;
     if (!now) return;
     if (this.phase === "done") return this.#lay("plant", -1, 1);
     const feat = now.kind === "long" ? null : now.feat;
@@ -217,16 +218,23 @@ export class SoFar extends Station<Done> {
       this.#looks(feat, now.kind === "gap" ? 0 : this.#sides[NOW]);
     }
   }
+  protected answer(now: Done) {
+    return answerOf.done(now);
+  }
+  /** At the end of an example one sees from close by how it looks now. */
+  protected override turns(step: number, now: Done | null) {
+    if (step < 2 || !now || now.kind === "long") this.plays();
+    else this.#looks(now.feat, now.kind === "gap" ? 0 : this.#sides[NOW]);
+  }
   protected ask(now: Done): Question {
     if (now.kind === "gap") return this.#missing(now);
     if (now.kind === "long") return this.#lasts(now);
     return this.#which(now);
   }
   #which({ feat }: Looks): Question {
-    this.#sides = Math.random() < 0.5 ? [-1, 1] : [1, -1];
+    this.#sides = this.random() < 0.5 ? [-1, 1] : [1, -1];
     const line = done.has(feat);
     const not = done.not(feat);
-    const have = done.have(feat);
     return {
       name: "רצים אל איך שזה נראה עכשיו",
       text: "",
@@ -236,7 +244,7 @@ export class SoFar extends Station<Done> {
       told: line.clip,
       choices: ["", null, ""],
       right: this.#sides[NOW] + 1,
-      hints: [`${own(have)} לפני הפועל אומרת: זה כבר נעשה.`, "אם זה כבר נעשה, מה היינו רואים עכשיו?"],
+      ...helps.done({ kind: "looks", feat }),
       good: `נכון. ${done.means(feat)}, ו${done.now(feat)}.`,
       bad: () => ({
         name: `לא, ${done.before(feat)}`,
@@ -250,7 +258,7 @@ export class SoFar extends Station<Done> {
     const many = done.who(feat) === "they";
     const have = own(done.have(feat));
     const { text, whole, of } = done.missing(now);
-    const order = mixed(of, Math.random);
+    const order = mixed(of, this.random);
     const choices = order.length === 2 ? [order[0] as string, null, order[1] as string] : order;
     const right = own(of[0] as string);
     const why =
@@ -264,10 +272,7 @@ export class SoFar extends Station<Done> {
       told: whole.clip,
       choices,
       right: choices.indexOf(of[0] as string),
-      hints:
-        what === "has"
-          ? ["סופרים: אחד, או כמה?", `${own("has")} לאחד, ${own("have")} לכמה.`]
-          : ["מקשיבים לפועל שוב.", `אחרי ${have} באה הצורה של מה שכבר נעשה.`],
+      ...helps.done(now),
       good: `נכון. ${why}`,
       bad: (i) => ({
         name: own(choices[i] ?? ""),
@@ -277,7 +282,7 @@ export class SoFar extends Station<Done> {
   }
   #lasts({ of: id }: Long): Question {
     const { text, whole, of, means } = done.long(id);
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     const since = of[0] === "since";
     const why = since
       ? `${own("since")} אומרת ממתי: מאז ${means}.`
@@ -291,7 +296,7 @@ export class SoFar extends Station<Done> {
       told: whole.clip,
       choices: first ? [of[0] as string, null, of[1] as string] : [of[1] as string, null, of[0] as string],
       right: first ? 0 : 2,
-      hints: [`${own("for")}: כמה זמן. ${own("since")}: ממתי.`, "זה זמן שעבר, או הרגע שבו זה התחיל?"],
+      ...helps.done({ kind: "long", of: id }),
       good: `נכון. ${why}`,
       bad: () => ({
         name: own(of[1] as string),
@@ -307,7 +312,7 @@ export class SoFar extends Station<Done> {
     if (feat === "open") return this.#unknown();
     // Now it looks as if nothing had been done yet.
     const [has, not] = [done.has(feat), done.not(feat)];
-    const first = Math.random() < 0.5;
+    const first = this.random() < 0.5;
     // Under the circles only what they don't have in common. All of it is heard.
     const [is, isnt] = [
       `{${done.have(feat)}}\n{${done.form(feat)}}`,
@@ -323,6 +328,7 @@ export class SoFar extends Station<Done> {
       choices: first ? [isnt, null, is] : [is, null, isnt],
       right: first ? 0 : 2,
       hints: ["מסתכלים: זה כבר נעשה?", `${own("not … yet")} אומרת: עוד לא.`],
+      shown: NONE,
       good: "נכון. עוד לא. ועכשיו כן!",
       bad: () => ({
         name: own(plain(has.text)),
@@ -347,6 +353,7 @@ export class SoFar extends Station<Done> {
         `${own("yesterday")} אומרת מה קרה אתמול. ומה קרה מאז?`,
         "אולי מישהו סגר אותה מאז. המשפט מספר על זה?",
       ],
+      shown: NONE,
       good: `נכון, אי אפשר לדעת. רק ${own("has opened")} אומרת איך זה עכשיו.`,
       bad: () => ({
         name: "אולי, ואולי לא",

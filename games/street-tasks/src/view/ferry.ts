@@ -2,7 +2,7 @@ import type { Act } from "@brainy/world/town";
 import { FERRY_QUAY, Ferry, type FerryLook, type PlayOptions } from "@brainy/world/town/plays";
 import { type FerryTask, ferry } from "../logic";
 import { CHOOSE } from "./acts";
-import { reasonsOf, words } from "./ferry-words";
+import { shown as example, reasonsOf, words } from "./ferry-words";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -27,12 +27,12 @@ const bar = (each: number, full: number) => (c: CanvasRenderingContext2D, w: num
   }
 };
 /** What one sees of a task now. `picked`: the number that was chosen last. */
-export function dockOf({ task: t, phase, solved }: ferry.State, picked: number | null): FerryLook {
+export function dockOf({ task: t, phase, solved, shows }: ferry.State, picked: number | null): FerryLook {
   const { full, left } = ferry.parted(t);
   const wrong = phase === "off";
   const look: FerryLook = {
     // Once it is solved it is counted, and what stands there stays as it is.
-    name: `${t.id} ${phase === "done" ? solved - 1 : solved}`,
+    name: `${t.id} ${phase === "done" && !shows ? solved - 1 : solved}`,
     things: t.things,
     each: t.each,
     boats: [0],
@@ -131,6 +131,7 @@ export const ferryStation =
         },
       }),
       words: () => words(game.state, game.picked),
+      example,
       step(dt, me, cam) {
         show();
         quay.step(dt, cam, !!me);

@@ -1,3 +1,4 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import { characterById, type Player } from "../../characters";
 import type { Doer, Doing } from "../../characters/strike";
@@ -7,13 +8,13 @@ import { Act } from "./act";
 import { Goods, own, Solid } from "./goods";
 import { type Shelf as Models, Shelves } from "./models";
 import type { Language } from "./pack";
-import { Known } from "./rounds";
+import { HINTS, Known, STEPS } from "./rounds";
 import { Said } from "./said";
 import { FRIEND, GIVES, HAT, HOME, lineOut, onGround, type Place, places, shotOf, TALL, TURN } from "./shots";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
 import clips from "./talk.json" with { type: "json" };
-import { Chat, type Line, type Mood, type Reply, type Sight, talking } from "./talks";
+import { askedLike, buildsOf, Chat, type Line, type Mood, type Reply, type Sight, talking } from "./talks";
 
 /** Each character as a picture, in the moods of `CELLS`. Made by `model/moods.mjs`. */
 export const pictures: Record<string, string> = {
@@ -154,6 +155,9 @@ export class Talk implements Stage {
   /** The circles of this turn are there. */
   #offered = false;
   #hints = 0;
+  /** Another sentence that one looks at step by step, while one's own waits. */
+  readonly #example = new Example<{ reply: Reply; step: number }>();
+  #looked = 0;
   #speaks: { clip: string; t: number; who: "his" | "mine" } | null = null;
   #cam: Shot | null = null;
   #turn = TURN;
@@ -258,7 +262,13 @@ export class Talk implements Stage {
   /** He has finished, and one chooses. */
   get #chooses() {
     const chat = this.#chat;
-    return !!chat && chat.phase === "ask" && this.#said && this.#t > this.#listens(chat.turn.his);
+    return (
+      !!chat &&
+      !this.#example.on &&
+      chat.phase === "ask" &&
+      this.#said &&
+      this.#t > this.#listens(chat.turn.his)
+    );
   }
   /** They have said goodbye, and there may be another talk. */
   get #rests() {
@@ -313,6 +323,7 @@ export class Talk implements Stage {
     this.#lay();
   }
   leave() {
+    this.#example.close();
     this.#here = false;
     this.#says("", "his");
     this.#people.over(null);
@@ -432,7 +443,20 @@ export class Talk implements Stage {
       id: `${chat.builds ? "again" : turn.id}-${this.#count}`,
       missed: chat.missed > 0,
       hints: this.#hints,
+      more: this.#hints < (chat.builds || turn.his.parts ? HINTS : 1),
+      example: chat.builds,
     };
+    const { now, page } = this.#example;
+    if (now) {
+      const { mine, words = [] } = now.reply;
+      const [a, b] = words.map((w) => w.word);
+      const all = [
+        { name: `רוצים לומר: ${this.#means(mine)}`, text: "מה באנגלית בא קודם?" },
+        { name: own(`${a} ${b}`), text: "המילה הקטנה באה לפני הדבר." },
+        { name: own(mine.says), text: `ובסוף ${own("please")}: בבקשה.` },
+      ] as const;
+      return { ...all[now.step as 0 | 1 | 2], act: "next", ready: true, heard: mine.says, example: page };
+    }
     if (phase === "done")
       return this.#more
         ? { name: "עוד שיחה", text: "הפעם במילים אחרות.", act: "pick", ready: true }
@@ -486,15 +510,30 @@ export class Talk implements Stage {
     const chat = this.#chat as Chat;
     const { his } = chat.turn;
     if (chat.builds && this.#hints)
-      return this.#hints > 1
-        ? `${own(chat.reply?.mine.says ?? "")} המילה הבאה זוהרת.`
-        : `רוצים לומר: ${this.#means(chat.reply?.mine)}`;
+      return this.#hints > 1 ? buildsOf(chat.reply as Reply) : `רוצים לומר: ${this.#means(chat.reply?.mine)}`;
     if (this.#hints > 1 && his.parts) return `${his.parts.map(([a, b]) => `${own(a)}: ${b}`).join(", ")}.`;
     return this.#hints ? `החבר אמר: ${his.means}` : chat.turn.text;
   }
   hint() {
-    if (!this.#chooses) return;
+    if (!this.#chooses || this.#hints >= HINTS) return;
     this.#hints++;
+  }
+  /** How one builds another sentence, step by step. */
+  example(way: Showing) {
+    const chat = this.#chat;
+    const was = this.#example.on;
+    if (!chat?.reply || (!was && (way !== "open" || !chat.builds || !this.#chooses))) return;
+    const own = chat.reply;
+    show(this.#example, way, () => {
+      const reply = askedLike(own, this.#looked++);
+      return reply ? STEPS.map((step) => ({ reply, step })) : [];
+    });
+    const { now } = this.#example;
+    if (!now && !was) return;
+    // Nobody is in a word only because it is there again.
+    this.#moved = false;
+    this.#hands.sound(now?.step === 2 ? "right" : "tap");
+    if (now?.step === 2) this.#speaksUp(now.reply.mine.id);
   }
   /** Somebody stands in the circle for another talk. */
   get #more() {
@@ -503,6 +542,7 @@ export class Talk implements Stage {
   act() {
     const chat = this.#chat;
     if (!chat) return;
+    if (this.#example.on) return this.example("on");
     if (chat.phase === "done") {
       if (!this.#more) return this.#hands.run(...STALL);
       this.#hands.sound("tap");
@@ -665,8 +705,7 @@ export class Talk implements Stage {
       const inside =
         s.choice.shown && this.#moved && this.#rest > RESTS && Math.hypot(her.x - x, her.z - z) < IN;
       if (inside) this.#at = i;
-      s.choice.calls =
-        !!s.piece && (chat?.glows === s.piece.id || (this.#hints > 1 && this.#nextWord === s.piece.id));
+      s.choice.calls = !!s.piece && chat?.glows === s.piece.id;
       s.choice.step(dt, inside, calm);
       const now = { shown: s.choice.shown, off: false, inside: false };
       // Whoever plays covers a picture of somebody, so it goes.
@@ -679,10 +718,6 @@ export class Talk implements Stage {
     });
     if (this.#at !== this.#was && this.#at >= 0 && chooses) this.#enters(this.#spots[this.#at] as Spot);
     this.#was = this.#at;
-  }
-  get #nextWord() {
-    const chat = this.#chat;
-    return chat?.builds ? chat.order[chat.got]?.id : undefined;
   }
   /** One has stopped in a circle: its sentence or its word is heard. */
   #enters({ reply, piece, at }: Spot) {

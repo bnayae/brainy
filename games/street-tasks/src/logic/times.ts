@@ -1,3 +1,4 @@
+import { alike, Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
 import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
 import { homes, SIDE, type TimesTask } from "./times-item";
 
@@ -77,7 +78,10 @@ export const nothing: Kept = { ...ground, lately: [] };
 export const TOP = 4;
 const LATELY = 4;
 /** The most hints that one task has. */
-export const HINTS = 3;
+export const HINTS = 2;
+const WHYS = 1;
+/** After so many mistakes an easier one is offered too. */
+const HARD = 2;
 
 /**
  * walk: on the board, where every step is another rectangle. off: it was sent to the house, and isn't what was asked. why:
@@ -104,6 +108,8 @@ export interface State {
   helped: number;
   /** How many were solved since one came. */
   solved: number;
+  /** This is an example that one looks at, and which step of it. */
+  shows?: ExamplePage;
 }
 export interface Options {
   tasks: readonly TimesTask[];
@@ -112,12 +118,49 @@ export interface Options {
   random?(): number;
 }
 
+/** All the places of a number, each one beside the one that it becomes when floors and columns change places. */
+const pairs = (windows: number): Lit[] =>
+  homes(windows)
+    .filter(([r, c]) => r <= c)
+    .flatMap(([r, c]) => [
+      { floors: r, columns: c },
+      ...(r < c && c <= SIDE ? [{ floors: c, columns: r }] : []),
+    ]);
+/** What comes out: a width, where the floors are given, and otherwise every rectangle of this number. */
+const answer = ({ ask, windows, floors }: TimesTask) =>
+  ask === "floors" && floors ? `${windows / floors}` : `${windows}`;
+/** What the house shows in each step of an example. */
+function steps(task: TimesTask): Pick<State, "house" | "found">[] {
+  if (task.ask === "everywhere") {
+    const all = pairs(task.windows);
+    return [
+      { house: null, found: [] },
+      { house: all[0] ?? null, found: all.slice(0, 1) },
+      { house: all[1] ?? null, found: all.slice(0, 2) },
+      { house: all.at(-1) ?? null, found: all },
+    ];
+  }
+  const { from, to } = nearTo(task, []);
+  return [null, from, to, to].map((house) => ({ house, found: [] }));
+}
+/** A rectangle that is easy to know and close to the one that is looked for, and that one. */
+export function nearTo(task: TimesTask, found: readonly Lit[]): { from: Lit; to: Lit } {
+  const left = homes(task.windows).filter(([r, c]) => !found.some((f) => f.floors === r && f.columns === c));
+  const all = left.filter(([r]) => !task.floors || r === task.floors);
+  // The squarest one is the easiest to see.
+  const [floors, columns] = all.sort(([a, b], [c, d]) => Math.abs(a - b) - Math.abs(c - d))[0] ?? [1, 1];
+  const known = [10, 5, 2, 1].find((k) => k < columns) ?? 1;
+  return { from: { floors, columns: known }, to: { floors, columns } };
+}
+
 /** The house that one lights by walking, without anything that is seen. */
 export class Times {
   #o: Options;
   #random: () => number;
   #rung: Kept;
   #state: State;
+  readonly #example = new Example<State>();
+  #looked = 0;
 
   constructor(o: Options) {
     this.#o = o;
@@ -125,14 +168,17 @@ export class Times {
     this.#rung = o.kept;
     this.#state = this.#begin(0);
   }
+  /** What is seen now: one's own, or the example. */
   get state(): State {
-    return this.#state;
+    return this.#example.now ?? this.#state;
   }
   get level() {
     return this.#rung.at;
   }
   #begin(solved: number): State {
-    const task = pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random);
+    return this.#fresh(pick(this.#o.tasks, this.#rung.at, this.#rung.lately, this.#random), solved);
+  }
+  #fresh(task: TimesTask, solved: number): State {
     return {
       task,
       phase: "walk",
@@ -152,7 +198,7 @@ export class Times {
   /** Somebody stands on a stone of the board, or on none of them. */
   step(at: Lit | null) {
     const s = this.#state;
-    if (s.phase !== "walk" && s.phase !== "off") return;
+    if (this.#example.on || (s.phase !== "walk" && s.phase !== "off")) return;
     const under = at && s.task.floors ? { ...at, floors: s.task.floors } : at;
     if (under?.floors === s.under?.floors && under?.columns === s.under?.columns) return;
     // Once something was sent there the house goes along, so that one step back is seen to put a column out.
@@ -168,7 +214,7 @@ export class Times {
   /** What is under the feet can be sent to the house. */
   get ready() {
     const { phase, under, found, off, house } = this.#state;
-    if (!under || (phase !== "walk" && phase !== "off")) return false;
+    if (this.#example.on || !under || (phase !== "walk" && phase !== "off")) return false;
     if (phase === "off" && off && house && count(house) === count(under)) return false;
     return !found.some((f) => f.floors === under.floors && f.columns === under.columns);
   }
@@ -202,7 +248,8 @@ export class Times {
   explain(i: number) {
     const s = this.#state;
     const way = s.ways[i];
-    if (!way || (s.phase !== "why" && s.phase !== "unsure") || s.tried.includes(i)) return;
+    if (this.#example.on || !way || (s.phase !== "why" && s.phase !== "unsure") || s.tried.includes(i))
+      return;
     if (way.comes !== s.task.windows) {
       this.#state = { ...s, phase: "unsure", chosen: i, tried: [...s.tried, i], missed: s.missed + 1 };
       return;
@@ -224,25 +271,63 @@ export class Times {
   }
   /** Goes away in the middle. What was solved is over, and anything else waits as it is. */
   leave() {
+    this.#example.close();
     const { phase } = this.#state;
     if (phase === "done") this.next();
     else if (phase === "off" || phase === "walk") this.step(null);
   }
+  /** There is another hint about what is asked now. */
+  get more() {
+    const { phase, hints } = this.#state;
+    return phase !== "done" && hints < (phase === "why" || phase === "unsure" ? WHYS : HINTS);
+  }
   hint() {
     const s = this.#state;
-    if (s.phase === "done" || s.hints >= HINTS) return;
+    if (!this.more || this.#example.on) return;
     this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
   }
-  /** A rectangle that is easy to know and close to the one that is looked for, and that one. */
-  get helps(): { from: Lit; to: Lit } {
-    const { task, found } = this.#state;
-    const left = homes(task.windows).filter(
-      ([r, c]) => !found.some((f) => f.floors === r && f.columns === c),
-    );
-    const all = left.filter(([r]) => !task.floors || r === task.floors);
-    // The squarest one is the easiest to see.
-    const [floors, columns] = all.sort(([a, b], [c, d]) => Math.abs(a - b) - Math.abs(c - d))[0] ?? [1, 1];
-    const known = [10, 5, 2, 1].find((k) => k < columns) ?? 1;
-    return { from: { floors, columns: known }, to: { floors, columns } };
+  /** Another number, lit step by step. What was done here waits. */
+  example(way: Showing) {
+    const s = this.#state;
+    if (way === "open" && s.phase === "done") return;
+    show(this.#example, way, () => {
+      const how = {
+        kind: (t: TimesTask) => t.ask,
+        answer,
+        tells: (t: TimesTask) => [answer(t)],
+        size: (t: TimesTask) => t.windows,
+      };
+      const task = alike(this.#o.tasks, s.task, how, this.#looked++);
+      if (!task) return [];
+      this.#state = { ...s, helped: s.helped + 1 };
+      this.#rung = { ...this.#rung, lately: [...this.#rung.lately, task.id].slice(-LATELY) };
+      const fresh = this.#fresh(task, s.solved);
+      return steps(task).map((look, step, { length: of }) => ({
+        ...fresh,
+        ...look,
+        phase: "done" as const,
+        shows: { step, of },
+      }));
+    });
+  }
+  /** What comes out of what is seen now. Only for whoever checks that no help says it. */
+  get answer() {
+    return answer(this.state.task);
+  }
+  /** It went wrong more than once, so one may take another one. */
+  get hard() {
+    return this.#state.missed >= HARD && this.#state.phase !== "done";
+  }
+  /** Leaves this one and takes an easier one. Nothing is counted. */
+  easier() {
+    const { solved, task } = this.#state;
+    this.#example.close();
+    this.#rung = {
+      at: Math.max(0, this.#rung.at - 1),
+      run: 0,
+      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+    };
+    this.#o.keep(this.#rung);
+    this.#state = this.#begin(solved);
   }
 }
