@@ -152,7 +152,7 @@ jobs:
           WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
           GLOBE="the globe|Peru"
           SHEETS="its history hangs on painted sheets"
-          TENSES="what happens every day|a friend in the street of words" WAITING="a cloud what is going to happen|a door shows what she has done"
+          TENSES="what happens every day|a friend in the street of words" WAITING="the bell rings in the midst of things"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
             crossings) ;;

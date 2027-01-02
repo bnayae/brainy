@@ -56,6 +56,9 @@ export async function walk(
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
+  const end = tries ? undefined : await where(page);
+  if (end && Math.hypot(x - end.x, z - end.z) > near + 1)
+    console.log(`on the way to ${x}, ${z} one got only to ${end.x.toFixed(1)}, ${end.z.toFixed(1)}`);
   // Where a picture takes half a second one may still slide past it. Then a player would step back, and so does the test.
   const at = tries || !again ? undefined : await where(page);
   const past = at ? Math.hypot(x - at.x, z - at.z) : 0;

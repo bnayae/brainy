@@ -9,40 +9,10 @@ jobs:
       fail-fast: false
       matrix:
         what:
-          - {
-              name: globe-1,
-              size: galaxy-a16,
-              file: "town.spec",
-              grep: "asks for a country|asks for Israel|how large Peru",
-            }
-          - { name: globe-2, size: galaxy-a16, file: "town.spec", grep: "after Peru|after (EG|IS|GR|NO) was" }
-          - { name: globe-3, size: desktop, file: "town.spec", grep: "asks for a country|asks for Israel" }
-          - {
-              name: words-2,
-              size: galaxy-a16,
-              file: "town.spec",
-              grep: "the bell rings|one thing stands there",
-            }
-          - {
-              name: words-3,
-              size: desktop,
-              file: "town.spec",
-              grep: "the bell rings|plays a round at the stall|one thing stands there",
-            }
-          - { name: yard, size: galaxy-a16, file: "streets.spec", grep: "each door of the yard|hall of skel" }
-          - { name: higher, size: galaxy-a16, file: "streets.spec", grep: "boats at|treasure|plates of" }
-          - {
-              name: streets-5,
-              size: desktop,
-              file: "streets.spec",
-              grep: "times table|quay of the harbour|jets in|treasure|what grows in",
-            }
-          - {
-              name: streets-6,
-              size: desktop,
-              file: "streets.spec mirrors.spec",
-              grep: "doors of|ladder of|hall of skel|island and|lays the tongue",
-            }
+          - { name: words-2, size: galaxy-a16, file: "town.spec", grep: "the bell rings" }
+          - { name: words-3, size: desktop, file: "town.spec", grep: "the bell rings" }
+          - { name: globe-1, size: galaxy-a16, file: "town.spec", grep: "asks for a country" }
+          - { name: yard, size: galaxy-a16, file: "streets.spec", grep: "each door of the yard" }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,7 +22,7 @@ jobs:
       - run: sh ci/browser.sh
       - name: The help
         run: |
-          npm run build
+          VITE_WAITING_GAMES=1 npm run build
           npm run e2e -- ${{ matrix.what.file }} --project=${{ matrix.what.size }} --grep "${{ matrix.what.grep }}"
       - name: Pictures
         if: always()
