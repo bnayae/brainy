@@ -869,6 +869,7 @@ export class Mine implements Live {
         eye.distanceTo(v1.setY(Math.min(Math.max(eye.y, 0), 1.5))) > 1.5;
     }
     const words: Word[] = [];
+    this.#dig.group.visible = hall === "air";
     if (hall === "air") {
       this.#gate.light(this.lights);
       this.#feather.light(this.lights);
@@ -919,7 +920,6 @@ export class Mine implements Live {
   #digs(dt: number, camera: T.PerspectiveCamera, high: number) {
     const weary = this.#weary.value;
     this.#casts.clear();
-    this.#dig.group.visible = this.#hall === "air";
     this.#dig.light(this.lights);
     for (const [i, c] of this.#crew.entries()) {
       this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? 1 : 0, c.z);

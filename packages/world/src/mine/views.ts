@@ -109,9 +109,13 @@ export const views = {
       stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
     },
   ),
-  take: both(shot([1.1, 1.5, 1.7], [-0.35, 1.15, -0.3], 44), shot([0.75, 1.5, 2.1], [-0.3, 1.24, -0.3], 50), {
-    stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
-  }),
+  take: both(
+    shot([1.1, 1.5, 1.7], [-0.35, 1.15, -0.3], 44),
+    shot([0.85, 1.5, 2.1], [-0.24, 1.24, -0.3], 50),
+    {
+      stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
+    },
+  ),
   /** The two tunnels where one listens, with a circle before each. */
   tunnels: both(
     shot([-1.3, 2.4, 1.6], [-1.45, 1.35, -5.6], 52),
