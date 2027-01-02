@@ -16,7 +16,7 @@ export interface Word {
   /** From 0 to 1. */
   show?: number;
 }
-const FONT = "Rubik, sans-serif";
+export const FONT = `"Rubik Variable", "Rubik", sans-serif`;
 const PX = 64;
 
 export class Words {

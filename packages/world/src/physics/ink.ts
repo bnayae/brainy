@@ -11,7 +11,9 @@ const HEAD = "varying vec3 vO,vM;varying vec2 vPart;";
 const VERTEX = (moves: string) => `attribute vec2 part;varying vec2 vU,vPart;varying vec3 vP,vN,vO,vM;
 void main(){vU=uv;vO=position;vM=normal;vPart=part;vec3 p=position;${moves}vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 /** From where the bright way lights what stands beside it. `s_`: in the light or in the shade, with one edge. */
-const TONES = `float b_=vn(vO.xy*6.+vO.z*4.)*.6+vn(vO.zy*17.+vO.x*9.)*.4,s_=smoothstep(.0,.06,dot(n,normalize(vec3(vP.x<0.?.50:-.50,.66,.56)))+(b_-.5)*.34-.14);
+const TONES = (
+  from: string,
+) => `float b_=vn(vO.xy*6.+vO.z*4.)*.6+vn(vO.zy*17.+vO.x*9.)*.4,s_=smoothstep(.0,.06,dot(n,normalize(${from}))+(b_-.5)*.34-.14);
  c*=mix(vec3(.60,.52,.78),vec3(1.10,1.05,1.),s_);open=vec2(mix(.10,1.,s_),.92);n=normalize(sun+vec3(0.,.25,0.));`;
 
 interface Painted {
@@ -20,6 +22,8 @@ interface Painted {
   head?: string;
   /** Changes `p`, where a point is. The ink around it goes along. */
   moves?: string;
+  /** Where the light comes from, when it is another light than that of the bright way. */
+  from?: string;
   /** Added in the end, over the light and under the ink. */
   glow?: string;
 }
@@ -27,9 +31,9 @@ interface Painted {
 export const inked = (
   now: Hour,
   code: string,
-  { uniforms, head = "", moves = "", glow = "" }: Painted = {},
+  { uniforms, head = "", moves = "", glow = "", from = "vec3(vP.x<0.?.50:-.50,.66,.56)" }: Painted = {},
 ) =>
-  paint(now, `float ink=0.;${code}${TONES}`, {
+  paint(now, `float ink=0.;${code}${TONES(from)}`, {
     uniforms,
     vertex: `uniform float time;${head}${VERTEX(moves)}`,
     head: `${HEAD}${head}`,

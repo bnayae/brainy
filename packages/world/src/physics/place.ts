@@ -20,6 +20,8 @@ export const physics: TownPlace = {
     paving: new URL("../../assets/town/globe-norway/ground.webp", import.meta.url).href,
     things: new URL("../../assets/town/square/things.avif", import.meta.url).href,
     globe: new URL("../../assets/town/globe/map.avif", import.meta.url).href,
+    // What one sees through the gate beside the ruler.
+    beyond: new URL("../../assets/town/views/fractions.webp", import.meta.url).href,
     gate: new URL("../../assets/town/countries/gate.avif", import.meta.url).href,
   },
   size: 545_000,

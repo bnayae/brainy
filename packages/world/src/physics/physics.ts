@@ -10,11 +10,13 @@ import { fallen, step } from "./motion";
 import { Moves } from "./moves";
 import { Ouch, type Wonder } from "./ouch";
 import { Circles } from "./rings";
+import { type Leaps, Ruler } from "./ruler";
 import { AT as BOARD, Slope, type Tilt } from "./slope";
 import { Bodies, type Body, built, Dashes, Line } from "./things";
 import { hanging, trees } from "./trees";
 import { type Dense, type Idea, Water, type Wets } from "./water";
 import { type Word, Words } from "./words";
+import { LEAP, POST } from "./worlds";
 
 /** What hangs on the long branch: an apple beside a ball of iron, two apples on a string beside one, or an apple alone. */
 export type Hangs = "iron" | "twins" | "apple";
@@ -46,6 +48,8 @@ export interface Scene {
   idea?: Idea | null;
   /** How much somebody guessed for the next moment. */
   guess?: number | null;
+  /** The ruler that one jumps beside, and the world it stands in. */
+  leaps?: Leaps | null;
   /** The ways around the earth that were tried. */
   speeds?: readonly number[];
 }
@@ -194,6 +198,24 @@ export const views = {
     circles: true,
   },
 } satisfies Record<string, View>;
+/** In another world: all of the ruler, which goes up so many metres, and the disc that it stands on. */
+export const worldView = (tall: number): View => {
+  const shot = (share: number, fov: number, base: number): View["wide"] => {
+    const high = Math.max(tall, 4.3) / share;
+    const back = high / (2 * Math.tan((fov * Math.PI) / 360));
+    const y = high * base;
+    const z = share > 0.5 ? -1.9 : -2.05;
+    return { from: [POST.x - back, y, z], to: [POST.x, y - back * 0.05, z], fov };
+  };
+  return {
+    wide: shot(0.62, 41, 0.34),
+    tall: shot(0.45, 60, 0.28),
+    stand: {
+      wide: [LEAP.x, LEAP.z, Math.PI / 2],
+      tall: [LEAP.x, LEAP.z, Math.PI / 2],
+    },
+  };
+};
 /** The same of the cart while its mouth points to the left, and it goes to the right. */
 export const mirrored = {
   cart: other(views.cart, BOARD.z, { tall: 0.14 }),
@@ -231,6 +253,9 @@ export class Physics implements Live {
   readonly water: Water;
   readonly slope: Slope;
   readonly cart: Cart;
+  readonly ruler: Ruler;
+  /** All of the orchard. In another world it isn't there. */
+  readonly #home = new T.Group();
   /** What is far along the way is drawn more simply. */
   readonly #far: (z: number) => void;
   readonly #moves = new Moves();
@@ -278,7 +303,8 @@ export class Physics implements Live {
     this.water = new Water(now, dense, o.calm);
     this.slope = new Slope(now, o.calm);
     this.cart = new Cart(now, o.calm);
-    this.glows.push(
+    this.ruler = new Ruler(now, tex, tex.beyond);
+    this.#home.add(
       this.#sky,
       this.#moon,
       ...ground(land, tex, now, orchard),
@@ -294,8 +320,8 @@ export class Physics implements Live {
       this.water.group,
       this.slope.group,
       this.cart.group,
-      this.#words.group,
     );
+    this.glows.push(this.#home, this.ruler.group, this.#words.group);
     scene.scene.add(...this.glows);
     this.#words.ready([1, 3, 5, 7].map((n) => ({ key: "gap", text: `${n}`, gold: true })));
   }
@@ -315,6 +341,7 @@ export class Physics implements Live {
     idea = null,
     guess = null,
     speeds = [],
+    leaps = null,
   }: Scene) {
     this.halt();
     const night = hour === "night";
@@ -322,6 +349,8 @@ export class Physics implements Live {
     this.now.dusk.value = hour === "dusk" ? 1 : 0;
     this.slope.set(tilt);
     this.cart.set(rails);
+    this.ruler.set(leaps);
+    this.#home.visible = !leaps?.world;
     this.#hangs = hangs;
     this.#drop = drop;
     this.#t = fell;
@@ -461,6 +490,7 @@ export class Physics implements Live {
     ] as const)
       it.step(dt, on ? this.#shown : 0, words, camera.aspect < 1 ? 1 : 0.86);
     this.earth.step(dt, h * pixels, calm);
+    this.ruler.step(camera, this.#shown, words);
     this.#words.step(words, camera, h);
     this.rings.write(camera, h);
     this.every?.();
