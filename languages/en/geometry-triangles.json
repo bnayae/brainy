@@ -56,7 +56,7 @@
     "{0} מהם זוהו כבר בניסיון הראשון, והשאר אחרי בדיקה עם הפינה.": "You recognized {0} of them on the first try, and the rest after a check with the corner.",
     "{0} מתוך {1} במבחן": "{0} out of {1} on the test",
     "הנושא נלמד: ההבדל בין המשולשים ברור.": "Topic learned: the difference between the triangles is clear.",
-    "חלק מהסוגים עוד מתבלבלים. ההסבר שלהם מחכה כאן, ואחריו אפשר להתאמן ולנסות מבחן חדש.": "Some of the kinds still get mixed up. Their explanation is waiting here, and after it you can practice and try a new test.",
+    "חלק מהסוגים עוד מתבלבלים. ההסבר שלהם מחכה כאן, ואחריו אפשר להתאמן ולנסות מבחן חדש.": "You still mix up some of the kinds. See here how to tell them apart, then practice and try a new test.",
     "נבחר: {0}": "You chose {0}",
     "התשובה: ": "Answer: ",
     "משולש {0}": "This is {0}"
@@ -90,10 +90,10 @@
     "השמאלי": "on the left",
     "האמצעי": "in the middle",
     "הימני": "on the right",
-    "על כל {0} מסומנת הזווית הגדולה שלו.": "On every {0} its largest angle is marked.",
+    "על כל {0} מסומנת הזווית הגדולה שלו.": "The largest angle of each {0} is marked.",
     "רצים לעיגול המתאים": "Run to the matching circle",
     "עם החצים רצים לעיגול המתאים": "Use the arrow keys to run to the matching circle",
-    "נדלק! לוחצים מימין": "It lit up! Tap on the right",
+    "נדלק! לוחצים מימין": "It lit up! Tap the button on the right",
     "העיגול נדלק! לוחצים על מקש הרווח": "The circle lit up! Press the space bar",
     "לוחצים על העיגול המתאים": "Tap the matching circle",
     "קודם נכנסים לאחד העיגולים שעל הרצפה, ואז לוחצים.": "First step into one of the circles on the ground, then tap.",
@@ -109,7 +109,7 @@
     "גאומטריה: רצים בעיר ומוצאים את המשולש הנכון": "Geometry: run through the city and find the correct triangle"
   },
   "games/geometry-triangles/src/view/Game.tsx": {
-    "עושים": "Do it",
+    "עושים": "Do it yourself",
     "רצים אל המשולש ופועלים": "Run to the triangle and act",
     "פותרים ורואים": "Solve and watch",
     "בוחרים, והדמות פועלת": "You choose, and your character acts",

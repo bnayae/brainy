@@ -8,7 +8,7 @@
     "סופרים חלקים בכל חבית, ובודקים שהגודל שלהם נשאר": "Count the parts in each barrel, and check that their size stayed the same",
     "איזו חבית מראה למה? הולכים אליה": "Which barrel shows why? Walk to it",
     "כאן רואים רק מה היה קודם": "This shows only what was there before",
-    "מחפשים חבית אחת, אחרי ששפכנו": "Look for one barrel, after we poured",
+    "מחפשים חבית אחת, אחרי ששפכנו": "Look for what we have after pouring",
     "כאן החלקים קטנים יותר": "The parts here are smaller",
     "אלה {0}, ובחבית שלנו {1}": "These are {0}, and our barrel has {1}",
     "{0} {1} {2} חבית, ו{3} הלאה": "{0} {1} {2} a barrel, and {3} on to the next",
@@ -55,9 +55,9 @@
   },
   "games/street-tasks/src/view/fractions/boards-words.ts": {
     "מחשבים כל כפל. מאיזה מהם יוצא אותו מספר?": "Work out each multiplication. Which one gives the same number?",
-    "איזה כפל נותן אותו דבר? הולכים אליו": "Which multiplication gives the same? Walk to it",
+    "איזה כפל נותן אותו דבר? הולכים אליו": "Which multiplication gives the same answer? Walk to it",
     "זה לא נותן את מספר הקרשים": "That doesn't give the number of boards",
-    "הופכים רק את הקרש: {0} נהיה {1}": "Flip only the board: {0} becomes {1}",
+    "הופכים רק את הקרש: {0} נהיה {1}": "Flip only the board's fraction: {0} becomes {1}",
     "{0} קרשים של {1} מכסים {2}": "{0} boards of {1} cover {2}",
     "לחלק זה לשאול: כמה פעמים {0} נכנס ב-{1}?": "Dividing means asking: how many times does {0} fit into {1}?",
     "קודם שלם אחד: כמה קרשים כאלה מכסים אותו?": "Start with one whole: how many of these boards cover it?",
@@ -77,7 +77,7 @@
     "אותו אורך, בחלקים של הקרשים": "The same length, in the same parts as the boards",
     "כל קרש הוא {0}, אז צריך {1}": "Each board is {0}, so we need {1}",
     "כל קרש לוקח {0} כאלה: {1} : {2} = {3}": "Each board takes {0} of them: {1} ÷ {2} = {3}",
-    "לחלק בקרש זה כמו לכפול בו כשהוא הפוך": "Dividing by a board is like multiplying by the flipped board"
+    "לחלק בקרש זה כמו לכפול בו כשהוא הפוך": "Dividing by a fraction is like multiplying by that fraction flipped"
   },
   "games/street-tasks/src/view/fractions/boards.ts": {
     "להניח קרשים": "Lay boards",
@@ -98,7 +98,7 @@
     "כשהשלם מחולק לפחות חלקים, כל חלק גדול יותר": "When the whole is divided into fewer parts, each part is bigger",
     "החצי עומד ביניהם": "One half stands between them",
     "חסר לה פחות עד הסוף": "It has less left to go",
-    "באותם חלקים אפשר פשוט לספור": "With the same parts you can simply count",
+    "באותם חלקים אפשר פשוט לספור": "When the parts are the same size, you can just count",
     "שתי דרכים לכתוב אותו מקום": "Two ways to write the same place",
     "שתי הדרכים מחולקות ל{0}": "Both lanes are divided into {0}",
     "דרך אחת מחולקת ל{0}, והשנייה ל{1}": "One lane is divided into {0}, and the other into {1}",
@@ -140,8 +140,8 @@
     "איזה שבר גדול יותר?": "Which fraction is greater?"
   },
   "games/street-tasks/src/view/fractions/bridge-words.ts": {
-    "לעמוד על {0} מהגשר": "Stand at {0} of the bridge",
-    "✓ כאן נמצא {0}": "✓ {0} is right here",
+    "לעמוד על {0} מהגשר": "Stand {0} of the way across the bridge",
+    "✓ כאן נמצא {0}": "✓ This is where {0} is",
     "איך הגענו לכאן? חוזרים אל ה-0 וסופרים קפיצות": "How did we get here? Go back to 0 and count jumps",
     "כל קפיצה היא {0}": "Each jump is {0}",
     "המספר למעלה אומר כמה קפיצות": "The top number says how many jumps",
@@ -168,11 +168,11 @@
     "הגשר מ-0 עד 1": "The bridge from 0 to 1"
   },
   "games/street-tasks/src/view/fractions/butterfly-words.ts": {
-    "✓ הפרפר שלם. מה התשובה?": "✓ The butterfly is whole. What is the answer?",
+    "✓ הפרפר שלם. מה התשובה?": "✓ The butterfly is finished. What is the answer?",
     "מה {0}, ומה המכנה המשותף? בודקים כל אחד": "What do we {0}, and what is the common denominator? Check each one",
     "מחברים": "add",
     "מחסרים": "subtract",
-    "הולכים אל מה שכותבים מהכנפיים ומהגוף": "Walk to what we write from the wings and the body",
+    "הולכים אל מה שכותבים מהכנפיים ומהגוף": "Walk to the fraction that the wings and the body make",
     "הגוף הוא כפל ולא חיבור": "The body is multiplied, not added",
     "{0} × {1} = {2}, וזה המכנה המשותף": "{0} × {1} = {2}, and that is the common denominator",
     "את הכנפיים מחברים": "We add the wings",
@@ -192,7 +192,7 @@
     "לאן הוא הולך?": "Where does it go?",
     "מוצאים חלקים באותו גודל. לוקחים סרט ממספר למעלה": "Find parts of the same size. Take a ribbon from a top number",
     "הגוף הוא הגודל המשותף: שני המספרים שלמטה": "The body is the shared size: the two bottom numbers",
-    "הכנף סופרת חלקים כאלה. ועכשיו השנייה": "The wing counts parts of that size. And now the second one",
+    "הכנף סופרת חלקים כאלה. ועכשיו השנייה": "A wing counts parts of the same size. Now tie the second wing",
     "מוצאים חלקים באותו גודל": "Find parts of the same size",
     "החלקים בגדלים שונים. הפרפר נותן להם גודל אחד": "The parts are different sizes. The butterfly gives them one size",
     "כנף ראשונה: {0} × {1} = {2}": "First wing: {0} × {1} = {2}",
@@ -242,8 +242,8 @@
     "מעט מדי": "too little",
     "יותר מדי": "too much",
     "בכל {0} יש {1} כאלה": "Each {0} has {1} of these",
-    "עולים על החלק המסומן ומייבשים": "Step onto the marked part and dry it",
-    "עולים על החלק המסומן ומציפים": "Step onto the marked part and flood it",
+    "עולים על החלק המסומן ומייבשים": "Step onto a marked part and dry it",
+    "עולים על החלק המסומן ומציפים": "Step onto a marked part and flood it",
     "הלחצן בודק": "The button checks it",
     "הלחצן מייבש את החלק הזה": "The button dries this part",
     "הלחצן מציף את החלק הזה": "The button floods this part",
@@ -263,7 +263,7 @@
     "חלק אחד הוא {0}": "One part is {0}",
     "כל החלקים באותו גודל": "All the parts are the same size",
     "המספר למעלה הוא {0}": "The top number is {0}",
-    "אז {0} במים": "So {0} under water",
+    "אז {0} במים": "So flood {0}",
     "{0} חלקים": "{0} parts",
     "{0} מתוך {1}": "{0} out of {1}"
   },
@@ -273,7 +273,7 @@
     "מוכן": "Ready",
     "מציפים חלק מהמזרקה": "Flood part of the fountain",
     "{0} מתוך {1}": "{0} out of {1}",
-    "{0} מול {1}": "{0} against {1}"
+    "{0} מול {1}": "{0} wet, {1} dry"
   },
   "games/street-tasks/src/view/fractions/mosaic-words.ts": {
     "להאיר {0} × {1} מהרצפה": "Light up {0} × {1} of the floor",
@@ -284,7 +284,7 @@
     "איך סופרים את הירוקים בלי לספור אחד אחד?": "How can you count the green tiles without going one by one?",
     "כאן מחברים במקום לכפול": "This adds instead of multiplying",
     "שורות כפול טורים: גם לירוקים וגם לכל הרצפה": "Rows times columns: for the green tiles and for the whole floor",
-    "{0}, ובכל טור {1}": "{0}, and a column has {1} tiles",
+    "{0}, ובכל טור {1}": "Each column has {1} tiles, and we lit {0}",
     "כאן סופרים את כל הרצפה": "This counts the whole floor",
     "ו{0} רק {1}": "But only {1} {0}",
     "מואר": "is lit",
@@ -320,7 +320,7 @@
     "רצפת האור": "The floor of light"
   },
   "games/street-tasks/src/view/fractions/pies-words.ts": {
-    "לסדר {0} על צלחות": "Arrange {0} on plates",
+    "לסדר {0} על צלחות": "Arrange {0} pies on plates",
     "להגיש {0} פשטידות": "Serve {0} pies",
     "צלחת מלאה": "one full plate",
     "{0} צלחות מלאות": "{0} full plates",
@@ -400,7 +400,7 @@
     "ואנחנו שברנו ל{0}": "And we broke ours into {0}",
     "גם כך: {0} + {1} = {2}, ועוד {3}. אותו גובה": "This way too: {0} + {1} = {2}, plus {3}. The same height",
     "ואפשר לכתוב גם {0}": "You can also write {0}",
-    "שניהם ב{0}, ואז סופרים": "Both in {0}, and then you count",
+    "שניהם ב{0}, ואז סופרים": "Turn both into {0}, and then count",
     "מחפשים חלק שנכנס גם ב{0} וגם ב{1}": "Look for a part that fits into both {0} and {1}",
     "סופרים בקפיצות של {0}, ואז של {1}. איפה הם נפגשים?": "Count in jumps of {0}, then of {1}. Where do they meet?",
     "לא כולם נשברים": "not all of them break",
@@ -413,7 +413,7 @@
     "סופרים רק חלקים שווים. לאיזה גודל לשבור את שניהם?": "Count only equal parts. What size do both break into?",
     "החלקים בגדלים שונים, אז עוד אי אפשר לספור": "The parts are different sizes, so we can't count them yet",
     "לאילו חלקים אפשר לשבור?": "Which parts can they break into?",
-    "מהגדול: {0}. ב-{1} כולם מתחלקים": "From the biggest: {0}. They all go into {1}",
+    "מהגדול: {0}. ב-{1} כולם מתחלקים": "Count by the biggest: {0}. Every bottom number goes into {1}",
     "כולם מגיעים ל-{0}": "They all get to {0}",
     "אז שוברים ל{0}": "So break into {0}",
     "עכשיו אלה {0}, ואפשר לספור": "Now they are {0}, and we can count",
@@ -434,7 +434,7 @@
     "כאן מוסיפים": "This one adds",
     "האורך היה משתנה. מה קרה לכל חלק?": "The length would change. What happened to each part?",
     "כאן רק מספר אחד משתנה": "Only one number changes here",
-    "גם גודל החלק השתנה, וגם כמה יש": "The size of a part changed, and so did their number",
+    "גם גודל החלק השתנה, וגם כמה יש": "The size of the parts changed, and so did how many there are",
     "מחלקים את שניהם ב-{0}, והאורך אותו אורך": "Divide both by {0}, and the length is the same",
     "כופלים את שניהם ב-{0}, והאורך אותו אורך": "Multiply both by {0}, and the length is the same",
     "{0} {1} כמו כמה {2}?": "{0} is as {1} as how many {2}?",
@@ -451,12 +451,12 @@
     "יש רק {0} חלקים, ולא {1}": "There are only {0} parts, not {1}",
     "נשארו {0} שלא נדבקו": "{0} left unglued",
     "יצאו {0}, לא {1}": "We got {0}, not {1}",
-    "אותו אורך, בחלקים אחרים.": "The same length, in other parts.",
-    "אותו אורך, בחלקים קטנים.": "The same length, in small parts.",
-    "אותו אורך, בחלקים גדולים.": "The same length, in big parts.",
+    "אותו אורך, בחלקים אחרים.": "The same length, in parts of another size.",
+    "אותו אורך, בחלקים קטנים.": "The same length, in smaller parts.",
+    "אותו אורך, בחלקים גדולים.": "The same length, in bigger parts.",
     "הולכים אל המספר שמתאים": "Walk to the number that fits",
-    "לכמה לשבור כל לבנה?": "Break each brick into how many?",
-    "כמה לבנות להדביק לאחת?": "Glue how many bricks into one?",
+    "לכמה לשבור כל לבנה?": "How many pieces do we break each brick into?",
+    "כמה לבנות להדביק לאחת?": "How many bricks do we glue into one?",
     "{0} את שני המספרים ב-{1}": "{0} both numbers by {1}",
     "מחלקים": "Divide",
     "כופלים": "Multiply",
@@ -471,7 +471,7 @@
   },
   "games/street-tasks/src/view/fractions/wall.ts": {
     "להדביק": "Glue",
-    "להניח כאן": "Place here",
+    "להניח כאן": "Lay the bricks",
     "שוברים לבנים לחלקים שווים": "Break bricks into equal parts"
   }
 }

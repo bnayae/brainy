@@ -15,6 +15,7 @@ const digits = (s) =>
     .replace(/\{\d+, plural,[^{}]*(\{[^{}]*\}[^{}]*)+\}/g, "")
     .replace(/\{\d+\}/g, "")
     .replace(/\b3D\b/g, "")
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
     .match(/\d+/g)
     ?.sort()
     .join() ?? "";
