@@ -8,7 +8,7 @@ export function shares(): ShareTask[] {
     for (const crates of range(4, 99)) {
       const [each, left] = [Math.floor(crates / carts), crates % carts];
       const of = (level: number, tens?: true) => {
-        const id = called(tens ? "tens" : "ones", [crates, carts], each);
+        const id = called(tens ? "tens" : left ? "rest" : "ones", [crates, carts], each);
         const task = { id, level, crates, carts, ...(tens && { tens }) };
         // Two and two are four, whether one adds or multiplies, so it shows nothing.
         if (carts + each + left === crates) return;

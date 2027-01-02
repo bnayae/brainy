@@ -1,5 +1,8 @@
 import * as streets from "@brainy/street-tasks";
 import { expect, test } from "vitest";
+import { named } from "../../../../games/street-tasks/src/logic";
+import * as made from "../../../../games/street-tasks/src/logic/made";
+import { chance } from "../../../../games/street-tasks/src/logic/made/seeds";
 import { games, gateTo } from "../games";
 import { ladders, taughtBy } from "./rules";
 import all from "./skills.json" with { type: "json" };
@@ -32,6 +35,34 @@ test("the list of the skills is what the games say (npx vitest -u writes it agai
   await expect(`${text}\n`).toMatchFileSnapshot("./skills.json");
 });
 
+/** What is made up while one plays: in which place, and at which station. Without one a task is heard of by its own name. */
+const makers: Readonly<Record<keyof typeof made, readonly [place: string, station?: string]>> = {
+  experiments: ["chemistry"],
+  ferries: ["harbour", "ferry"],
+  fractions: ["fractions", "at"],
+  gates: ["geometry", "doors"],
+  heights: ["countries", "heights"],
+  hours: ["countries", "hours"],
+  ladders: ["biology"],
+  nights: ["biology", "nights"],
+  plates: ["countries", "plates"],
+  rows: ["square", "jets"],
+  shares: ["harbour"],
+  sizes: ["countries", "sizes"],
+  troves: ["countries", "trove"],
+  windows: ["times"],
+};
+/** These two go on at the station of another one. */
+const beside: Readonly<Record<string, string>> = { mixed: "pies", rest: "boards" };
+const names = () =>
+  Object.entries(makers).flatMap(([maker, [place, station]]) =>
+    made[maker as keyof typeof made](chance(1)).map((t) => {
+      const at = ("at" in t && typeof t.at === "string" && t.at) || "fountain";
+      const by = station === "at" ? (beside[at] ?? at) : station;
+      return { place, at: by ? named(by, t.id) : t.id };
+    }),
+  );
+
 interface Task {
   id?: string;
   use?: string;
@@ -63,6 +94,12 @@ test("every task that has a name teaches something that is known here", async ()
           taught.add(s);
         }
       }
+  // Also what nobody wrote down ahead.
+  for (const { place, at } of names()) {
+    const to = taughtBy(place, at);
+    if (!to) lost.push(`${place} ${at}`);
+    for (const s of to?.skills ?? []) taught.add(s);
+  }
   expect(lost).toEqual([]);
   expect(all.map((s) => s.id).filter((s) => !taught.has(s))).toEqual([]);
 });

@@ -53,7 +53,7 @@ export { JETS, type JetsTask, jetsTask, type Way } from "./jets-item";
 export { along, nextPart, sideOfTurn } from "./jumps";
 export * from "./lab";
 export * from "./lab-item";
-export { climb, ground, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
+export { climb, ground, named, pick, type Rung, rungOf, shuffled, soFar } from "./ladder";
 export * from "./lands";
 export * from "./lands-item";
 export * as made from "./made";
