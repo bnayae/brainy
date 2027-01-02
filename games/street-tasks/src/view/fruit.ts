@@ -1,10 +1,19 @@
 import type { Act } from "@brainy/world/town";
-import { Crate, type CrateLook, type CratePlace, FRUIT, type PlayOptions } from "@brainy/world/town/plays";
+import {
+  Crate,
+  type CrateLook,
+  type CratePlace,
+  FRUIT,
+  FruitHands,
+  type PlayOptions,
+  type Troupe,
+} from "@brainy/world/town/plays";
 import { type FruitTask, fruit } from "../logic";
 import { CHOOSE } from "./acts";
+import { handed, saidOf, swiped } from "./by-hand";
 import { circles } from "./fractions/circles";
-import type { Pads, Station } from "./fractions/station";
-import { REASONS, words } from "./fruit-words";
+import type { Pads, Station, Words } from "./fractions/station";
+import { REASONS, shown as shownOf, words } from "./fruit-words";
 import { reach } from "./reach";
 
 const BIG = 0.84;
@@ -15,17 +24,21 @@ const PACK: Act = {
 };
 const signed = (t: FruitTask, o: fruit.Offer) =>
   typeof o === "number" ? `${o}` : `${o.of}${t.ask === "near" ? "−" : "+"}${o.part}`;
+const melons = (t: string) => t.replaceAll("תפוז", "אבטיח");
 const all = (n: number, of: CratePlace): CratePlace[] => Array.from({ length: Math.max(0, n) }, () => of);
 
 /** What one sees of a task now: how the box is packed, and what is wrong with it. */
-export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null) {
+export function boxOf({ task: t, phase, shows }: fruit.State, offer: fruit.Offer | null) {
   const over = phase === "why" || phase === "unsure" || phase === "done";
+  // One finds another name for it once it is turned. An example only shows how it is packed.
+  const turned = over && t.ask === "pack" && !shows;
   const look = (
-    o: Omit<CrateLook, "name" | "turned" | "part" | "out" | "side" | "over"> & Partial<CrateLook>,
+    o: Omit<CrateLook, "name" | "turned" | "part" | "out" | "side" | "over" | "treat"> & Partial<CrateLook>,
   ) => ({
     turned: false,
     part: null,
     out: 0,
+    treat: null,
     side: "",
     over: [],
     ...o,
@@ -49,10 +62,10 @@ export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null
       cols,
       places: [...all(rows * cols - empty, "fruit"), ...all(empty, "lacks")],
       out,
-      turned: t.ask === "pack" && over,
+      turned,
       // Once it was turned one counts it, and it says its name only when that was found.
-      side: over && t.ask === "pack" ? (phase === "done" ? `${cols}` : "") : `${rows}`,
-      over: over && t.ask === "pack" ? (phase === "done" ? [`${rows}`] : []) : [`${cols}`],
+      side: turned ? (phase === "done" ? `${cols}` : "") : `${rows}`,
+      over: turned ? (phase === "done" ? [`${rows}`] : []) : [`${cols}`],
     });
   }
   const { each, of, part } = fruit.partOf(t);
@@ -90,13 +103,22 @@ export function boxOf({ task: t, phase }: fruit.State, offer: fruit.Offer | null
   });
 }
 
+/** What lies in the box, one after the other. */
+const KINDS = ["orange", "melon"] as const;
 /** An open box before the fruit stand, that is packed with rows that are all as long. */
 export const fruitStation =
-  (tasks: readonly FruitTask[]) =>
+  (tasks: readonly FruitTask[], kinds: readonly (typeof KINDS)[number][] = KINDS) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<fruit.Fruit> => {
     const id = "fruit";
+    let kind = kinds[0] ?? "orange";
+    /** The same words, about the fruit of this stand. */
+    const named = ({ name, text }: Words): Words =>
+      kind === "melon" ? { name: melons(name), text: melons(text) } : { name, text };
     const game = new fruit.Fruit({ tasks, kept: fruit.keptOf(kept(id)), keep });
-    const crate = new Crate(o.stage);
+    const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
+    const hands = new FruitHands(o.stage, troupe);
+    const crates = kinds.map((k) => [k, new Crate(o.stage, k, (c) => hands.of(k, c))] as const);
+    let [, crate] = crates[0] as (typeof crates)[number];
     const { craft, pads: at } = crate;
     const circle = circles();
     let pads: Pads = { all: [], at };
@@ -108,8 +130,13 @@ export const fruitStation =
       if (key === shown) return;
       shown = key;
       // Once it is solved it is counted, and the box stays as it is.
-      const nth = s.phase === "done" ? s.solved - 1 : s.solved;
-      crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked) });
+      const over = s.phase === "done" && !s.shows;
+      const nth = over ? s.solved - 1 : s.solved;
+      const treat = !over ? null : fruit.treatOf(s, nth) ? "prize" : "plain";
+      const now = crates[nth % crates.length];
+      if (now) [kind, crate] = now;
+      for (const [, other] of crates) if (other !== crate) other.hide();
+      crate.show({ name: `${s.task.id} ${nth}`, ...boxOf(s, game.picked), treat });
       pads = {
         at,
         all: game.options.map((offer, i) => ({
@@ -126,6 +153,7 @@ export const fruitStation =
       door: craft.spot(0, FRUIT.line),
       name: craft.out([0.5, 3.9, 0.6]),
       side: FRUIT.ground[2],
+      facing: () => (crate.hand.faces === null ? null : FRUIT.ground[2] + crate.hand.faces),
       big: BIG,
       holds: (x, z, on) => reach.fruit(on, x, z),
       shot: (_at, upright) => crate.shot(upright),
@@ -143,11 +171,23 @@ export const fruitStation =
           return game.state.phase === "why" ? "right" : "place";
         },
       }),
-      words: () => words(game.state, game.picked),
+      after: () => (game.state.phase === "done" && !game.state.shows ? handed(crate) : null),
+      hold: (x, y, cam) => swiped(crate, x, y, cam, () => o.onSound("throw")),
+      words: () => {
+        const said = named(words(game.state, game.picked));
+        const text = saidOf(crate);
+        return text ? { ...said, text } : said;
+      },
+      example: (task) => shownOf(task).map(named),
       step(dt, me, cam) {
         show();
-        crate.step(dt, cam, !!me);
+        const near = me && craft.in(me[0], me[1]);
+        crate.step(dt, cam, !!me, near);
+        hands.corner.step(dt, near);
       },
-      dispose: () => crate.dispose(),
+      dispose() {
+        for (const [, one] of crates) one.dispose();
+        hands.corner.dispose();
+      },
     };
   };

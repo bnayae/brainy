@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { askedFor, looksFor } from "./globe";
 import { byMap } from "./menu";
 import { pace, quick } from "./pace";
 import { type Fake, phone } from "./phone";
-import { showStick } from "./walk";
+import { clear, looksAtAnother, showStick, where } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = async (page: Page, name: string) => {
@@ -250,7 +251,16 @@ test.describe("walking between the places", () => {
     };
     const [x, y] = pool[test.info().project.name] as [number, number];
     const told = page.locator(".tw-told");
+    const came = await where(page);
     await expect(async () => {
+      // Before the pool woke a touch there means its ground, and one goes to it. Then the pool is elsewhere in the picture,
+      // so one comes to the street once more.
+      const now = await where(page);
+      if (came && now && Math.hypot(now.x - came.x, now.z - came.z) > 0.3) {
+        await page.reload();
+        await at(page, "רחוב הכימיה");
+        await page.waitForTimeout(3000);
+      }
       await page.mouse.click(x, y);
       await expect(told).toBeVisible({ timeout: 2000 });
     }).toPass(slow);
@@ -583,6 +593,7 @@ test.describe("walking between the places", () => {
     await expect(words).toContainText("להרכיב מים", slow);
     await expect(words).not.toContainText("חמצן");
     await fits(page);
+    await looksAtAnother(page, (i) => shot(page, `wall-${i}`));
     // A step to the side is a column of the wall, and one forward is a row.
     await walk(page, [3.65, -22.7], 0.16);
     const oxygen = button(page, "לקחת חמצן");
@@ -898,7 +909,7 @@ test.describe("walking between the places", () => {
     ...readFileSync(
       new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
       "utf8",
-    ).matchAll(/id: "([A-Z]{2})",\s+fact: "([^"]+)"/g),
+    ).matchAll(/id: "([A-Z]{2})",\s+find: \[[^\]]+\],\s+fact: "([^"]+)"/g),
   ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
   const firstAsked = (page: Page, id: string) =>
     page.addInitScript(
@@ -906,7 +917,7 @@ test.describe("walking between the places", () => {
       lands.flatMap((l) => (l.id === id ? [] : [l.id])).join(" "),
     );
 
-  /** Goes to the globe, is asked for Peru, and finds it with the two hints. */
+  /** Goes to the globe, is asked for a country, and finds it. */
   const findCountry = async (page: Page, id: string, name: string) => {
     await firstAsked(page, id);
     await page.goto("/#/place/countries");
@@ -914,18 +925,7 @@ test.describe("walking between the places", () => {
     await walk(page, upright(page) ? [3.92, 8.5] : [3.83, 5.39], 0.6);
     const words = page.locator(".tw-told");
     await expect(words).toContainText(`איפה ${name}?`, slow);
-    for (const hint of ["רמז קטן", "עוד רמז"]) {
-      await button(page, "עזרה").click();
-      await button(page, hint).click();
-    }
-    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
-    await expect
-      .poll(async () => {
-        const now = await ring.getAttribute("aria-valuenow");
-        await page.waitForTimeout(1500);
-        return now === (await ring.getAttribute("aria-valuenow"));
-      }, slow)
-      .toBe(true);
+    await looksFor(page, name);
     await button(page, "לבחור את המדינה שבסימן").click();
     return words;
   };
@@ -1134,22 +1134,21 @@ test.describe("walking between the places", () => {
     // Something else is named, and the way to Brazil is told.
     await choose.click();
     await expect(words).toContainText("כדי להגיע לברזיל ממשיכים", slow);
-    // Two hints: they turn the globe until the country is in front, and bring the mark to it.
-    const hinted = async () => {
-      for (const name of ["רמז קטן", "עוד רמז"]) {
-        await button(page, "עזרה").click();
-        await button(page, name).click();
-      }
-      await expect
-        .poll(async () => {
-          const now = await ring.getAttribute("aria-valuenow");
-          await page.waitForTimeout(1500);
-          return now === (await ring.getAttribute("aria-valuenow"));
-        }, slow)
-        .toBe(true);
-    };
-    await hinted();
-    await shot(page, "13-globe-hint");
+    // The help shows on another country how one finds one, step by step, and then the same one is asked for again.
+    await button(page, "עזרה").click();
+    await button(page, "לראות דוגמה דומה").click();
+    await expect(words).toContainText("דוגמה", slow);
+    for (let i = 1; i < 4; i++) {
+      await expect(words).not.toContainText("ברזיל");
+      await page.waitForTimeout(2500);
+      await fits(page);
+      await clear(page);
+      await shot(page, `13-globe-example-${i}`);
+      await button(page, i < 3 ? "הבא" : "עכשיו תורי").click();
+    }
+    await expect(words).toContainText("איפה ברזיל?", slow);
+    await looksFor(page, "ברזיל");
+    await shot(page, "13-globe-found");
     await choose.click();
     const back = button(page, "לחזור לגלובוס");
     await expect(back).toBeVisible(slow);
@@ -1162,7 +1161,7 @@ test.describe("walking between the places", () => {
     await expect(words).toHaveText(/^איפה .+\?/, slow);
     const second = await words.innerText();
     expect(second).not.toBe("איפה ברזיל?");
-    await hinted();
+    await looksFor(page, await askedFor(page));
     await choose.click();
     const facts = lands.filter((l) => l.id !== "BR").map((l) => l.fact);
     await expect
@@ -1192,18 +1191,7 @@ test.describe("walking between the places", () => {
     const words = page.locator(".tw-told");
     await expect(words).toContainText("איפה ישראל?", slow);
     await expect(words).toContainText("היא קטנה, אז כדאי להתקרב.");
-    for (const name of ["רמז קטן", "עוד רמז"]) {
-      await button(page, "עזרה").click();
-      await button(page, name).click();
-    }
-    const ring = page.getByRole("slider", { name: "לסובב את הגלובוס" });
-    await expect
-      .poll(async () => {
-        const now = await ring.getAttribute("aria-valuenow");
-        await page.waitForTimeout(1500);
-        return now === (await ring.getAttribute("aria-valuenow"));
-      }, slow)
-      .toBe(true);
+    await looksFor(page, "ישראל");
     await button(page, "לבחור את המדינה שבסימן").click();
     await expect(words).toContainText("במכתש רמון", slow);
     await fits(page);
@@ -1484,6 +1472,7 @@ test.describe("walking between the places", () => {
     await help.click();
     await page.getByRole("button", { name: "רמז קטן" }).click();
     await expect(words).toContainText("המילה החשובה היא", slow);
+    await looksAtAnother(page, (i) => shot(page, `stall-${i}`));
 
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
@@ -1660,8 +1649,19 @@ test.describe("walking between the places", () => {
     await walk(page, [1, 8]);
     await walk(page, [0.9, -1]);
     await walk(page, [1.55, -7.9]);
-    // First one meets each sentence with whoever does it, and a friend shows how one plays.
-    const before = await shown(page, /^רצים אל מי שעושה את זה/);
+    // First one meets each sentence with whoever does it, and then one's own figure shows alone how one plays.
+    const met = await shown(page, /^ורצים אל מי שעושה את זה/);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            type Seen = HTMLCanvasElement & { where?: () => { z: number } };
+            return [...document.querySelectorAll<Seen>("canvas")].find((c) => c.where)?.where?.().z ?? 0;
+          }),
+        slow,
+      )
+      .toBeLessThan(-9.4);
+    const before = met + (await shown(page, /^רצים אל מי שעושה את זה/));
     expect(before).toMatch(/(היא|הוא) \S+ עכשיו/);
     expect(before).toContain("ככה משחקים");
     expect(before).toContain("נכון! ");
@@ -1669,6 +1669,7 @@ test.describe("walking between the places", () => {
     await pictures(page, 10);
     await fits(page);
     await shot(page, "42-now");
+    await looksAtAnother(page, (i) => shot(page, `now-${i}`));
     for (let asked = 0; asked < 2; asked++) {
       await find(
         circles.map((x) => [x, -9.9] as const),
@@ -1739,92 +1740,80 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("what is left tells what happened yesterday, and a cloud what is going to happen", async ({
-    page,
-  }) => {
+  test("one thing stands there in three times, and it happens before one's eyes", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => {
-      localStorage.setItem("brainy.language", "en");
-      // Everything but the rain was found once, so that it comes first.
-      const met = ["soup", "cake", "letter", "door", "floor", "box"].map((p) => [`needs-${p}`, 1]);
-      localStorage.setItem("brainy.soon.en", JSON.stringify(Object.fromEntries(met)));
-    });
+    await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
     await page.goto("/#/place/languages");
     await at(page, "רחוב המילים");
     const words = page.locator(".tw-told");
     const said = page.locator(".tw-said");
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
-    /** Goes from circle to circle until the right one is found. */
-    const find = async (xs: readonly number[], z: number, right: RegExp) => {
-      for (const x of xs) {
-        await walk(page, [x, z], 0.3);
-        if (!(await choose.isVisible())) continue;
-        await choose.click();
-        await expect(words).toContainText(/נכון!|שוב|וכאן|עומדת|התחילה|קודם/, slow);
-        await pictures(page, 4);
-        if (await on.isVisible()) return expect(words).toContainText(right);
+    const times = { soon: -6.65, now: -4.9, past: -3.15 } as const;
+    const wait = [-5.5, 7.1] as const;
+
+    await walk(page, [0, 8]);
+    await walk(page, wait);
+    // First the three times of one thing, and then one's own figure shows alone how one plays.
+    const met = await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
+    for (const time of ["אתמול: ", "עכשיו: ", "עוד מעט: ", "ככה משחקים"]) expect(met).toContain(time);
+    const things: string[] = [];
+    for (let asked = 0; asked < 3; asked++) {
+      await expect(said).toContainText(/(She|He|They|It) .*\./, slow);
+      await pictures(page, 20);
+      await fits(page);
+      const sentence = (await said.innerText()).replace(/\s+/g, " ");
+      things.push(sentence.match(/milk|flower|cake|box|letter|wall|rain/)?.[0] ?? sentence);
+      await shot(page, `49-three-times-${asked}`);
+      if (!asked) await looksAtAnother(page, (i) => shot(page, `three-times-${i}`));
+      const time = /yesterday/.test(sentence) ? "past" : /going to/.test(sentence) ? "soon" : "now";
+      // Help tells where to look and then the rule, and never the answer.
+      if (asked === 1) {
+        for (const [hint, tells] of [
+          ["רמז קטן", "מסתכלים: מה כבר קרה, מה קורה, ומה עוד יקרה?"],
+          ["עוד רמז", "עוד מעט."],
+        ] as const) {
+          await button(page, "עזרה").click();
+          await button(page, hint).click();
+          await expect(words).toContainText(tells, slow);
+        }
+        await fits(page);
+        await shot(page, "49-help");
       }
-      throw new Error("no circle was right");
-    };
-    const next = async (out: readonly [number, number], turn: RegExp) => {
+      // A wrong one tells what it was there, and the right one happens.
+      if (!asked) {
+        await walk(page, [times[time === "now" ? "past" : "now"], 5.2], 0.3);
+        await expect(choose).toBeVisible(slow);
+        await choose.click();
+        await expect(words).toContainText(/לא, (אתמול|עכשיו)/, slow);
+      }
+      await walk(page, [times[time], 5.2], 0.3);
+      await expect(choose).toBeVisible(slow);
+      await choose.click();
+      await expect(words).toContainText("נכון!", slow);
+      await pictures(page, 24);
+      await fits(page);
+      await shot(page, `50-it-happens-${asked}`);
       await expect(on).toHaveAttribute("aria-disabled", "false", slow);
       await on.click();
-      // Whoever still stands in a circle is asked soon whether it is this one, and no longer told what to do.
-      await walk(page, out);
-      await shown(page, turn);
-      await pictures(page, 10);
-      await fits(page);
-    };
-
-    // Nobody does it any more. One finds what is left of it.
-    await walk(page, [0, 8]);
-    await walk(page, [-5.75, 7]);
-    const met = await shown(page, /^רצים אל מה שנשאר מזה/);
-    expect(met).toContain("אתמול היא");
-    expect(met).toContain("ככה משחקים");
-    await expect(said).toContainText(/She \w+ .*yesterday\./, slow);
-    await pictures(page, 20);
-    await fits(page);
-    await shot(page, "49-yesterday");
-    const left = [-6.6, -4.9, -3.2] as const;
-    await find(left, 5.1, /נשאר/);
-    await shot(page, "50-left");
-    await next([-5.75, 7], /^רצים אל מה שנשאר מזה/);
-    await find(left, 5.1, /נשאר/);
-    await next([-5.75, 7], /^זה מה שרואים/);
-    await expect(words).toContainText("זה מה שרואים עכשיו. מה נכון?", slow);
-    await shot(page, "51-over");
-    await find([left[0], left[2]], 5.1, /היא כבר סיימה/);
-
-    // A cloud, and one brings what one will need. Then it rains.
-    await walk(page, [0, 7.6]);
-    await walk(page, [0.9, -1]);
-    await walk(page, [0.9, -12]);
-    await walk(page, [-0.1, -13.3]);
-    await shown(page, /^רצים אל מה שצריך בשביל זה/);
-    await expect(said).toContainText("It is going to rain.", slow);
-    await pictures(page, 20);
-    await fits(page);
-    await shot(page, "52-cloud");
-    const brings = [-3.1, -1.1, 0.9] as const;
-    await find(brings, -16.6, /עומד לרדת גשם/);
-    await pictures(page, 20);
-    await shot(page, "53-rain");
+      await walk(page, wait);
+      await shown(page, /^(מתי זה|מסתכלים: מה חסר)/);
+    }
+    // It is always another thing than the one before. What was missed comes back after something else.
+    expect(things[1]).not.toBe(things[0]);
+    expect(things[2]).not.toBe(things[1]);
     expect(errors).toEqual([]);
   });
 
-  test("the bell rings where one puts it, and a door shows what she has done", async ({ page }) => {
+  test("the bell rings in the midst of things, and the thing itself shows what is done", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => {
       localStorage.setItem("brainy.language", "en");
-      const met = (ids: string[]) => JSON.stringify(Object.fromEntries(ids.map((id) => [id, 1])));
-      const bells = ["starts-run", "starts-jump", "stops-run", "midst-jump", "midst-read"];
-      localStorage.setItem("brainy.bell.en", met(bells));
-      const looks = ["close", "eat", "drink", "plant", "paint"].map((f) => `looks-${f}`);
-      localStorage.setItem("brainy.done.en", met(looks));
+      // Everything but the box was found once, so that it comes first.
+      const looks = ["plant", "eat", "write", "paint", "spill"].map((f) => [`looks-${f}`, 1]);
+      localStorage.setItem("brainy.done.en", JSON.stringify(Object.fromEntries(looks)));
     });
     await page.goto("/#/place/languages");
     await at(page, "רחוב המילים");
@@ -1833,44 +1822,48 @@ test.describe("walking between the places", () => {
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
 
-    // The bell rings where one puts it, and the sentence that fits is another one.
+    // Three times the same thing, as it was when the bell rang.
     await walk(page, [0, 8]);
     await walk(page, [0.9, -1]);
-    await walk(page, [2.9, -5.3]);
-    await shown(page, /^מתי צלצל הפעמון\?/);
-    await expect(said).toContainText("She was running when the bell rang.", slow);
+    await walk(page, [2.4, -5]);
+    await walk(page, [4.4, -9.5]);
+    const met = await shown(page, /^איך זה נראה כשהפעמון צלצל/);
+    expect(met).toContain("הפעמון צלצל!");
+    expect(met).toContain("ככה משחקים");
+    await expect(said).toContainText("when the bell rang.", slow);
     await pictures(page, 20);
     await fits(page);
     await shot(page, "54-bell");
-    await walk(page, [3.5, -7.3], 0.3);
-    await choose.click();
-    await expect(words).toContainText("הפעמון צלצל, ואז היא התחילה לרוץ", { timeout: 60_000 });
-    await shot(page, "55-first");
-    await walk(page, [3.5, -10.5], 0.3);
+    await looksAtAnother(page, (i) => shot(page, `bell-${i}`));
+    const sentence = await said.innerText();
+    const right = /finished/.test(sentence) ? 6.75 : /(was|were) \w+ing/.test(sentence) ? 5 : 3.25;
+    await walk(page, [right, -11.4], 0.3);
     await expect(choose).toBeVisible(slow);
     await choose.click();
-    await expect(words).toContainText("נכון!", { timeout: 60_000 });
-    await shot(page, "56-amid");
+    await expect(words).toContainText("נכון!", slow);
+    await pictures(page, 24);
+    await fits(page);
+    await shot(page, "55-rang");
 
-    // And what she has done one sees now.
-    await walk(page, [2, -5.5]);
-    await walk(page, [0.9, -12]);
+    // And what is done already one sees now.
+    await walk(page, [1.5, -12.6]);
     await walk(page, [-4, -16.5]);
     await walk(page, [-4.8, -20.4]);
     await shown(page, /^רצים אל איך שזה נראה עכשיו/);
-    await expect(said).toContainText("She has opened the door.", slow);
+    await expect(said).toContainText("He has opened the box.", slow);
     await pictures(page, 20);
     await fits(page);
     await shot(page, "57-door");
+    await looksAtAnother(page, (i) => shot(page, `done-${i}`));
     for (const x of [-7.2, -3.8]) {
       await walk(page, [x, -22.2], 0.3);
       if (!(await choose.isVisible())) continue;
       await choose.click();
-      await expect(words).toContainText(/נכון!|עוד לא/, slow);
+      await expect(words).toContainText(/נכון!|עוד סגורה/, slow);
       await pictures(page, 4);
       if (await on.isVisible()) break;
     }
-    await expect(words).toContainText("הדלת פתוחה", slow);
+    await expect(words).toContainText("הקופסה פתוחה", slow);
     await shot(page, "58-open");
     expect(errors).toEqual([]);
   });

@@ -458,17 +458,27 @@ export function SettingsButton({ open, onPress }: { open: boolean; onPress(): vo
 export function Signpost({
   side,
   title,
+  calls,
   onPress,
   children,
 }: {
   side: "left" | "right";
   title: string;
+  /** It asks for a look now, and breathes as whatever comes next does. */
+  calls?: boolean;
   onPress(): void;
   /** The drawing of the place: an svg that uses currentColor. */
   children: ReactNode;
 }) {
   return (
-    <button type="button" className="b-signpost b-over" data-side={side} aria-label={title} onClick={onPress}>
+    <button
+      type="button"
+      className="b-signpost b-over"
+      data-side={side}
+      data-next={calls || undefined}
+      aria-label={title}
+      onClick={onPress}
+    >
       <svg className="b-signpost-way" viewBox="0 0 12 24" aria-hidden="true">
         <path d="M9 5 3 12l6 7" />
       </svg>
@@ -477,10 +487,12 @@ export function Signpost({
   );
 }
 /** The light that one walks into on the way to another place. It covers everything until the next one is there. */
-export function Wash({ onDone }: { onDone(): void }) {
+export function Wash({ onBegin, onDone }: { onBegin?(): void; onDone(): void }) {
   const done = useRef(onDone);
   done.current = onDone;
+  const begin = useRef(onBegin);
   useEffect(() => {
+    begin.current?.();
     const id = setTimeout(() => done.current(), 430);
     return () => clearTimeout(id);
   }, []);

@@ -69,10 +69,44 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
+/* An example: a small word over it says that it isn't one's own. */
+.tw-told > small {
+  display: block;
+  font-size: var(--text-s);
+}
+/* Its way out is beside the words, and never under the map. */
+.tw-told:has(> .b-close) {
+  --beside: max(54px, calc(50cqw - 230px));
+  padding-inline: var(--beside);
+}
+.tw-told > .b-close {
+  position: absolute;
+  top: 0;
+  right: calc(var(--beside) - 48px);
+  margin: 0;
+  filter: drop-shadow(0 1px 2px var(--halo));
+  pointer-events: auto;
+}
 /* On a narrow screen the line of the task takes the place of the name of the street,
    and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {
-  .b-frame[data-full]:has(.tw-told) h1 {
+  .b-frame[data-full]:has(.tw-told) > header > h1 {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+/* Upright an example has more to say, so its small word stands between the buttons above, and the rest keeps off the picture. */
+@media (max-width: 480px) {
+  .tw-told[data-example] {
+    margin-block-start: -38px;
+  }
+  .tw-told[data-example] > .b-close {
+    top: 38px;
+  }
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .tw-told {
     opacity: 0;
   }
 }
@@ -102,6 +136,25 @@ body > .tw-canvas {
   .tw-told {
     inset-block-start: calc(env(safe-area-inset-top) + 14px);
     padding-inline: max(150px, calc(50cqw - 230px));
+  }
+  .tw-told:has(> .b-close) {
+    --beside: max(150px, calc(50cqw - 230px));
+  }
+  /* Its way out stands where the name of the street does. */
+  .b-frame[data-full]:has(.tw-told > .b-close) h1 {
+    opacity: 0;
+  }
+}
+/* Sideways there is little room over the picture, and the world writes there too. So an example is told beside it, between
+   the settings and the stick. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tw-told[data-example] {
+    inset: calc(env(safe-area-inset-top) + 58px) auto auto calc(env(safe-area-inset-left) + 14px);
+    width: min(28cqw, 250px);
+    padding: 0;
+  }
+  .tw-told[data-example] > .b-close {
+    right: -46px;
   }
 }
 @media (orientation: landscape) {
@@ -235,4 +288,8 @@ button.tw-sign {
       0 0 10px var(--link),
       0 0 22px var(--link);
   }
+}
+/* The sign that leads to where one learns: under the words, and over the stick. */
+.tw > .b-signpost {
+  top: 42%;
 }

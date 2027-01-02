@@ -3,7 +3,7 @@ import { type PlayOptions, plateAt, Pies as Table } from "@brainy/world/town/pla
 import { type FractionsTask, pies } from "../../logic";
 import { CHECK, tick } from "./acts";
 import { circles } from "./circles";
-import { words } from "./pies-words";
+import { shown as example, words } from "./pies-words";
 import { holds, LINES } from "./reach";
 import type { Pads, Point, Station } from "./station";
 
@@ -102,6 +102,7 @@ export const piesStation =
           },
         };
       },
+      example,
       words: () => words(game.state),
       step(dt, me, cam) {
         show();

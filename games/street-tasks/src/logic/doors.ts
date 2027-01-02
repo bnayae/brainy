@@ -39,8 +39,12 @@ export const rightOf = (task: DoorsTask) => task.doors.findIndex((d) => isRight(
 
 /** Why it is so, what it is called, or how one reckons it. */
 export type Reason = "sides" | "equal" | "point" | "bent" | "open" | "many" | `#${number}` | `=${string}`;
+/** So many shapes one meets by their names, each of them another one, before one goes on to counting. */
+const NAMES_FIRST = 3;
 const rules: PickRules<DoorsTask, Door, Reason> = {
   levels: LEVELS,
+  least: (level) => (level ? 1 : NAMES_FIRST),
+  about: (task) => ("n" in task ? task.n : undefined),
   options: (task) => task.doors,
   right: isRight,
   reasons(task, random) {
@@ -66,7 +70,19 @@ const rules: PickRules<DoorsTask, Door, Reason> = {
       }
     }
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: (task) => toldOf(task),
+    tells: (task) => [toldOf(task)],
+    size: ({ level, ...task }) => level * 10 + ("n" in task ? task.n : 0),
+    steps: () => [false, true, true],
+  },
 };
+/** What one finds out at the doors: how many sides it has, or what is wrong with the one that is no polygon. */
+function toldOf(task: DoorsTask): string | number {
+  const door = task.doors[rightOf(task)] as Door;
+  return task.ask === "not" ? (outlineOf(door).open === undefined ? "bent" : "open") : sidesOf(door);
+}
 export type State = PickState<DoorsTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
 export class Doors extends Picks<DoorsTask, Door, Reason> {

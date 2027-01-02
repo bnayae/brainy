@@ -101,6 +101,10 @@ export class Choices {
   get shown() {
     return this.#all.length > 0;
   }
+  /** This one goes on calling whoever isn't there yet. -1: none does. */
+  set calls(i: number) {
+    this.#circles.next = i;
+  }
   /**
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
@@ -227,6 +231,8 @@ export class Choices {
 }
 
 const seen = new T.Vector3();
+/** How high words may stand, as a part of the half of the picture above its middle. */
+const UNDER = 0.8;
 /** Words that stand in the street and always look at the camera, as big from afar as from close by. */
 class Words {
   readonly mesh: T.Mesh;
@@ -255,8 +261,8 @@ class Words {
       lettering(c, text, [w / 2, h / 2, shade, h], h * 0.52 * fits, sign, 800, 0.8);
     });
   }
-  /** `much`: how much of them is seen, from 0 to 1. `stays`: they don't leave the picture at its sides. */
-  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: boolean) {
+  /** `much`: how much of them is seen, from 0 to 1. `stays`: "in" keeps them inside the picture, and "whole" hides them when its top would cut them. */
+  protected turn(at: T.Vector3, much: number, cam: T.PerspectiveCamera, stays: "in" | "whole" | null) {
     const { mesh } = this;
     mesh.visible = much > 0.01;
     if (!mesh.visible) return;
@@ -268,11 +274,19 @@ class Words {
     mesh.position.copy(at);
     if (!stays) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
-    const room = -seen.z * Math.tan((cam.fov * Math.PI) / 360) * cam.aspect - (this.#wide / 2 + 0.25) * size;
-    if (seen.z > -1 || Math.abs(seen.x) <= room) return;
+    const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
+    const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
+    // The top belongs to the map, the name of the place and the settings.
+    const above = half * UNDER - size / 2;
+    if (stays === "whole") {
+      mesh.visible = seen.y <= above;
+      return;
+    }
+    if (seen.z > -1 || (Math.abs(seen.x) <= room && seen.y <= above)) return;
     // Right beside whoever stands close there is no room for all of them, and half a word says nothing.
     if (room < 0) mesh.visible = false;
-    seen.x = Math.sign(seen.x) * Math.max(0, room);
+    seen.x = Math.sign(seen.x) * Math.min(Math.abs(seen.x), Math.max(0, room));
+    seen.y = Math.min(seen.y, above);
     mesh.position.copy(seen.applyMatrix4(cam.matrixWorld));
   }
   dispose() {
@@ -295,7 +309,7 @@ export class Name extends Words {
     this.#at.set(...at);
   }
   step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, true);
+    this.turn(this.#at, much, cam, "in");
   }
 }
 /** What the player's place says, beside its head, such as the floors and the columns up to there. */
@@ -309,7 +323,7 @@ export class Beside extends Words {
   step(dt: number, text: string | null, { x, z }: { x: number; z: number }, cam: T.PerspectiveCamera) {
     if (text) this.write(text);
     this.#much += ((text ? 1 : 0) - this.#much) * (1 - Math.exp(-dt * 10));
-    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, true);
+    this.turn(this.#at.set(x, 2.5, z), this.#much, cam, "in");
   }
 }
 
@@ -324,7 +338,8 @@ export class Mark extends Words {
   move(at: readonly [x: number, y: number, z: number]) {
     this.#at.set(...at);
   }
-  step(much: number, cam: T.PerspectiveCamera) {
-    this.turn(this.#at, much, cam, false);
+  /** `whole`: it is gone when one stands so close that the top of the picture cuts it. */
+  step(much: number, cam: T.PerspectiveCamera, whole = false) {
+    this.turn(this.#at, much, cam, whole ? "whole" : null);
   }
 }

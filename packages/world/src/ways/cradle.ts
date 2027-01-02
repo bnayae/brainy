@@ -210,17 +210,19 @@ class Pull implements Doing {
 function letters() {
   const c = document.createElement("canvas");
   [c.width, c.height] = [128 * WORD.length, 128];
-  const x = c.getContext("2d") as CanvasRenderingContext2D;
-  x.font = "700 92px Rubik, sans-serif";
-  x.textAlign = "center";
-  x.textBaseline = "middle";
-  x.lineJoin = "round";
-  x.lineWidth = 13;
-  x.strokeStyle = "#3a1c0a";
-  x.fillStyle = "#fff6e2";
-  for (const [i, l] of Array.from(WORD).entries()) {
-    x.strokeText(l, 128 * i + 64, 69);
-    x.fillText(l, 128 * i + 64, 69);
+  const x = c.getContext("2d");
+  if (x) {
+    x.font = "700 92px Rubik, sans-serif";
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.lineJoin = "round";
+    x.lineWidth = 13;
+    x.strokeStyle = "#3a1c0a";
+    x.fillStyle = "#fff6e2";
+    for (const [i, l] of Array.from(WORD).entries()) {
+      x.strokeText(l, 128 * i + 64, 69);
+      x.fillText(l, 128 * i + 64, 69);
+    }
   }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.NoColorSpace;

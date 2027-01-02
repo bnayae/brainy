@@ -354,7 +354,7 @@ export function Screen<K extends Kind, G extends GroundOf<K>>({
               onPress={() => setBag({ open: null })}
             />
           )}
-          {leaving === "gone" && <Wash onDone={() => target?.()} />}
+          {leaving === "gone" && <Wash onBegin={() => sound.play("leave")} onDone={() => target?.()} />}
           {state.menu && (
             <Menu topics={signs} menu={menu}>
               {content.title}. תוכן: {content.credit}

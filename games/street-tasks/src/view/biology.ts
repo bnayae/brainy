@@ -55,7 +55,10 @@ const make: MakePlay = (o) => {
     act: () => here().act(),
     turn: (by) => here().turn?.(by) ?? 0,
     hint: () => here().hint(),
+    example: (way) => here().example?.(way),
+    easier: () => here().easier?.(),
     point: (id) => here().point?.(id),
+    hold: (x, y, cam) => here().hold?.(x, y, cam) ?? null,
     tap: (x, y, cam) => here().tap(x, y, cam),
     dispose() {
       for (const p of plays) p.dispose();

@@ -54,6 +54,7 @@ export const lights: Record<string, string> = {
   mosaic: "#ffa04a",
   rain: "#8fd6ff",
   physics: "#ffe08a",
+  sea: "#ffb35c",
   body: "#ff8f78",
   vessel: "#ff8a4a",
   math: "#9fdcea",

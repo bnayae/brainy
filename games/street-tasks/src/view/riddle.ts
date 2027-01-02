@@ -19,7 +19,10 @@ import {
   Watch,
 } from "@brainy/world/town/plays";
 import {
+  EXAMPLE_STEPS,
+  type Example,
   type Line,
+  RIDDLE_HINTS,
   Riddle,
   type RiddleState,
   type RiddleTask,
@@ -36,6 +39,8 @@ import { riddleWords } from "./riddle-words";
 
 /** What lies under the feet means something else now, so a second press that came too fast chooses nothing. */
 const FRESH = 1;
+/** After so many that weren't it the help calls, and not after one: then the board itself asks where one begins. */
+const CALLS = 2;
 /** Where the board leads that swings open. */
 const BEHIND = "math";
 /** How long one reads that it is right, before the button becomes the one of the door, in seconds. */
@@ -46,7 +51,7 @@ const [WAKES, AWAKE] = [7.5, 4.5];
 export { street };
 
 /** One side of a line: cup + cup. `worth`: what is known of each of them, or was tried. */
-function side(t: RiddleTask, line: Line, worth: readonly (number | null)[] = []): Chalk[] {
+function side(t: RiddleTask, line: Line, worth: readonly (number | string | null)[] = []): Chalk[] {
   return line
     .flatMap((n, k) => {
       const under = worth[k] ?? null;
@@ -55,20 +60,42 @@ function side(t: RiddleTask, line: Line, worth: readonly (number | null)[] = [])
     })
     .flatMap((one, i) => (i ? [{ what: "+" }, one] : [one]));
 }
-/** The board as it is now: with a number that was tried under each thing, and what comes out of each line. */
-function boardOf({ task: t, values, guess, known, phase }: RiddleState): ChalkLine[] {
-  const done = phase === "done";
-  const tried = guess === null ? null : tryOut(t, values, guess, known);
+/** The board while the help works out another riddle on it: what one looks at now is bright, and the rest waits. */
+function exampleBoard({ task: t, values, step }: Example): ChalkLine[] {
+  const start = startOf(t);
   const other = t.asks ? 0 : 1;
-  const only = [null, null] as [number | null, number | null];
-  if (known) only[other] = values[other];
+  const second = step > 2;
+  const last = step === EXAMPLE_STEPS - 1;
+  const lines = t.lines.map((line, i): ChalkLine => {
+    const mine = (i === start) !== second;
+    const under: [string | null, string | null] = [null, null];
+    if (i === start ? step === 1 : step === 3) under[i === start ? other : t.asks] = "?";
+    if (i === start ? step > 1 : second) under[other] = `${values[other]}`;
+    if (i !== start && last) under[t.asks] = `${values[t.asks]}`;
+    return {
+      all: [...side(t, line, under), { what: "=" }, { what: `${sumOf(t, values, i)}` }],
+      right: i === start ? step > 1 || null : last || null,
+      waits: !mine,
+    };
+  });
+  lines.push({
+    all: [{ what: t.signs[t.asks] }, { what: "=" }, { what: last ? `${values[t.asks]}` : "?", asked: true }],
+    right: last,
+    waits: !last,
+  });
+  return lines;
+}
+/** The board as it is now: with a number that was tried under each thing, and what comes out of each line. */
+function boardOf({ task: t, values, guess, phase, example }: RiddleState): ChalkLine[] {
+  if (example) return exampleBoard(example);
+  const tried = guess === null ? null : tryOut(t, values, guess);
   const lines = t.lines.map((line, i): ChalkLine => {
     const sum = sumOf(t, values, i);
     const comes = tried?.sums[i];
-    const right = tried ? comes === sum : known && i === startOf(t) ? true : null;
+    const right = tried ? comes === sum : null;
     return {
       all: [
-        ...side(t, line, tried?.values ?? only),
+        ...side(t, line, tried?.values),
         { what: "=" },
         // What comes out is written only where it isn't what it should be.
         { what: `${sum}`, ...(right === false ? { under: `${comes}` } : {}) },
@@ -79,7 +106,7 @@ function boardOf({ task: t, values, guess, known, phase }: RiddleState): ChalkLi
   const sign = t.signs[t.asks];
   lines.push({
     all: [{ what: sign }, { what: "=" }, { what: guess === null ? "?" : `${guess}`, asked: true }],
-    right: done,
+    right: phase === "done",
   });
   return lines;
 }
@@ -124,21 +151,24 @@ const make: MakePlay = (o) => {
     const task: Task = {
       ...riddleWords(s),
       act: over ? (door ? OPENS : NEXT) : CHOOSE,
-      ready: fresh <= 0 && (over ? !door : here >= 0 && !s.tried.includes(here)),
+      ready: fresh <= 0 && !s.example && (over ? !door : here >= 0 && !s.tried.includes(here)),
       asks: {
         id: `${s.values}-${s.solved}-${s.ask.is}`,
-        missed: s.phase === "unsure" || s.guess !== null,
+        missed: s.misses >= CALLS,
         hints: s.hints,
+        more: s.hints < RIDDLE_HINTS,
+        example: !over,
         so: soFar(s),
       },
+      ...(s.example ? { example: { step: s.example.step, of: EXAMPLE_STEPS } } : {}),
     };
     const key = JSON.stringify(task);
     if (key === said) return;
     said = key;
     o.onTask(task);
   };
-  const choicesOf = ({ task, ask, of, tried, phase }: RiddleState): Choice[] => {
-    if (phase === "done") return [];
+  const choicesOf = ({ task, ask, of, tried, phase, example }: RiddleState): Choice[] => {
+    if (phase === "done" || example) return [];
     if (ask.is === "value") return of.map((n, i) => ({ text: `${n}`, off: tried.includes(i) }));
     return task.lines.map((line, i) => ({ draw: lineIn(side(task, line)), off: tried.includes(i) }));
   };
@@ -149,7 +179,14 @@ const make: MakePlay = (o) => {
     shown = s;
     cafe.show(boardOf(s));
     if (was && was.ask !== s.ask && was.phase !== "done") fresh = FRESH;
-    if (was && was.ask === s.ask && was.tried === s.tried && was.phase === s.phase) return;
+    if (
+      was &&
+      was.ask === s.ask &&
+      was.tried === s.tried &&
+      was.phase === s.phase &&
+      !was.example === !s.example
+    )
+      return;
     const two = s.ask.is === "start";
     choices.show(choicesOf(s), two ? LINES : NUMBERS, two ? 1.25 : SMALL, CAFE_SIDE);
   };
@@ -164,6 +201,8 @@ const make: MakePlay = (o) => {
     step(dt, { x, z }, cam) {
       const was = on;
       on = reach.square(on, x, z);
+      // Whoever walks away from the help finds the riddle there again.
+      if (!on) game.close();
       if (on && !was && !done()) o.onSound("tap");
       if (done()) {
         solved += dt;
@@ -184,7 +223,7 @@ const make: MakePlay = (o) => {
       watch.step(dt, on, cafeShot(x, z, cam.aspect), cam);
       choices.step(dt, [x, z], 0.5, calm);
       const far = Math.hypot(...fromCafe(x, z));
-      name.step((1 - watch.look) * Math.min(1, Math.max(0, (13 - far) / 3)), cam);
+      name.step((1 - watch.look) * Math.min(1, Math.max(0, (13 - far) / 3)), cam, true);
       const near = Math.min(1, Math.max(0, (WAKES - far) / (WAKES - AWAKE)));
       cafe.step(dt, near * near * (3 - 2 * near), door?.open ?? 0, calm, cam);
       tell();
@@ -211,6 +250,12 @@ const make: MakePlay = (o) => {
       if (went) o.glad();
     },
     hint: () => game.hint(),
+    example(way) {
+      if (way === "close") game.close();
+      else if (way === "open") game.learn();
+      else game.turn(way === "on" ? 1 : -1);
+      o.onSound("tap");
+    },
     tap(x, y, cam) {
       const to = onGround(x, y, cam);
       return to && choices.tap(to);

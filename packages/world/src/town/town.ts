@@ -1,3 +1,4 @@
+import { Arrive, type Showing } from "@brainy/game-sdk";
 import {
   CircleGeometry,
   Mesh,
@@ -25,7 +26,7 @@ import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
-import { type Lead, movedBy, painted, type Ready, readyWays, viewOf, Ways } from "../ways";
+import { gapsOf, type Lead, movedBy, painted, type Ready, readyWays, viewOf, Ways } from "../ways";
 import { FAR, type Tool } from "../ways/way";
 import type { Body } from "./body";
 import type { Falls } from "./breaking";
@@ -41,8 +42,8 @@ import type { Live, Rings, Shot, Spot, Stage, View } from "./live";
 import { Lying } from "./lying";
 import { Names, QUIET } from "./names";
 import { type Offer, Picks } from "./picks";
-import { filesOf, placeById, type TownPlace, views } from "./places";
-import type { MakePlay, Play, PlayOptions, Takes } from "./plays/play";
+import { filesOf, homeOf, placeById, type TownPlace, views } from "./places";
+import type { Held, MakePlay, Play, PlayGoal, PlayOptions, Takes } from "./plays/play";
 import { PlaceScene } from "./scene";
 import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touched } from "./signs";
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
@@ -101,6 +102,8 @@ export interface TownOptions {
   shut?: readonly string[];
   /** A gate that is closed for now, because the place behind it isn't on this device yet. */
   closed?(to: string): boolean;
+  /** Whether what grows here may wake now (hints/). Without it, whenever somebody is near. */
+  grows?(): boolean;
   /** The player came to a closed gate, or left it. */
   onClosed?(to: string | null): void;
   /** What a game behind a gate is made of. The places are known here. */
@@ -131,6 +134,17 @@ export interface TownOptions {
   onAway?(): void;
   /** On which side the circle is that the place leads to, while it isn't in the picture. Null: it is, or nothing calls. */
   onAside?(side: "left" | "right" | null): void;
+  /** Where one learns here isn't in the picture, so a sign leads there. Null: one sees it, or is at it. */
+  onGuide?(guide: Guide | null): void;
+}
+/** So near to a door it is the door that one is at. */
+const AT_DOOR = 2.6;
+/** From further than this it is only a dot in the picture, in metres. */
+const SIGHT = 34;
+/** The sign that leads to where one learns. `calls`: it asks for a look now, because nobody has gone there yet. */
+export interface Guide extends Pick<PlayGoal, "id" | "name" | "drawing"> {
+  side: "left" | "right";
+  calls: boolean;
 }
 /** The button at what leads to another place, such as a gate. It is the same for all of them. */
 export interface Door {
@@ -156,6 +170,7 @@ export interface Onward {
 }
 /** From how near one reads the words at the gate behind whoever came by a hint, in metres. */
 const BACK = 11;
+type Point3 = readonly [x: number, y: number, z: number];
 const shines = new Vector3();
 const size = new Vector2();
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -374,15 +389,25 @@ export class Town {
     this.#data = data;
     const falls = breaks?.fallsOf(parts) ?? [];
     const stands = parts.filter((p) => !falls.includes(p));
-    this.#place = new PlaceScene(data, stands, tex, small, ways.length > 0, lab?.Lab, {
-      onTask: (task) => {
-        if (task) this.hush();
-        this.#o.onTask?.(task);
+    this.#place = new PlaceScene(
+      data,
+      stands,
+      tex,
+      small,
+      ways.length > 0,
+      lab?.Lab,
+      {
+        onTask: (task) => {
+          if (task) this.hush();
+          this.#o.onTask?.(task);
+        },
+        onSound: (name) => this.#o.sound.play(name),
+        over: (make) => this.over(make),
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.lab?.over),
       },
-      onSound: (name) => this.#o.sound.play(name),
-      over: (make) => this.over(make),
-      compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.lab?.over),
-    });
+      false,
+      gapsOf(ways),
+    );
     this.#ways = new Ways({
       scene: this.#place,
       ways,
@@ -463,7 +488,9 @@ export class Town {
     } else {
       // Out of the cloud one comes down beside the pool, and looks at it. And so at what else shows a way.
       const pool = from && from === place.cloud && this.#place.lab?.pool;
-      const stands = from && from === place.hint?.to ? place.hint.stands : undefined;
+      const greets = from ? place.greets?.[from] : undefined;
+      const stands = greets?.stands ?? (from && from === place.hint?.to ? place.hint.stands : undefined);
+      if (greets) this.#pitch = greets.tilt;
       if (pool) [this.#at.x, this.#at.z] = stand(data.walk, pool[0], pool[2] + pool[3] + 1.6);
       else if (stands) [this.#at.x, this.#at.z] = stand(data.walk, stands[0], stands[1]);
       else this.#at.set(x, 0, z);
@@ -507,9 +534,12 @@ export class Town {
     setTimeout(() => this.#dead || this.#views(), 600);
     void this.#learn(this.#who);
     void this.#grows(stage);
+    const greets = from ? place.greets?.[from] : undefined;
+    if (greets) this.#says(this.#place.lab?.greets(greets) ?? null);
     if (place.globe) void this.#earth(small);
     if (place.first) void this.#follows(stage, small);
     void this.#lives();
+    void this.#waiting();
     // Someone else was chosen while this one was on the way.
     if (characterById(this.#o.character).id !== id) void this.wear(this.#o.character);
   }
@@ -585,8 +615,21 @@ export class Town {
       onSound: (name) => this.#o.sound.play(name),
       power: (at) => this.power([...at], 0, 1.6),
       glad: () => this.glad(),
+      over: (make) => this.over(make),
+      come: (x, z) => void this.#run("", [x, z]),
       door: (to) => this.#ways.door(to),
+      leads: (to) => this.#leads(to),
+      go: (to) => {
+        if (!this.#leads(to)) return;
+        this.stay();
+        this.#off(to);
+      },
     });
+  }
+  /** One can go there now, whether or not a gate of this street leads there. */
+  #leads(to: string) {
+    const { shut, closed } = this.#o;
+    return !this.#gone && !shut?.includes(to) && !closed?.(to);
   }
   /** Where the app opens, what is learned comes by itself, after one can walk. Its programs are ready before it is seen. */
   async #follows(stage: Stage, light: boolean) {
@@ -732,6 +775,28 @@ export class Town {
     }
   }
 
+  /** What waits at the ways through, such as a boat. It comes with the street behind it, and nobody waits for it. */
+  async #waiting() {
+    const { signal } = this.#bin;
+    const all = this.#ways.brings(
+      { bytes: (url) => bytes(url, undefined, signal), picture: (url) => this.#picture(url) },
+      (to) => !this.#o.closed?.(to),
+    );
+    if (!all.length) return;
+    await new Promise((done) => setTimeout(done, 700));
+    for (const bring of all) {
+      if (this.#dead) return;
+      try {
+        const it = await bring();
+        if (this.#dead) return;
+        await this.#gl.compileAsync(it, this.#camera, this.#place.scene);
+        if (!this.#dead) it.visible = true;
+      } catch (e) {
+        if (!this.#dead) console.warn("What waits at a way through can't come:", e);
+      }
+    }
+  }
+
   /** How much of what comes behind the closed gates is here, from 0 to 1. Those whose place has come open. */
   coming(share: number) {
     if (!this.#raf || this.#dead) return;
@@ -739,6 +804,7 @@ export class Town {
     this.#open();
   }
   #open() {
+    void this.#waiting();
     if (!this.#data.gates.some(({ to }) => !this.#shown.has(to) && !this.#o.closed?.(to))) return;
     void this.#views();
   }
@@ -893,12 +959,18 @@ export class Town {
     this.#off(onward.to);
   }
   /** Where a point of the world is on the page, in pixels from the left and from the top, and how many of them a metre has there. Null when it is behind the camera. */
-  seen(at: Vector3): { x: number; y: number; metre: number } | null {
-    const { x, y, z } = at.clone().project(this.#camera);
+  seen(at: Vector3 | Point3): { x: number; y: number; metre: number } | null {
+    const there = "clone" in at ? at.clone() : new Vector3(...at);
+    const away = there.distanceTo(this.#camera.position);
+    const { x, y, z } = there.project(this.#camera);
     if (z > 1) return null;
     const { clientWidth: w, clientHeight: h } = this.#canvas;
-    const tall = 2 * at.distanceTo(this.#camera.position) * Math.tan((this.#camera.fov * Math.PI) / 360);
+    const tall = 2 * away * Math.tan((this.#camera.fov * Math.PI) / 360);
     return { x: ((x + 1) / 2) * w, y: ((1 - y) / 2) * h, metre: h / tall };
+  }
+  #says(told: Told | null) {
+    this.#told = told;
+    if (told) this.#o.onSaid?.(told);
   }
   /** Its words go away. */
   hush() {
@@ -1087,6 +1159,23 @@ export class Town {
     this.#plays?.hint();
     this.#words?.hint();
   }
+  /** Another one of the same kind, whose steps one turns oneself. One's own waits. */
+  example(way: Showing) {
+    if (this.#globe?.on) this.#globe.example(way);
+    else {
+      this.#joins?.example(way);
+      this.#plays?.example?.(way);
+      this.#words?.example(way);
+    }
+  }
+  /** Takes an easier one instead of what is asked now. */
+  easier() {
+    if (this.#globe?.on) this.#globe.easier();
+    else {
+      this.#plays?.easier?.();
+      this.#words?.easier();
+    }
+  }
   /** So much more or less of what the task sets, while it sets an amount. Gives how much really changed. */
   turn(by: number): number {
     return this.#globe?.on ? this.#globe.turn(by) : (this.#plays?.turn?.(by) ?? 0);
@@ -1154,10 +1243,14 @@ export class Town {
     }
     this.#tells();
   }
+  /** How it sounds to go there: further in, or back out to where this street belongs. */
+  #inOrOut(to: string) {
+    return homeOf(this.#o.place.id) === to ? "leave" : "enter";
+  }
   #off(to: string) {
     this.#gone = true;
     this.#tells();
-    this.#o.sound.play("throw");
+    this.#o.sound.play(this.#inOrOut(to));
     this.#o.onThrough?.(to);
   }
 
@@ -1273,7 +1366,7 @@ export class Town {
     }
     // How fast it really went: a wall in the way stops the legs too.
     const quick = Math.hypot(at.x - old.x, at.z - old.z) / (dt || 1);
-    const went = dt > 0 ? (lead && !want ? quick : Math.min(this.#speed, quick)) : 0;
+    const went = dt > 0 ? (lead && !want ? (lead.rides ? 0 : quick) : Math.min(this.#speed, quick)) : 0;
     const upright = this.#camera.aspect < 1;
     this.#who.move(
       dt,
@@ -1361,6 +1454,7 @@ export class Town {
     // At the globe the picture belongs to it, and no name of something else stands on a country.
     const other = globe?.on ? 1 : this.#hinted?.near;
     if (!this.#left) this.#play?.step(dt, at, this.#camera, other, [clientHeight, this.#pixels]);
+    this.#guides(dt);
     this.#glances(dt);
     if (this.#words?.on) this.#comes(this.#words.side, dt);
     if (!this.#left) this.#words?.step(dt, at, this.#camera, [clientWidth, clientHeight], this.#o.calm);
@@ -1378,7 +1472,8 @@ export class Town {
     if (!this.#left) lab?.step(dt, at, this.#camera, [clientWidth, clientHeight, this.#pixels], this.#o.calm);
     if (this.#told && lab && !lab.near(this.#told.key)) this.hush();
     const hinted = this.#left ? null : this.#hinted;
-    hinted?.step(dt, at, clientHeight * this.#pixels, this.#ways.at() === this.#o.place.hint?.to);
+    const quiet = this.#ways.at() === this.#o.place.hint?.to || this.#o.grows?.() === false;
+    hinted?.step(dt, at, clientHeight * this.#pixels, quiet);
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
   }
@@ -1403,13 +1498,8 @@ export class Town {
     const spot = this.#o.spots?.[this.#circles?.leads ?? -1];
     let side: "left" | "right" | null = null;
     if (spot && !this.#view && !this.#trip) {
-      const c = this.#camera;
-      point.set(spot.x, 0.1, spot.z).applyMatrix4(c.matrixWorldInverse);
-      const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
-      const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
-      const { x, y, z } = c.position;
-      if (out > (this.#side ? 0.9 : 1) || hides(this.#data.walk, [x, y, z], [spot.x, 0.1, spot.z]))
-        side = point.x < 0 ? "left" : "right";
+      const at = this.#sees([spot.x, 0.1, spot.z], !!this.#side);
+      if (!at.seen) side = at.side;
     }
     this.#since = side === this.#side ? 0 : this.#since + dt;
     if (this.#since < 0.2 && !(this.#view || this.#trip)) return;
@@ -1417,6 +1507,67 @@ export class Town {
     if (side === this.#side) return;
     this.#side = side;
     this.#o.onAside?.(side);
+  }
+  /** Whether a point of the street is in the picture and nothing hides it, and on which side it lies. `was`: it wasn't before. */
+  #sees(at: readonly [x: number, y: number, z: number], was: boolean) {
+    const c = this.#camera;
+    point.set(...at).applyMatrix4(c.matrixWorldInverse);
+    const wide = Math.tan((c.fov * Math.PI) / 360) * c.aspect;
+    const out = point.z > -0.5 ? 9 : Math.abs(point.x) / (-point.z * wide);
+    const { x, y, z } = c.position;
+    return {
+      side: point.x < 0 ? ("left" as const) : ("right" as const),
+      seen:
+        out <= (was ? 0.9 : 1) &&
+        Math.hypot(at[0] - x, at[2] - z) < SIGHT &&
+        !hides(this.#data.walk, [x, y, z], [...at]),
+    };
+  }
+  /** Whoever isn't where one learns sees it, or a sign that leads there, and is called when they don't get to it. */
+  #guides(dt: number) {
+    const play = this.#play;
+    const all = play?.goals;
+    if (!play || !all) return;
+    const { x, z } = this.#at;
+    // A door shows its button from afar, and one is only at it right before it.
+    const { chosen } = this.#crossings;
+    const now = this.#arrive.step(dt, {
+      at: play.on ? (all[0]?.id ?? null) : null,
+      busy: !!(
+        this.#left ||
+        this.#gone ||
+        this.#trip ||
+        this.#calls ||
+        this.#view ||
+        this.#picks ||
+        this.#globe?.on ||
+        this.#joins ||
+        this.#words?.on ||
+        (chosen && Math.hypot(chosen.x - x, chosen.z - z) < AT_DOOR)
+      ),
+      goals: all.map(({ id, at, sight }) => ({
+        id,
+        far: Math.hypot(at[0] - x, at[1] - z),
+        ...this.#sees(sight, !!this.#guide),
+      })),
+    });
+    play.calls?.(now?.calls && !now.sign ? now.id : null);
+    const goal = now?.sign && all.find((g) => g.id === now.id);
+    const key = goal ? `${goal.id} ${now.sign} ${now.calls}` : "";
+    if (key === this.#guide) return;
+    this.#guide = key;
+    this.#o.onGuide?.(
+      goal && now.sign
+        ? { id: goal.id, name: goal.name, drawing: goal.drawing, side: now.sign, calls: now.calls }
+        : null,
+    );
+  }
+  readonly #arrive = new Arrive();
+  #guide = "";
+  /** Runs by itself to where one learns. */
+  toGoal(id: string): boolean {
+    const at = this.#play?.goals?.find((g) => g.id === id)?.at;
+    return !!at && this.#run("", [at[0], at[1]]);
   }
   /**
    * A finger turns the camera of a play around the player. It stays as long as one looks, and then goes back softly to
@@ -1550,7 +1701,7 @@ export class Town {
     if (to) this.#bring(to);
     if (ways.going && !this.#gone) {
       this.#gone = true;
-      this.#o.sound.play("throw");
+      this.#o.sound.play(this.#inOrOut(ways.going));
       this.#tells();
       // From here on it is drawn once more, over the street that opens.
       this.#shadow.layers.enable(1);
@@ -1696,7 +1847,8 @@ export class Town {
         if (i >= 0) this.#o.sound.play("tap");
         this.#o.onPick?.(i);
       }
-      if (picks.left(x, z)) this.#o.onAway?.();
+      // Nobody goes away from it while they are still led to where it begins, whatever turn they take on the way.
+      if (this.#trip?.to !== "" && picks.left(x, z)) this.#o.onAway?.();
     }
     const here = spots.findIndex((s) => Math.hypot(x - s.x, z - s.z) < (s.r ?? RADIUS) + 0.2);
     const on = this.#looks ? -1 : this.#back >= 0 ? this.#back : here;
@@ -1769,6 +1921,8 @@ export class Town {
     far: number;
     since: number;
     drawn: number;
+    /** It moves something that is played, and not the camera. */
+    held: Held | null;
   } | null = null;
   #press = (e: PointerEvent) => {
     this.#o.sound.wake();
@@ -1792,6 +1946,7 @@ export class Town {
     // While the camera stays there is nothing to look around for, but a circle may be pressed.
     if (this.#finger || (this.#looks && !this.#picks)) return;
     this.#canvas.setPointerCapture(e.pointerId);
+    const held = this.#plays?.hold?.(...this.#among(e), this.#camera);
     this.#finger = {
       id: e.pointerId,
       x: e.clientX,
@@ -1799,8 +1954,14 @@ export class Town {
       far: 0,
       since: e.timeStamp,
       drawn: this.#count,
+      held: held ?? null,
     };
   };
+  /** The same, from 0 to 1. */
+  #among({ clientX, clientY }: PointerEvent): [x: number, y: number] {
+    const box = this.#canvas.getBoundingClientRect();
+    return [(clientX - box.left) / box.width, (clientY - box.top) / box.height];
+  }
   /** Where that is in the picture, in pixels of the page. */
   #on({ clientX, clientY }: { clientX: number; clientY: number }): [x: number, y: number] {
     const box = this.#canvas.getBoundingClientRect();
@@ -1818,6 +1979,7 @@ export class Town {
       return this.#globe.move(e.pointerId, ...this.#on(e), e.timeStamp / 1000);
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
+    if (f.held) return f.held(...this.#among(e));
     const [aside, down] = [(e.clientX - f.x) * 0.0052, (e.clientY - f.y) * 0.0032];
     if (this.#plays && !this.#plays.loose) {
       // What one learns there has the camera, and a finger still turns it: one is never held to one view.
@@ -1841,6 +2003,7 @@ export class Town {
     const f = this.#finger;
     if (f?.id !== e.pointerId) return;
     this.#finger = null;
+    if (f.held) return;
     // On a device that draws slowly a short touch takes long, and only few pictures went by.
     const short = e.timeStamp - f.since <= 500 || this.#count - f.drawn <= 3;
     if (e.type !== "pointerup" || f.far > 12 || !short || !this.#raf || this.#globe?.on) return;

@@ -3,6 +3,7 @@ import { pace, quick } from "./pace";
 import {
   does,
   hits,
+  looksAtAnother,
   press,
   presses,
   reads,
@@ -91,6 +92,7 @@ test.describe("the hall of skeletons", () => {
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);
     await shot(page, "body-7-next");
+    await looksAtAnother(page, (i) => shot(page, `body-${i}`));
     const asked = await says(page);
     const next = Object.keys(LIES).find((name) => name !== "עצם הירך" && asked.includes(name));
     expect(next, asked).toBeTruthy();
@@ -139,6 +141,7 @@ test.describe("the house of the times table", () => {
     const columns = asked / floors;
     await walk(page, stone(floors, columns + 1), 0.25);
     await shot(page, "times-3-on");
+    await looksAtAnother(page, (i) => shot(page, `times-${i}`));
     await press(page, "להדליק");
     await expect(told(page)).toContainText("טור אחד יותר מדי", slow);
     await shot(page, "times-4-off");
@@ -165,6 +168,138 @@ test.describe("the house of the times table", () => {
     await expect(told(page)).toContainText("להדליק", slow);
     expect(errors).toEqual([]);
   });
+
+  test("after two mistakes one may take another one, and nothing is counted", async ({ page }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, stone(9, 9));
+    await expect(told(page)).toContainText("להדליק", slow);
+    const asked = async () => /להדליק (\d+)/.exec(await says(page))?.[1];
+    const first = await asked();
+    for (const columns of [9, 8]) {
+      await walk(page, stone(9, columns), 0.25);
+      await does(page, "להדליק");
+    }
+    await page.getByRole("button", { name: "עזרה", exact: true }).click();
+    await shot(page, "times-help-easier");
+    await press(page, "תרגיל אחר, קל יותר");
+    await expect(told(page)).toContainText(/להדליק \d+/, slow);
+    expect(await asked()).not.toBe(first);
+    // One isn't asked to go on and on: the offer waits for two mistakes again.
+    await page.getByRole("button", { name: "עזרה", exact: true }).click();
+    await expect(page.getByRole("button", { name: "לראות דוגמה דומה", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "תרגיל אחר, קל יותר", exact: true })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the fruit stand", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the stand, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [9.4 + side * 0.814 - near * 0.581, 1.2 + side * 0.581 + near * 0.814] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+  /** Packs the box, and says what it is called when it was turned. */
+  const packs = async (page: Page) => {
+    await tries(page, three, /סובבנו את הארגז/, { name: "לארוז", near: 0.3 });
+    await tries(page, three, /✓ .*=/, { near: 0.3 });
+  };
+
+  test("one packs a box, squeezes an orange for the monkey, and shares a melon that a finger cuts", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 7.6), 0.4);
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    await shot(page, "fruit-1-empty");
+    await packs(page);
+    await expect(told(page)).toContainText("לוקחים תפוז אחד", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "fruit-2-solved");
+    await does(page, "לקחת אחד");
+    await presses(page, "לסחוט", /הכוס מלאה/);
+    await does(page, "להגיש לקוף");
+    await expect(told(page)).toContainText("מיץ טרי", slow);
+    await shot(page, "fruit-3-juice");
+    await press(page, "הבא");
+    // The same stand has melons now.
+    await expect(told(page)).toContainText(/לארוז \d+ אבטיחים/, slow);
+    await packs(page);
+    await expect(told(page)).toContainText("לוקחים אבטיח אחד", slow);
+    await does(page, "לקחת אחד");
+    await expect(
+      page.getByRole("button", { name: "לחתוך לשניים", exact: true, disabled: false }),
+    ).toBeVisible(slow);
+    await page.waitForTimeout(1500);
+    await shot(page, "fruit-4-knife");
+    // A finger goes over it, and the camera stays where it is.
+    const { width, height } = page.viewportSize() ?? { width: 360, height: 780 };
+    const at = (x: number, y: number) => [width * x, height * y] as const;
+    const [from, to] = width > height ? [at(0.42, 0.6), at(0.58, 0.74)] : [at(0.3, 0.57), at(0.74, 0.74)];
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 8 });
+    await page.mouse.up();
+    await expect(told(page)).toContainText("יש שני חצאים", slow);
+    await does(page, "חצי לכל אחד");
+    await expect(told(page)).toContainText("אבטיח שלם נאכל", slow);
+    await shot(page, "fruit-5-halves");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/לארוז \d+ תפוזים/, slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("the cart with the apples", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+  /** A point before the cart, to its right and towards whoever looks at it. */
+  const before = (side: number, near: number) =>
+    [-9.6 + side * 0.362 + near * 0.932, 15.8 - side * 0.932 + near * 0.362] as const;
+  const three = [-1.68, 0, 1.68].map((x) => before(x, 5.2));
+
+  test("a monkey takes some, one finds out how many are left, throws it an apple, and finds a star in the next", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/times");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, before(0, 7.6), 0.4);
+    await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
+    await shot(page, "apples-1-full");
+    await page.waitForTimeout(6000);
+    await shot(page, "apples-2-cloth");
+    await tries(page, three, /איזה חיבור בודק/, { near: 0.3 });
+    await shot(page, "apples-3-left");
+    await tries(page, three, /לוקחים תפוח אחד/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await does(page, "לזרוק לקוף");
+    await expect(told(page)).toContainText(/\d+ באוויר/, slow);
+    await shot(page, "apples-4-juggles");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText(/היו \d+, והקוף לקח \d+/, slow);
+    // This time it is another one. Whoever was never wrong is a level higher now, and is asked something else.
+    await tries(page, three, /✓/, { near: 0.3 });
+    await tries(page, three, /יש בתוכו הפתעה/, { near: 0.3 });
+    await does(page, "לקחת אחד");
+    await does(page, "לפתוח");
+    await expect(told(page)).toContainText("כוכב של חמישה זרעים", slow);
+    await shot(page, "apples-5-star");
+    await does(page, "לזרוק לקוף");
+    await expect(told(page)).toContainText("חצי לך, וחצי לקוף", slow);
+    // Nothing holds one there, and the board of the house is there as before.
+    await walk(page, [0, 6]);
+    await walk(page, [0, -2]);
+    await expect(told(page)).toContainText("להדליק", slow);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("the quay of the harbour", () => {
@@ -181,6 +316,7 @@ test.describe("the quay of the harbour", () => {
     await circle(1);
     await expect(told(page)).toContainText("לחלק", slow);
     await shot(page, "harbour-3-on");
+    await looksAtAnother(page, (i) => shot(page, `harbour-${i}`));
     // Five for each is more than there is at the beginning, or soon after.
     await circle(2);
     await presses(page, "לתת לכל עגלה", /לא שווה|✓/);
@@ -216,6 +352,7 @@ test.describe("the boats at the quay", () => {
     await walk(page, [-13, 16.9], 0.4);
     await expect(told(page)).toContainText(/\d+ חביות, \d בכל סירה/, slow);
     await shot(page, "ferry-1-on");
+    await looksAtAnother(page, (i) => shot(page, `ferry-${i}`));
     const three = [-1.68, 0, 1.68].map((x) => [-13 + x, 15.05] as const);
     await tries(page, three, /✓ .*(חישבנו|בודקים)/, { name: "להזמין סירות", near: 0.3 });
     await shot(page, "ferry-2-loaded");
@@ -231,7 +368,7 @@ test.describe("the boats at the quay", () => {
 });
 
 test.describe("the pots in the garden", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_000_000);
   test.beforeEach(({ page }) => quick(page));
 
   test("one changes one thing, seven nights go by, and one says what came of it", async ({ page }) => {
@@ -241,6 +378,7 @@ test.describe("the pots in the garden", () => {
     await walk(page, [-1.6, 11.3], 0.4);
     await expect(told(page)).toContainText("צמח צריך", slow);
     await shot(page, "pots-1-on");
+    await looksAtAnother(page, (i) => shot(page, `pots-${i}`));
     const three = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
     await tries(page, three, /✓ ב/, {
       name: "להעביר שבעה לילות",
@@ -254,6 +392,91 @@ test.describe("the pots in the garden", () => {
     // Nothing holds one there, and the ladder is where it was.
     await walk(page, [0, 0]);
     await expect(told(page)).toHaveCount(0, slow);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("what one learns beside the pots", () => {
+  test.setTimeout(900_000);
+  test.beforeEach(({ page }) => quick(page));
+
+  test("one guesses, opens the points at the sides, goes forth and back, and on to the rain", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/biology");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, [-1.6, 11.3], 0.4);
+    await expect(told(page)).toContainText("צמח צריך", slow);
+    const pots = [-1.68, 0, 1.68].map((x) => [-1.6 + x, 9.1] as const);
+    await tries(page, pots, /✓ ב/, {
+      name: "להעביר שבעה לילות",
+      near: 0.3,
+      meanwhile: "עוברים שבעה לילות",
+    });
+    const sign = page.getByRole("button", { name: "הסבר על הצמחים" });
+    await expect(sign).toHaveCount(0);
+    await tries(page, pots, /✓ (בחושך|המים|בקור צמחים)/, { near: 0.3 });
+    await sign.click(slow);
+    await expect(told(page)).toContainText("מי ירגיש כאן בבית?", slow);
+    await page.waitForTimeout(4000);
+    await shot(page, "plants-1-guess");
+    // What cannot be pressed is seen at once, and not only at the end.
+    for (const name of ["לסגור את ההסבר", "גבעול", "אור"])
+      await page.getByRole("button", { name, exact: true }).click({ trial: true, timeout: 60_000 });
+    // A point opens over the plants, and the same press closes it.
+    await page.getByRole("button", { name: "גבעול", exact: true }).click();
+    await expect(told(page)).toContainText("מה יש בתוך גבעול עבה?", slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "plants-2-point");
+    await page.getByRole("button", { name: "גבעול", exact: true }).click();
+    await expect(told(page)).toContainText("מי ירגיש כאן בבית?", slow);
+    const three = [-1.4, 0, 1.4].map((x) => [-1.6 + x, 9.5] as const);
+    await tries(page, three, /✓ הקקטוס/, { near: 0.3 });
+    await expect(page.getByRole("button", { name: "גבעול", exact: true })).toHaveCount(0);
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("למה הוא גבוה וחיוור?", slow);
+    await press(page, "לחזור צעד");
+    await expect(told(page)).toContainText("✓ הקקטוס", slow);
+    await press(page, "הבא");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("איך עלה מכין לעצמו אוכל?", slow);
+    await page.waitForTimeout(3000);
+    await shot(page, "plants-3-sugar");
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("באיזה חום", slow);
+    // The step back stands clear of the points, in every size.
+    const box = async (name: string) =>
+      (await page.getByRole("button", { name, exact: true }).boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+    await walk(page, three[2] as [number, number], 0.3);
+    const back = await box("לחזור צעד");
+    for (const name of ["אדמה", "חום", "לבחור בדרך הזאת"]) {
+      const one = await box(name);
+      expect(
+        back.x + back.width <= one.x ||
+          one.x + one.width <= back.x ||
+          back.y + back.height <= one.y ||
+          one.y + one.height <= back.y,
+        `${name} ${JSON.stringify([back, one])}`,
+      ).toBe(true);
+    }
+    await tries(page, three, /✓ ב-27/, { near: 0.3 });
+    await press(page, "הבא");
+    await expect(told(page)).toContainText("למה יותר מדי מים מזיקים?", slow);
+    // It closes in every state, and then the pots are there as they were.
+    await press(page, "לסגור את ההסבר");
+    await expect(told(page)).toContainText("✓", slow);
+    await sign.click(slow);
+    for (let i = 0; i < 5; i++) await press(page, "הבא");
+    await expect(told(page)).toContainText("לאן ממשיכים?", slow);
+    await walk(page, [-0.2, 9.5], 0.3);
+    await press(page, "אל מעגל הגשם");
+    await expect(page).toHaveURL(/rain/, slow);
     expect(errors).toEqual([]);
   });
 });
@@ -272,6 +495,7 @@ test.describe("the jets in the square", () => {
     // It is asked only after they came, one by one.
     await expect(told(page)).toContainText("מה הגובה של הסילון הבא", slow);
     await shot(page, "jets-1-on");
+    await looksAtAnother(page, (i) => shot(page, `jets-${i}`));
     const three = [-1.68, 0, 1.68].map((x) => [x, 6.25] as const);
     await tries(page, three, /✓ \d+\. ומה יבוא אחריו/, { name: "להעלות את המים", near: 0.3 });
     await shot(page, "jets-2-right");
@@ -302,6 +526,7 @@ test.describe("what time it is there", () => {
     await walk(page, before(0), 0.3);
     await expect(told(page)).toContainText("עכשיו", slow);
     await shot(page, "hours-1-map");
+    await looksAtAnother(page, (i) => shot(page, `hours-${i}`));
     for (const aside of [-2.44, 0, 2.44]) {
       if (!(await says(page)).includes("עכשיו")) break;
       await walk(page, before(aside), 0.3);
@@ -333,6 +558,7 @@ test.describe("the map that lies", () => {
     await walk(page, before(0), 0.3);
     await expect(told(page)).toContainText("מי באמת גדולה יותר", slow);
     await shot(page, "sizes-1-map");
+    await looksAtAnother(page, (i) => shot(page, `sizes-${i}`));
     await tries(page, [-1.85, 0, 1.85].map(before), /✓ .*למה המפה מטעה/);
     await shot(page, "sizes-2-peeled");
     await tries(page, [-1.85, 0, 1.85].map(before), /✓ סגרו רווחים/);
@@ -361,6 +587,7 @@ test.describe("the map, the compass and the treasure", () => {
     await walk(page, [5.95, -13.4], 0.3);
     await expect(told(page)).toContainText("האוצר ב-X", slow);
     await shot(page, "trove-1-map");
+    await looksAtAnother(page, (i) => shot(page, `trove-${i}`));
     // Somebody who doesn't read the map goes by what is said after each miss.
     let [west, east, north, south] = [0, 4, 0, 6];
     for (let i = 0; i < 12 && !(await says(page)).includes("✓"); i++) {
@@ -413,6 +640,7 @@ test.describe("an island and its map", () => {
     await walk(page, [-6, 1.1], 0.4);
     await expect(told(page)).toContainText("איזו מפה היא של האי הזה?", slow);
     await shot(page, "heights-1-island");
+    await looksAtAnother(page, (i) => shot(page, `heights-${i}`));
     await tries(page, three, /✓ זאת המפה/, { near: 0.3 });
     await shot(page, "heights-2-map");
     await tries(page, three, /✓ כל קו הוא גובה אחד/, { near: 0.3 });
@@ -439,6 +667,7 @@ test.describe("the plates of the ground", () => {
     await walk(page, [6, -9.9], 0.4);
     await expect(told(page)).toContainText(/^איך (נולדו|נפתח|נשבר)/, slow);
     await shot(page, "plates-1-still");
+    await looksAtAnother(page, (i) => shot(page, `plates-${i}`));
     // A finger always turns the camera, and it comes back by itself to what is asked.
     const straight = (await where(page))?.ahead ?? 0;
     const turned = async () => Math.abs(((await where(page))?.ahead ?? 0) - straight);
@@ -471,8 +700,9 @@ test.describe("the doors of the geometry", () => {
     await page.goto("/#/place/geometry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, 6.1], 0.3);
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await shot(page, "doors-1-three");
+    await looksAtAnother(page, (i) => shot(page, `doors-${i}`));
     // Nobody has to press: one walks through the one on the left, and sees what it is.
     // A shape may stand on a side that isn't under its middle, and there is a post in the middle then.
     for (const aside of [0, -0.6, 0.5]) {
@@ -482,8 +712,11 @@ test.describe("the doors of the geometry", () => {
     }
     await expect(told(page)).toContainText(/צלעות|איך יודעים/, slow);
     await shot(page, "doors-2-through");
+    // Back beside the doors and not between them: whoever comes back through another one has tried that one too, and then
+    // its circle stays closed, as the one of the door that was walked through.
+    await walk(page, [-4.9, 1.2], 0.4, true);
+    await walk(page, [-4.9, 3.6], 0.4, true);
     await walk(page, [-2.72, 3.6], 0.3);
-    // The one that was walked through stays closed.
     const circles = [0, 2.72].map((x) => [x, 2.95] as const);
     if (!/איך יודעים/.test(await says(page))) await tries(page, circles, /איך יודעים/, { near: 0.3 });
     await shot(page, "doors-3-why");
@@ -494,9 +727,39 @@ test.describe("the doors of the geometry", () => {
       { near: 0.3 },
     );
     await press(page, "הבא");
-    await expect(told(page)).toContainText(/לעבור (דרך|בשער)/, slow);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
     await walk(page, [0, 11]);
     await expect(told(page)).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("one is asked wherever one comes to them, and a sign leads to them from where one doesn't see them", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await page.goto("/#/place/geometry");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const sign = page.getByRole("button", { name: "אל מכירים צורות" });
+    // From the square one sees them, so no sign is needed.
+    await expect(sign).toHaveCount(0);
+    await walk(page, [-4.3, 5]);
+    await expect(told(page)).toContainText(/עוברים בשער/, slow);
+    // What a side is, and whoever has read it goes on.
+    const asked = await says(page);
+    const clue = page.locator(".tw-points button").last();
+    await clue.click();
+    await expect(clue).toHaveAttribute("aria-expanded", "true", slow);
+    await expect(told(page)).not.toHaveText(asked, slow);
+    await shot(page, "doors-4-clue");
+    await press(page, "הבנתי, לשערים");
+    await expect(told(page)).toHaveText(asked, slow);
+    // Behind a house they aren't seen.
+    await walk(page, [-6.6, -3]);
+    await expect(sign).toBeVisible(slow);
+    await shot(page, "doors-5-sign");
+    await sign.click();
+    await expect(told(page)).toHaveText(asked, slow);
+    await expect(sign).toHaveCount(0, slow);
     expect(errors).toEqual([]);
   });
 });
@@ -541,6 +804,7 @@ test.describe("what grows in the lands", () => {
       .toBeGreaterThan(0.3);
     await press(page, "הבא");
     await expect(told(page)).toContainText("איפה", slow);
+    await looksAtAnother(page, (i) => shot(page, `lands-${i}`));
     for (const lat of [0, 30, 45]) {
       await walk(page, way(lat), 0.4);
       await does(page, "לשתול כאן");
@@ -599,8 +863,9 @@ test.describe("the ladder of the living garden", () => {
     await page.goto("/#/place/biology");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, -10.6]);
-    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await expect(told(page)).toContainText("להשלים סליל של DNA", slow);
     await shot(page, "garden-3-on");
+    await looksAtAnother(page, (i) => shot(page, `garden-${i}`));
     const halves = [-2.18, -0.73, 0.73, 2.18].map((x) => [x, -11.9] as const);
     const wrong = /לא נכנסים|לא נפגשים|לא נסגר/;
     for (let i = 0; i < 24 && !/נעלם/.test(await says(page)); i++) {
@@ -623,7 +888,7 @@ test.describe("the ladder of the living garden", () => {
     );
     await shot(page, "garden-5-done");
     await press(page, "הבא");
-    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await expect(told(page)).toContainText("להשלים סליל של DNA", slow);
     await walk(page, [0, -4]);
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -660,7 +925,7 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
     await opened(page);
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(0, 4), 0.25);
     await shot(page, "lab-1-topics");
     await press(page, "לבחור בזה");
@@ -676,7 +941,7 @@ test.describe("the laboratory of the living garden", () => {
     // Nothing holds anybody there: one walks back, and chooses something else.
     await walk(page, before(0, 5.4), 0.3);
     await press(page, "לבחור משהו אחר");
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(1, 4), 0.25);
     await press(page, "לבחור בזה");
     await expect(told(page)).toContainText("4 אותיות", slow);
@@ -839,7 +1104,7 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(3, 4), 0.25);
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
-    await expect(told(page)).toContainText("הסליל נפתח", slow);
+    await expect(told(page)).toContainText("כדי שהתא יתחלק לשניים", slow);
     const fits = { A: 1, T: 0, G: 3, C: 2 } as const;
     for (let i = 0; i < 12 && !/נהיה שניים/.test(await says(page)); i++) {
       const letter = /מול ([ATGC])\?/.exec(await says(page))?.[1] as keyof typeof fits;
@@ -877,7 +1142,7 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
     await opened(page);
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(3, 4), 0.25);
     await press(page, "לבחור בזה");
     await expect(told(page)).toContainText("מלנין", slow);
@@ -1019,7 +1284,7 @@ test.describe("the board in the square", () => {
       if (name) await shot(page, `${name}-where`);
       await walk(page, at(-1.4, 2.85), 0.4);
       await does(page, "לבחור בדרך הזאת");
-      await expect(told(page)).toContainText("✓ הספל", slow);
+      await expect(told(page)).toContainText("✓ מתחילים", slow);
       // The first one was wrong, and stays closed.
       await tries(page, numbers.slice(1), /✓ העוגייה/);
     }
@@ -1059,6 +1324,118 @@ test.describe("the board in the square", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(door(page)).toHaveCount(0);
     await shot(page, "square-7-back");
+    expect(errors).toEqual([]);
+  });
+
+  test("the help shows the way with another riddle, step by step, and leaves this one to whoever asks", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    const help = page.getByRole("button", { name: "עזרה", exact: true });
+    const learn = page.getByRole("button", { name: "לראות דוגמה דומה", exact: true });
+    const go = page.locator(".b-next .b-go");
+    /** What is told and the way out of it lie on nothing else. */
+    const free = () =>
+      page.evaluate(() => {
+        const of = (q: string) =>
+          [...document.querySelectorAll(q)]
+            .filter((e) => e.checkVisibility({ opacityProperty: true }))
+            .map((e) => ({ q, b: e.getBoundingClientRect() }));
+        const all = [
+          "header h1",
+          ".tw-told > .b-close",
+          "header .b-button",
+          ".b-next",
+          ".b-stick",
+          ".tw-told > b",
+        ].flatMap(of);
+        return all.flatMap((x, i) =>
+          all
+            .slice(i + 1)
+            .filter(
+              ({ q, b }) =>
+                q !== x.q &&
+                // The line of the words is wide, and the way out stands in its margin.
+                ![q, x.q].includes(".tw-told > b") &&
+                x.b.left < b.right - 1 &&
+                b.left < x.b.right - 1 &&
+                x.b.top < b.bottom - 1 &&
+                b.top < x.b.bottom - 1,
+            )
+            .map(({ q }) => `${x.q} on ${q}`),
+        );
+      });
+    await page.goto("/#/place/square");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await walk(page, at(0, 3.4));
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    // Wherever one stands at the board, no door looks like a way past the riddle.
+    for (const to of [...numbers, at(-1.4, 2.85)]) {
+      await walk(page, to, 0.3);
+      await expect(page.locator(".b-doors")).toHaveCount(0);
+    }
+    await help.click();
+    await expect(learn).toBeVisible();
+    // On a phone its ways open where the words are, so the words wait.
+    await expect(told(page)).toHaveCSS("opacity", test.info().project.name === "desktop" ? "1" : "0");
+    await shot(page, "help-1-ways");
+    await learn.click();
+    const steps = [
+      /חידה אחרת, אותה דרך/,
+      /כמה שווה תפוח אחד\?/,
+      /תפוח אחד שווה \d+$/,
+      /במקום התפוח/,
+      /האגס שווה \d+\. ככה גם אצלך/,
+    ];
+    for (const [i, words] of steps.entries()) {
+      await expect(told(page)).toContainText(words, slow);
+      // Nothing is chosen meanwhile, and nobody is asked to.
+      await expect(page.locator(".b-action")).toHaveCount(0);
+      await expect(help).toBeHidden();
+      expect(await free()).toEqual([]);
+      await page.waitForTimeout(700);
+      await shot(page, `help-2-step-${i + 1}`);
+      if (i === 2) {
+        await go.nth(1).click();
+        await expect(told(page)).toContainText(/כמה שווה תפוח אחד\?/, slow);
+        await go.first().click();
+        await expect(told(page)).toContainText(words, slow);
+      }
+      await go.first().click();
+    }
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    await expect(go).toHaveCount(0);
+
+    // Whoever walks away in the middle isn't held, and finds the riddle there again.
+    await help.click();
+    await learn.click();
+    await expect(told(page)).toContainText(steps[0] as RegExp, slow);
+    await walk(page, [4, 15.5]);
+    await expect(told(page)).toHaveCount(0);
+    await walk(page, at(0, 3.4));
+    await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+
+    // After two mistakes the sign calls. Whoever was right at once walks away, and there is another riddle.
+    for (let i = 0; i < 8; i++) {
+      await tries(page, numbers, /✓ העוגייה|מתחילים/);
+      if (/מתחילים/.test(await says(page))) break;
+      await walk(page, [4, 15.5]);
+      await expect(told(page)).toHaveCount(0);
+      await walk(page, at(0, 3.4));
+      await expect(told(page)).toContainText("כמה שווה העוגייה?", slow);
+    }
+    await walk(page, at(1.4, 2.85), 0.4);
+    await does(page, "לבחור בדרך הזאת");
+    await expect(told(page)).toContainText("יש שני דברים", slow);
+    await expect(page.locator(".b-help[data-calls]")).toBeVisible();
+    await shot(page, "help-3-calls");
+    await help.click();
+    await learn.click();
+    await expect(told(page)).toContainText(steps[0] as RegExp, slow);
+    await page.locator(".tw-told > .b-close").click({ timeout: 30_000 });
+    // It is as it was, and the sign is quiet again.
+    await expect(told(page)).toContainText("יש שני דברים", slow);
+    await expect(page.locator(".b-help[data-calls]")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -1136,7 +1513,8 @@ test.describe("the board in the square", () => {
       await expect(page.getByRole("heading", { name: "חצר המתמטיקה", exact: true })).toBeVisible(slow);
       await expect(page.locator(".b-loading")).toBeHidden(slow);
       await walk(page, [0, -2.6], 0.8);
-      await walk(page, spot);
+      // Half a metre before it two doors are as close as each other, and the button still means the one before.
+      await walk(page, spot, 0.2);
       const enter = page.getByRole("button", { name: `להיכנס אל ${name}` });
       await expect(enter).toBeVisible(slow);
       await shot(page, `math-3-${to}`);

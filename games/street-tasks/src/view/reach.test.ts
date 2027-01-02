@@ -4,6 +4,7 @@ import { makeRoom, readPlace } from "../../../../packages/world/src/town/data";
 import { BEFORE } from "../../../../packages/world/src/town/gates";
 import { placeById } from "../../../../packages/world/src/town/places";
 import {
+  APPLE_CART,
   FERRY_QUAY,
   FRUIT,
   HOURS,
@@ -70,6 +71,8 @@ test.each(Object.keys(streets) as (keyof typeof reach)[])(
       if (street === "times") {
         expect(reach.fruit(true, ...stands), `${gate.to}, the fruit stand`).toBe(false);
         expect(reach.fruit(false, ...comes), `${gate.to}, the fruit stand`).toBe(false);
+        expect(reach.apples(true, ...stands), `${gate.to}, the apples`).toBe(false);
+        expect(reach.apples(false, ...comes), `${gate.to}, the apples`).toBe(false);
       }
       if (street === "harbour") {
         expect(reach.ferry(true, ...stands), `${gate.to}, the boats`).toBe(false);
@@ -99,6 +102,15 @@ test("in the living garden one is at the ladder, at the laboratory or at the pot
     for (let z = -29; z <= 28; z += 0.5) {
       const all = [reach.biology(true, x, z), atLab(true, x, z), reach.nights(true, x, z)];
       expect(all.filter((on) => on).length, `${x} ${z}`).toBeLessThan(2);
+    }
+});
+
+test("in the street of the times table one is never at two of the plays", () => {
+  for (let x = -16; x <= 16; x += 0.5)
+    for (let z = -28; z <= 28; z += 0.5) {
+      const both = reach.fruit(true, x, z) && reach.apples(true, x, z);
+      const first = reach.times(true, x, z) && reach.apples(true, x, z);
+      expect(both || first, `${x} ${z}`).toBe(false);
     }
 });
 
@@ -143,6 +155,7 @@ test("nothing stands between the way through the countries and what one learns b
 
 test.each([
   ["times", "fruit", FRUIT],
+  ["times", "apples", APPLE_CART],
   ["harbour", "ferry", FERRY_QUAY],
   ["biology", "nights", NIGHTS],
   ["square", "jets", JETS_ROW],

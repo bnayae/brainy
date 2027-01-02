@@ -3,13 +3,18 @@ import {
   Action,
   Amount,
   Button,
+  Close,
   Door,
   Frame,
+  Go,
   Help,
   Loading,
   Menu,
+  Next,
   SaysContext,
   SettingsButton,
+  Signpost,
+  Steps,
   Stick,
   signsOf,
   soundTopic,
@@ -30,6 +35,7 @@ import {
   carry,
   figuresOf,
   type GlobeSays,
+  type Guide,
   outside,
   pass,
   piecesOf,
@@ -55,6 +61,7 @@ import "./town.css";
 /** Only where something comes about that has more to say. */
 const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
+const TaskGuide = lazy(() => import("./TaskGuide"));
 const TaskPoints = lazy(() => import("@brainy/ui/points"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
@@ -209,6 +216,8 @@ export default function Town({
   const [menu, setMenu] = useState(false);
   /** Where the player runs to by itself. */
   const [trip, setTrip] = useState<string | null>(null);
+  /** Where one learns isn't in the picture: a sign leads there. */
+  const [guide, setGuide] = useState<Guide | null>(null);
   const [walked, setWalked] = useState(false);
   /** The closed gate that one stands at. */
   const [waits, setWaits] = useState<string | null>(null);
@@ -223,10 +232,17 @@ export default function Town({
   const [more, setMore] = useState(false);
   const signs = useMenu(menu, () => setMenu(false));
   const help = useHelp();
+  /** What is asked where one stands, or else what was touched. */
+  const asked = globe ?? task;
+  /** Another one of the same kind is looked at, and one's own waits. */
+  const shows = asked?.example;
+  /** What is explained goes on step by step, here or on the floor. */
+  const steps = shows ?? task?.steps;
   // One thing is closed at a time. The menu lies over everything, and closing it leads back to what was open.
-  useBack(menu ? signs.steps : Number(help.open || more), () => {
+  useBack(menu ? signs.steps : Number(help.open || more || !!shows), () => {
     if (menu) signs.back();
     else if (help.open) help.set(false);
+    else if (shows) street?.example("close");
     else setMore(false);
   });
   // The microphone should hear who speaks, and not the street.
@@ -278,6 +294,7 @@ export default function Town({
         onSaid: setTold,
         onGlobe: setGlobe,
         onTask: setTask,
+        onGuide: setGuide,
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
         onSecond: () => dial.current?.give() ?? null,
@@ -351,8 +368,6 @@ export default function Town({
 
   useKeys(street, !menu && !paused, !!globe, () => setWalked(true));
 
-  /** What is asked where one stands, or else what was touched. */
-  const asked = globe ?? task;
   const words = asked ?? told;
   const says = useContext(SaysContext);
   const near = !!asked;
@@ -385,8 +400,19 @@ export default function Town({
               help={help}
               about={asked.asks?.id ?? ""}
               missed={!!asked.asks?.missed}
+              hint={
+                !!asked.asks &&
+                !shows &&
+                asked.asks.more !== false && { more: asked.asks.hints > 0, go: () => street?.hint() }
+              }
+              steps={
+                !!asked.asks?.example &&
+                !shows && { name: "לראות דוגמה דומה", go: () => street?.example("open") }
+              }
+              easier={
+                !!asked.asks?.easier && !shows && { name: "תרגיל אחר, קל יותר", go: () => street?.easier() }
+              }
               so={globe ? undefined : task?.asks?.so}
-              hint={asked.asks && { more: asked.asks.hints > 0, go: () => street?.hint() }}
             />
           )}
           {!flat && <SettingsButton open={menu} onPress={() => setMenu(!menu)} />}
@@ -441,13 +467,13 @@ export default function Town({
                 onSecond={(e) => street.join(e)}
               />
             )}
-            {globe?.act === "choose" && (
+            {globe?.act === "choose" && !shows && (
               <Zoom
                 end={globe.near === "close" ? "near" : globe.near === "far" ? "far" : undefined}
                 onZoom={(way) => street.zoom(way)}
               />
             )}
-            {globe && (
+            {globe && !shows && (
               <Action
                 name={
                   globe.to
@@ -478,7 +504,25 @@ export default function Town({
                 <CountrySigns street={street} />
               </Suspense>
             )}
-            {task && act && (
+            {shows && (
+              <Next>
+                <Go
+                  autoFocus
+                  data-next
+                  to={shows.step + 1 < shows.of ? "next" : "start"}
+                  name={shows.step + 1 < shows.of ? "הבא" : "עכשיו תורי"}
+                  onClick={() => street.example("on")}
+                />
+                <Go
+                  to="back"
+                  look="quiet"
+                  name="הקודם"
+                  disabled={!shows.step}
+                  onClick={() => street.example("back")}
+                />
+              </Next>
+            )}
+            {task && act && !shows && (
               <Action
                 name={
                   task.of
@@ -494,12 +538,29 @@ export default function Town({
                 </svg>
               </Action>
             )}
+            {task?.guide && (
+              <Suspense>
+                <TaskGuide street={street} guide={task.guide} />
+              </Suspense>
+            )}
             {task?.points && (
               <Suspense>
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {door && (
+            {guide && !asked && (
+              <Signpost
+                side={guide.side}
+                title={`אל ${guide.name}`}
+                calls={guide.calls}
+                onPress={() => street.toGoal(guide.id)}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={guide.drawing} />
+                </svg>
+              </Signpost>
+            )}
+            {door && !shows && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}
@@ -529,22 +590,17 @@ export default function Town({
               tips && !words && !more && <Tip text={say} />
             )}
             {words && !more && (
-              <p className="tw-told" data-aside={task?.aside}>
+              <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
+                {shows && (
+                  <>
+                    <Close name="בחזרה לתרגיל שלי" onPress={() => street.example("close")} />
+                    <small>דוגמה</small>
+                  </>
+                )}
                 <b>{inLine(words.name)}</b>
                 {inLine(words.text)}
-                {task?.steps && (
-                  <span
-                    className="b-steps"
-                    role="img"
-                    aria-label={`צעד ${task.steps.step + 1} מתוך ${task.steps.of}`}
-                  >
-                    {Array.from({ length: task.steps.of }, (_, i) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: the steps are always the same ones
-                      <i key={i} data-now={i === task.steps?.step || undefined} />
-                    ))}
-                  </span>
-                )}
-              </p>
+                {steps && <Steps {...steps} />}
+              </div>
             )}
           </>
         )}
@@ -563,6 +619,7 @@ export default function Town({
           </div>
         )}
         <p className="tw-said" role="status">
+          {shows && `דוגמה, צעד ${shows.step + 1} מתוך ${shows.of}. `}
           {words
             ? `${words.name} ${words.text}`
             : trip
@@ -592,7 +649,7 @@ export default function Town({
             )}
           />
         )}
-        {leaving && <Wash onDone={() => leaving.go()} />}
+        {leaving && <Wash onBegin={() => sound.play("leave")} onDone={() => leaving.go()} />}
       </div>
     </Frame>
   );

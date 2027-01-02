@@ -51,6 +51,16 @@ describe("what somebody is at", () => {
     // It was looked at already, so nobody turns to it once more.
     expect(all.step(-1.5, 2)).toMatchObject({ to: { to: "a" }, met: true });
   });
+  test("is the one that somebody stands before, not the one they came past", () => {
+    // Two doors of the yard of chalk, as they stand there.
+    const past = ring("geometry", 2.95, -5.7, { turn: -0.78, wide: 1.65, deep: 0.1 });
+    const here = ring("fractions", 1.75, -11.4, { turn: -0.16, wide: 1.45, deep: 0.1 });
+    const all = new Crossings([past, here]);
+    all.step(1, -5.5);
+    expect(all.chosen?.to).toBe("geometry");
+    all.step(1.44, -9.2);
+    expect(all.chosen?.to).toBe("fractions");
+  });
   test("in a place to choose from, the button means one of them from far away", () => {
     const all = new Crossings([-6, -2, 2, 6].map((x) => ring(`${x}`, x, 0, { calls: 17, wide: 1 })));
     all.step(0, 12);

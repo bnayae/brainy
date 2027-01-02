@@ -55,6 +55,23 @@ const rules: Rules<MosaicTask, Lit | null, Lit, Reason> = {
     const all = shuffled([right as string, ...others], random);
     return { all, right: all.indexOf(right as string) };
   },
+  example: {
+    kind: ({ down }) => (down ? "part" : "amount"),
+    answer: (task) => `${answer(task).n}`,
+    tells: (task) => [`${answer(task).n}`, ...(task.down ? [] : [`${task.rows}`])],
+    size: (task) => size(task).rows * size(task).columns,
+    steps(task) {
+      const to = goal(task);
+      const all = size(task);
+      const some = task.down ? { rows: to.rows, columns: all.columns } : { rows: all.rows, columns: 1 };
+      return [
+        { did: { rows: 0, columns: 0 } },
+        { did: some, phase: "done" },
+        { did: to, phase: "done" },
+        { did: to, phase: "done" },
+      ];
+    },
+  },
 };
 export type State = StateOf<MosaicTask, Lit | null, Lit, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
@@ -63,7 +80,7 @@ export class Mosaic extends Flow<MosaicTask, Lit | null, Lit, Reason> {
     super(rules, o);
   }
   light(at: { row: number; column: number }) {
-    if (!this.open) return;
+    if (!this.free) return;
     this.change(litAt(this.state.task, at));
     this.send();
   }

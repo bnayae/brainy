@@ -95,8 +95,29 @@ const rules: PickRules<FruitTask, Offer, Reason> = {
     const { each } = partOf(t);
     return mix(`${t.rows}×${each}`, `${t.rows}+${each}`, `${t.rows}×${t.cols}`);
   },
+  example: {
+    kind: ({ ask }) => ask,
+    answer: (t) => (t.ask === "pack" || t.ask === "half" ? eachOf(t) : partOf(t).part),
+    tells: (t) =>
+      t.ask === "pack"
+        ? [eachOf(t), t.fruits / eachOf(t)]
+        : t.ask === "half"
+          ? [eachOf(t)]
+          : [partOf(t).part, partOf(t).of, fruitsOf(t)],
+    size: fruitsOf,
+    steps: () => [false, true, true],
+  },
 };
 export type State = PickState<FruitTask, Reason>;
+/** So many of the first ones end with something that one does by hand, and later one of so many. */
+const FIRST = 2;
+const LATER = 5;
+/**
+ * Whether one does something by hand with the fruit once this is solved. It comes now and then, and always when somebody
+ * was wrong, tried another number and found it without a hint. `nth`: how many were solved before it.
+ */
+export const treatOf = ({ did, hints }: Pick<State, "did" | "hints">, nth: number): boolean =>
+  nth < FIRST || (nth - FIRST + 1) % LATER === 0 || (did.tried.length > 0 && !hints);
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
 export class Fruit extends Picks<FruitTask, Offer, Reason> {
   constructor(o: Options<FruitTask>) {

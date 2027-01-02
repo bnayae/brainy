@@ -1,4 +1,4 @@
-import { fountain } from "../../logic";
+import { type FountainTask, fountain } from "../../logic";
 import { over, parts, SAYS } from "./say";
 import type { Words } from "./station";
 
@@ -16,7 +16,7 @@ export function words(s: fountain.State, on: number | null, out: boolean): Words
     return {
       name: dry ? `✓ ${over(ask)} נשארו יבשים` : `✓ ${over(ask)} במים`,
       text: hints
-        ? `השלם הוא כל ${PARTS} החלקים, ו-${to} מהם במים`
+        ? "סופרים את המים, ואז את כל החלקים של השלם"
         : next("איך יודעים? הולכים אל הציור שמראה את המים"),
     };
   const wrong = reasons?.all[chosen ?? -1];
@@ -37,26 +37,13 @@ export function words(s: fountain.State, on: number | null, out: boolean): Words
           }
         : { name: `${to === 1 ? "חלק אחד" : to} מתוך ${PARTS} חלקים שווים`, text: `וזה ${over(ask)}` };
   const help = dry
-    ? [
-        `כל המזרקה היא ${over({ n: PARTS, of: PARTS })}`,
-        `${over(ask)} נשארים יבשים, וכל השאר במים`,
-        `${PARTS} פחות ${PARTS - to} הם ${to}`,
-      ]
+    ? [`כל המזרקה היא ${over({ n: PARTS, of: PARTS })}`, `${over(ask)} נשארים יבשים. כמה נשאר למים?`]
     : each > 1
       ? [
           `הקווים מחלקים את המזרקה ל-${ask.of} חלקים שווים`,
-          `בכל ${ask.of === 2 ? "חצי" : "רבע"} יש ${each} שמיניות`,
-          `${ask.n === 1 ? over(ask) : `${ask.n} פעמים ${each}`} הם ${to} שמיניות`,
+          `כמה חלקים של המזרקה יש בכל ${ask.of === 2 ? "חצי" : "רבע"}?`,
         ]
-      : [
-          `המזרקה היא שלם אחד, מחולק ל-${PARTS} חלקים שווים`,
-          `המספר למעלה אומר כמה מהם במים: ${ask.n}`,
-          did.length < to
-            ? `חסרים ${to - did.length}`
-            : did.length > to
-              ? `${parts(did.length - to)} יותר מדי`
-              : "עכשיו לעיגול",
-        ];
+      : [`המזרקה היא שלם אחד, מחולק ל-${PARTS} חלקים שווים`, `המספר למעלה אומר כמה מהם במים: ${ask.n}`];
   const hint = help[hints - 1];
   if (phase === "off" && miss) {
     const many = Math.abs(miss.more);
@@ -83,4 +70,39 @@ export function words(s: fountain.State, on: number | null, out: boolean): Words
   if (on !== null)
     return { name, text: next(did.includes(on) ? "הלחצן מייבש את החלק הזה" : "הלחצן מציף את החלק הזה") };
   return { name, text: touched ? next("כשמוכן, לעיגול שלפני המזרקה") : "עולים על אחד החלקים" };
+}
+/** Another part of the fountain, solved step by step. */
+export function shown(task: FountainTask): readonly Words[] {
+  const { ask, dry } = task;
+  const to = fountain.goal(task);
+  const each = PARTS / ask.of;
+  const wet = over({ n: to, of: PARTS });
+  if (dry)
+    return [
+      { name: `להשאיר ${over(ask)} יבשים`, text: `כל המזרקה היא ${over({ n: PARTS, of: PARTS })}` },
+      {
+        name: ask.n === 1 ? `חלק אחד מתוך ${PARTS} נשאר יבש` : `${ask.n} מתוך ${PARTS} נשארים יבשים`,
+        text: "כל שאר החלקים במים",
+      },
+      { name: `${PARTS} − ${ask.n} = ${to}`, text: `אז מציפים ${to}` },
+      { name: `${wet} במים, ${over(ask)} יבשים`, text: "ביחד הם השלם" },
+    ];
+  if (each > 1) {
+    const piece = ask.of === 2 ? "חצי" : "רבע";
+    return [
+      { name: `להציף ${over(ask)}`, text: `הקווים מחלקים את המזרקה ל-${ask.of} חלקים שווים` },
+      { name: `זה ${piece} אחד`, text: `סופרים: בכל ${piece} יש ${each} שמיניות` },
+      {
+        name: `${over(ask)} הם ${wet}`,
+        text: ask.n === 1 ? `מספיק ${piece} אחד` : `${ask.n} × ${each} = ${to}`,
+      },
+      { name: `${over(ask)} = ${wet}`, text: "אותו חלק, בחתיכות קטנות יותר" },
+    ];
+  }
+  return [
+    { name: `להציף ${over(ask)}`, text: `המספר למטה: השלם מחולק ל-${PARTS} חלקים שווים` },
+    { name: `חלק אחד הוא ${over({ n: 1, of: PARTS })}`, text: "כל החלקים באותו גודל" },
+    { name: `המספר למעלה הוא ${ask.n}`, text: `אז ${ask.n === 1 ? "חלק אחד" : `${ask.n} חלקים`} במים` },
+    { name: `${to} מתוך ${PARTS}`, text: `וזה ${over(ask)}` },
+  ];
 }

@@ -2,21 +2,14 @@ import * as T from "three";
 import { SLATE } from "../../ways/slate";
 import type { Shot, Stage } from "../live";
 import { sign as letters } from "./paint";
+import { CAFE, fromCafe } from "./stands";
 
-/** The board of the café in the square, as large as it stands there (`larger` in places.ts). */
-const AT = { x: 9.4, z: 9.6, turn: -0.45 };
 /** Its side, as the camera of the street counts it. */
-export const CAFE_SIDE = AT.turn;
+export const CAFE_SIDE = CAFE.turn;
 /** From the board: to its right for whoever looks at it, and towards them. */
 export const cafeAt = (right: number, near: number): [x: number, z: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  return [AT.x + right * c + near * s, AT.z - right * s + near * c];
-};
-/** The same the other way round. */
-export const fromCafe = (x: number, z: number): [right: number, near: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  const [a, b] = [x - AT.x, z - AT.z];
-  return [a * c - b * s, a * s + b * c];
+  const [c, s] = [Math.cos(CAFE.turn), Math.sin(CAFE.turn)];
+  return [CAFE.x + right * c + near * s, CAFE.z - right * s + near * c];
 };
 /** So small are the circles of the numbers that no two of them meet. */
 export const SMALL = 0.86;
@@ -27,9 +20,24 @@ const CHALK = "#f4f1e6";
 const GOLD = "#ffd05c";
 const RED = "#ff9a80";
 const GREEN = "#9be38a";
+/** How strong a line is that waits for its turn. */
+const WAITS = 0.34;
 type Draw = CanvasRenderingContext2D;
 
-/** The things of the café in chalk, each in a square from -100 to 100. */
+/** Of a fruit: a short line that leans, and a leaf beside it. */
+function stalk(c: Draw, y: number) {
+  c.lineWidth = 11;
+  c.beginPath();
+  c.moveTo(0, y);
+  c.quadraticCurveTo(2, y - 18, 12, y - 32);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(14, y - 8);
+  c.bezierCurveTo(22, y - 34, 46, y - 36, 60, y - 28);
+  c.bezierCurveTo(52, y - 8, 34, y, 14, y - 8);
+  c.fill();
+}
+/** The things of the café in chalk, and the fruit of the help, each in a square from -100 to 100. */
 const things: Readonly<Record<string, (c: Draw) => void>> = {
   cup(c) {
     c.beginPath();
@@ -67,6 +75,29 @@ const things: Readonly<Record<string, (c: Draw) => void>> = {
       c.fill();
     }
   },
+  // Full as the cup is, with a stalk and a leaf.
+  apple(c) {
+    c.beginPath();
+    c.moveTo(0, -38);
+    c.bezierCurveTo(-26, -60, -82, -50, -82, 8);
+    c.bezierCurveTo(-82, 54, -46, 92, -22, 88);
+    c.bezierCurveTo(-10, 86, -8, 82, 0, 82);
+    c.bezierCurveTo(8, 82, 10, 86, 22, 88);
+    c.bezierCurveTo(46, 92, 82, 54, 82, 8);
+    c.bezierCurveTo(82, -50, 26, -60, 0, -38);
+    c.fill();
+    stalk(c, -46);
+  },
+  pear(c) {
+    c.beginPath();
+    c.moveTo(0, -58);
+    c.bezierCurveTo(-34, -58, -30, -18, -46, 4);
+    c.bezierCurveTo(-64, 26, -66, 90, 0, 90);
+    c.bezierCurveTo(66, 90, 64, 26, 46, 4);
+    c.bezierCurveTo(30, -18, 34, -58, 0, -58);
+    c.fill();
+    stalk(c, -64);
+  },
 };
 function write(c: Draw, text: string, x: number, y: number, size: number, hue: string) {
   c.fillStyle = hue;
@@ -99,6 +130,8 @@ export interface Chalk {
 export interface ChalkLine {
   all: readonly Chalk[];
   right?: boolean | null;
+  /** It isn't its turn now, so it is there only softly. */
+  waits?: boolean;
 }
 const narrow = (what: string) => /^[+−=]$/.test(what);
 /** One line, in the middle of a place that is so wide. */
@@ -271,8 +304,8 @@ export class Cafe {
     this.#leaf.add(slab);
     this.#slab = slab;
     face.add(this.#mesh, this.glow, this.#leaf);
-    this.group.position.set(AT.x, 0, AT.z);
-    this.group.rotation.y = AT.turn;
+    this.group.position.set(CAFE.x, 0, CAFE.z);
+    this.group.rotation.y = CAFE.turn;
     this.group.add(face, behind);
   }
   /** `near`: how much its chalk is awake. `open`: how far it is open. Both from 0 to 1. `cam`: who looks at it. */
@@ -296,8 +329,10 @@ export class Cafe {
     const each = HEIGHT / lines.length;
     lines.forEach((line, i) => {
       const under = line.all.some((t) => t.under);
+      c.globalAlpha = line.waits ? WAITS : 1;
       row(c, line, WIDTH / 2, (i + 0.5) * each - (under ? 34 : 0), WIDTH * 0.9, 142);
     });
+    c.globalAlpha = 1;
     c.globalCompositeOperation = "destination-out";
     c.drawImage(this.#dust, 0, 0);
     c.globalCompositeOperation = "destination-over";

@@ -51,7 +51,8 @@ export function answerOf(t: NightsTask): Offer {
     case "dose":
       return `${BEST[t.kind]}`;
     case "design":
-      return "3:3";
+      // Some of each, and more than one of them.
+      return t.offers.find((o) => o.split(":").every((many) => +many > 1)) ?? "3:3";
   }
 }
 export const rightOf = (t: NightsTask) => (t.offers as readonly string[]).indexOf(answerOf(t));
@@ -101,6 +102,16 @@ const LOOKS: Readonly<Record<Need, Reason>> = {
   water: "looks-dry",
   warm: "looks-small",
 };
+/** Only looked at, as an example: with fewer pots than in all that is asked. */
+const FEWER = (["light", "water", "warm"] as const).map(
+  (about): NightsTask => ({
+    id: `fewer-${about}`,
+    level: 4,
+    ask: "design",
+    about,
+    offers: ["1:1", "2:2", "0:4"],
+  }),
+);
 const rules: PickRules<NightsTask, Offer, Reason> = {
   levels: LEVELS,
   options: (t) => t.offers,
@@ -129,6 +140,14 @@ const rules: PickRules<NightsTask, Offer, Reason> = {
       case "design":
         return mix("chance", "faster", "nicer");
     }
+  },
+  example: {
+    among: (t) => (t.ask === "design" ? FEWER : null),
+    kind: ({ ask }) => ask,
+    answer: answerOf,
+    tells: (t) => [answerOf(t)],
+    size: ({ level }) => level,
+    steps: () => [false, true, true],
   },
 };
 export type State = PickState<NightsTask, Reason>;

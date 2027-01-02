@@ -9,9 +9,22 @@ import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
 import { Here as Counted, tell } from "./count/tell";
-import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
+import {
+  comesIn,
+  filesOf,
+  gameById,
+  games,
+  gateTo,
+  home,
+  inGames,
+  leadsOn,
+  opening,
+  partOf,
+  shut,
+} from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
+import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -54,7 +67,9 @@ export function App() {
   return (
     <VoiceContext value={voice}>
       <SaysContext value={tell}>
-        <Screens />
+        <Whole>
+          <Screens />
+        </Whole>
       </SaysContext>
     </VoiceContext>
   );
@@ -66,22 +81,32 @@ function Screens() {
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
   // What is in these uses what is in those, so they are asked for after them.
-  const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
+  // The app opens in the square with no address at all, and so does an address of nothing. That counts as being there.
+  const elsewhere =
+    screen === "account" || screen === "street-check" || (screen === "game" && !!gameById(id ?? ""));
+  const stands = elsewhere ? undefined : screen === "place" && placeById(id) ? id : home;
+  const near = (part: Part) => !!far.here && !!stands && stands === comesIn[part];
   const body = usePart("body", near("body"));
+  const words = usePart("languages", near("languages"));
   const mouths = usePart("mouths", near("mouths"));
   const orchard = usePart("physics", near("physics"));
+  const sea = usePart("sea", near("sea"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
     const part = far.here ? partFor(to) : undefined;
-    return { body, mouths, physics: orchard }[part as string] ?? far;
+    // It begins to come only in a place that isn't here itself yet, so until then that one is what is waited for.
+    const by = part && comesIn[part];
+    if (by && closed(by)) return farIs(by);
+    return { body, languages: words, mouths, physics: orchard, sea }[part as string] ?? far;
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
   const closed = (to: string) => !!partFor(to) && !farIs(to).here;
-  /** The place to go to first, for one that comes only when somebody is there. */
-  const through = (to: string) => {
+  /** The place to go to first, for one that comes only when somebody is there. That place may have to come first too. */
+  const through = (to: string): string | undefined => {
     const part = far.here && closed(to) ? partFor(to) : undefined;
-    return part && comesIn[part];
+    const by = part && comesIn[part];
+    return by && (through(by) ?? by);
   };
   // An address of such a place leads to where it can be waited for, and nobody is moved from there when it comes.
   const early = (screen === "place" || screen === "game") && !!id && farIs(id).here === false && closed(id);
@@ -109,7 +134,8 @@ function Screens() {
     return () => removeEventListener("storage", on);
   }, []);
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
-  if (!skin || [far, body, mouths, orchard].some((part) => part.here === undefined)) return <Loading />;
+  if (!skin || [far, body, words, mouths, orchard, sea].some((part) => part.here === undefined))
+    return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;
   // For the owners only: nothing in the app leads here.
   if (screen === "street-check")
@@ -215,6 +241,16 @@ function Screens() {
   // The place one came from is a way out too, so a game with its own gate back leads there.
   if (came)
     ways.push({ id: came.id, title: came.title, summary: came.summary, go: () => go(`place/${came.id}`) });
+  // The map marks where one left, and leads back to the same point.
+  const on = (to: string) => () => {
+    keep(game.id, { left: true });
+    go(`place/${to}`);
+  };
+  for (const to of leadsOn[game.id] ?? []) {
+    const place = placeById(to);
+    if (place && place !== came && there(to))
+      ways.push({ id: to, title: place.title, summary: place.summary, go: on(to) });
+  }
   return (
     <MenuPageContext value={about}>
       {map(gateTo(game.id) ?? "geometry")}
@@ -239,11 +275,7 @@ function Screens() {
             return (
               link && {
                 ...link,
-                go: () => {
-                  // The map marks where one left, and leads back to the same point.
-                  keep(game.id, { left: true });
-                  go(`place/${link.to}`);
-                },
+                go: on(link.to),
               }
             );
           }}

@@ -290,8 +290,10 @@ export class JellyTopic implements Topic {
     });
   }
   dispose() {
-    this.thing.dispose();
+    // It hangs on the jellyfish, which knows how to let go only of what is its own.
+    this.#lessons.group.removeFromParent();
     this.#lessons.dispose();
+    this.thing.dispose();
   }
 }
 const pictures = new Map<string, NonNullable<Choice["draw"]>>();

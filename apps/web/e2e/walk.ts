@@ -56,11 +56,33 @@ export async function walk(
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
+  const end = tries ? undefined : await where(page);
+  if (end && Math.hypot(x - end.x, z - end.z) > near + 1)
+    console.log(`on the way to ${x}, ${z} one got only to ${end.x.toFixed(1)}, ${end.z.toFixed(1)}`);
   // Where a picture takes half a second one may still slide past it. Then a player would step back, and so does the test.
   const at = tries || !again ? undefined : await where(page);
   const past = at ? Math.hypot(x - at.x, z - at.z) : 0;
   if (past > near + 0.1 && past < near + 2) await walk(page, [x, z], near, false, again - 1);
 }
+
+/** The buttons that turn an example stand clear of every other button. */
+export const clear = async (page: Page) =>
+  expect(
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>("button")].filter((b) => b.checkVisibility());
+      const name = (b: HTMLElement) => b.getAttribute("aria-label") ?? b.innerText;
+      const turns = all.filter((b) => ["הקודם", "הבא", "עכשיו תורי"].includes(name(b)));
+      const box = (b: HTMLElement) => b.getBoundingClientRect();
+      return turns.flatMap((t) =>
+        all.flatMap((b) => {
+          const [p, q] = [box(t), box(b)];
+          const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          return b !== t && wide > 2 && high > 2 ? [`${name(t)} / ${name(b)}`] : [];
+        }),
+      );
+    }),
+  ).toEqual([]);
 
 /** What is asked here now, and the button that does it. */
 export const told = (page: Page) => page.locator(".tw-told");
@@ -181,3 +203,27 @@ export const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(e.message));
   return errors;
 };
+/**
+ * The help shows another one of the same kind step by step, and then one's own is asked again as it was
+ * (docs/game-patterns.md). `shot` takes a picture of each step.
+ */
+export async function looksAtAnother(page: Page, shot: (name: string) => Promise<unknown>) {
+  const line = told(page).locator("b").first();
+  const own = await line.textContent();
+  await page.getByRole("button", { name: "עזרה", exact: true }).click();
+  await page.getByRole("button", { name: "לראות דוגמה דומה", exact: true }).click();
+  const label = told(page).locator("small");
+  await expect(label).toHaveText("דוגמה", slow);
+  const ends = page.getByRole("button", { name: "עכשיו תורי", exact: true });
+  for (let i = 1; i < 9; i++) {
+    // What one sees is on its way for a moment.
+    await page.waitForTimeout(1800);
+    await clear(page);
+    await shot(`another-${i}`);
+    if (await ends.isVisible()) break;
+    await does(page, "הבא");
+  }
+  await hits(page, "עכשיו תורי");
+  await expect(label).toHaveCount(0, slow);
+  await expect(line).toHaveText(own ?? "", slow);
+}

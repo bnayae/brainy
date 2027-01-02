@@ -2,13 +2,12 @@ import { type FerryTask, ferry } from "../logic";
 import type { Words } from "./fractions/station";
 import { ltr } from "./sums";
 
-const { answerOf, comes, loaded, parted, rightOf } = ferry;
+const { answerOf, comes, loaded, parted } = ferry;
 /** What is written under a reason that is no sum. A rope is too short, and barrels don't fill a boat. */
 export const reasonsOf = (t: FerryTask): Readonly<Record<string, string>> =>
   t.ask === "rope"
     ? { short: "קצר מדי", more: "מספיק לעוד אחת", none: "לא נשאר כלום" }
     : { short: "לא ממלא סירה", more: "ממלא עוד סירה", none: "לא נשאר כלום" };
-const PLACE = ["השמאלי", "האמצעי", "הימני"] as const;
 const barrels = (n: number) => (n === 1 ? "חבית אחת" : n === 2 ? "שתי חביות" : `${n} חביות`);
 const boats = (n: number) => (n === 1 ? "סירה אחת" : n === 2 ? "שתי סירות" : `${n} סירות`);
 const metres = (n: number) => (n === 1 ? "מטר אחד" : n === 2 ? "שני מטרים" : `${n} מטרים`);
@@ -34,28 +33,24 @@ const asks = (t: FerryTask): Words => {
   }
 };
 const helps = (t: FerryTask): readonly string[] => {
-  const { full, left } = parted(t);
-  const last = `זה העיגול ${PLACE[rightOf(t)]}`;
-  const all = full * t.each;
-  if (t.ask === "back")
-    return [`${boats(full)} של ${t.each} הן ${all} חביות`, `מוסיפים את ${barrels(left)} שעל הרציף`, last];
-  const jumps = `סופרים בקפיצות: ${t.each}, ${t.each * 2}, ${t.each * 3}`;
-  if (t.ask === "rope") return [jumps, `${full} חתיכות שלמות הן ${all} מטר`, last];
-  return [jumps, `${boats(full)} מלאות הן ${all} חביות`, last];
+  if (t.ask === "back") return ["כמה חביות יש בכל הסירות ביחד?", "ומה עוד נשאר על הרציף?"];
+  const jumps = `סופרים בקפיצות של ${t.each}`;
+  if (t.ask === "rope") return [jumps, "עוצרים כשאין מספיק לעוד חתיכה שלמה"];
+  return [jumps, "עוצרים כשאין מספיק לעוד סירה מלאה"];
 };
-/** How one comes to it, without the numbers. */
+/** How one comes to it, as a question, and never what it is. */
 const how = (t: FerryTask) => {
-  const { left } = parted(t);
   switch (t.ask) {
     case "boats":
-      return left ? "סירות מלאות, ועוד אחת למה שנשאר" : "סירות, כפול החביות בכל סירה";
+      return parted(t).left ? "כמה סירות מלאות, וכמה צריך למה שנשאר?" : "כמה סירות, וכמה חביות בכל אחת?";
     case "full":
+      return "משווים את מה שנשאר לסירה מלאה";
     case "rope":
-      return `צריך ${t.each}, ונשאר רק ${left}`;
+      return "משווים את מה שנשאר לחתיכה שלמה";
     case "last":
-      return "מכל החביות מורידים את אלה שבסירות המלאות";
+      return "כמה חביות כבר נמצאות בסירות המלאות?";
     case "back":
-      return "סירות כפול חביות, ועוד מה שנשאר";
+      return "קודם מה שבסירות, ואחר כך מה שעל הרציף";
   }
 };
 const sum = (t: FerryTask) => {
@@ -146,6 +141,54 @@ function off(t: FerryTask, n: number): Words {
       return n > t.things
         ? { name: `${n} זה יותר מדי`, text: "מה שנשאר הוא לא סירה שלמה" }
         : { name: `ספרנו רק ${n}`, text: "סופרים בסירות, וגם על הרציף" };
+  }
+}
+/** So many jumps of so many, one after the other. Of a long way one sees how it begins and where it ends. */
+export const jumpsOf = (each: number, many: number) => {
+  const all = Array.from({ length: many }, (_, i) => `${(i + 1) * each}`);
+  return many < 6 ? all.join(", ") : `${all.slice(0, 3).join(", ")} וכך עד ${all.at(-1)}`;
+};
+/** Another quay, solved step by step. */
+export function shown(t: FerryTask): readonly Words[] {
+  const { full, left } = parted(t);
+  const jumps = jumpsOf(t.each, full);
+  const rest = left === 1 ? "נשארה אחת" : `נשארו ${left}`;
+  switch (t.ask) {
+    case "boats":
+      return [
+        asks(t),
+        {
+          name: "ממלאים סירה אחרי סירה",
+          text: left ? `${jumps}, ועוד ${rest}` : `${jumps}. הגענו בדיוק`,
+        },
+        done(t),
+      ];
+    case "full":
+      return [asks(t), { name: "ממלאים סירה אחרי סירה", text: `${jumps}, ועוד ${rest}` }, done(t)];
+    case "rope":
+      return [
+        asks(t),
+        {
+          name: `חותכים חתיכות של ${t.each} מטר`,
+          text: `${jumps}. ${metres(left)} ${left === 1 ? "נשאר" : "נשארו"}`,
+        },
+        done(t),
+      ];
+    case "last":
+      return [
+        asks(t),
+        { name: "קודם הסירות המלאות", text: `${jumps}. ומשם ממשיכים עד ${t.things}` },
+        done(t),
+      ];
+    case "back":
+      return [
+        asks(t),
+        {
+          name: "קודם סופרים את מה שבסירות",
+          text: `${boats(full)} של ${t.each} הן ${full * t.each} חביות`,
+        },
+        done(t),
+      ];
   }
 }
 /** `picked`: the number that was chosen last. */

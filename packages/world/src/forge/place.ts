@@ -23,6 +23,7 @@ export const forge: TownPlace = {
   },
   size: 980_000,
   people: { sun: "#ffe6cc", shade: "#c79a96", edge: "#ffb066", bright: 1.16, from: [-0.5, 0.45, 0.75] },
+  hint: { to: "chemistry", grows: "elements" },
   lives: {
     file: new URL("../../assets/town/forge/smith.glb", import.meta.url).href,
     tall: 1.2,
@@ -97,6 +98,22 @@ export const PICKS = {
     reach: 4,
     start: [-2.5, 13.35],
   },
+  /** Which of two plates, each in front of its own. An upright screen is narrow, and there they stand nearer together. */
+  trial: {
+    at: {
+      wide: [
+        [0.95, 12.1],
+        [-1.15, 12.1],
+      ],
+      tall: [
+        [0.42, 12.05],
+        [-0.92, 12.05],
+      ],
+    },
+    size: 0.56,
+    reach: 3.4,
+    start: [-0.25, 13.1],
+  },
 } as const satisfies Record<string, Omit<Offer, "draw">>;
 
 const [bx, , bz] = onBench(0, 0);
@@ -143,6 +160,12 @@ export const shots: Record<keyof typeof PICKS | "bench" | "pour" | "runs" | "str
   scale: {
     wide: { from: [-2.5, 6.4, 17.1], to: [-2.5, 0, 9.2], fov: 44 },
     tall: { from: [-2.5, 5.2, 17.6], to: [-2.5, 0.6, 11.5], fov: 58 },
+    free: true,
+  },
+  /** Two plates side by side, from near, and the circles in front of them. */
+  trial: {
+    wide: { from: [-0.5, 4.3, 17.2], to: [-0.5, 1.25, 11.2], fov: 42 },
+    tall: { from: [-0.3, 4.9, 17.7], to: [-0.3, 1.1, 11.6], fov: 50 },
     free: true,
   },
   giant: {

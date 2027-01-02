@@ -4,7 +4,7 @@ import { actionOf, changeOf, type PowerName, type Street } from "@brainy/world/s
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Session, TaskView } from "../logic";
 import { Drawing } from "./drawing";
-import { Pick, Roofs, Stage } from "./icons";
+import { Pick, Roofs, Stage, Statue } from "./icons";
 import { useKeys } from "./keys";
 
 const slots = [0, 1, 2] as const;
@@ -19,6 +19,7 @@ function insets(w: number, h: number, words: boolean): [top: number, bottom: num
   // What is written under the circles stands over the thumbs.
   const low = words ? 26 : 0;
   if (w <= 560) return [172, 162 + low];
+  if (w < h) return [172, 162 + low, 30];
   if (h <= 480) return [76, 10 + low, 112];
   return [150, 100 + low, 60];
 }
@@ -72,6 +73,8 @@ export function Play({
   const tip = street && !away && !session.state.menu && task.howTo?.[ready ? "act" : "go"][hand];
   // On paper there is no gate to walk to, so the sign is there from the start.
   const [side, setSide] = useState<"left" | "right" | null>(how === "solve" ? "left" : null);
+  /** Whoever walked away from the question sees on which side it lies, unless another one can be asked where they are. */
+  const [back, setBack] = useState<"left" | "right" | null>(null);
   // Leaving is possible also between a miss or a right answer and the next task: the round waits as it is.
   const free = walks || (how !== "do" && !session.state.busy && !session.state.menu);
   const goIn = () => street && free && void street.goThrough();
@@ -169,6 +172,9 @@ export function Play({
                 setPowers(street.powers);
                 setReady(session.ready);
                 setSide(away ? "right" : street.gateSide);
+                const strays = free ? street.strays : null;
+                if (strays?.at && !task.steps) session.cameTo(strays.at as TaskView["stand"]);
+                setBack(strays && street.strays ? strays.side : null);
               }}
             />
             {how === "do" && <Stick onMove={(x, y) => session.steer(x, y)} />}
@@ -192,7 +198,12 @@ export function Play({
           </>
         )
       )}
-      {way && side && !session.state.busy && (
+      {back && street && !session.state.busy && (
+        <Signpost side={back} title="בחזרה אל השאלה" onPress={() => void street.toQuestion()}>
+          {task.stand === "statue" ? <Statue /> : <Roofs />}
+        </Signpost>
+      )}
+      {way && side && !back && !session.state.busy && (
         <Signpost
           side={side}
           title={away ? "חזרה אל הגגות" : `אל ${way.title}`}
