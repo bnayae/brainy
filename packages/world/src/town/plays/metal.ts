@@ -6,10 +6,11 @@ import { joined, toned } from "./inked";
 // streets are painted. Every part of a machine takes its piece of the sheet, so the whole of it is still drawn in one go.
 
 type At = readonly [x: number, y: number, z: number];
-export type Stuff = "steel" | "brass" | "wood";
+export type Stuff = "steel" | "brass" | "wood" | "rope";
 const SIDE = 256;
 /** Where each lies on the sheet, in squares from the left. */
-const PLACE: Readonly<Record<Stuff, number>> = { steel: 0, brass: 1, wood: 2 };
+const PLACE: Readonly<Record<Stuff, number>> = { steel: 0, brass: 1, wood: 2, rope: 3 };
+const MANY = Object.keys(PLACE).length;
 type Pen = CanvasRenderingContext2D;
 /** The same wear every time. */
 const chance = (seed: number) => {
@@ -99,6 +100,22 @@ const PAINTS: Readonly<Record<Stuff, (c: Pen) => void>> = {
     scratches(c, rnd, 40, "#fff0bc", 90);
     scratches(c, rnd, 30, "#5c3510", 70);
   },
+  /** Threads that go over and under each other: a rope when it is narrow, and the cloth of a sack when it is wide. */
+  rope(c) {
+    const rnd = chance(53);
+    c.fillStyle = "#c9a877";
+    c.fillRect(0, 0, SIDE, SIDE);
+    const n = 32;
+    const s = SIDE / n;
+    for (let y = 0; y < n; y++)
+      for (let x = 0; x < n; x++) {
+        c.fillStyle = (x + y) % 2 ? "#dcbf8f" : "#b08c5c";
+        c.globalAlpha = 0.45 + rnd() * 0.5;
+        c.fillRect(x * s + 0.6, y * s + 0.6, s - 1.2, s - 1.2);
+      }
+    c.globalAlpha = 1;
+    spots(c, rnd, 14, "#8a6238aa", 30, () => [rnd() * SIDE, rnd() * SIDE]);
+  },
   wood(c) {
     const rnd = chance(37);
     const boards = 3;
@@ -138,7 +155,7 @@ const PAINTS: Readonly<Record<Stuff, (c: Pen) => void>> = {
 /** The sheet with all of them. */
 export function metals(craft: Craft): T.Texture {
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [SIDE * 3, SIDE];
+  [canvas.width, canvas.height] = [SIDE * MANY, SIDE];
   const c = canvas.getContext("2d");
   if (c)
     for (const [name, x] of Object.entries(PLACE)) {
@@ -171,7 +188,7 @@ export function made(
   // A little inside its square, so that nothing of its neighbour comes through.
   const into = (v: number) => 0.015 + 0.97 * v;
   for (let i = 0; i < uv.count; i++)
-    uv.setXY(i, (x + into((uv.getX(i) - box.min.x) / w)) / 3, into((uv.getY(i) - box.min.y) / h));
+    uv.setXY(i, (x + into((uv.getX(i) - box.min.x) / w)) / MANY, into((uv.getY(i) - box.min.y) / h));
   return toned(
     g
       .rotateX(a)

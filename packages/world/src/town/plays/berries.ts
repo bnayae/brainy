@@ -147,7 +147,7 @@ export class BerryVan {
     const map = metals(craft);
     const skin = { shine: 0.8, map: seeded(craft), line: 0.0011 };
     const shape = berry();
-    this.#van = new Van(craft, calm, RED, [{ shape, skin, wide: 0.15 }], { low: true });
+    this.#van = new Van(craft, calm, RED, [{ shape, skin, wide: 0.15 }], { low: true, beside: true });
     this.monkey = new Monkey(craft, calm);
     this.#swing = new Swing(craft, calm, this.#van, this.monkey);
     this.basket = this.#swing.basket;

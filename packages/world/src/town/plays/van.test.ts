@@ -7,7 +7,7 @@ import { Monkey } from "./monkey";
 import { Swing } from "./swing";
 import { Van } from "./van";
 
-// The van opens for whoever comes, and the monkey lets itself down from the roof on to its swing.
+// The van opens for whoever comes, and the monkey swings out of it.
 
 const made = (calm: boolean) => {
   const stage = { calm, scene: { scene: new T.Scene(), glows: [] }, data: { walk: { boxes: [] } } };
@@ -37,14 +37,16 @@ it("is shut until somebody is near, and its bulbs light once it is open", () => 
   expect(van.open).toBe(0);
 });
 for (const calm of [false, true])
-  it(`has the monkey on its roof when it is shut, and lower and further to the front when it is open${calm ? ", also without motion" : ""}`, () => {
+  it(`has the monkey inside when it is shut, and on its swing before it when it is open${calm ? ", also without motion" : ""}`, () => {
     const { monkey, go } = made(calm);
     go(null, 0.5);
-    const roof = monkey.group.position.clone();
+    const was = monkey.group.position.clone();
     expect(monkey.holds).toBeNull();
+    expect(monkey.group.visible).toBe(false);
     go([0, 6], 5);
     const { y, z } = monkey.group.position;
-    expect(y).toBeLessThan(roof.y - 0.3);
-    expect(z).toBeGreaterThan(roof.z + 0.2);
+    expect(y).toBeGreaterThan(was.y + 0.3);
+    expect(z).toBeGreaterThan(was.z + 0.2);
     expect(monkey.holds).not.toBeNull();
+    expect(monkey.group.visible).toBe(true);
   });

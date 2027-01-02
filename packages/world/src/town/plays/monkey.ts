@@ -89,7 +89,7 @@ export class Monkey {
   #played = false;
   /** Something beside it that it holds on to while its hands are free, as it sees it. */
   holds: T.Vector3 | null = null;
-  /** It lets itself down from the roof, and both its hands hold on. */
+  /** It swings out of the van, and both its hands hold on. */
   rides = false;
   /** One foot hangs down when it has nothing to do. */
   hangs = true;

@@ -109,7 +109,7 @@ export class AppleVan {
     const { craft } = crate;
     const fruit = { shine: 0.9, map: blush(craft), line: 0.0011 };
     const shape = apple();
-    this.#van = new Van(craft, calm, GREEN, [{ shape, skin: fruit, wide: WIDE }]);
+    this.#van = new Van(craft, calm, GREEN, [{ shape, skin: fruit, wide: WIDE }], { beside: true });
     this.#taken = new Crowd(craft, shape, MOST, fruit);
     craft.group.add(this.#taken.group);
     this.#monkey = new Monkey(craft, calm);

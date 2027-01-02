@@ -99,7 +99,10 @@ export interface Goods {
 /** Where the three trays lean to the street, and the small boxes behind them (model/van/van.py). */
 const TRAYS = { x: [-0.735, 0.03, 0.795], y: 1.13, z: 0.7, tilt: 0.5, wide: 0.69, deep: 0.62 } as const;
 const BOXES = { x: [-0.84, -0.42, 0.03, 0.47, 0.9], y: 1.66, z: 0.16, wide: 0.33, deep: 0.2 } as const;
-const MOST = 110;
+const MOST = 130;
+/** The box and the sack on the ground beside it (swing.ts): how far to the right, and to the front. */
+export const BOX = [2.36, 2.3] as const;
+export const SACK = [2.86, 2.2] as const;
 const M = new T.Matrix4();
 const P = new T.Vector3();
 const Q = new T.Quaternion();
@@ -120,20 +123,22 @@ export class Van {
   readonly #own: { dispose(): void }[] = [];
   readonly #turns = { value: new T.Vector2() };
   readonly #light = { value: 0 };
-  readonly #heaps: Crowd[];
+  /** And how many of each lie outside, where one sees them also when it is shut. */
+  readonly #heaps: { crowd: Crowd; all: number; out: number }[];
+  #shown = false;
   readonly #glow: T.MeshBasicMaterial;
   readonly #warm: T.MeshBasicMaterial;
   #t = 0;
 
   /**
    * `goods`: what lies in its trays, from left to right. `low`: nothing lies in them, because something stands there.
-   * `back`: so much further it stands from its box. */
+   * `beside`: a box and a sack of them stand next to it. `back`: so much further it stands from its box. */
   constructor(
     craft: Craft,
     calm: boolean,
     paint: string,
     goods: readonly Goods[],
-    { low = false, back = 0 } = {},
+    { low = false, back = 0, beside = false } = {},
   ) {
     this.#calm = calm;
     const { r, g, b } = new T.Color(paint).getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
@@ -151,18 +156,20 @@ export class Van {
       }),
     );
     // What it throws on the stones: its shade, and before it the light that comes out of it.
+    const dark = craft.own(soft([16, 10, 30], 1, 0.6));
+    dark.colorSpace = T.SRGBColorSpace;
     const shade = craft.own(
       new T.MeshBasicMaterial({
-        map: craft.own(soft([16, 10, 30])),
+        map: dark,
         transparent: true,
         depthWrite: false,
-        opacity: 0.85,
+        opacity: 0.8,
       }),
     );
     const flat = craft.own(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
     const under = new T.Mesh(flat, shade);
-    under.scale.set(7.6, 1, 6.6);
-    under.position.set(0, 0.018, 0.9 + back / 2);
+    under.scale.set(7.9, 1, 6.9);
+    under.position.set(0.1, 0.018, 1.35 + back / 2);
     this.#warm = craft.own(this.#glow.clone());
     this.#warm.color.set("#ff9a50");
     const before = new T.Mesh(flat, this.#warm);
@@ -170,8 +177,8 @@ export class Van {
     before.position.set(0, 0.021, 4 + back);
     for (const o of [under, before]) o.renderOrder = 1;
     group.add(under, before);
-    this.#heaps = goods.map((it, i) => this.#heap(craft, it, i, goods.length, low));
-    for (const h of this.#heaps) group.add(h.group);
+    this.#heaps = goods.map((it, i) => this.#heap(craft, it, i, goods.length, low, beside));
+    for (const h of this.#heaps) group.add(h.crowd.group);
     this.#gives = vans.use(({ shape, coat, file }) => {
       const pins = { value: new T.Vector4(...file.hinge, ...file.sill) };
       const skin = new T.ShaderMaterial({
@@ -201,7 +208,14 @@ export class Van {
     craft.solid(0, -back, 4.9, 2.2);
   }
   /** One after the other in the trays, and a second layer on them, as somebody who sells them lays them. */
-  #heap(craft: Craft, { shape, skin, wide }: Goods, which: number, kinds: number, low: boolean): Crowd {
+  #heap(
+    craft: Craft,
+    { shape, skin, wide }: Goods,
+    which: number,
+    kinds: number,
+    low: boolean,
+    beside: boolean,
+  ) {
     const all = new Crowd(craft, shape, MOST, skin);
     let n = 0;
     const lay = (x: number, y: number, z: number, size: number, seed: number) => {
@@ -209,6 +223,23 @@ export class Van {
       Q.setFromEuler(E.set(chance(seed) * 1.6 - 0.5, chance(seed + 50) * 6, chance(seed + 90) * 1.4 - 0.7));
       all.set(n++, M.compose(P.set(x, y, z), Q, S.setScalar(size)));
     };
+    if (beside) {
+      const size = Math.min(wide, 0.16);
+      for (let i = 0; i < 11; i++)
+        lay(
+          BOX[0] + ((i % 4) - 1.5) * size * 0.95 + 0.02 * chance(i),
+          0.25 + 0.04 * chance(i + 7),
+          BOX[1] + (Math.floor(i / 4) - 1) * size * 0.86,
+          size,
+          i + 300,
+        );
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.57;
+        const far = i < 4 ? 0.085 : 0;
+        lay(SACK[0] + Math.cos(a) * far, i < 4 ? 0.38 : 0.45, SACK[1] + Math.sin(a) * far, 0.14, i + 340);
+      }
+    }
+    const out = n;
     const mine = (i: number) => i % kinds === which;
     if (!low)
       TRAYS.x.forEach((x, i) => {
@@ -247,8 +278,8 @@ export class Van {
         );
       }
     });
-    all.done(n);
-    return all;
+    all.done(out);
+    return { crowd: all, all: n, out };
   }
   #bulbs(craft: Craft, at: File3D["bulbs"]) {
     const flat = craft.own(new T.PlaneGeometry(SHINES, SHINES));
@@ -292,7 +323,10 @@ export class Van {
     this.#light.value = this.lit;
     this.#glow.opacity = 0.42 * this.lit;
     this.#warm.opacity = 0.5 * this.lit;
-    for (const h of this.#heaps) h.group.visible = this.open > 0.12;
+    const shows = this.open > 0.12;
+    if (shows === this.#shown) return;
+    this.#shown = shows;
+    for (const h of this.#heaps) h.crowd.done(shows ? h.all : h.out);
   }
   dispose() {
     for (const o of this.#own) o.dispose();
@@ -300,7 +334,7 @@ export class Van {
   }
 }
 /** A spot with a soft edge. */
-function soft([r, g, b]: readonly [number, number, number]) {
+function soft([r, g, b]: readonly [number, number, number], middle = 0.66, edge = 0.22) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const c = canvas.getContext("2d");
@@ -308,8 +342,8 @@ function soft([r, g, b]: readonly [number, number, number]) {
     const s = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     for (const [at, a] of [
       [0, 1],
-      [0.35, 0.66],
-      [0.7, 0.22],
+      [0.35, middle],
+      [0.7, edge],
       [1, 0],
     ] as const)
       s.addColorStop(at, `rgba(${r}, ${g}, ${b}, ${a})`);

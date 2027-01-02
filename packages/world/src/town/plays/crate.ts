@@ -186,12 +186,12 @@ export class Crate {
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
     const map = metals(craft);
-    const beams = ["#7d4c36", "#ffe2bd", "#ffe2bd", "#f2cba0", "#ffeaca"];
+    const beams = ["#75503f", "#d9bfa2", "#d9bfa2", "#cdb192", "#e0c6a8"];
     this.#box = new Timber(craft, map, beams);
     this.#feet = new Timber(
       craft,
       map,
-      (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => "#e2b88c"),
+      (kind === "berry" ? [0, 1, 2, 3] : [0, 1]).map(() => "#bfa083"),
     );
     craft.add(this.#feet.group);
     this.#parts = HUES.map((color) => {

@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { joined, toned } from "./inked";
+import { chance, joined, toned } from "./inked";
 
 // The fruit of the stands and the simple shapes that machines are put together from, each with one plain colour.
 
@@ -88,37 +88,53 @@ export const appleHalf = () =>
     ),
     "#ffffff",
   );
-/** Red skin with streaks of yellow. What is at the left of the sheet is the stem, which has a colour of its own. */
+/**
+ * Red skin with fine streaks, and one cheek that the sun made yellow: whichever side of it one sees, no two look alike.
+ * What is at the left of the sheet is the stem, which has a colour of its own.
+ */
 export function blush(craft: Craft): T.Texture {
-  const [w, h] = [256, 64];
+  const [w, h] = [512, 128];
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [w, h];
   const c = canvas.getContext("2d");
   if (c) {
     const g = c.createLinearGradient(0, 0, 0, h);
     for (const [at, color] of [
-      [0, "#e9b93e"],
-      [0.14, "#d5402f"],
-      [0.5, "#c9242b"],
-      [0.84, "#cc3a2c"],
-      [1, "#dfae45"],
+      [0, "#d9ae45"],
+      [0.12, "#c9452c"],
+      [0.5, "#b92427"],
+      [0.84, "#c03428"],
+      [1, "#cf9a43"],
     ] as const)
       g.addColorStop(at, color);
     c.fillStyle = g;
     c.fillRect(0, 0, w, h);
+    c.save();
+    c.translate(w * 0.6, h * 0.5);
+    c.scale(1.5, 1);
+    const cheek = c.createRadialGradient(0, 0, 0, 0, 0, h * 0.62);
+    for (const [at, color] of [
+      [0, "rgba(240, 190, 78, 0.95)"],
+      [0.45, "rgba(232, 150, 60, 0.7)"],
+      [1, "rgba(200, 70, 45, 0)"],
+    ] as const)
+      cheek.addColorStop(at, color);
+    c.fillStyle = cheek;
+    c.fillRect(-w, -h, w * 2, h * 2);
+    c.restore();
     c.lineCap = "round";
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 190; i++) {
       const x = (i * 53.7) % w;
-      const from = 4 + 18 * Math.abs(Math.sin(i * 3.1));
-      c.strokeStyle = i % 3 ? "rgb(255 196 92 / 0.3)" : "rgb(120 8 24 / 0.3)";
-      c.lineWidth = 1.2 + Math.abs(Math.sin(i)) * 1.6;
+      const from = 6 + 62 * chance(i);
+      c.strokeStyle = i % 2 ? "rgba(248, 178, 92, 0.17)" : "rgba(128, 12, 26, 0.24)";
+      c.lineWidth = 1 + chance(i + 9) * 2;
       c.beginPath();
       c.moveTo(x, from);
-      c.lineTo(x + 2 * Math.sin(i * 2), from + 16 + 20 * Math.abs(Math.sin(i * 1.3)));
+      c.lineTo(x + 3 * Math.sin(i * 2), from + 16 + 34 * chance(i + 40));
       c.stroke();
     }
-    c.fillStyle = "rgb(255 232 170 / 0.6)";
-    for (let i = 0; i < 60; i++) c.fillRect((i * 37.3) % w, 10 + ((i * 17.9) % (h - 20)), 1.6, 1.2);
+    c.fillStyle = "rgba(255, 226, 168, 0.55)";
+    for (let i = 0; i < 110; i++) c.fillRect((i * 37.3) % w, 18 + ((i * 17.9) % (h - 36)), 1.9, 1.6);
   }
   const map = craft.own(new T.CanvasTexture(canvas));
   map.colorSpace = T.NoColorSpace;
