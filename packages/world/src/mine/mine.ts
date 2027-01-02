@@ -366,7 +366,7 @@ export class Mine implements Live {
         // They are seen from across their chamber, so neither they nor the ink around them need all of their triangles.
         for (const o of bodies) {
           const ink = !!(o.material as T.ShaderMaterial).uniforms?.out_;
-          o.geometry = await lighter(o.geometry, ink ? 0.22 : 0.42);
+          o.geometry = await lighter(o.geometry, ink ? 0.34 : 0.4);
         }
         if (this.#gone) return who.dispose();
         const blow: Blow = { at: new T.Vector3(), there: 0, swing: 0, up: 0, flash: 0 };
@@ -669,7 +669,7 @@ export class Mine implements Live {
     for (let n = 1; n <= reach; n++) {
       const ways = Array.from({ length: n }, (_, i) => ({ way: airWay(false, turned, i), parts: each }));
       this.#wind.set([...ways, { way: past, parts: all - n * each }]);
-      this.#wind.count(n * each);
+      this.#wind.count(n * each, each);
       this.song.rush(1.9, 1.7);
       // First the wind turns to them, and when it gets to their lantern it lights up.
       await this.#move(1.9, (k) => {
@@ -903,7 +903,11 @@ export class Mine implements Live {
     // Lamps need the same air as people: where it stands they are low, and where the wind comes they are bright.
     const reaches = b.crews / ((b.short + b.crews) / (b.big ? 2 : 1) || 1);
     const fed = Math.min(1, reaches) ** 0.8;
-    const lamp = (much: number) => (this.#shared ? 0.13 + 1.3 * much : b.fire ? 0.38 + 0.95 * much : 0.28);
+    // Never so bright that the rock behind them loses its lines.
+    const lamp = (much: number) => (this.#shared ? 0.13 + 0.8 * much : b.fire ? 0.38 + 0.55 * much : 0.28);
+    // The wind is seen until a moment after the lantern burns, and then it is only a breath.
+    const gave = this.#wind.fed.value;
+    gave.lerp(v4.fromArray(this.#shared ?? [0, 0, 0, 0]), this.#shared ? 1 - Math.exp(-dt * 1.1) : 1);
     let crews = 0;
     for (const [i, own] of this.lights.crews.entries()) {
       const there = i < this.#there;
@@ -1032,7 +1036,7 @@ export class Mine implements Live {
       this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? c.y + 1.6 : 0, c.z);
       c.time += dt * (1.15 - 0.75 * weary);
       const wants = weary < 0.62;
-      if (wants && !(c.strike instanceof Strike)) c.who.over((o) => (c.strike = new Strike(o, c.blow, 1.55))); // biome-ignore format: in a line
+      if (wants && !(c.strike instanceof Strike)) c.who.over((o) => (c.strike = new Strike(o, c.blow, 1.4))); // biome-ignore format: in a line
       if (!wants && !(c.strike instanceof Weary)) c.who.over((o) => (c.strike = new Weary(o, c.weary))); // biome-ignore format: in a line
       // Fresh air gets here, and whoever rested is glad.
       const well = weary < 0.5;
@@ -1143,4 +1147,5 @@ export class Mine implements Live {
   }
 }
 const [v1, v2, v3] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+const v4 = new T.Vector4();
 const [sight, space, round] = [new T.Frustum(), new T.Matrix4(), new T.Sphere()];

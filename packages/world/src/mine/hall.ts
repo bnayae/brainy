@@ -68,7 +68,7 @@ const SIDE = 256;
 const CELLS = 8;
 let cut: T.DataTexture | undefined;
 /** Red and green: which way a mass is turned. Blue: how far it stands out. The last: how far the crack beside it is. */
-function masses() {
+export function masses() {
   if (cut) return cut;
   let seed = 7;
   const any = () => {
@@ -139,6 +139,10 @@ void main(){vec3 n=normalize(N),V=cameraPosition-P;float far=length(V);V/=far;
   float cold=pow(max(dot(r,normalize(shaft-P)),0.),10.);
   vec3 around=l*(.25+2.6*band*band)+a_.r*lights[0]*cold*2.2;
   d=mix(d,c*around*1.35+pow(1.-max(dot(n,V),0.),4.)*l*.16,M);
+  // The wheels keep the top of the rails bright, and along it lies the light of what is further on.
+  float worn=step(.95,M)*step(P.y,.215)*step(.15,P.y),on=smoothstep(.5,.9,abs(n.y));
+  vec3 steel=vec3(.34,.30,.31)*(l*.85+vec3(.085,.055,.050))+(l*.8+vec3(.10,.055,.030))*pow(1.-max(dot(n,V),0.),2.)*.55;
+  d=mix(d,mix(vec3(.11,.070,.060)*(l+.10),steel,on),worn);
  }else{float e=pow(1.-max(dot(n,V),0.),3.);d+=l*c*e*.25;}
  gl_FragColor=vec4(film(misty(d,far)),1.);}`;
 

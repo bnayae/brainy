@@ -53,7 +53,7 @@ test("one brings air to those who dig, with a surprise on the way", async () => 
   await title("כל הרוח מגיעה אליהם");
   await press("הלאה");
   await press("4");
-  await title("נכון, 4 צוותים");
+  await title("נכון, 4 חוצבים");
   expect(screen.getAllByText("מביאים אוויר לחוצבים")).toBeTruthy();
 });
 

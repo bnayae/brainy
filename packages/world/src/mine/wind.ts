@@ -17,7 +17,7 @@ void main(){P=position;side=is.y;k=vec4(is.x,is.z,is.w,0.);
  P+=s*is.y*wide*(.82+.18*sin(is.x*9.+is.z*2.4))*(1.+far*.045);
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 /** k: how far along its way, which one, how warm. */
-const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts;uniform vec3 cool,hot,who[4];
+const fragment = /* glsl */ `precision highp float;varying vec4 k;varying vec3 P;varying float side,face;uniform float time,much,ghost,speed;uniform float counts,each;uniform vec4 fed;uniform vec3 cool,hot,who[4];
 float h1(float x){return fract(sin(x*91.7+2.3)*437.58);}
 // One fine streak: it has its own length, it thins out to both ends, and it runs with the wind.
 float streak(float at,float off,float thin,float seed){
@@ -29,19 +29,21 @@ void main(){float r=abs(side),edge=1.-smoothstep(.62,1.,r);
  // A quiet thread all along, so that one can count it, and three streaks that come and go in it.
  float m=(side-.20*sin(k.x*15.-time*.9+k.y*2.))/.17,core=exp(-m*m);
  float a=edge*(.055*exp(-r*r*3.)+.25*core+.85*streak(k.x,0.,.15,1.)+.50*streak(k.x,.40,.085,2.)+.42*streak(k.x,-.42,.07,3.));
- // While it is shared out one sees the whole thread of each part that somebody already has.
- a+=edge*core*.55*step(0.,counts)*step(k.y+.5,counts);
+ // While it is shared out one sees the whole thread of each part that somebody already has. It comes softly, and once the lantern
+ // burns it is only a breath, so that one sees who woke up and not the wind.
+ float given=step(0.,counts)*step(k.y+.5,counts),had=given*fed[int(clamp(floor((k.y+.01)/max(each,1.)),0.,3.))];
+ a+=edge*core*.42*given;
  a*=smoothstep(0.,.16,k.x)*smoothstep(1.,.80,k.x)*much*mix(.5,1.,face);
- float lit=counts<0.?1.:mix(.45,1.7,step(k.y+.5,counts));
+ float lit=counts<0.?1.:mix(.40,mix(1.3,.26,smoothstep(.45,1.,had)),given);
  vec3 c=mix(cool,hot,smoothstep(0.,1.,k.z));
- c=mix(c,c*.55+.55,smoothstep(.35,1.1,a));
+ c=mix(c,c*.55+.55,smoothstep(.35,1.1,a)*(1.-.55*given));
  float far=length(cameraPosition-P);
  // What blows right by the one who looks is only a breath.
  a*=ghost*exp(-max(far-7.,0.)*.03)*smoothstep(.5,3.2,far)*lit;
  // It blows past those who dig, and never over their faces.
  for(int i=0;i<4;i++){if(who[i].y<.5)continue;vec2 d=normalize(P.xz-cameraPosition.xz),o=who[i].xz-cameraPosition.xz;float t=dot(o,d);
-  float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(.30,.62,by),smoothstep(who[i].y+.24,who[i].y+.04,P.y)*smoothstep(who[i].y-1.9,who[i].y-1.6,P.y));}
- gl_FragColor=vec4(c*a,a*.35);}`;
+  float by=length(o-d*t),near=length(P.xz-cameraPosition.xz);if(near<t+.1)a*=mix(1.,smoothstep(mix(.30,.12,given),mix(.62,.26,given),by),smoothstep(who[i].y+.24,who[i].y+.04,P.y)*smoothstep(who[i].y-1.9,who[i].y-1.6,P.y));}
+ gl_FragColor=vec4(c*a,a*mix(.35,.62,given));}`;
 
 /** Where along a way its points are: close together where it bends, so that a bend is round, and few where it is straight. */
 const known = new WeakMap<object, number[]>();
@@ -94,6 +96,9 @@ export class Wind {
   readonly #speed = { value: 1 };
   /** How many of them shine, while one counts. Less than zero: all. */
   readonly #counts = { value: -1 };
+  /** Of them so many go to each of those who dig, and how brightly the lantern of each already burns, from 0 to 1. */
+  readonly #each = { value: 1 };
+  readonly fed = { value: new T.Vector4() };
   #want = 0;
   /** Those who stand in the wind: where, and how high their heads are while they are there. */
   readonly who = { value: Array.from({ length: 4 }, () => new T.Vector3()) };
@@ -136,6 +141,8 @@ export class Wind {
             much: this.#much,
             speed: this.#speed,
             counts: this.#counts,
+            each: this.#each,
+            fed: this.fed,
             ghost: { value: ghost },
             who: this.who,
             wide: { value: 0.074 },
@@ -260,8 +267,9 @@ void main(){vec2 q=gl_PointCoord*2.-1.;vec3 warm=mix(vec3(.80,.90,1.),vec3(1.,.7
     if (!soon) this.#much.value = 1;
   }
   /** Only so many of them shine. Null: all. */
-  count(n: number | null) {
+  count(n: number | null, each = 1) {
     this.#counts.value = n ?? -1;
+    this.#each.value = each;
   }
   get blows() {
     return this.#want > 0;

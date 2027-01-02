@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Part } from "../town/data";
 import { CASTS, type Casts } from "./casts";
-import { shaped } from "./hall";
+import { masses, shaped } from "./hall";
 import { FILM, type Lights, MIST } from "./light";
 
 /** How many lights one thing is lit by. What is left over comes from everywhere. */
@@ -48,11 +48,23 @@ void main(){vec3 n=normalize(R*(texture2D(way,q).xyz*2.-1.)),V=cameraPosition-P;
  d=mix(d,c*.42,.35*away)+vec3(1.,.62,.26)*away*(.006+.11*e*e*e);
  gl_FragColor=vec4(film(misty(d,far*(1.-.5*away))),show);}`;
 
+/** The rock that they work on is the rock of the hall: the same painted stones, and the same great masses with cracks between. */
+const HEWN = /* glsl */ `uniform sampler2D stone,cut;
+void hewn(inout vec3 c,inout vec3 n){bool side=abs(n.x)>abs(n.z)*.8;vec2 e=vec2(side?P.z:P.x,-P.y);
+ vec3 g=texture2D(stone,e*vec2(.21,.235)+.37).rgb;float gl=dot(g,vec3(.3,.59,.11)),cl=dot(c,vec3(.3,.59,.11));
+ vec4 m=texture2D(cut,(e+(gl-.38)*.5+2.7)*vec2(.085,.11));
+ vec3 dent=side?vec3(0.,m.y-.5,m.x-.5):vec3(m.x-.5,m.y-.5,0.);
+ c=g*g*mix(vec3(1.),c/max(cl,.02),.75)*mix(1.,cl/.16,.6)*1.95*(.82+.45*m.z)*mix(vec3(.34,.25,.40),vec3(1.),smoothstep(.02,.24,m.w));
+ n=normalize(n+dent*1.1+(gl-.38)*dent*1.5);}`;
 /** What has no map of its bumps: its own shape is enough. Somebody's shadow may fall on it. */
 const rough = fragment
   .replace(FILM, `${CASTS}${FILM}`)
   .replace("R*(texture2D(way,q).xyz*2.-1.)", "R[0]")
-  .replace("vec3 d=c*l;", "l*=cast_(P);vec3 d=c*l;");
+  .replace("void main(){", `${HEWN}void main(){`)
+  .replace(
+    "vec3 l=shone(P,n,soft);vec3 d=c*l;",
+    "if(M>.02&&M<.1)hewn(c,n);vec3 l=shone(P,n,soft)*cast_(P);vec3 d=c*l;",
+  );
 /** The ink around what is thin: all of it once more, a little larger and seen only from behind. */
 const around = /* glsl */ `uniform float line,fades;void main(){vec4 w=modelMatrix*vec4(position,1.);float away=distance(cameraPosition,w.xyz);vec3 n=normalize(mat3(modelMatrix)*normal);w.xyz+=n*line*clamp(away*.4,.5,1.6)*mix(1.,smoothstep(4.6,2.6,away),fades);gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const INK = new T.Color(0.114, 0.063, 0.102);
@@ -88,6 +100,7 @@ export class Thing {
       uniforms: {
         paint: { value: tex[paint] },
         way: { value: tex["moving-way"] },
+        ...(paint !== "moving" && { stone: { value: tex.stone }, cut: { value: masses() } }),
         show: { value: 1 },
         soft: { value: soft },
         rim: { value: rim },

@@ -46,17 +46,17 @@ const longWay = [
   [far.x, HIGH, far.z],
 ] as const;
 
-/** To one of the crews, from the shaft where fresh air comes down: over their shoulder and into their lantern. */
+/** To one of those who dig, from the shaft where fresh air comes down: up between the two
+ * sides, behind their heads, and down into the lantern. */
 function crewWay(i: number, turned: boolean) {
-  const { stands: [x, y, z], side, lamp } = CREWS[i] as (typeof CREWS)[number]; // biome-ignore format: in a line
+  const { stands: [, y], side, lamp: [x, up, z] } = CREWS[i] as (typeof CREWS)[number]; // biome-ignore format: in a line
   return [
     ...(turned ? longWay.slice(-4).reverse() : [...longWay.slice(0, 7), [3.55, 1.1, -9.8] as const]),
-    // Up between the two sides, over their heads, and down to the lantern.
-    [DIG[0] - side * 0.04, y + 0.8, z + 0.75],
-    [x - side * 0.3, y + 1.72, z + 0.62],
-    [x + side * 0.3, y + 1.96, z + 0.5],
-    [lamp[0] - side * 0.06, lamp[1] + 0.34, lamp[2] + 0.2],
-    [lamp[0] + side * 0.1, lamp[1] - 0.25, lamp[2] + 0.16],
+    [DIG[0] - side * 0.05, y + 1.25, DIG[2] + 1.5],
+    [DIG[0] + side * 0.04, y + 1.95, z + 0.8],
+    [DIG[0] + side * 0.56, y + 2.22, z + 0.36],
+    [x - side * 0.04, up + 0.8, z + 0.1],
+    [x, up + 0.27, z + 0.02],
   ] as const;
 }
 

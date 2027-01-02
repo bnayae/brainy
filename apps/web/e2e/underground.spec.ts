@@ -115,7 +115,7 @@ test.describe("under the ground, in the mine", () => {
     await shot(page, "6-door");
     await on(page);
     await pick(page, "air", 1, "4");
-    await says(page, "נכון, 4 צוותים");
+    await says(page, "נכון, 4 חוצבים");
     await shot(page, "7-crews");
     expect(errors).toEqual([]);
   });
@@ -184,12 +184,12 @@ test.describe("under the ground, in the mine", () => {
     test.skip(test.info().project.name === "galaxy-a16-sideways", "one phone is enough");
     const errors = watch(page);
     await open(page, "crews", OTHER);
-    await expect(page.getByText("סופרים ברוח 12 חלקים. כל צוות צריך 4.")).toBeVisible(slow);
+    await expect(page.getByText("סופרים ברוח 12 חלקים. כל חוצב צריך 4.")).toBeVisible(slow);
     await pick(page, "air", 1, "4");
     await expect(page.getByText(/הרוח לא הספיקה לכולם/)).toBeVisible(slow);
     await shot(page, "18-too-many");
     await pick(page, "air", 0, "3");
-    await says(page, "נכון, 3 צוותים");
+    await says(page, "נכון, 3 חוצבים");
     await shot(page, "19-three-crews");
     expect(errors).toEqual([]);
   });
@@ -210,8 +210,8 @@ test.describe("under the ground, in the mine", () => {
     test.skip(test.info().project.name !== "galaxy-a16", "one size is enough");
     await open(page, "listen");
     await button(page, "הגדרות").click();
-    await inMenu(page, "לימוד", "כמה צוותים");
-    await says(page, "כמה צוותים יוכלו לעבוד?");
+    await inMenu(page, "לימוד", "כמה חוצבים");
+    await says(page, "כמה חוצבים יוכלו לעבוד?");
     const seed = await page.evaluate(() => JSON.parse(localStorage.getItem("brainy.kept.mine") ?? "{}").seed);
     expect(Number.isInteger(seed)).toBe(true);
     expect(seed).not.toBe(KNOWN);

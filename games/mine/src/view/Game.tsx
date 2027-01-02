@@ -41,7 +41,7 @@ const names: Record<Round["id"], { name: string; note: string }> = {
   enters: { name: "מאיפה ייכנס אוויר?", note: "אש ושני פירים" },
   turns: { name: "לאן הרוח תלך?", note: "דרך קצרה וארוכה" },
   door: { name: "לשלוח את כל הרוח", note: "דלת או עוד אש" },
-  crews: { name: "כמה צוותים?", note: "12 חלקים של רוח" },
+  crews: { name: "כמה חוצבים?", note: "12 חלקים של רוח" },
   moved: { name: "ואם האש תעבור?", note: "לתג מוביל הרוח" },
   down: { name: "יורדים במעלית", note: "מ-200 ל-240 מטר" },
   cage: { name: "מי שרה כאן?", note: "הכנרית והכלוב" },

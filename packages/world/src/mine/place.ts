@@ -106,24 +106,28 @@ type At = readonly [x: number, y: number, z: number];
 const from = ([x, y, z]: At): At => [DIG[0] + x, DIG[1] + y, DIG[2] + z];
 /** How high the upper boards are. */
 const HIGH = 1.6;
+/** How far from the wall one stands to strike it, and which way one looks: 0 is towards us, and a quarter of a round is the wall. */
+const AWAY = 0.84;
+/** Whoever lifts a pick winds up to the right, so those on the left begin a little more towards us. Then both are seen from the side. */
+const turnOf = (side: number) => side * (side < 0 ? 1.2 : 1.6);
 /**
- * The four crews, in the order in which the wind gets to them: two below, and two on the boards above. What each of them
+ * The four who dig, in the order in which the wind gets to them: two below, and two on the boards above. What each of them
  * strikes, and the lantern by which one sees whether it has air.
  */
 export const CREWS = (
   [
-    { side: -1, strikes: [-1.25, 0.66, 0.62], lamp: [-1.14, 1.13, -0.5] },
-    { side: 1, strikes: [1.2, 0.7, 0.4], lamp: [1.02, 1.13, -0.5] },
-    { side: -1, strikes: [-1.14, HIGH + 0.66, -0.86], lamp: [-1.14, HIGH + 0.98, -1.2] },
-    { side: 1, strikes: [1.2, HIGH + 0.66, -0.86], lamp: [1.1, HIGH + 0.84, -1.2] },
+    { side: -1, strikes: [-1.22, 0.95, 0.5], lamp: [-1.14, 1.13, -0.5] },
+    { side: 1, strikes: [1.22, 0.95, 0.12], lamp: [1.02, 1.13, -0.5] },
+    { side: -1, strikes: [-1.16, HIGH + 0.9, -0.95], lamp: [-1.14, HIGH + 0.98, -1.2] },
+    { side: 1, strikes: [1.2, HIGH + 0.9, -1.1], lamp: [1.1, HIGH + 0.84, -1.2] },
   ] as const
 ).map(({ side, strikes: [x, y, z], lamp }) => ({
   side,
   strikes: from([x, y, z]),
   lamp: from(lamp),
-  // Whoever digs stands beside it, a step behind.
-  stands: from([x - side * 0.72, y > HIGH ? HIGH : 0, z - 0.52]),
-  turn: side * 0.95,
+  // Whoever digs stands before the wall, a step away, and is seen from the side.
+  stands: from([x - AWAY * Math.sin(turnOf(side)), y > HIGH ? HIGH : 0, z - AWAY * Math.cos(turnOf(side))]),
+  turn: turnOf(side),
 }));
 
 /** Where one chooses: in the middle of a hall, at the lift, at the cage, and at the tunnels. */
