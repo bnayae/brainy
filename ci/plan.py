@@ -1,7 +1,7 @@
 """What this run has to check. A commit that passed is never checked again, and the upload relies on that.
 
   plan.py plan      Decides which jobs run, and writes it for the workflow: run, proof, and for the browser tests: parts, only.
-  plan.py try       For a try on a branch (.github/workflows/try.yml): which tests, and on how many computers.
+  plan.py try       For a try on a branch (.github/workflows/try.yml): which tests, and where each part waits for its turn.
   plan.py confirm   Before an upload: every job passed now, or the plan has the proof that it passed before.
 
 The proof is a run of this same workflow that succeeded, in this repository, on the very same commit. A commit that only
@@ -25,6 +25,8 @@ WORDS = re.compile(r"^(specs|log|ideas|docs|\.agents)/|^[A-Z]+\.md$")
 UNIT = re.compile(r"\.test\.(ts|tsx|mjs)$|^ci/test_\w+\.py$|^ci/times\.json$")
 # A browser test. What the tests share isn't one, so it counts as unknown.
 BROWSER = re.compile(r"^apps/web/e2e/([\w-]+)\.spec\.ts$")
+# Computers that the tries of all branches take together, of the twenty that all runs share.
+PLACES = 3
 # How far back one looks for a commit that passed.
 BACK = 40
 
@@ -146,31 +148,19 @@ def tried(asked, changed):
     return sorted(set(asked) or {m[1] for m in map(BROWSER.match, changed) if m})
 
 
-def busy(repo):
-    """Whether the checks of a commit are running or waiting. They need all the computers, so a try takes only one."""
-    url = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/actions/workflows/{os.path.basename(WORKFLOW)}/runs"
-    for status in ("in_progress", "queued", "pending"):
-        ask = urllib.request.Request(f"{url}?status={status}&per_page=1", headers={"Accept": "application/vnd.github+json"})
-        ask.add_header("Authorization", f"Bearer {os.environ['GITHUB_TOKEN']}")
-        with urllib.request.urlopen(ask, timeout=30) as answer:
-            if json.load(answer)["total_count"]:
-                return True
-    return False
+def spread(parts, first, places=PLACES):
+    """Where each part of a try waits for its turn. All branches share these places, and one part plays in each."""
+    return [{"part": part, "place": (first + part) % places + 1} for part in range(1, parts + 1)]
 
 
 def main_try():
     only = tried(os.environ.get("TESTS", "").split(), git("diff", "--name-only", "origin/main...HEAD").splitlines())
     if not only:
         sys.exit("This branch changed no browser test. Say which ones to play, such as: town forge")
-    try:
-        most = 1 if busy(os.environ["GITHUB_REPOSITORY"]) else 2
-    except Exception as e:  # no answer, so the version may be waiting
-        print(f"No answer ({type(e).__name__}: {e}).")
-        most = 1
-    parts = shared.many(shared.known(), only, os.environ.get("MATCH", ""))
-    print(f"Plays {', '.join(only)} in {parts} parts, {most} at a time.")
+    parts = spread(shared.many(shared.known(), only, os.environ.get("MATCH", "")), int(os.environ.get("GITHUB_RUN_NUMBER", 0)))
+    print(f"Plays {', '.join(only)} in {len(parts)} parts. {PLACES} parts play at a time, of all branches together.")
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
-        out.write(f"parts={json.dumps(list(range(1, parts + 1)))}\nonly={' '.join(only)}\nmost={most}\n")
+        out.write(f"parts={json.dumps(parts)}\nonly={' '.join(only)}\n")
 
 
 def main_confirm():
