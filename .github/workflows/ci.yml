@@ -138,7 +138,7 @@ jobs:
       fail-fast: false
       matrix:
         size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, crossings, chemistry, hints, globe, sheets, tenses, waiting, places]
+        what: [ways, crossings, chemistry, hints, globe, sheets, tenses, places]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -153,7 +153,7 @@ jobs:
           WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
           GLOBE="the globe|Peru"
           SHEETS="its history hangs on painted sheets"
-          TENSES="what happens every day|a friend in the street of words|stands there in three times" WAITING="the bell rings in the midst of things"
+          TENSES="what happens every day|a friend in the street of words|stands there in three times|the bell rings in the midst of things"
           case "${{ matrix.what }}" in
             ways) PART=(--grep "$WAYS") ;;
             crossings) ;;
@@ -162,9 +162,7 @@ jobs:
             globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
             sheets) PART=(--grep "$SHEETS") ;;
             tenses) PART=(--grep "$TENSES") ;;
-            # The stations of the tenses that wait for approval. Only here the build isn't the one of the players.
-            waiting) PART=(--grep "$WAITING"); export VITE_WAITING_GAMES=1 ;;
-            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES|$WAITING") ;;
+            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES") ;;
           esac
           npm run build
           if [ "${{ matrix.what }}" = crossings ]; then

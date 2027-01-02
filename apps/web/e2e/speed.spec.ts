@@ -309,6 +309,13 @@ const streets: Record<string, readonly (readonly [what: string, x: number, z: nu
     ["what happens now", 0.9, -1],
     ["what happens every day", 1.55, -7.9],
   ],
+  "languages##": [
+    ["half way", 1, 8],
+    ["before the friends", 0.9, -1],
+    ["the bell", 4.4, -9.5],
+    ["beyond it", 1.5, -12.6],
+    ["what is done already", -4.8, -20.4],
+  ],
 };
 for (const [id, spots] of Object.entries(streets))
   test(`what it costs to stand in a street: ${id}`, async ({ page }) => {

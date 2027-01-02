@@ -3,13 +3,5 @@
  * leaves all of this out of the build that players get. Once a station is approved its lines move to `models.ts` and
  * `voice.ts`.
  */
-export const models: Record<string, readonly [shapes: string, painting: string]> = {
-  bell: [
-    new URL("../../../assets/words/bell.bin", import.meta.url).href,
-    new URL("../../../assets/words/bell.avif", import.meta.url).href,
-  ],
-};
-export const voices: Record<string, string> = {
-  "en-bell": new URL("../../../assets/words/voice-en-bell.mp3", import.meta.url).href,
-  "en-done": new URL("../../../assets/words/voice-en-done.mp3", import.meta.url).href,
-};
+export const models: Record<string, readonly [shapes: string, painting: string]> = {};
+export const voices: Record<string, string> = {};
