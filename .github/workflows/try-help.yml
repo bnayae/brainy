@@ -1,7 +1,7 @@
 name: Try
 on: { push: { branches: [claude/help-teaches-6zhuf0] } }
 permissions: { contents: read }
-concurrency: { group: try-help-3, cancel-in-progress: true }
+concurrency: { group: try-help-4, cancel-in-progress: true }
 jobs:
   try-help:
     runs-on: ubuntu-24.04
@@ -10,23 +10,36 @@ jobs:
       matrix:
         what:
           - {
-              name: words-1,
+              name: globe,
               size: galaxy-a16-sideways,
               file: "town.spec",
-              grep: "plays a round at the stall|three friends",
+              grep: "asks for a country|elements of water from the wall",
             }
           - {
-              name: words-2,
+              name: streets-1,
               size: galaxy-a16-sideways,
-              file: "town.spec",
-              grep: "one thing stands there|the bell rings",
+              file: "streets.spec",
+              grep: "lights it, sees|quay of the harbour|boats at",
             }
           - {
-              name: wall,
+              name: streets-2,
               size: galaxy-a16-sideways,
-              file: "town.spec",
-              grep: "elements of water from the wall",
+              file: "streets.spec",
+              grep: "jets in|what time it is|map that lies|treasure",
             }
+          - {
+              name: streets-3,
+              size: galaxy-a16-sideways,
+              file: "streets.spec",
+              grep: "plates of|doors of|ladder of|island and|pots in",
+            }
+          - {
+              name: streets-4,
+              size: galaxy-a16-sideways,
+              file: "streets.spec",
+              grep: "what grows in|hall of skel|shows the way with",
+            }
+          - { name: fractions, size: galaxy-a16-sideways, file: "fractions.spec", grep: "boards" }
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
