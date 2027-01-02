@@ -3,10 +3,13 @@ import { defineConfig } from "@playwright/test";
 const base = process.env.E2E_BASE_URL;
 const executablePath = process.env.CHROMIUM_PATH;
 // The street is drawn in 3D. A computer without a graphics chip, such as the one that runs CI, draws it in software.
+// Mesa (lavapipe) draws the same street three to four times sooner than what comes with the browser, so it is used
+// wherever it is installed (ci/browser.sh) and VK_DRIVER_FILES names it. docs/check-once.md has the numbers.
 const args = [
   "--use-gl=angle",
-  "--use-angle=swiftshader",
-  "--enable-unsafe-swiftshader",
+  ...(process.env.VK_DRIVER_FILES
+    ? ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"]
+    : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
   "--ignore-gpu-blocklist",
 ];
 

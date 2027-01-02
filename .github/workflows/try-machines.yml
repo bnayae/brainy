@@ -11,12 +11,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: ubuntu-24.04, name: x64-plain, args: "--workers=1" }
-          - { on: ubuntu-24.04, name: x64-no-trace, args: "--workers=1 --trace=off" }
-          - { on: ubuntu-24.04, name: x64-two, args: "--workers=2 --fully-parallel" }
-          - { on: ubuntu-24.04-arm, name: arm-plain, args: "--workers=1" }
-          - { on: ubuntu-24.04-arm, name: arm-two, args: "--workers=2 --fully-parallel" }
-          - { on: macos-15, name: mac-plain, args: "--workers=1" }
+          - { on: ubuntu-24.04, name: x64-mesa, args: "--workers=1" }
+          - { on: ubuntu-24.04, name: x64-mesa-two, args: "--workers=2 --fully-parallel" }
+          - { on: ubuntu-24.04-arm, name: arm-mesa, args: "--workers=1" }
+          - { on: ubuntu-24.04-arm, name: arm-mesa-two, args: "--workers=2 --fully-parallel" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.on }}
     timeout-minutes: 30
@@ -34,6 +32,11 @@ jobs:
           ldd $(find ~/.cache/ms-playwright -name "*headless*shell*" -type f -perm -u+x | head -1) | grep "not found" || echo "nothing is missing"
       - if: runner.os == 'Linux' && contains(matrix.on, 'arm')
         run: sh ci/browser.sh
+      - name: Mesa
+        run: |
+          time (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends mesa-vulkan-drivers libvulkan1)
+          ls /usr/share/vulkan/icd.d; dpkg -s mesa-vulkan-drivers | grep Version
+          echo "VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)" >> "$GITHUB_ENV"
       - name: Play
         run: |
           npm run build
