@@ -628,6 +628,9 @@ test.describe("the map, the compass and the treasure", () => {
       await walk(page, [x, edge], 0.3, true);
       if (((await where(page))?.z ?? 0) > edge - 0.5) break;
     }
+    // Sliding around what stands there one may come out of the field all the same, and begins again only from its middle.
+    await walk(page, reasons[1] ?? [0, edge], 0.3, true);
+    await expect(told(page)).toContainText("✓ האוצר!", slow);
     await tries(page, reasons, /✓ הלכנו/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).not.toContainText("✓", slow);
