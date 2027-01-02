@@ -91,6 +91,7 @@
     "עכשיו תורי": "My turn now",
     "הקודם": "Previous",
     "לקחת": "Take",
+    "אל {0}": "This way: {0}",
     "להיכנס אל {0}": "Enter {0}",
     "{0}: צריך אינטרנט כדי להביא": "{0}: needs the internet to load",
     "{0} בדרך לכאן, {1}%": "{0} is on its way, {1}%",
