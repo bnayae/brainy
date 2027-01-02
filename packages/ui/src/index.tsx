@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { MenuPageContext } from "./menu/Menu";
@@ -439,21 +440,27 @@ export function Zoom({ end, onZoom }: { end?: "near" | "far"; onZoom(way: 1 | -1
   );
 }
 
+const never = () => () => {};
+const nothing = () => undefined;
 /**
  * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
  * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
   const page = useContext(MenuPageContext);
+  const glad = useSyncExternalStore(page?.glad?.on ?? never, page?.glad?.now ?? nothing);
+  const [seen, setSeen] = useState(glad);
   return (
     <button
       type="button"
       className="b-button b-settings"
+      data-glad={(!open && !!glad && glad !== seen) || undefined}
       data-look="quiet"
       aria-label="הגדרות"
       aria-expanded={open}
       onClick={() => {
         if (!open) page?.before?.();
+        setSeen(glad);
         onPress();
       }}
     >

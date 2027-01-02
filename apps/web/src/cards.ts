@@ -5,8 +5,11 @@ import { keeper } from "./keep";
 /** Every subject that has cards, and who brings them. Loaded only when the collection is opened. */
 export const sets: Record<string, () => Promise<{ default: CardSet }>> = {
   greece: () => import("@brainy/bronze-forge/cards"),
+  sea: () => import("./mine/strait"),
   thanks: () => import("./mine/thanks"),
 };
+/** The card that comes when a whole game went well, for a game that has one. */
+export const forAllOf: Record<string, string> = { "monster-sea": "sea/strait" };
 const store = keeper("cards");
 /** What is held now, on this device. */
 export const heldCards = () => {

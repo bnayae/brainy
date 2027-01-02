@@ -129,7 +129,7 @@ for (const [look, address, ask] of [
     expect(await page.locator(ask).innerText()).toBe(task);
     await page.getByRole("button", { name: "הגדרות" }).click();
     await expect(menu(page).locator(".b-sign")).toHaveCount(
-      (process.env.VITE_LANGUAGES ?? "he,en").includes(",") ? 7 : 6,
+      (process.env.VITE_LANGUAGES ?? "he,en").includes(",") ? 8 : 7,
     );
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);

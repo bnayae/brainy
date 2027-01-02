@@ -227,6 +227,9 @@
 .b-menu [data-topic="learn"] {
   --paint: var(--sign-learn);
 }
+.b-menu [data-topic="share"] {
+  --paint: var(--sign-share);
+}
 .b-menu [data-topic="mine"] {
   --paint: var(--sign-mine);
 }
@@ -645,6 +648,10 @@
     grid-template-rows: repeat(4, auto);
     grid-auto-flow: column;
     column-gap: 14px;
+  }
+  /* Nine of them still hang from two. */
+  .b-signs:has(.b-sign:nth-child(9)) {
+    grid-template-rows: repeat(5, auto);
   }
   .b-signs:has(.b-sign:nth-child(7))::before {
     content: "";
