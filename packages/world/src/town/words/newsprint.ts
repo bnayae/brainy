@@ -3,7 +3,7 @@ import { type Form, line, photos, type Story } from "./news";
 import table from "./news.json" with { type: "json" };
 import type { Turn, Whose } from "./seen";
 
-/** The pictures of each thing that happens, from `model/news.py`: a row for she, he and they, and in it before, midst and after. */
+/** The pictures of each thing that happens, from `model/news.py`: a row for she, he and they, and in it before, midst and after. The table says where a row is, and from where to where there is something in each of its three. */
 const files: Record<Turn, string> = {
   spill: new URL("../../../assets/words/news-spill.avif", import.meta.url).href,
   plant: new URL("../../../assets/words/news-plant.avif", import.meta.url).href,
@@ -16,7 +16,7 @@ const files: Record<Turn, string> = {
 const STATES = ["before", "midst", "after"] as const;
 const rows = table as unknown as Record<
   Turn,
-  Partial<Record<Whose, readonly [y: number, w: number, h: number]>>
+  Partial<Record<Whose, readonly [y: number, w: number, h: number, ...Box[]]>>
 >;
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
@@ -118,23 +118,36 @@ const CLOSER: Record<Turn, number> = {
   rain: 1,
 };
 
-/** Somebody and the thing, standing in this box. */
+/** Somebody and the thing, standing in this box. `page`: a narrow page of a calendar, where something wide may go past the edge. */
 function figures(
   c: Ink,
   pictures: Pictures,
   of: Omit<Story, "id">,
   [x, y, w, h]: Box,
   closer = CLOSER[of.turn],
+  page = false,
 ) {
   const picture = pictures.get(of.turn);
   const row = rows[of.turn][of.who];
   if (!picture || !row) return;
-  const [top, wide, high] = row;
-  const k = Math.min((h * closer) / high, w / wide);
   const at = STATES.indexOf(photos[of.form].state);
+  const [top, cell] = row;
+  const [left, up, right, low] = row[3 + at] as Box;
+  const [wide, high] = [right - left, low - up];
+  const k = Math.min((h * closer) / high, (w * (page && wide > high * 0.95 ? 1.06 : 1)) / wide);
   // Whoever is small in it stands on the floor, and whoever is large begins at the top.
-  const down = high * k > h ? y : y + h - high * k;
-  c.drawImage(picture, at * wide, top, wide, high, x + (w - wide * k) / 2, down, wide * k, high * k);
+  const down = high * k > h ? y : y + (h - high * k) * (page ? 0.6 : 1);
+  c.drawImage(
+    picture,
+    at * cell + left,
+    top + up,
+    wide,
+    high,
+    x + (w - wide * k) / 2,
+    down,
+    wide * k,
+    high * k,
+  );
 }
 /** A bell that rings, in the inks of the press. */
 function bell(c: Ink, x: number, y: number, size: number) {
@@ -188,13 +201,14 @@ function calendar(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h
   ["מחר", "היום", "אתמול"].forEach((day, i) => {
     const px = x + gap + i * (wide + gap);
     const [py, high] = [y + h * 0.07, h * 0.87];
-    c.fillStyle = "#fffcf3";
+    // White milk is still seen on it.
+    c.fillStyle = "#dcebe5";
     c.fillRect(px, py, wide, high);
     c.save();
     c.beginPath();
     c.rect(px, py + head, wide, high - head);
     c.clip();
-    figures(c, pictures, of, [px + 2, py + head + high * 0.05, wide - 4, (high - head) * 0.92], 1);
+    figures(c, pictures, of, [px + 2, py + head + high * 0.05, wide - 4, (high - head) * 0.92], 1, true);
     c.restore();
     c.fillStyle = TEAL;
     c.fillRect(px, py, wide, head);

@@ -45,6 +45,7 @@ SKIN, SKIN_DARK, WHITE = ink("#b06a3e"), ink("#86492b"), ink("#fdf8ea")
 CLOTH = (ink("#3c4350"), ink("#566072"), ink("#6d788b"))
 HAIR = (ink("#262a33"), ink("#454d5c"), ink("#7a4630"))
 TEAL = (ink("#1b5250"), ink("#2a7f79"), ink("#4fa59d"))
+CLOUD = (ink("#4a5675"), ink("#6b7a9d"), ink("#9aa8c6"))
 LAB = cv2.cvtColor((INKS[None] / 255).astype(np.float32), cv2.COLOR_RGB2LAB)[0]
 
 
@@ -175,6 +176,12 @@ def crumbs(o: np.ndarray, on: np.ndarray, at: tuple, wide: float, high: float, m
         on |= mask > 0
 
 
+def topmost(on: np.ndarray) -> np.ndarray:
+    """The piece that is higher than all the others."""
+    _, label, stats, _ = cv2.connectedComponentsWithStats(on.astype(np.uint8), connectivity=8)
+    return label == 1 + int(np.argmin(np.where(stats[1:, 4] > 2000, stats[1:, 1], on.shape[0])))
+
+
 def rain(o: np.ndarray, on: np.ndarray, metre: float, cloud: np.ndarray, rng) -> None:
     """Strokes of ink from the cloud down."""
     ys, xs = np.nonzero(cloud)
@@ -208,10 +215,19 @@ def picture(folder: Path, name: str) -> tuple[np.ndarray, np.ndarray, float]:
         crumbs(o, on, (x + 0.01 * metre, y), 0.2 * metre, 0.035 * metre, 18, 0.021 * metre, rng)
         for x, y in marks["mouths"]:
             crumbs(o, on, (x + 0.045 * metre, y + 0.005 * metre), 0.02 * metre, 0.014 * metre, 5, 0.0075 * metre, rng)
-    if name == "rain-it-midst":
-        cloud = on.copy()
-        cloud[on.shape[0] // 3 :] = False
-        rain(o, on, metre, cloud, rng)
+    if name in ("rain-it-before", "rain-it-midst"):
+        rough = topmost(on)
+        # Round, and not with corners like a stone.
+        cloud = vote(rough, 0.045 * metre)
+        on &= ~rough
+        on |= cloud
+        # It is dark, and it has its light from above.
+        light = blur((faces[..., :3].astype(np.float32) / 255 * 2 - 1) @ np.array([-0.45, 0.55, 0.7], np.float32), 9)
+        o[cloud] = CLOUD[0]
+        for least, tone in zip((0.45, 0.85), CLOUD[1:]):
+            o[cloud & vote(light > least, 0.03 * metre)] = tone
+        if name == "rain-it-midst":
+            rain(o, on, metre, cloud, rng)
     return o, on, metre
 
 
@@ -244,7 +260,8 @@ def main(folder: Path, only: list[str]) -> None:
         for who, row in rows:
             for i, p in enumerate(row):
                 sheet.paste(p, (i * p.width, y))
-            table[turn][who] = [y, row[0].width, row[0].height]
+            # In its frame each of the three is as large as it can be, so the code knows where there is something in it.
+            table[turn][who] = [y, row[0].width, row[0].height, *(list(p.getchannel("A").getbbox()) for p in row)]
             y += row[0].height
         to = ASSETS / f"news-{turn}.avif"
         sheet.save(to, quality=62, speed=3, subsampling="4:4:4")

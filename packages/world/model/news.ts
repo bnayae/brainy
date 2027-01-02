@@ -36,6 +36,10 @@ interface Look {
   later?: Readonly<Record<string, number>>;
   /** They raise both hands when it is over. */
   glad?: boolean;
+  /** In the street there is room for small things high up. On a sheet they stand closer together, and larger. */
+  puts?: (parts: readonly T.Object3D[], state: State) => void;
+  /** From how close by it is taken when it is over. */
+  over?: { to: Point; fov: number };
   /** Which parts of the scene aren't printed: a bird or a light would draw the eye away from what happened. */
   hides?: readonly number[];
   /** And which of them has done its work when it is over. */
@@ -150,7 +154,22 @@ const LOOKS: Record<Turn, Look> = {
       [-0.84, 0.1, 0.3],
     ],
   },
-  rain: { from: [0.3, 1.5, 4.8], to: [0.05, 1.22, 0], fov: 36, hides: [4] },
+  rain: {
+    from: [0.3, 1.5, 4.8],
+    to: [0.05, 1, 0],
+    fov: 31,
+    hides: [4],
+    over: { to: [0.05, 0.62, 0], fov: 25 },
+    puts: ([, , umbrella, cloud], state) => {
+      if (state === "after") return;
+      // It hangs right over the bench, and the bear holds the umbrella and is about to open it.
+      cloud?.position.set(0.06, 1.42, -0.05);
+      cloud?.scale.setScalar(1.45);
+      umbrella?.position.set(0.08, 0.5, 0);
+      umbrella?.scale.set(0.27, 1, 0.27);
+      if (umbrella) umbrella.rotation.z = -0.16;
+    },
+  },
 };
 
 const gl = new T.WebGLRenderer({ antialias: false, alpha: true });
@@ -267,9 +286,11 @@ async function photo(turn: Turn, who: Whose, state: State, more = 0) {
     });
     s.step(dt, false);
   }
-  eye.fov = look.fov;
+  look.puts?.(s.group.children, state);
+  const { to, fov } = (state === "after" && look.over) || look;
+  eye.fov = fov;
   eye.position.set(...look.from);
-  eye.lookAt(...look.to);
+  eye.lookAt(...to);
   eye.updateProjectionMatrix();
   eye.updateMatrixWorld();
   for (const i of [

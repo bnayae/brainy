@@ -67,8 +67,16 @@ describe("the newspaper of the street", () => {
       const file = recordingOf("en", clip);
       expect(files, clip).toHaveProperty(`en-${file}`);
       expect(means(story)).toMatch(/^[א-ת ,-]+$/);
-      const rows = table[story.turn] as Record<string, number[]>;
-      expect(rows[story.who]).toHaveLength(3);
+      const rows = table[story.turn] as unknown as Record<string, [number, number, number, ...number[][]]>;
+      const [, wide, high, ...three] = rows[story.who] as [number, number, number, ...number[][]];
+      expect(three).toHaveLength(3);
+      for (const [left = -1, up = -1, right = 0, low = 0] of three) {
+        // Most of its height is the thing itself, so that no sheet is nearly empty.
+        expect((low - up) / high, said).toBeGreaterThan(0.8);
+        expect(Math.min(left, up)).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(wide);
+        expect(low).toBeLessThanOrEqual(high);
+      }
     }
     const say = (form: Form, who: "she" | "they" = "they") => plain(line({ turn: "eat", who, form }).text);
     expect(forms.map((f) => say(f))).toEqual([
