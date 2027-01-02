@@ -374,6 +374,11 @@ button.bf-part[aria-pressed="true"] {
   }
 }
 
+/* Beside the stone there is a formula as well, so the point that explains it stands a little lower. */
+.bf-bench[data-at="stone"] .tw-points {
+  inset-block-start: 31dvh;
+}
+
 /* On a wide screen what one finds out about lies on the left, and the words stand beside it. */
 @container (min-aspect-ratio: 1 / 1) {
   .bf-bench[data-phase="origin"] .bf-ask {
@@ -385,10 +390,10 @@ button.bf-part[aria-pressed="true"] {
     text-align: center;
   }
   /* And what one looks at from close by is called from above it, away from the words. */
-  .bf-bench[data-phase="origin"] .tw-points {
+  .bf-bench[data-phase="origin"][data-at] .tw-points {
     inset: calc(env(safe-area-inset-top) + 86px) auto auto calc(env(safe-area-inset-left) + 14px);
   }
-  .bf-bench[data-phase="origin"] .tw-points[data-side="right"] {
+  .bf-bench[data-phase="origin"][data-at] .tw-points[data-side="right"] {
     left: calc(env(safe-area-inset-left) + 78px);
   }
 }

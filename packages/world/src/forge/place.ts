@@ -124,12 +124,12 @@ export const PICKS = {
         [-2.35, 12.7],
       ],
       tall: [
-        [0.45, 13.1],
+        [0.33, 13.1],
         [-0.75, 13.1],
-        [-1.95, 13.1],
+        [-1.83, 13.1],
       ],
     },
-    size: 0.54,
+    size: 0.5,
     reach: 3.4,
     start: [-0.1, 14.25],
   },
@@ -159,7 +159,7 @@ const pour: View = {
 /** The bench from before it, with the circles of a question about where metal comes from. */
 const asks: View = {
   wide: { from: [-0.75, 4.9, 18.2], to: [-0.75, 0.42, 10.4], fov: 37 },
-  tall: { from: [-0.75, 5.6, 19.2], to: [-0.75, 0.75, 11.4], fov: 54 },
+  tall: { from: [-0.75, 5.6, 19.2], to: [-0.75, 0.75, 11.4], fov: 57 },
   free: true,
 };
 /** One of the things on the bench, from close by: how far to the right it lies there. On a wide screen the words are beside it. */

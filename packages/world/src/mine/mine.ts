@@ -670,7 +670,7 @@ export class Mine implements Live {
       const ways = Array.from({ length: n }, (_, i) => ({ way: airWay(false, turned, i), parts: each }));
       this.#wind.set([...ways, { way: past, parts: all - n * each }]);
       this.#wind.count(n * each);
-      this.song.rush(1.9, 0.55);
+      this.song.rush(1.9, 1.7);
       // First the wind turns to them, and when it gets to their lantern it lights up.
       await this.#move(1.9, (k) => {
         (this.#shared as number[])[n - 1] = ease(Math.max(0, k * 2 - 1));

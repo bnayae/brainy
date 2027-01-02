@@ -292,7 +292,7 @@ test.describe("under the ground, in the mine", () => {
     await shot(page, "21-jug");
     await button(page, "חזרה לשאלה").click();
     await choose(3, "מהיער");
-    await asks("משם באים העצים לפחם של האש");
+    await asks("משם בא הפחם של האש");
     await fits(page);
     await choose(3, "מתחת לאדמה");
     await asks("נכון, מתחת לאדמה");

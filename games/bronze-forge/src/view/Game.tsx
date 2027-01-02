@@ -493,7 +493,7 @@ export default function Game({
             </>
           )}
           {state.open && (town || flat) && !over && (
-            <div className="bf-bench" data-phase={state.phase}>
+            <div className="bf-bench" data-phase={state.phase} data-at={state.origin?.at}>
               <Bench
                 session={session}
                 flat={flat}
