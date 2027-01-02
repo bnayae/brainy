@@ -1,17 +1,15 @@
 import * as T from "three";
-import { type Point, pops, turned } from "./bench";
 import { BARREL, type Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
-import { arc, Feat, mix, put, type Troupe } from "./feat";
+import { arc, Feat, LIFT, mix, put, REACH, type Troupe } from "./feat";
 import { face, orange, peel, pulp, rod, zest } from "./fruits";
 import { joined, thing, toned } from "./inked";
+import { type Point, pops, turned } from "./steps";
 
 // Whoever plays opens an orange with both hands, and squeezes half of it over a glass: with each press more juice comes.
 // Then the monkey gets the glass, and drinks it through a straw until it is empty.
 
 const WIDE = 0.2;
-const REACH = 0.42;
-const LIFT = 0.5;
 const TURNS = 0.45;
 const OPENS = 0.6;
 const MOVES = 0.5;
@@ -109,9 +107,6 @@ export class Squeeze extends Feat {
     if (now === "press" || now === "squeezes") return "press" as const;
     return ["dress", "serve", "serves"].includes(now) ? ("serve" as const) : null;
   }
-  get under() {
-    return null;
-  }
   shot(upright: boolean) {
     return this.#corner.shot(upright, ["moves", "press", "squeezes"].includes(this.b.now) ? 0.7 : 0);
   }
@@ -119,9 +114,8 @@ export class Squeeze extends Feat {
     this.#did = this.#level = 0;
     super.stop();
   }
-  override press() {
-    if (this.b.now === "press") this.#did++;
-    super.press();
+  protected override began(step: string) {
+    if (step === "squeezes") this.#did++;
   }
   protected goes() {
     const { b } = this;
@@ -156,22 +150,14 @@ export class Squeeze extends Feat {
     load.glad = 0;
     if (now === "take") this.looks(this.from);
     if (now === "grabs") {
-      const k = this.part(0, REACH);
-      const up = this.part(REACH, LIFT);
-      const at = arc(this.from, this.mine(CHEST), up, 0.1);
-      const wide = this.wide + (WIDE - this.wide) * this.part(REACH * 0.6, LIFT * 0.7);
-      this.#whole.position.copy(at);
-      this.#whole.scale.setScalar(wide);
-      load.lean = k * (1 - up);
-      load.low = 0.55 * load.lean;
-      this.#has("Right", at, k, wide, [1, 0.1, 0], mix([0.05, -0.45, 0.9], [0.35, 0.15, 0.9], up));
-      this.looks(at);
+      this.takes(this.#whole, WIDE, CHEST, { palm: [1, 0.1, 0], along: [0.35, 0.15, 0.9] });
+      this.looks(this.#whole.position);
     } else if (now === "turns") {
       const at = this.mine(CHEST);
       this.#whole.position.copy(at);
       this.#whole.scale.setScalar(WIDE);
-      this.#has("Right", at, 1, WIDE, [1, 0.1, 0], [0.35, 0.15, 0.9]);
-      this.#has("Left", at, this.part(0.05, TURNS - 0.1), WIDE, [-1, 0.1, 0], [-0.35, 0.15, 0.9]);
+      this.has("Right", at, 1, WIDE, [1, 0.1, 0], [0.35, 0.15, 0.9]);
+      this.has("Left", at, this.part(0.05, TURNS - 0.1), WIDE, [-1, 0.1, 0], [-0.35, 0.15, 0.9]);
       this.looks(at);
     } else if (open) this.#opens(now);
     if (now === "gone") Right.much = Left.much = 0;
@@ -182,11 +168,6 @@ export class Squeeze extends Feat {
       ...(over ? [[GLASS.x, GLASS.z, 0.2, ON] as const] : []),
       ...(open && now !== "opens" ? [[LEFT.x, LEFT.z, WIDE * 0.9, ON] as const] : []),
     ]);
-  }
-  #has(side: "Left" | "Right", at: T.Vector3, much: number, wide: number, palm: Point, along: Point) {
-    const g = this.load.hands[side];
-    g.at.copy(this.world(at));
-    Object.assign(g, { much, round: wide / 2, palm, along });
   }
   /** Both halves: one is squeezed, and the other one waits on the board. */
   #opens(now: string) {
@@ -216,8 +197,8 @@ export class Squeeze extends Feat {
     );
     put(other, { at: arc(apart(1), LEFT, goes, 0.1), turn: cut(1).slerp(turned(0.62, 0.15), goes) }, WIDE);
     if (now === "opens") {
-      this.#has("Right", mine.position, 1, WIDE, mix([1, 0.1, 0], [0.45, 0.9, 0.1], twist), [0.35, 0.1, 0.9]);
-      this.#has(
+      this.has("Right", mine.position, 1, WIDE, mix([1, 0.1, 0], [0.45, 0.9, 0.1], twist), [0.35, 0.1, 0.9]);
+      this.has(
         "Left",
         other.position,
         1,
@@ -234,13 +215,13 @@ export class Squeeze extends Feat {
     const long = Math.hypot(...palm);
     const { x: rx, y: ry } = mine.scale;
     const wide = 1 / Math.hypot(Math.hypot(palm[0], palm[2]) / long / rx, palm[1] / long / ry);
-    this.#has("Right", mine.position, lets, wide, palm, mix([0.35, 0.1, 0.9], [0.1, -0.15, 1], goes));
+    this.has("Right", mine.position, lets, wide, palm, mix([0.35, 0.1, 0.9], [0.1, -0.15, 1], goes));
     load.lean = (now === "moves" ? goes : 1 - ends) * (0.14 + 0.1 * squeezed);
     // The left hand puts the other half down, and then it holds the glass.
     const { Left } = load.hands;
     if (now === "moves") {
       if (goes < 0.72)
-        this.#has(
+        this.has(
           "Left",
           other.position,
           1 - this.part(MOVES * 0.5, MOVES * 0.2),
@@ -265,7 +246,7 @@ export class Squeeze extends Feat {
   #holds(much: number) {
     const at = this.#cup.position.clone();
     at.y += HIGH * 0.5;
-    this.#has("Left", at, much, 0.165, [-1, 0, -0.15], [-0.1, 0.05, 1]);
+    this.has("Left", at, much, 0.165, [-1, 0, -0.15], [-0.1, 0.05, 1]);
   }
   #glass(now: string, dt: number) {
     const { b } = this;

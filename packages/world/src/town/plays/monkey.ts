@@ -164,6 +164,8 @@ export interface Plays {
   nod: number;
   side: number;
   tilt: number;
+  /** How far it leans to the front. */
+  lean?: number;
 }
 const SHOULDER = [0.165, 0.5, 0.02] as const;
 const LONG = Math.hypot(...HAND);
@@ -183,9 +185,11 @@ export class Monkey {
   plays: Plays | null = null;
   readonly #aims = [0, 1].map(() => ({ turn: new T.Quaternion(), size: 1 }));
   #aimed = 0;
+  #leans = 0;
 
   constructor(craft: Craft, calm: boolean) {
     this.#calm = calm;
+    this.group.rotation.order = "YXZ";
     const fur: Paint = { map: hair(craft), line: 0.0011 };
     this.#head = thing(craft, head(), fur);
     this.#head.position.set(0, 0.6, 0.045);
@@ -213,6 +217,14 @@ export class Monkey {
   /** Its mouth, and what hangs on its head goes with it. */
   mouth(to = new T.Vector3()) {
     return to.set(0, 0.005, 0.2).applyQuaternion(this.#head.quaternion).add(this.#head.position);
+  }
+  /** And its left hand, wherever that is now. */
+  get palm() {
+    const a = this.#arms[0] as T.Object3D;
+    return new T.Vector3(-HAND[0], HAND[1], HAND[2])
+      .multiplyScalar(a.scale.x)
+      .applyQuaternion(a.quaternion)
+      .add(a.position);
   }
   /** Turns an arm from its shoulder to where its hand should be. It gets a little longer or shorter for it. */
   #aim(i: 0 | 1, to: T.Vector3) {
@@ -278,6 +290,7 @@ export class Monkey {
       a.scale.setScalar(1 + (size - 1) * this.#aimed);
     });
     this.#half.visible = mood === "eats";
-    this.group.rotation.x = live * Math.sin(t * 1.9) * 0.012;
+    this.#leans += ((plays?.lean ?? 0) - this.#leans) * (this.#calm ? 1 : 1 - Math.exp(-dt * 9));
+    this.group.rotation.x = live * Math.sin(t * 1.9) * 0.012 + this.#leans;
   }
 }

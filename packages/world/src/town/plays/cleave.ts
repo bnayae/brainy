@@ -1,11 +1,11 @@
 import * as T from "three";
-import { between, type Lies, type Point, pops, turned } from "./bench";
 import { BARREL, Corner, ON, SPOT, TO } from "./corner";
 import type { Craft } from "./craft";
 import { arc, Feat, put, type Troupe } from "./feat";
 import { face, flesh, melon, peel, stripes } from "./fruits";
 import { joined, type Paint, thing, toned } from "./inked";
 import { blade } from "./metal";
+import { between, type Lies, type Point, pops, turned } from "./steps";
 
 // Whoever plays carries a melon to the barrel and cuts it in two with one blow, and the monkey would rather not look. Then
 // each of them has a half in their hands, and both bite.
@@ -100,7 +100,7 @@ export class Cleave extends Feat {
     return now === "share" || now === "shares" ? ("give" as const) : null;
   }
   /** A finger needn't be as careful as the knife. */
-  get under() {
+  override get under() {
     return this.b.now === "cut" ? { at: new T.Vector3(BARREL[0], MID, BARREL[1]), wide: WIDE * 1.6 } : null;
   }
   shot(upright: boolean) {

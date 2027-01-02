@@ -1,0 +1,131 @@
+import * as T from "three";
+import type { Craft } from "./craft";
+import { arc, Feat, type Friend, mix, type Troupe } from "./feat";
+import { apple, blush } from "./fruits";
+import { thing } from "./inked";
+import { type Point, upto1 } from "./steps";
+import { BOTH, SIDE } from "./toss";
+
+// The monkey has more than it can eat: it takes one out of its basket, and waits until somebody is ready. Whoever plays
+// holds up both hands and catches it.
+
+const WIDE = 0.2;
+const SWINGS = 0.34;
+const FLIES = 0.66;
+const KEEPS = 2.3;
+/** Where both hands catch it, and where one bites into it. */
+const CATCH: Point = [0, 1.34, 0.44];
+const CHEST: Point = [0, 1.2, 0.34];
+const MOUTH: Point = [-0.02, 1.4, 0.225];
+const LEAF = ["#ffe9a8", "#ffd35c", "#fff6dc"] as const;
+const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+
+export class Catch extends Feat {
+  readonly feat = "catch";
+  readonly spot = [-0.42, 3.9] as const;
+  readonly near = new T.Vector3(-0.5, 0.75, 3.3);
+  protected override readonly first = "ready";
+  protected readonly next = { ready: "flies" };
+  readonly #friend: Friend;
+  readonly #one: T.Group;
+  #caught = false;
+
+  constructor(craft: Craft, calm: boolean, troupe: Troupe, friend: Friend) {
+    super(craft, calm, troupe);
+    this.#friend = friend;
+    this.#one = thing(craft, apple(24), { shine: 0.9, map: blush(craft), line: 0.0012 });
+    this.b.group.add(this.#one);
+    this.pose(0);
+  }
+  get does() {
+    return ["ready", "flies"].includes(this.b.now) && !this.got ? ("catch" as const) : null;
+  }
+  /** It comes from the monkey, and not out of the box. */
+  override get took() {
+    return false;
+  }
+  override get under() {
+    return null;
+  }
+  shot(upright: boolean) {
+    return BOTH(upright);
+  }
+  protected goes() {
+    const { b } = this;
+    if (b.now === "ready") this.#caught = false;
+    else if (b.now === "flies") {
+      if (!b.over(SWINGS + FLIES)) return;
+      if (!this.#caught) {
+        this.#caught = true;
+        const { x, y, z } = this.mine(CATCH);
+        b.spurt([x, y + 0.08, z], 7, 0.8, 0.011, LEAF);
+      }
+      this.got = true;
+      b.over(SWINGS + FLIES + KEEPS) && b.go("gone");
+    }
+  }
+  protected pose(_dt: number) {
+    const { b, load } = this;
+    const { now } = b;
+    const one = this.#one;
+    const m = this.#friend.monkey;
+    one.visible = now !== "";
+    if (!m) return;
+    if (!now) {
+      m.plays = null;
+      return;
+    }
+    if (now === "ready" || now === "flies") this.faces = SIDE;
+    const s = m.group.scale.x;
+    const up = (at: T.Vector3) => at.multiplyScalar(s).add(m.group.position);
+    const swing = now === "flies" ? this.part(0, SWINGS * 0.55) : 0;
+    const lets = now === "flies" ? this.part(SWINGS * 0.55, SWINGS * 0.45) : now === "gone" ? 1 : 0;
+    const comes = now === "ready" ? this.part(0.2, 0.55) : 1;
+    const bobs = b.calm || now !== "ready" ? 0 : 0.03 * Math.sin(b.t * 5);
+    // It reaches into its basket, and holds one up.
+    const hand = v(0.34, 0.5, 0.2)
+      .lerp(v(0.24, 0.62 + bobs, 0.42), comes)
+      .lerp(v(0.3, 0.78, 0.12), swing)
+      .lerp(v(0.14, 0.52, 0.5), lets);
+    const flown = now === "flies" ? (b.calm ? 1 : upto1((b.t - SWINGS) / FLIES)) : now === "gone" ? 1 : 0;
+    m.plays = {
+      left: flown > 0.6 ? v(-0.3, 0.72, 0.28) : v(-0.18, 0.3, 0.38),
+      right: flown > 0.6 ? v(0.3, 0.72, 0.28) : hand,
+      nod: 0.35,
+      side: -0.25,
+      tilt: 0.08,
+    };
+    one.scale.setScalar(WIDE);
+    const from = up(hand.clone().add(v(0, 0.1, 0.03)));
+    const after = now === "flies" ? b.t - SWINGS - FLIES : 0;
+    const bites =
+      after > 0 ? this.part(SWINGS + FLIES + 0.5, 0.4) * (1 - this.part(SWINGS + FLIES + 1.3, 0.35)) : 0;
+    const gives = after > 0 ? this.part(SWINGS + FLIES, 0.2) : 0;
+    const chews = b.calm ? 0 : 0.01 * Math.sin(b.t * 9) * bites;
+    const at = this.mine(mix(mix(CATCH, CHEST, gives), [MOUTH[0], MOUTH[1] + chews, MOUTH[2]], bites));
+    if (flown < 1) {
+      one.position.copy(flown > 0 ? arc(from, this.mine(CATCH), flown, 0.35) : from);
+      one.rotation.set(flown * -6, 0, flown * 2);
+    } else {
+      one.position.copy(at);
+      one.rotation.set(0, 0, 0);
+    }
+    if (now === "gone") return;
+    // Both hands are open until it is there, and then they close on it.
+    const shut = this.part(SWINGS + FLIES - 0.07, 0.1) * (now === "flies" ? 1 : 0);
+    const wide = WIDE + (1 - shut) * 0.13;
+    const there = flown < 1 ? this.mine(CATCH) : at;
+    const much = now === "ready" ? this.part(0.35, 0.45) : 1;
+    for (const [side, e] of [
+      ["Left", 1],
+      ["Right", -1],
+    ] as const)
+      this.has(side, there, much, wide, [-e, 0.35, flown < 1 ? 0.15 : 0], [-e * 0.1, 0.55, 0.75]);
+    load.low = 0.25 * much * (1 - shut);
+    load.lean = -0.12 * much * (1 - gives);
+    load.glad = shut;
+    // Once one has it one shares it with whoever looks.
+    if (after > 0.2) this.faces = SIDE - 0.85;
+    this.looks(after > 0.2 ? null : flown > 0 ? one.position : this.#friend.at("mouth"));
+  }
+}

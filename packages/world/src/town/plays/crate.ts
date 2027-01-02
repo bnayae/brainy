@@ -1,14 +1,11 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
-import type { ByHand } from "./bench";
 import { Mark } from "./choices";
 import { Craft, paintFace } from "./craft";
 import { apple, blush, melon, orange, stripes } from "./fruits";
 import { Crowd } from "./inked";
-import { Juicer } from "./juicer";
-import { Machete } from "./machete";
 import { APPLE_CART, FRUIT } from "./stands";
-import { Star } from "./star";
+import type { ByHand } from "./steps";
 
 /** The circles lie as far before both of them. */
 const { pads: PADS } = FRUIT;
@@ -41,8 +38,6 @@ const BACK = "#9fe8dc";
 /** Those that weren't counted are dull. */
 const DULL = new T.Color(0.62, 0.52, 0.7);
 const FULL = new T.Color(1, 1, 1);
-/** The small table stands beside the box, with room behind it. */
-const BENCH = [3.55, 5.1] as const;
 /** From so near a finger may begin to cut, and so far it goes, next to how wide the fruit is. */
 const NEAR = 1.3;
 const STROKE = 0.55;
@@ -139,8 +134,8 @@ export class Crate {
   /** How large one place is, and how large the box is shown now. */
   #unit: number = PLACE.orange;
 
-  /** `by`: what one does by hand with it. Without it that is done at the table. */
-  constructor(stage: Stage, kind: FruitKind = "orange", by?: (craft: Craft) => ByHand) {
+  /** `by`: what one does by hand with one of them, once it is solved. */
+  constructor(stage: Stage, kind: FruitKind, by: (craft: Craft) => ByHand) {
     this.#calm = stage.calm;
     this.#kind = kind;
     const [x, z, turn] = (kind === "apple" ? APPLE_CART : FRUIT).ground;
@@ -178,8 +173,7 @@ export class Crate {
           : new Crowd(craft, orange(), most, { shine: 1 });
     this.#fruit = fruit(MOST);
     this.#loose = fruit(MOST);
-    const Hand = { orange: Juicer, melon: Machete, apple: Star }[kind];
-    this.hand = by?.(craft) ?? new Hand(craft, BENCH, stage.calm);
+    this.hand = by(craft);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -217,7 +211,6 @@ export class Crate {
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
-    if (!by) craft.solid(...BENCH, 1.4, 0.95);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
     for (const { mesh } of [this.#side, ...this.#over]) {
@@ -306,7 +299,7 @@ export class Crate {
     this.#wells.done(wells);
     this.#rings.done(rings);
   }
-  /** The one that lies nearest to the table may be taken. */
+  /** The one that is nearest to whoever takes it may be taken. */
   #begin({ rows, cols, places, treat }: CrateLook) {
     this.#glad = true;
     if (treat !== "prize") return;
@@ -319,16 +312,17 @@ export class Crate {
         { i, at: group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34))) },
       ];
     });
+    this.hand.another?.();
     const { near: to } = this.hand;
-    const far = ({ at }: { at: T.Vector3 }) => (to ? at.distanceTo(to) : at.y - at.x);
+    const far = ({ at }: { at: T.Vector3 }) => at.distanceTo(to);
     const near = all.sort((a, b) => far(a) - far(b))[0];
     if (!near) return;
     this.#one = near.i;
     this.hand.start(near.at, this.#unit * 0.86);
   }
-  /** One does something by hand at the table, and sees it from near. */
+  /** One does something by hand, and sees it from near. */
   get plays() {
-    return this.hand.does !== null || (this.hand.took && !this.hand.over);
+    return this.hand.on;
   }
   /** Where the thing that one works on is in the picture, and how wide: both from 0 to 1, as the picture is high. */
   #seen(cam: T.PerspectiveCamera) {
@@ -402,7 +396,7 @@ export class Crate {
     let n = 0;
     places.forEach((p, i) => {
       if (!lying(p)) return;
-      // The one that was taken lies on the table.
+      // The one that was taken is in somebody's hand.
       if (i === this.#one && this.hand.took) return;
       const size = comes(this.#after[i] ?? 0);
       if (size <= 0) return;

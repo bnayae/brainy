@@ -1,14 +1,11 @@
 import type { Act } from "@brainy/world/town";
 import {
-  type Cleave,
-  type Corner,
   Crate,
   type CrateLook,
   type CratePlace,
   FRUIT,
-  type FruitKind,
+  FruitHands,
   type PlayOptions,
-  type Squeeze,
   type Troupe,
 } from "@brainy/world/town/plays";
 import { type FruitTask, fruit } from "../logic";
@@ -106,39 +103,21 @@ export function boxOf({ task: t, phase, shows }: fruit.State, offer: fruit.Offer
   });
 }
 
-/** What happens in the hands of those who are there, and the corner where it does. */
-export interface Feats {
-  corner: typeof Corner;
-  orange?: typeof Squeeze;
-  melon?: typeof Cleave;
-  apple?: never;
-}
 /** What lies in the box, one after the other. */
-const KINDS: readonly FruitKind[] = ["orange", "melon"];
+const KINDS = ["orange", "melon"] as const;
 /** An open box before the fruit stand, that is packed with rows that are all as long. */
 export const fruitStation =
-  (tasks: readonly FruitTask[], kinds = KINDS, feats?: Feats) =>
+  (tasks: readonly FruitTask[], kinds: readonly (typeof KINDS)[number][] = KINDS) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<fruit.Fruit> => {
     const id = "fruit";
-    let kind = kinds[0] as FruitKind;
+    let kind = kinds[0] ?? "orange";
     /** The same words, about the fruit of this stand. */
     const named = ({ name, text }: Words): Words =>
       kind === "melon" ? { name: melons(name), text: melons(text) } : { name, text };
     const game = new fruit.Fruit({ tasks, kept: fruit.keptOf(kept(id)), keep });
-    const { calm } = o.stage;
     const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
-    const corners = new Map<Crate, Corner>();
-    const crates = kinds.map((k) => {
-      const Feat = feats?.[k];
-      if (!feats || !Feat) return [k, new Crate(o.stage, k)] as const;
-      let corner: Corner | null = null;
-      const made = new Crate(o.stage, k, (c) => {
-        corner = new feats.corner(c, calm);
-        return new Feat(c, calm, troupe, corner);
-      });
-      if (corner) corners.set(made, corner);
-      return [k, made] as const;
-    });
+    const hands = new FruitHands(o.stage, troupe);
+    const crates = kinds.map((k) => [k, new Crate(o.stage, k, (c) => hands.of(k, c))] as const);
     let [, crate] = crates[0] as (typeof crates)[number];
     const { craft, pads: at } = crate;
     const circle = circles();
@@ -174,7 +153,7 @@ export const fruitStation =
       door: craft.spot(0, FRUIT.line),
       name: craft.out([0.5, 3.9, 0.6]),
       side: FRUIT.ground[2],
-      facing: () => (crate.hand.faces == null ? null : FRUIT.ground[2] + crate.hand.faces),
+      facing: () => (crate.hand.faces === null ? null : FRUIT.ground[2] + crate.hand.faces),
       big: BIG,
       holds: (x, z, on) => reach.fruit(on, x, z),
       shot: (_at, upright) => crate.shot(upright),
@@ -196,7 +175,7 @@ export const fruitStation =
       hold: (x, y, cam) => swiped(crate, x, y, cam, () => o.onSound("throw")),
       words: () => {
         const said = named(words(game.state, game.picked));
-        const text = saidOf(crate, kind);
+        const text = saidOf(crate);
         return text ? { ...said, text } : said;
       },
       example: (task) => shownOf(task).map(named),
@@ -204,10 +183,11 @@ export const fruitStation =
         show();
         const near = me && craft.in(me[0], me[1]);
         crate.step(dt, cam, !!me, near);
-        corners.get(crate)?.monkey.step(dt, near ? Math.max(-1, Math.min(1, (near[0] - 2.8) / 3)) : 0);
+        hands.corner.step(dt, near);
       },
       dispose() {
         for (const [, one] of crates) one.dispose();
+        hands.corner.dispose();
       },
     };
   };

@@ -63,7 +63,9 @@ const boxes = () => {
 
 export class Corner {
   readonly monkey: Monkey;
+  readonly #craft: Craft;
   constructor(craft: Craft, calm: boolean) {
+    this.#craft = craft;
     const map = metals(craft);
     craft.add(thing(craft, barrel(), { map, line: 0.0013 }), BARREL[0], 0, BARREL[1]);
     const seat = thing(craft, boxes(), { map, line: 0.0012 });
@@ -77,15 +79,22 @@ export class Corner {
     group.rotation.y = TURN;
     group.scale.setScalar(1.02);
   }
+  /** `me`: where whoever plays is, as the stand sees it. */
+  step(dt: number, me: readonly [x: number, z: number] | null) {
+    this.monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - SEAT[0]) / 3)) : 0);
+  }
+  dispose() {
+    this.#craft.dispose();
+  }
   /** What the monkey sees there, as the stand sees it. */
   out(x: number, y: number, z: number): T.Vector3 {
     const { group: g } = this.monkey;
-    return new T.Vector3(x, y, z).multiplyScalar(g.scale.x).applyAxisAngle(UP, g.rotation.y).add(g.position);
+    return new T.Vector3(x, y, z).multiplyScalar(g.scale.x).applyQuaternion(g.quaternion).add(g.position);
   }
   /** And the other way. */
   in(at: T.Vector3): T.Vector3 {
     const { group: g } = this.monkey;
-    return at.clone().sub(g.position).applyAxisAngle(UP, -g.rotation.y).divideScalar(g.scale.x);
+    return at.clone().sub(g.position).applyQuaternion(g.quaternion.clone().invert()).divideScalar(g.scale.x);
   }
   /** Which way it looks. */
   get turn() {
@@ -105,4 +114,3 @@ export class Corner {
 type Point = readonly [x: number, y: number, z: number];
 /** From which side one looks, as an angle of the stand. */
 const LOOKS = 0.34;
-const UP = new T.Vector3(0, 1, 0);
