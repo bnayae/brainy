@@ -189,6 +189,105 @@ test.describe("somebody who reads English", () => {
     expect(errors).toEqual([]);
   });
 
+  test("one's own cards, the mountain and sharing are in English", async ({ page }) => {
+    const errors = watch(page);
+    await draws(page);
+    await page.addInitScript(() => {
+      const day = Math.floor(Date.now() / 86_400_000);
+      const names = ["fraction-part", "fraction-add-same", "fraction-equal", "fraction-common"];
+      const kept = names.map((id, i) => [
+        id,
+        { n: 2, d: day - 60 + i * 14, ...(i === 3 ? { h: true } : {}) },
+      ]);
+      localStorage.setItem("brainy.keep.path", JSON.stringify(Object.fromEntries(kept)));
+      localStorage.setItem(
+        "brainy.keep.cards",
+        JSON.stringify(["thanks/jump", "sea/strait", "greece/talos"]),
+      );
+      Object.assign(window, { sent: [] });
+      Object.assign(navigator, {
+        canShare: () => true,
+        share: async (what: { text: string }) => {
+          (window as unknown as { sent: string[] }).sent.push(what.text);
+        },
+      });
+    });
+    await opens(page, "/", "Fountain Square");
+    const settings = page.getByRole("region", { name: "Settings" });
+    await press(page, "Settings");
+    await settings.getByRole("button", { name: "My space" }).click();
+    const mine = page.getByRole("dialog", { name: "My space" });
+    await expect(mine.locator(".b-star")).toHaveCount(3, slow);
+    await page.waitForTimeout(2500);
+    await shot(page, "mine-1-sky");
+    await fits(page, "the sky of cards");
+    for (const [i, name] of ["The jump", "Sea of Monsters", "Talos"].entries()) {
+      await mine.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+      const card = mine.locator(".b-flip");
+      await page.waitForTimeout(900);
+      await shot(page, `mine-${i + 2}-front`);
+      await fits(page, `the card ${name}`);
+      if (await card.evaluate((e) => e.tagName === "BUTTON")) await card.click();
+      await page.waitForTimeout(3000);
+      await shot(page, `mine-${i + 2}-back`);
+      await fits(page, `the back of the card ${name}`);
+      await page.goBack();
+    }
+    await mine.getByRole("button", { name: /My progress/ }).click();
+    await page.waitForTimeout(2500);
+    await shot(page, "mine-5-mountain");
+    await fits(page, "the mountain");
+    await mine.getByRole("button", { name: /^Go through the lanterns/ }).click();
+    await expect(mine.getByText("At first with a hint.")).toBeVisible();
+    await page.waitForTimeout(1200);
+    await shot(page, "mine-6-lantern");
+    await fits(page, "a lantern");
+    for (let i = 0; i < 3; i++) await page.goBack();
+    await expect(mine).toBeHidden();
+
+    await press(page, "Settings");
+    await settings.getByRole("button", { name: "Share", exact: true }).click();
+    await page.waitForTimeout(900);
+    await shot(page, "share-1-sign");
+    await fits(page, "the sign of sharing");
+    const sheet = page.getByRole("dialog", { name: "Sharing" });
+    const ready = () => expect(sheet.locator("[data-ready] canvas")).toBeVisible(slow);
+    await page.getByRole("button", { name: /^Fountain Square/ }).click();
+    await ready();
+    await shot(page, "share-2-picture");
+    await fits(page, "the picture of a place");
+    await sheet.getByRole("button", { name: "Send", exact: true }).click();
+    await shot(page, "share-3-grown-up");
+    await fits(page, "the question to a grown-up");
+    const ones = "one two three four five six seven eight nine".split(" ");
+    const teens = "eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+    const tens = "ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+    const asked = (await sheet.locator("label b").textContent()) ?? "";
+    const [thousands, hundreds, rest = ""] = asked.split(/ thousand | hundred /);
+    const [ten, one] = rest.split("-");
+    const digit = (all: string[], word = "") => all.indexOf(word) + 1;
+    const end = one ? digit(tens, ten) * 10 + digit(ones, one) : 10 + digit(teens, ten);
+    const number = digit(ones, thousands) * 1000 + digit(ones, hundreds) * 100 + end;
+    await sheet.getByRole("textbox").fill(`${number}`);
+    await sheet.getByRole("button", { name: "Allow sharing" }).click();
+    await sheet.getByRole("button", { name: "Send", exact: true }).click();
+    const sent = () => page.evaluate(() => (window as unknown as { sent: string[] }).sent);
+    await expect.poll(async () => (await sent()).length).toBe(1);
+    expect((await sent())[0]).not.toMatch(/[א-ת]/);
+    await page.goBack();
+    await page.getByRole("button", { name: /^My mountain/ }).click();
+    await ready();
+    await shot(page, "share-4-mountain");
+    await fits(page, "the picture of the mountain");
+    await page.goBack();
+    await page.getByRole("button", { name: /^Summary/ }).click();
+    await ready();
+    await shot(page, "share-5-summary");
+    await fits(page, "the page for a parent");
+    expect(await drawn(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test("Times Table Street is in English: the house, the fruit and the apples", async ({ page }) => {
     const errors = watch(page);
     await opens(page, "/#/place/times", "Times Table Street");
