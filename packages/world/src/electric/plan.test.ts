@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { draws, type Plan, type PlanPart } from "./plan";
 import type { Tube } from "./tubes";
-import { ARM, LAMPS, ORDER } from "./way";
+import { ARM, LAMPS, ORDER, SHOPS, signX } from "./way";
 
 const part = (
   sign: PlanPart["sign"],
@@ -39,7 +39,7 @@ test("two straight wires go from the wall to the socket of the lamp, and side by
   for (const turn of [0, 1] as const)
     for (const lamp of ORDER) {
       const { x, z } = LAMPS[lamp] as (typeof LAMPS)[number];
-      const { free, tubes } = draws(plan(turn), lamp);
+      const { free, tubes } = draws(plan(turn), { lamp });
       expect(free).toHaveLength(2);
       const [there, back] = free.map((t) => t.points) as [Tube["points"], Tube["points"]];
       const home = [...back].reverse();
@@ -61,5 +61,16 @@ test("two straight wires go from the wall to the socket of the lamp, and side by
     }
 });
 test("behind the sign of a battery, a lamp and a switch is the real thing", () => {
-  expect(draws(plan(0), 0).things.map((t) => t.kind)).toEqual(["battery", "lamp", "switch"]);
+  expect(draws(plan(0), { lamp: 0 }).things.map((t) => t.kind)).toEqual(["battery", "lamp", "switch"]);
+});
+test("the wires of a shop end at its sign, and on the same side of the street they come from above", () => {
+  SHOPS.forEach((s, shop) => {
+    for (const { points } of draws(plan(0), { shop }).free) {
+      const end = [points[0], points.at(-1)].find(
+        (p) => Math.abs((p?.[2] ?? 0) - s.z) < 0.2,
+      ) as unknown as number[];
+      expect(Math.abs((end[0] as number) - signX(s))).toBeLessThanOrEqual(s.wide / 2 + 1e-9);
+      expect(Math.abs((end[1] as number) - s.y)).toBeLessThanOrEqual(s.wide / s.flat / 2 + 1e-9);
+    }
+  });
 });

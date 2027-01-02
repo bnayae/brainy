@@ -2,7 +2,7 @@
 // The houses, the gate and the city are those of our town, taken out of its files. What is new here is the wall with its meters, the
 // bridge and the clock tower, and they wear the painting of design/2027-01-02-electric-street (atlas.py makes it first).
 import { mkdirSync, readFileSync } from "node:fs";
-import { BRIDGE, FLOOR, HALF, KERB, LAMPS, mid, onBridge, RISE, TOWER, WALL } from "../src/electric/way.ts";
+import { BRIDGE, FLOOR, HALF, KERB, LAMPS, mid, onBridge, RISE, SHOPS, signX, TOWER, WALL } from "../src/electric/way.ts";
 import { open, save, squeeze } from "./place-file.mjs";
 
 const town = (name) => open(new URL(`../assets/town/${name}/place.bin`, import.meta.url));
@@ -372,13 +372,6 @@ const works = new Shape();
   }
 }
 
-/** The signs of the shops: on which side of the street, where along it, how high, and how wide. */
-const SHOPS = [
-  ["lamps", 1, -5.9, 4.7, 1.75],
-  ["bakery", 1, -14, 4.9, 1.7],
-  ["cafe", -1, -7.9, 4.25, 1.9],
-];
-
 // ---- What gives light by itself: the clock, the windows of the lamp shop, and the sign on the bridge
 const shines = new Shape();
 {
@@ -461,10 +454,11 @@ const shines = new Shape();
     );
   }
   // The signs of the shops. Each hangs out over the pavement and is read from both sides.
-  for (const [name, side, z, y, w] of SHOPS) {
+  for (const shop of SHOPS) {
+    const { name, z, y, wide: w } = shop;
     const at = signed(name);
     const h = (w * atlas.signs[name].high) / atlas.signs[name].wide;
-    const x = mid(z) + side * (HALF + 1.12 - w / 2);
+    const x = signX(shop);
     for (const way of [1, -1])
       shines.face(
         [

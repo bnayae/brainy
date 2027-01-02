@@ -1,6 +1,6 @@
 import type { Thing } from "./things";
 import type { Round, Tube } from "./tubes";
-import { ARM, HELD, HOOKS, LAMPS, ROOM, WALL } from "./way";
+import { ARM, HELD, HOOKS, LAMPS, ROOM, SHOPS, signX, WALL } from "./way";
 
 /**
  * Any circuit, as tubes on the wall. Whoever makes the circuit says where its parts and its wires are, in units of its
@@ -45,6 +45,8 @@ export interface Plan {
   parts: readonly PlanPart[];
   /** Where on the way around the street lamp is, in units. */
   lamp: number;
+  /** The current goes the other way around. */
+  back?: boolean;
   /** What is new in it, and is told now: a ring of chalk goes around it. */
   shows?: PlanPart["sign"];
 }
@@ -83,6 +85,22 @@ function way(lamp: number, k: 0 | 1): Point[] {
   return [...all, [(x + post.x) / 2, ARM, (z + post.z) / 2]];
 }
 
+/** From the wall straight to the sign of a shop, and back. */
+function toShop(i: number, k: 0 | 1): Point[] {
+  const shop = SHOPS[i] as (typeof SHOPS)[number];
+  const hook = HOOKS[k];
+  const x = signX(shop);
+  const high = shop.wide / shop.flat / 2;
+  // On this side of the street they come from above, and across it to the edge that looks at them.
+  const end: Point =
+    shop.side < 0
+      ? [x + (k ? 0.36 : -0.24), shop.y + high, shop.z + 0.06]
+      : [x - shop.wide / 2, shop.y + (k ? -1 : 1) * high * 0.45, shop.z + 0.06];
+  return [[hook.x, ARM, hook.z], end];
+}
+/** What the circuit on the wall lights: one of the street lamps, or one of the shops. */
+export type Goal = { lamp: number } | { shop: number };
+
 export interface Drawn {
   tubes: Tube[];
   rounds: Round[];
@@ -105,8 +123,8 @@ export interface Drawn {
   /** What a ring of chalk goes around. */
   rings: On[];
 }
-/** `lamp`: which street lamp its two wires go to. */
-export function draws(plan: Plan, lamp: number, hand = false): Drawn {
+/** `goal`: where its two wires go to. */
+export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
   const { size: u } = plan;
   const left = (ROOM.from + ROOM.to) / 2 + (plan.wide * u) / 2;
   const top = (ROOM.low + ROOM.high) / 2 + (plan.high * u) / 2;
@@ -127,7 +145,8 @@ export function draws(plan: Plan, lamp: number, hand = false): Drawn {
     const from: On = [bulb.at[0] + d[0] * bulb.half * k, bulb.at[1] + d[1] * bulb.half * k];
     // The one that is nearer to the street lamp goes lower and stays near the wall, so they never cross.
     const near = d[0] * k > 0;
-    const air = way(lamp, near ? 0 : 1);
+    const k2 = near ? 0 : 1;
+    const air = "lamp" in goal ? way(goal.lamp, k2) : toShop(goal.shop, k2);
     const [x, , z] = air[0] as Point;
     const a = on(from);
     const up = Math.min(a[1] + (near ? 0.78 : 1) * u, WALL.high - (near ? 0.42 : 0.24));

@@ -53,6 +53,17 @@ export const HOOKS: readonly [Held, Held] = [
   { x: WALL.x + 0.15, z: ROOM.to - 0.43 },
   { x: WALL.x + 0.15 + 2 * APART, z: ROOM.to - 0.26 },
 ];
+/**
+ * The signs of the shops, in the order in which they light up: on which side of the street, where along it, how high, how wide, and how
+ * many times as wide as high. `room`: from where to where along the street the shop behind it is.
+ */
+export const SHOPS = [
+  { name: "cafe", side: -1, z: -7.9, y: 4.25, wide: 1.9, flat: 1.56, room: [-5.2, -11.9] },
+  { name: "lamps", side: 1, z: -5.9, y: 4.7, wide: 1.75, flat: 1.4, room: [4.6, -6.1] },
+  { name: "bakery", side: 1, z: -14, y: 4.9, wide: 1.7, flat: 1.4, room: [-7.4, -13.9] },
+] as const;
+/** The middle of a sign, across the street. */
+export const signX = ({ side, z, wide }: (typeof SHOPS)[number]) => mid(z) + side * (HALF + 1.12 - wide / 2);
 interface Held {
   x: number;
   z: number;

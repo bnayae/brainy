@@ -12,7 +12,7 @@ import { spots } from "./place";
 import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, SHINES } from "./plan";
 import { Strings } from "./strings";
 import { type Tube, Tubes } from "./tubes";
-import { BRIDGE, HALF, KERB, LAMPS, mid, ORDER, onBridge, RISE, STRIPES, WALL } from "./way";
+import { BRIDGE, HALF, KERB, LAMPS, mid, ORDER, onBridge, RISE, SHOPS, STRIPES, WALL } from "./way";
 import { Words } from "./words";
 
 /** How fast the small lights run along a loop, in metres a second. They only show which way the current goes. */
@@ -23,7 +23,7 @@ const ENDS = 0.5;
  * The seconds after all of the street may shine: the line to the sign, the sign, the street lamps that are still dark and the
  * houses, from one to the next in metres a second. The clock is far, so it is last.
  */
-const AFTER = { line: 0.3, sign: 0.75, lamps: 0.9, next: 0.34, houses: 3.2, goes: 15 };
+const AFTER = { line: 0.3, sign: 0.75, lamps: 0.9, shops: 1.6, next: 0.34, houses: 3.2, goes: 15 };
 /** As far as the light has to come to be everywhere, in metres. */
 const ALL = 175;
 /** How far the lever of the switch stands away while it is open. */
@@ -177,13 +177,19 @@ const ease = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const glows = (t: number) =>
   t <= 0 ? 0 : t < 0.1 ? t * 9 : t < 0.22 ? 0.9 - (t - 0.1) * 4.5 : Math.min(1, 0.36 + (t - 0.22) * 2.4);
 
+/** So many street lamps are lit, and so many of the lights of the shops: of each the sign, and then its room. */
+export interface Lit {
+  lamps: number;
+  shops: number;
+}
+const MANY: Readonly<Lit> = { lamps: LAMPS.length, shops: SHOPS.length * 2 };
 /** What the street tells whoever plays there. */
 export interface Hears {
   /** The hand closes the circuit, or opens it. */
   onTouch?(closed: boolean): void;
-  /** A street lamp lights up: which one. */
-  onLamp?(i: number): void;
-  /** All of it is light, to the clock. */
+  /** The lamp of the circuit lights up, and with it what its wires go to. */
+  onLamp?(): void;
+  /** All that was to come back is there. */
   onDone?(): void;
 }
 
@@ -200,6 +206,18 @@ if(vP.y>3.02&&vP.y<3.9&&warm>.0)t.rgb=vec3(.075,.12,.13);}`;
 /** And where the painting of a brick house has only a hint of bricks, they are drawn one by one. */
 const BRICKS = `{float l=dot(soft,vec3(.3,.59,.11)),wall=smoothstep(1.10,1.24,soft.r/max(.02,soft.g))*smoothstep(1.03,1.16,t.r/max(.02,t.g))*smoothstep(.46,.36,l)*step(4.9,vP.y);
 if(wall>.01){${rows("vec3(.335,.222,.21)", "vec3(.275,.185,.178)", "brick*1.16+vec3(.03,.03,.035)")}t.rgb=mix(t.rgb,brick*clamp(l/.27,.55,1.3),wall);solid=wall;}}`;
+const num = (n: number) => n.toFixed(2);
+/** How much light is in the shop that this point belongs to: its own rooms are lit long before the rest of its house. */
+const ROOMS = `uniform vec3 ROOMS;float room(vec3 p){vec3 r=vec3(${SHOPS.map(
+  ({ side, room: [from, to] }) =>
+    `step(0.,p.x*${num(side)})*smoothstep(${num(to - 0.1)},${num(to + 0.1)},p.z)*smoothstep(${num(from + 0.1)},${num(from - 0.1)},p.z)`,
+).join(",")})*ROOMS;return max(r.x,max(r.y,r.z))*smoothstep(3.7,3.1,p.y);}`;
+/** The same in every painting of this street: what the power reached, or what its own circuit lit. */
+const reaches = (shader: string) =>
+  shader.replace(
+    /float reached\(vec3 p\)\{return (.*?);\}/,
+    (_, far) => `${ROOMS}float reached(vec3 p){return max(${far},room(p));}`,
+  );
 const UP = new T.Vector3(0, 1, 0);
 const [way, aside] = [new T.Vector3(), new T.Vector3()];
 /** The street where the power is out, and the circuit that brings it back. */
@@ -218,6 +236,7 @@ export class Electric implements Live {
   readonly #free: Tubes;
   readonly #words = new Words();
   readonly #named = { value: 0 };
+  readonly #shops = { SIGNS: { value: new T.Vector3() }, ROOMS: { value: new T.Vector3() } };
   readonly #load = newLoad();
   readonly #lines = {
     LINES: { value: Array.from({ length: STRIPES }, () => new T.Vector4()) },
@@ -238,11 +257,16 @@ export class Electric implements Live {
   /** How long there has been a current in the circuit, or less than nothing, and how long it has been gone. */
   #time = -1;
   #dark = 99;
-  /** How many street lamps stay lit, whatever is on the wall. The next one is the lamp of the circuit. */
-  #kept = 0;
+  /** What stays lit, whatever is on the wall, and of what the circuit lights the next one. */
+  #kept: Lit = { lamps: 0, shops: 0 };
+  #goal: keyof Lit = "lamps";
+  #at = 0;
+  /** All that is left of these comes back, one after another, and how long it has been coming. */
+  #ends: keyof Lit | null = null;
+  #coming = 0;
   /** How long all of the street has been coming back, or less than nothing. */
   #whole = -1;
-  #told = { lamps: 0, done: false };
+  #told = { own: false, done: false };
 
   constructor(stage: Stage, hears: Hears = {}) {
     this.#stage = stage;
@@ -268,7 +292,8 @@ export class Electric implements Live {
         // that on its sheet. Otherwise every edge is a row of bright and dark dots.
         for (const k of ["vertexShader", "fragmentShader"] as const)
           m[k] = m[k].replace("varying vec2 vU;", "centroid varying vec2 vU;");
-        m.fragmentShader = pen(m.fragmentShader).replace(
+        Object.assign(m.uniforms, { ROOMS: this.#shops.ROOMS });
+        m.fragmentShader = pen(reaches(m.fragmentShader)).replace(
           "vec3 n=normalize",
           `${sheet === "left" ? BRICKS : sheet === "right" ? `${BRICKS}${ACROSS}` : ""}${/^(left|right|far)$/.test(sheet) ? DIM : ""}vec3 n=normalize`,
         );
@@ -285,13 +310,13 @@ export class Electric implements Live {
     const shines = parts.find((p) => p.name === "shines");
     if (shines) {
       const m = scene.painted(tex.street, { single: false });
-      m.uniforms.called = this.#named;
+      Object.assign(m.uniforms, { called: this.#named, ...this.#shops });
       // The sign is made of tubes too: without power they are grey glass.
-      m.fragmentShader = m.fragmentShader
-        .replace("void main(){", "uniform float called;void main(){")
+      m.fragmentShader = reaches(m.fragmentShader)
+        .replace("void main(){", "uniform float called;uniform vec3 SIGNS;void main(){")
         .replace(
           "vec3 n=normalize",
-          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4758&&vU.y>.2469;float named=vU.y>.3650?called:reached(vP);if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
+          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4758&&vU.y>.2469;float named=vU.y>.3650?called:max(vP.x<0.?SIGNS.x:vP.z>-10.?SIGNS.y:SIGNS.z,reached(vP));if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
         )
         .replace(
           /}$/,
@@ -332,12 +357,31 @@ export class Electric implements Live {
     return Math.min(1, this.#stage.scene.power.value / ALL);
   }
   /**
-   * Another circuit is on the wall, and it is dark. `kept`: so many street lamps stay lit, and its own is the next one.
+   * Another circuit is on the wall, and it is dark. `lit`: so much stays lit, and of `to` its own light is the next one.
    * With `hand` the switch in it is moved by hand, and the plan is that of the closed one.
    */
-  draw(plan: Plan, { kept = 0, hand = false, live = false } = {}) {
-    this.#kept = kept;
-    this.#told.lamps = kept;
+  draw(
+    plan: Plan,
+    {
+      lit = {},
+      to = "lamps",
+      hand = false,
+      live = false,
+      at,
+    }: {
+      lit?: Partial<Lit>;
+      to?: keyof Lit;
+      hand?: boolean;
+      live?: boolean;
+      /** Its wires go to this one, and not to the next. */
+      at?: number;
+    } = {},
+  ) {
+    this.#kept = { lamps: 0, shops: 0, ...lit };
+    this.#goal = to;
+    this.#at = Math.min(at ?? this.#kept[to], MANY[to] - 1);
+    this.#ends = null;
+    this.#told = { own: live, done: false };
     this.#hand = -1;
     this.#holds = false;
     this.#then = null;
@@ -349,7 +393,8 @@ export class Electric implements Live {
   #hang(plan: Plan, hand: boolean) {
     this.#take();
     const { scene } = this.#stage.scene;
-    const drawn = draws(plan, ORDER[this.#kept] ?? 0, hand);
+    const goal = this.#goal === "lamps" ? { lamp: ORDER[this.#at] ?? 0 } : { shop: this.#at >> 1 };
+    const drawn = draws(plan, goal, hand);
     const all = new Tubes(drawn.tubes, drawn.around, drawn.rounds);
     const air = new Tubes(drawn.free, drawn.around);
     const lever = drawn.lever
@@ -402,7 +447,7 @@ export class Electric implements Live {
     if (closed === this.closed && this.#hand < 0) return;
     this.#to = closed ? 1 : 0;
     // Its lamp is told again, also when somebody changed their mind before the lever moved.
-    if (closed) this.#told.lamps = Math.min(this.#told.lamps, this.#kept);
+    if (closed) this.#told.own = false;
     this.#reach();
   }
   /** Somebody changes the circuit: the hand goes to the wall, and then it is this one, and the current may go. */
@@ -427,11 +472,21 @@ export class Electric implements Live {
     this.#time = closed ? 99 : -1;
     this.#dark = 99;
   }
+  /** All that is left of these comes back, one after another. */
+  ends(what: keyof Lit) {
+    if (this.#ends) return;
+    this.#ends = what;
+    this.#coming = this.#stage.calm ? 1e3 : 0;
+  }
   /** All of the street comes back: at once (`now`), or one after another. */
   all(now = false) {
     if (this.#whole >= 0) return;
     this.#whole = now || this.#stage.calm ? 1e3 : 0;
-    if (now) this.#told = { lamps: LAMPS.length, done: true };
+    if (now) this.#told = { own: true, done: true };
+  }
+  /** From where one sees best what the circuit on the wall has lit. */
+  get sees(): "lamp" | "street" | "across" {
+    return this.#goal === "shops" ? (this.#at < 2 ? "street" : "across") : this.#at ? "street" : "lamp";
   }
   #grip(dt: number) {
     const { Right, Left } = this.#load.hands;
@@ -471,6 +526,7 @@ export class Electric implements Live {
     if (this.#then && closed) {
       const plan = this.#then;
       this.#then = null;
+      this.#told.own = false;
       this.#hang(plan, false);
     }
     this.#time = closed ? 0 : -1;
@@ -488,17 +544,24 @@ export class Electric implements Live {
         : gone * gone
       : 0;
     const t = this.#whole;
+    /** How much one of these is lit: what was lit before, what this circuit lights, and what comes by itself. */
+    const much = (what: keyof Lit, i: number) => {
+      const kept = this.#kept[what];
+      const next = i - kept;
+      return Math.max(
+        next < 0 ? 1 : i === this.#at && what === this.#goal ? own : 0,
+        this.#ends === what ? glows(this.#coming - (next + 1) * AFTER.next) : 0,
+        t < 0 ? 0 : glows(t - AFTER[what] - next * AFTER.next),
+      );
+    };
     // The houses one by one, and then faster, to the towers far behind them.
     const goes = Math.max(0, t - AFTER.houses) * AFTER.goes;
     return {
       loop,
       pairs: t < 0 ? -1 : t - AFTER.line,
       own,
-      lamps: LAMPS.map((_, k) => {
-        const i = ORDER.indexOf(k);
-        const all = t < 0 ? 0 : glows(t - AFTER.lamps - (i - this.#kept) * AFTER.next);
-        return Math.max(i < this.#kept ? 1 : i === this.#kept ? own : 0, all);
-      }),
+      lamps: LAMPS.map((_, k) => much("lamps", ORDER.indexOf(k))),
+      shops: Array.from({ length: MANY.shops }, (_, i) => much("shops", i)),
       power: t < 0 ? 0 : Math.min(ALL, goes + goes ** 2 / 110),
       strings: t < 0 ? 0 : ease((t - AFTER.sign - 0.3) / 0.5),
     };
@@ -507,9 +570,10 @@ export class Electric implements Live {
     const now = this.#lit();
     const { scene } = this.#stage;
     const runs = dt * RUNS;
+    const way2 = this.#now?.plan.back ? -1 : 1;
     const is = this.#now;
     if (is) {
-      const on = this.#time >= 0 ? runs : 0;
+      const on = this.#time >= 0 ? runs * way2 : 0;
       is.all.step(now.loop, on);
       is.air.step(now.loop, on);
       is.lever?.step(now.loop, on);
@@ -530,6 +594,10 @@ export class Electric implements Live {
     this.#words.light(now.own > 0.3);
     this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
+    for (const i of [0, 1, 2]) {
+      this.#shops.SIGNS.value.setComponent(i, now.shops[2 * i] ?? 0);
+      this.#shops.ROOMS.value.setComponent(i, now.shops[2 * i + 1] ?? 0);
+    }
     this.#lines.LIT.value = now.lamps;
     this.#strings.set(now.strings, high);
     scene.power.value = now.power;
@@ -544,9 +612,12 @@ export class Electric implements Live {
     scene.lamp(5, 0.01 * c, 0.15 * c, 0.2 * c);
     this.#throw(on, ease(now.pairs / 0.2));
     // What only fades out doesn't light up.
-    const many = this.closed && this.#time < 0 ? 0 : now.lamps.filter((v) => v > 0).length;
-    for (; this.#told.lamps < many; this.#told.lamps++) this.#hears.onLamp?.(this.#told.lamps);
-    if (!this.#told.done && now.power >= ALL) {
+    if (!this.#told.own && this.#time >= 0 && now.own > 0) {
+      this.#told.own = true;
+      this.#hears.onLamp?.();
+    }
+    const came = this.#ends && now[this.#ends].every((v) => v >= 1);
+    if (!this.#told.done && (came || now.power >= ALL)) {
       this.#told.done = true;
       this.#hears.onDone?.();
     }
@@ -577,6 +648,7 @@ export class Electric implements Live {
     if (this.still) return this.#set(0, high * pixels);
     if (this.#time >= 0) this.#time += dt;
     if (this.#whole >= 0) this.#whole += dt;
+    if (this.#ends) this.#coming += dt;
     this.#dark += dt;
     this.#grip(dt);
     this.#set(dt, high * pixels);

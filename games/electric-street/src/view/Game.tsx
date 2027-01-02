@@ -175,7 +175,9 @@ export default function Game({
         ? "הבנתי"
         : scene === "solved" || scene === "street"
           ? "למעגל הבא"
-          : shown && (lesson.example?.end ? "חזרה למעגל שלי" : "הצעד הבא");
+          : scene === "opens"
+            ? "מתחילים"
+            : shown && (lesson.example?.end ? "חזרה למעגל שלי" : "הצעד הבא");
 
   return (
     <div className="es-all" onPointerDownCapture={() => sound.wake()} onKeyDownCapture={() => sound.wake()}>
@@ -224,8 +226,8 @@ export default function Game({
                 sound.play("clang");
                 show.touched();
               }}
-              onLamp={(i) => {
-                if (i < 9) sound.play("right");
+              onLamp={() => {
+                sound.play("right");
                 street.arrived();
                 street.shone();
               }}
@@ -239,7 +241,7 @@ export default function Game({
           {shows && (
             <div
               className="b-panel b-over es-ask"
-              data-told={onward && scene !== "meet" && !shown ? "right" : "ask"}
+              data-told={onward && scene !== "meet" && scene !== "opens" && !shown ? "right" : "ask"}
               aria-live="polite"
             >
               <h2>

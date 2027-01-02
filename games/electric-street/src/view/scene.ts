@@ -11,6 +11,9 @@ const LOOKS = 900;
 /** And how long one sees what stops it, before one that works takes its place. */
 const STOPS = 1700;
 
+/** What the circuits of each stage light. */
+const GOES = { loop: "lamps", source: "shops" } as const;
+
 /** Shows in the street what the lesson says. It asks what is now, and changes only what is different. */
 export class Scene {
   readonly #street: Street;
@@ -34,7 +37,6 @@ export class Scene {
     [this.#town, this.#live, this.#wall, this.#tried, this.#asks] = [town, live, "", null, false];
     if (!town || !live) return clearTimeout(this.#later);
     town.over(live.works);
-    if (this.#street.whole) live.all(true);
     this.update();
   }
   /** One walks: the picture goes back to whoever plays, but while one chooses it stays. */
@@ -72,10 +74,7 @@ export class Scene {
       );
       return;
     }
-    this.#later = window.setTimeout(
-      () => this.#town?.look(this.#street.kept ? views.street : views.lamp),
-      LOOKS,
-    );
+    this.#later = window.setTimeout(() => this.#town?.look(views[this.#live?.sees ?? "street"]), LOOKS);
   }
   /** Somebody stands in a circle: there the hand goes to the wall. */
   at(i: number, count: number) {
@@ -97,7 +96,9 @@ export class Scene {
   update() {
     const [town, live, street] = [this.#town, this.#live, this.#street];
     if (!town || !live) return;
-    const { scene, lesson, kept } = street;
+    const { scene, lesson, stage } = street;
+    // Everything that was lit before stays so, and what is on the wall lights the next of its stage.
+    const lit = { lit: { lamps: street.kept("loop"), shops: street.kept("source") }, to: GOES[stage] };
     town.beckon(scene === "first" && !street.closed ? "switch" : null);
     live.calls(scene === "first");
     live.still = !!street.open;
@@ -112,7 +113,7 @@ export class Scene {
             ? `example ${e?.exercise.id} ${e?.end}`
             : scene === "street"
               ? this.#wall
-              : exercise.id;
+              : `${scene === "opens"} ${exercise.id}`;
     if (this.#asks && scene !== "ask") this.#choose(null);
     if (wall !== this.#wall) {
       this.#wall = wall;
@@ -122,17 +123,22 @@ export class Scene {
       else if (scene === "meet") {
         const sign = street.meet?.sign;
         const part = sign === "battery" || sign === "lamp" || sign === "switch" || sign === "bar";
-        live.draw(firstPlan(street.shown, part ? sign : undefined), { kept: kept - 1, live: true });
+        live.draw(firstPlan(street.shown, part ? sign : undefined), {
+          ...lit,
+          to: "lamps",
+          at: 0,
+          live: true,
+        });
         town.look(views.asks);
       } else if (scene === "example" && e) {
         const plan = plans(e.exercise);
         const end = e.exercise.choices.find((c) => c.id === e.exercise.answer)?.board;
-        live.draw(plan(e.end ? end : undefined), { kept, live: e.end });
+        live.draw(plan(e.end ? end : undefined), { ...lit, live: e.end });
         town.look(views.asks);
       } else {
         this.#plan = plans(exercise);
-        live.draw(this.#plan(), { kept });
-        town.look(views.asks);
+        live.draw(this.#plan(), lit);
+        town.look(scene === "opens" ? views.street : views.asks);
       }
     }
     if (scene === "ask") {
@@ -141,7 +147,7 @@ export class Scene {
       if (chosen && chosen !== this.#tried) this.#try(chosen);
     } else if (scene === "solved" && lesson.chosen !== this.#tried) this.#try(lesson.chosen);
     else if (scene === "street") {
-      live.all();
+      live.ends(GOES[stage]);
       town.look(views.street);
     }
   }

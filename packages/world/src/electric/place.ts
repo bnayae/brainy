@@ -47,6 +47,11 @@ export const views = {
     wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
     tall: { from: [4.5, 1.9, 10.1], to: [-6, 4.1, -3.6], fov: 60 },
   },
+  /** The shops across the street, from the pavement of the wall. */
+  across: {
+    wide: { from: [-3.2, 1.9, 6.4], to: [4.4, 3.2, -12], fov: 56 },
+    tall: { from: [-3.4, 1.9, 7.6], to: [6.2, 4.3, -12], fov: 66 },
+  },
   street: {
     wide: { from: [1.3, 1.75, 8.6], to: [-2.1, 3.2, -14], fov: 58 },
     tall: { from: [4.4, 1.8, 14.4], to: [-7.6, 5.2, -14], fov: 72 },

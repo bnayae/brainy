@@ -19,7 +19,9 @@ export interface Options {
 }
 
 /** The stages that already stand on the wall of the street. The others wait, and the way isn't lit to them. */
-export const READY: readonly StageId[] = ["loop"];
+export const READY = ["loop", "source"] as const satisfies readonly StageId[];
+type Ready = (typeof READY)[number];
+const isReady = (s: StageId): s is Ready => (READY as readonly StageId[]).includes(s);
 
 /** The circuit that is there when one comes: a battery, a lamp and the switch, in one loop. */
 export const opening = (shut: boolean): Board => ({
@@ -41,7 +43,11 @@ export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? 0) > 0.
 export function works(e: Exercise): Board {
   const own = e.choices.find((c) => c.id === e.answer)?.board;
   const all = [own, ...e.choices.map((c) => c.board), ...e.boards];
-  const good = all.find((b) => b && shines(b));
+  // Batteries that hold each other back: one of them is turned.
+  const flipped = e.boards.flatMap((b) =>
+    b.cells.map((c) => ({ ...b, cells: b.cells.map((o) => (o === c ? { ...c, turned: !c.turned } : o)) })),
+  );
+  const good = [...all, ...flipped].find((b) => b && shines(b));
   if (!good) throw new Error(`nothing makes it shine: ${e.id}`);
   return good;
 }
@@ -59,13 +65,15 @@ export interface SidePoint extends Point {
 export type Scene =
   /** The first circuit, with the switch that one moves by hand. */
   | "first"
+  /** Another stage begins: what is made in it, and why. */
+  | "opens"
   /** Something new is shown on a circuit that works. */
   | "meet"
   | "ask"
   | "solved"
   /** Another circuit is solved together, a step at a time. */
   | "example"
-  /** All of the street is light again. */
+  /** All that belongs to the stage is light again. */
   | "street";
 
 /**
@@ -87,8 +95,10 @@ export class Street {
   #asked = false;
   /** The points at the sides that were opened. What runs on the wall waits while one is open. */
   readonly #seen = new Set<string>();
-  /** All of the street came back. */
-  #whole: "no" | "now" | "was" = "no";
+  /** The stages whose light came back, and whether that is seen just now. */
+  readonly #came = new Set<StageId>();
+  #back = false;
+  #opens = false;
   #since: number;
   #clean = 0;
   #made = 0;
@@ -103,12 +113,17 @@ export class Street {
       seed: o.seed ?? (() => (seeds = (seeds * 48271 + 11) % 2147483647)),
       ready: READY,
     });
-    // Whoever lit all of it once finds it lit.
-    if (this.lesson.able("loop")) [this.#first, this.#whole] = [false, "was"];
-    else if (this.lesson.solved("loop")) this.#first = false;
+    // Whoever lit something once finds it lit.
+    for (const s of READY) if (this.lesson.able(s)) this.#came.add(s);
+    if (this.lesson.solved("loop")) this.#first = false;
+    this.#enters();
   }
   #now() {
     return this.#o.now?.() ?? Date.now();
+  }
+  /** A stage that is new begins with what is made in it. The first one begins with its switch. */
+  #enters() {
+    this.#opens = this.lesson.stage !== "loop" && !this.lesson.solved();
   }
   #tell() {
     this.#turn++;
@@ -128,7 +143,8 @@ export class Street {
   }
   get scene(): Scene {
     if (this.#first) return "first";
-    if (this.#whole === "now") return "street";
+    if (this.#back) return "street";
+    if (this.#opens) return "opens";
     if (this.lesson.example) return "example";
     return this.lesson.phase;
   }
@@ -138,13 +154,20 @@ export class Street {
   get lit() {
     return this.#lit;
   }
-  /** So many street lamps stay lit, whatever is on the wall now. */
-  get kept() {
-    if (this.#first) return 0;
-    return 1 + this.lesson.solved("loop") - (this.lesson.phase === "solved" ? 1 : 0);
+  get stage(): Ready {
+    const { stage } = this.lesson;
+    return isReady(stage) ? stage : "loop";
   }
+  /** So much of what belongs to a stage stays lit, whatever is on the wall now: one more for every circuit, and all of it at its end. */
+  kept(stage: Ready = this.stage): number {
+    if (this.#first) return 0;
+    if (this.#came.has(stage)) return Number.POSITIVE_INFINITY;
+    const now = stage === this.stage && this.lesson.phase === "solved";
+    return Number(stage === "loop") + this.lesson.solved(stage) - Number(now);
+  }
+  /** Everything that stands in the street is lit. */
   get whole() {
-    return this.#whole !== "no";
+    return READY.every((s) => this.#came.has(s));
   }
   get meet(): Meet | null {
     return this.scene === "meet" ? this.lesson.meet : null;
@@ -176,9 +199,14 @@ export class Street {
       if (!this.#lit) return;
       this.#first = false;
     } else if (this.scene === "street") {
-      this.#whole = "was";
-      this.lesson.on();
-    } else if (this.lesson.example) this.lesson.show(this.lesson.example.end ? "close" : "on");
+      this.#back = false;
+      // On to the next stage, and after the last one there are more circuits of it.
+      if (this.lesson.leads) {
+        this.lesson.go();
+        this.#enters();
+      } else this.lesson.on();
+    } else if (this.scene === "opens") this.#opens = false;
+    else if (this.lesson.example) this.lesson.show(this.lesson.example.end ? "close" : "on");
     else this.lesson.on();
     this.#tell();
   }
@@ -223,12 +251,15 @@ export class Street {
     }
     this.#tell();
   }
-  /** The light of this circuit has come. When it was the last one that was needed, all of the street comes back. */
+  /** The light of this circuit has come. When it was the last one that was needed, all that belongs to the stage comes back. */
   shone() {
-    if (this.scene !== "solved" || this.whole || !this.lesson.able("loop")) return;
-    this.#whole = "now";
-    this.#o.onMoment("loop");
+    const { stage } = this;
+    if (this.scene !== "solved" || this.#came.has(stage) || !this.lesson.able(stage)) return;
+    this.#came.add(stage);
+    this.#back = true;
+    this.#o.onMoment(stage);
     this.#o.onFinish({ correct: this.#clean, total: this.#made, durationMs: this.#now() - this.#since });
+    [this.#clean, this.#made, this.#since] = [0, 0, this.#now()];
     this.#tell();
   }
   /** Back in an example, or out of it. */
@@ -268,16 +299,19 @@ export class Street {
     if (meet) return { title: meet.word, more: meet.says };
     const e = lesson.example;
     if (e) return { title: e.exercise.ask, more: e.says };
-    if (scene === "street") return { title: round.street, more: LADDER[0]?.truth ?? "" };
-    if (scene === "solved") return { title: round.next, more: lesson.says ?? "" };
-    return { title: lesson.exercise.ask, more: (this.#asked && lesson.hint) || lesson.says || round.waits };
+    const { waits, next, street } = round.stages[this.stage];
+    const about = LADDER.find((s) => s.id === this.stage);
+    if (scene === "opens") return { title: about?.makes ?? "", more: about?.why ?? "" };
+    if (scene === "street") return { title: street, more: about?.truth ?? "" };
+    if (scene === "solved") return { title: next, more: lesson.says ?? "" };
+    return { title: lesson.exercise.ask, more: (this.#asked && lesson.hint) || lesson.says || waits };
   }
 }
 
 /** How it goes, for whoever listens. */
 export const soFar = (s: Street) => ({
   wrong: s.scene === "first" ? 0 : s.lesson.missed,
-  right: s.kept,
+  right: READY.reduce((n, id) => n + s.lesson.solved(id), Number(s.scene !== "first")),
   over: s.whole,
   at: s.scene === "first" ? "switch" : s.lesson.exercise.kind,
 });

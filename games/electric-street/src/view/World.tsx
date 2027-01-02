@@ -66,7 +66,7 @@ export function World({
         live: (stage) => {
           street = new Electric(stage, {
             onTouch: (closed) => now.current.onTouch?.(closed),
-            onLamp: (i) => now.current.onLamp?.(i),
+            onLamp: () => now.current.onLamp?.(),
             onDone: () => now.current.onDone?.(),
           });
           street.rings.light(characterById(first.current.character).power.color);

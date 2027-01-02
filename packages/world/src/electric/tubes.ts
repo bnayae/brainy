@@ -167,10 +167,11 @@ export class Tubes {
     };
     this.group.add(this.#mesh);
   }
-  /** `dt`: how far what flows goes on, in metres. */
+  /** `dt`: how far what flows goes on, in metres. Less than nothing: the other way around. */
   step(time: number, dt: number) {
+    const loop = this.#u.loop.value;
     this.#u.time.value = time;
-    this.#u.run.value = (this.#u.run.value + dt) % this.#u.loop.value;
+    this.#u.run.value = (((this.#u.run.value + dt) % loop) + loop) % loop;
   }
   dispose() {
     this.#mesh.geometry.dispose();

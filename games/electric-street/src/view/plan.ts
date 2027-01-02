@@ -59,7 +59,9 @@ export function planOf(board: Board, wall: Wall, size: number): Plan {
   const { from, around, at } = begins(wall);
   const flows = (s: Spot) => Math.abs(amps[s.part.id] ?? 0) > FLOWS;
   const lamp = wall.spots.find((s) => s.part.kind === "lamp");
+  const back = wall.lines[0] && along(wall.lines[0], amps, turned) < -FLOWS;
   return {
+    ...(back && { back }),
     wide: wall.wide,
     high: wall.high,
     size,

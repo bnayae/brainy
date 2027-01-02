@@ -95,7 +95,7 @@ test("a mistake says what is so in this circuit, and every circuit that works li
   close(street);
   for (let lamps = 1; lamps < 4; lamps++) {
     const e = asks(street);
-    expect(street.kept).toBe(lamps);
+    expect(street.kept()).toBe(lamps);
     const other = e.choices.find((c) => c.id !== e.answer);
     street.choose(other?.id ?? "");
     expect(street.scene).toBe("ask");
@@ -106,7 +106,7 @@ test("a mistake says what is so in this circuit, and every circuit that works li
     street.shone();
     street.on();
   }
-  expect(street.kept).toBe(4);
+  expect(street.kept()).toBe(4);
 });
 test("help gives two hints, and then another circuit that one goes through and comes back from", () => {
   const { street } = start();
@@ -129,27 +129,49 @@ test("help gives two hints, and then another circuit that one goes through and c
   expect(scenes.length).toBeGreaterThan(2);
   expect([street.scene, street.lesson.exercise.id]).toEqual(["ask", e.id]);
 });
-test("whoever can do all of it brings back the whole street, once, and finds it lit the next time", () => {
-  const { street, onFinish, onMoment, keep, wait } = start();
-  close(street);
-  wait(9000);
+/** Answers one circuit after another until the light of this stage comes back, and says how many there were. */
+const finishes = (street: Street) => {
   let made = 0;
   for (; street.scene !== "street" && made < 30; made++) {
     street.choose(asks(street).answer);
     street.shone();
     if (street.scene === "solved") street.on();
   }
+  return made;
+};
+test("whoever can do all of a stage brings back its light, once, and another stage begins with what is made in it", () => {
+  const { street, onFinish, onMoment, keep, wait } = start();
+  close(street);
+  wait(9000);
+  const made = finishes(street);
   // Many circuits, and each was made while playing.
   expect(made).toBeGreaterThanOrEqual(5);
   expect(onFinish).toHaveBeenCalledExactlyOnceWith({ correct: made, total: made, durationMs: 9000 });
   expect(onMoment).toHaveBeenLastCalledWith("loop");
-  expect(street.told.title).toBe("החזרת את האור לרחוב");
+  expect(street.told.title).toBe("כל פנסי הרחוב מאירים");
+  // All the lamps are lit, and none of the shops.
+  expect([street.kept("loop"), street.kept("source"), street.whole]).toEqual([
+    Number.POSITIVE_INFINITY,
+    0,
+    false,
+  ]);
+  street.on();
+  expect([street.scene, street.stage]).toEqual(["opens", "source"]);
+  expect(street.told.title).toBe("מסדרים את הסוללות של שלטי החנויות");
+  // Whoever leaves now comes back to the same place, and the lamps are lit.
+  const back = start(JSON.parse(JSON.stringify(keep.mock.lastCall?.[0]))).street;
+  expect([back.scene, back.stage, back.kept("loop")]).toEqual(["opens", "source", Number.POSITIVE_INFINITY]);
+  street.on();
+  const more = finishes(street);
+  expect(more).toBeGreaterThanOrEqual(4);
+  expect(onFinish).toHaveBeenLastCalledWith({ correct: more, total: more, durationMs: 0 });
+  expect(street.told.title).toBe("שלטי החנויות מאירים שוב");
   // And one goes on with more of them, as long as one likes.
   street.on();
-  expect(street.whole).toBe(true);
+  expect([street.scene === "street", street.whole]).toEqual([false, true]);
   street.choose(asks(street).answer);
   street.shone();
-  expect(onFinish).toHaveBeenCalledTimes(1);
+  expect(onFinish).toHaveBeenCalledTimes(2);
   const again = start(JSON.parse(JSON.stringify(keep.mock.lastCall?.[0])));
   expect(again.street.whole).toBe(true);
   expect(again.street.scene).not.toBe("first");
