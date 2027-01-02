@@ -27,6 +27,7 @@ async function corners(page: Page, other: Page) {
     [shot, bare, boxes, page.viewportSize()?.width ?? 360] as const,
   );
 }
+test.use({ bypassCSP: true });
 test("the square", async ({ page, context }) => {
   test.setTimeout(900_000);
   await page.addInitScript(() => localStorage.setItem("brainy.street.level", "0"));
