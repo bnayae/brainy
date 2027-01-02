@@ -53,6 +53,12 @@
     gap: 4px;
   }
 }
+/* Sideways a question of two lines reaches as low as the points of the left side, so there they begin under it. */
+@media (orientation: landscape) {
+  .ps[data-high] .tw-points[data-side="left"] {
+    inset-block-start: calc(env(safe-area-inset-top) + 104px);
+  }
+}
 /* Only for a screen reader. */
 .ps-heard {
   position: absolute;
