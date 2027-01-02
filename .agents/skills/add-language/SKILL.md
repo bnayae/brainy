@@ -40,7 +40,7 @@ Give each to a fresh agent, with only what is written here.
 
 The first round (829 texts, 24 hidden mistakes): each review found all 24. The screen also found 62 real ones, such as "find the right triangle" for the correct one, which in geometry is another triangle. The way back found one more kind: a button that said "start" and lights a window.
 
-The second round (4,497 texts, 35 hidden mistakes): each review missed one, and not the same one, so between them they found all. The screen found 241 real ones more, the way back 22. A third, smaller one (612 texts, most of them names, 9 hidden): one reviewer found all 9, and 2 real ones.
+The second round (4,497 texts, 35 hidden mistakes): each review missed one, and not the same one, so between them they found all. The screen found 241 real ones more, the way back 22. A third, smaller one (612 texts, most of them names, 9 hidden): one reviewer found all 9, and 2 real ones. The fourth (161 texts, 15 hidden): each review found all 15, and the screen suggested 29 better wordings.
 
 ## Hard things
 
