@@ -12,6 +12,7 @@ import { Here as Counted, tell } from "./count/tell";
 import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
+import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
 import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
@@ -54,7 +55,9 @@ export function App() {
   return (
     <VoiceContext value={voice}>
       <SaysContext value={tell}>
-        <Screens />
+        <Whole>
+          <Screens />
+        </Whole>
       </SaysContext>
     </VoiceContext>
   );
