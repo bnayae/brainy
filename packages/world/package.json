@@ -22,6 +22,7 @@
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
     "./mirrors": "./src/mirrors/index.ts",
+    "./sea": "./src/sea/index.ts",
     "./fields": "./src/fields/index.ts",
     "./mosaic": "./src/mosaic/index.ts",
     "./band": "./src/band/index.ts",

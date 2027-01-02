@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { enlarge, type Part } from "../data";
-import { fromLab, GARDEN_LAB, labAt, labRow, SKINS, skinAt } from "./lab";
+import { labAt, labRow, SKINS, skinAt } from "./lab";
 import { comesNext, type SitterName } from "./portrait";
+import { fromLab, GARDEN_LAB } from "./stands";
 
 test("a place before the laboratory is the same place both ways", () => {
   const [x, z] = labAt(GARDEN_LAB, -1.3, 4.2);

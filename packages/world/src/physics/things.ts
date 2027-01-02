@@ -26,6 +26,8 @@ function stones(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.
  // moss where it is damp, and its own shade in the joints
  c=mix(c,vec3(.40,.47,.22),.55*smoothstep(.56,.78,a*.6+.4*one_)*smoothstep(.1,.9,n.y+.25));
  c*=mix(1.,.55,smoothstep(.80,1.,max(abs(vU.x),abs(vU.y))));
+ // what stands beside the way and turns its back to the sun is lit by the bright path
+ float path=max(0.,-sign(vP.x)*n.x)*(1.-smoothstep(4.,9.,abs(vP.x)))*(1.-night);c*=1.+.75*path*vec3(1.1,1.,.84);n=normalize(n+sun*.55*path);
  // the ground knows how much light comes to this place
  vec3 s=shades(vP.xz+n.xz*.45);open=vec2(mix(s.r,1.,.35*smoothstep(.2,1.,n.y)),.55+.45*n.y);`,
     { uniforms: shaded(tex), head: `varying float one_;${shades(orchard)}`, vertex: MANY },
@@ -52,7 +54,7 @@ function lamps(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.T
   const m = paint(
     now,
     "c=texture2D(map,vU).rgb*1.25;float glass=smoothstep(.10,.30,c.r-c.b)*smoothstep(.55,.9,c.r);open=vec2(.85,.8);",
-    { uniforms: { map: { value: tex.things } }, head: "uniform sampler2D map;varying float one_;", vertex: MANY, side: T.DoubleSide, after: "c+=glass*night*vec3(.9,.55,.2);" }, // biome-ignore format: in a line
+    { uniforms: { map: { value: tex.things } }, head: "uniform sampler2D map;varying float one_;", vertex: MANY, side: T.DoubleSide, after: "c+=glass*max(night,dusk*.7)*vec3(.9,.55,.2);" }, // biome-ignore format: in a line
   );
   const mesh = new T.InstancedMesh(shape(part), m, part.spots.length);
   part.spots.forEach(([x = 0, y = 0, z = 0, turn = 0], i) => {
@@ -71,7 +73,7 @@ function lamps(parts: readonly Part[], orchard: Orchard, tex: Record<string, T.T
       vertexShader:
         "uniform float high;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=min(high*2.6/max(.1,-p.z),high*.7);p.z+=.3;gl_Position=projectionMatrix*p;}",
       fragmentShader:
-        "uniform float night;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.72,.43,.17)*(pow(max(0.,1.-r),2.6)+.8*smoothstep(.16,.04,r))*night,1.);}",
+        "uniform float night,dusk;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.72,.43,.17)*(pow(max(0.,1.-r),2.6)+.8*smoothstep(.16,.04,r))*max(night,dusk*.6),1.);}",
     }),
   );
   halo.frustumCulled = false;

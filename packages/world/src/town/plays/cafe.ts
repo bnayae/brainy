@@ -2,21 +2,14 @@ import * as T from "three";
 import { SLATE } from "../../ways/slate";
 import type { Shot, Stage } from "../live";
 import { sign as letters } from "./paint";
+import { CAFE, fromCafe } from "./stands";
 
-/** The board of the café in the square, as large as it stands there (`larger` in places.ts). */
-const AT = { x: 9.4, z: 9.6, turn: -0.45 };
 /** Its side, as the camera of the street counts it. */
-export const CAFE_SIDE = AT.turn;
+export const CAFE_SIDE = CAFE.turn;
 /** From the board: to its right for whoever looks at it, and towards them. */
 export const cafeAt = (right: number, near: number): [x: number, z: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  return [AT.x + right * c + near * s, AT.z - right * s + near * c];
-};
-/** The same the other way round. */
-export const fromCafe = (x: number, z: number): [right: number, near: number] => {
-  const [c, s] = [Math.cos(AT.turn), Math.sin(AT.turn)];
-  const [a, b] = [x - AT.x, z - AT.z];
-  return [a * c - b * s, a * s + b * c];
+  const [c, s] = [Math.cos(CAFE.turn), Math.sin(CAFE.turn)];
+  return [CAFE.x + right * c + near * s, CAFE.z - right * s + near * c];
 };
 /** So small are the circles of the numbers that no two of them meet. */
 export const SMALL = 0.86;
@@ -311,8 +304,8 @@ export class Cafe {
     this.#leaf.add(slab);
     this.#slab = slab;
     face.add(this.#mesh, this.glow, this.#leaf);
-    this.group.position.set(AT.x, 0, AT.z);
-    this.group.rotation.y = AT.turn;
+    this.group.position.set(CAFE.x, 0, CAFE.z);
+    this.group.rotation.y = CAFE.turn;
     this.group.add(face, behind);
   }
   /** `near`: how much its chalk is awake. `open`: how far it is open. Both from 0 to 1. `cam`: who looks at it. */

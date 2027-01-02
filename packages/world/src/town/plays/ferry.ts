@@ -4,13 +4,12 @@ import { Mark } from "./choices";
 import { Craft } from "./craft";
 import type { Hue } from "./paint";
 import type { Takes } from "./play";
+import { FERRY_QUAY } from "./stands";
 import { bright, drawn, flat, Many, type Stand } from "./things";
 
 /** The quay before the canal in the west. The water begins just behind its middle, and z comes nearer. */
-const GROUND = [-13, 11.3, 0] as const;
-/** The circle that calls one in, the circles to choose from, and how far apart these are. */
-const CALLS = 5.6;
-const PADS = 3.75;
+const { ground: GROUND, pads: PADS } = FERRY_QUAY;
+/** How far apart the circles are that one chooses from. */
 const NEXT = 1.68;
 /** The edge of the quay, and where the bow of a boat stops before it. */
 const BOW = -0.72;
@@ -319,5 +318,3 @@ export class Ferry {
 }
 /** So deep a boat of this size lies, so that the water comes as high on it as on the others. */
 const water = (size: number) => -0.84 + (HULL.sinks + 1.18) * size;
-/** Where the quay is, and the circle that calls one in. */
-export const FERRY_QUAY = { ground: GROUND, line: CALLS, pads: PADS } as const;

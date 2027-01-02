@@ -9,7 +9,7 @@ import { made, metals } from "./metal";
 
 export type Point = readonly [x: number, y: number, z: number];
 /** What a press does now. */
-export type Does = "take" | "squeeze" | "cut" | "again" | "bite";
+export type Does = "take" | "squeeze" | "cut" | "again" | "bite" | "share";
 /** Something that is done by hand at the table. */
 export interface ByHand {
   /** What the next press does, and null when there is nothing left to do. */

@@ -14,7 +14,7 @@
     "other": 60
   },
   "all": 48000,
-  "parts": { "countries": 10000, "mouths": 2000, "physics": 2000 },
+  "parts": { "countries": 10000, "languages": 6000, "mouths": 2000, "physics": 2000, "sea": 2000 },
   "install": 16000,
   "open": { "kb": 3300, "files": 40, "seconds": 9 },
   "arrive": { "kb": 100 },

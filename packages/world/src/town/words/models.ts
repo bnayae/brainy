@@ -24,6 +24,10 @@ const files: Record<string, readonly [shapes: string, painting: string]> = {
     new URL("../../../assets/words/thrice.bin", import.meta.url).href,
     new URL("../../../assets/words/thrice.avif", import.meta.url).href,
   ],
+  bell: [
+    new URL("../../../assets/words/bell.bin", import.meta.url).href,
+    new URL("../../../assets/words/bell.avif", import.meta.url).href,
+  ],
   ...waiting,
 };
 /** Only this many stay here at once: the one in play and the next one. */
