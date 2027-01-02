@@ -10,17 +10,27 @@ import type {
   ButterflyTask,
   FountainTask,
   FractionsTask,
+  LanternsTask,
+  LightsTask,
+  MixedTask,
   MosaicTask,
   PiesTask,
+  RestTask,
   TowersTask,
   WallTask,
 } from "../fractions/item";
-import { called, offersOf, range } from "./kit";
+import { hangs } from "../fractions/item";
+import { amount as amountOf, mixed as mixedAs, result as resultOf } from "../fractions/mixed";
+import { leftOver, measured, answer as restAnswer } from "../fractions/rest";
+import { decimal, lightsIn, percent } from "../fractions/written";
+import { shuffled } from "../ladder";
+import { called, offersOf, one, range, several } from "./kit";
 
 /** The sizes of parts that have a name and a colour of their own in the street. */
 const SIZES = [2, 3, 4, 5, 6, 8, 9, 10, 12];
 const upTo = (most: number) => SIZES.filter((of) => of <= most);
 const say = ({ n, of }: Fraction) => `${n}/${of}`;
+const over = (n: number, of: number) => `${n}/${of}`;
 /** All the parts of a whole that is cut into so many, without the whole. */
 const partsOf = (of: number) => range(1, of - 1).map((n) => fraction(n, of));
 const plain = (f: Fraction) => simplest(f).of === f.of;
@@ -273,6 +283,84 @@ function stalls(): PiesTask[] {
   return all;
 }
 
+/**
+ * Pies that are more than one. First the slices of both stay less than a whole, then they fill one, then some are taken away,
+ * then a whole one has to be cut for that, and in the end the slices are of two sizes.
+ */
+function tables(random: () => number): MixedTask[] {
+  const all: MixedTask[] = [];
+  const add = (level: number, does: MixedTask["does"], a: Fraction, b: Fraction) => {
+    const sum = { does, a, b } as MixedTask;
+    const { of, n } = resultOf(sum);
+    const [p, q] = [a.n % a.of, b.n % b.of];
+    const [x, y] = [Math.floor(a.n / a.of), Math.floor(b.n / b.of)];
+    const right = mixedAs(n, of);
+    const write = (whole: number, part: number, parts: number) => `${whole || ""} ${part}/${parts}`.trim();
+    const wrong =
+      does === "add"
+        ? [
+            // The numbers below were added as well, or the slices that fill a pie were forgotten.
+            write(x + y, p + q, a.of + b.of),
+            write(x + y, n % of || 1, of),
+            write(x + y + 2, n % of || 1, of),
+            write(x + y, p + q, of),
+          ]
+        : [
+            // The smaller part was taken from the larger one, whichever it was, or nothing was cut.
+            write(x - y, Math.abs(p - q), of),
+            write(x - y, n % of || 1, of),
+            write(x - y + 1, n % of || 1, of),
+            write(Math.max(0, x - y - 1), Math.abs(p - q), of),
+            write(x + y, p + q, of),
+          ];
+    const value = amountOf(right);
+    const fits = [...new Map(wrong.filter((w) => !/(^| )0\//.test(w)).map((w) => [amountOf(w), w])).entries()]
+      .filter(([v]) => v > 0 && Math.abs(v - value) > 0.001)
+      .map(([, w]) => w);
+    const [first] = shuffled(fits.slice(0, 2), random);
+    const [other] = shuffled(fits, random).filter((w) => w !== first);
+    if (!first || !other || n <= 0) return;
+    const id = called(does === "add" ? "together" : "away", [a.n, a.of, b.n, b.of], right);
+    all.push({ id, level, at: "mixed", does, a, b, offers: shuffled([right, first, other], random) });
+  };
+  const some = (of: number, most: number) =>
+    range(1, most * of - 1)
+      .filter((n) => n % of)
+      .map((n) => fraction(n, of));
+  for (const of of range(2, 6)) {
+    for (const a of some(of, 2))
+      for (const b of some(of, 2)) {
+        // Something is more than one, or it was learned at the barrels.
+        if (a.n < of && b.n < of) continue;
+        const slices = (a.n % of) + (b.n % of);
+        if (slices < of) add(0, "add", a, b);
+        else if (slices > of || a.n + b.n < 4 * of) add(1, "add", a, b);
+      }
+    for (const a of some(of, 4))
+      for (const b of some(of, 3))
+        if (a.n > b.n && a.n > of && b.n !== a.n) {
+          if (a.n % of > b.n % of) add(2, "take", a, b);
+          else if (a.n % of < b.n % of) add(3, "take", a, b);
+        }
+  }
+  for (const [few, many] of [
+    [2, 4],
+    [3, 6],
+    [2, 6],
+    [2, 8],
+    [4, 8],
+  ] as const)
+    for (const p of some(few, 2))
+      for (const q of some(many, 2)) {
+        if (!plain(fraction(q.n % many, many)) || (p.n < few && q.n < many)) continue;
+        add(4, "add", p, q);
+        add(4, "add", q, p);
+        if (p.n * many > q.n * few) add(4, "take", p, q);
+        else if (p.n * many < q.n * few) add(4, "take", q, p);
+      }
+  return all;
+}
+
 /** A part of an amount, first of a small one. Then a part of a part: one row of several, and then more of both. */
 function floors(): MosaicTask[] {
   const all: MosaicTask[] = [];
@@ -309,6 +397,172 @@ function floors(): MosaicTask[] {
   return all;
 }
 
+/**
+ * A hundred lights. First whole columns, then single lights beside them, then which of two numbers is more, then percents, and
+ * in the end parts that aren't tenths, such as a quarter.
+ */
+function hundreds(random: () => number): LightsTask[] {
+  const all: LightsTask[] = [];
+  /** `wrong`: what comes out of a real mistake, the most telling ones first. */
+  const add = (level: number, kind: string, asked: string, right: string, wrong: readonly string[]) => {
+    const n = lightsIn(right);
+    const fits = [...new Map(wrong.map((w) => [lightsIn(w), w])).entries()]
+      // So little isn't seen on the floor.
+      .filter(([v]) => v !== n && v >= 1)
+      .map(([, w]) => w);
+    const [first] = shuffled(fits.slice(0, 2), random);
+    const [other] = shuffled(fits, random).filter((w) => w !== first);
+    if (!first || !other) return;
+    all.push({
+      id: called(kind, [asked], right),
+      level,
+      at: "lights",
+      does: "light",
+      asked: [asked],
+      offers: shuffled([right, first, other], random),
+    });
+  };
+  for (const n of range(1, 9)) {
+    const [part, point, hundred] = [over(n, 10), decimal(n * 10), percent(n * 10)];
+    // A tenth read as a hundredth, as a whole one, or what is still dark.
+    add(0, "tenths", part, point, [`0.0${n}`, `${n}.0`, decimal(100 - n * 10), `1.${n}`]);
+    add(0, "point", point, part, [
+      over(n, 100),
+      ...(n > 1 ? [over(1, n)] : []),
+      over(10 - n, 10),
+      over(10, n),
+    ]);
+    // The number that one sees, and not how many of a hundred.
+    add(3, "parts", part, hundred, [percent(n), percent(10 + n), percent(100 - n * 10)]);
+    add(3, "whole", hundred, point, [`0.0${n}`, `${n}.0`, decimal(100 - n * 10)]);
+  }
+  for (const n of range(1, 99)) {
+    if (n % 10 === 0) continue;
+    const [t, u] = [Math.floor(n / 10), n % 10];
+    const point = decimal(n);
+    const turned = u * 10 + t;
+    // The nought was forgotten or put in the wrong place, or the digits changed their places.
+    const wrong = t
+      ? [`${t}.${u}`, decimal(turned), `0.0${t}`, decimal(t * 10)]
+      : [`0.${u}`, `${u}.0`, `0.${u}${u}`];
+    const parts = t
+      ? [over(n, 10), over(turned, 100), over(t, 100)]
+      : [over(u, 10), over(u * 10 + u, 100), over(10, u)];
+    add(1, "hundredths", over(n, 100), point, wrong);
+    add(1, "both", point, over(n, 100), parts);
+    add(3, "percent", percent(n), point, wrong);
+    add(
+      3,
+      "percents",
+      point,
+      percent(n),
+      t ? [percent(turned), percent(t), percent(u)] : [percent(u * 10), percent(u * 11)],
+    );
+  }
+  for (const a of range(1, 9))
+    for (const b of range(1, 99)) {
+      const [t, u] = [Math.floor(b / 10), b % 10];
+      const same = b === a * 10;
+      if (!u && !same) continue;
+      // What looks like more because it is longer, what is more, what has a nought before it, and what is the same.
+      const kind = same ? "same" : !t ? "nought" : b > a * 10 ? "more" : "longer";
+      if (Math.abs(b - a * 10) > 25 && t) continue;
+      const two = [decimal(a * 10), same ? `0.${a}0` : decimal(b)];
+      for (const asked of [two, [...two].reverse()])
+        all.push({ id: called(kind, asked), level: 2, at: "lights", does: "compare", asked });
+    }
+  for (const of of [2, 4, 5, 20, 25, 50])
+    for (const { n } of partsOf(of)) {
+      const part = fraction(n, of);
+      if (!plain(part) || n > 12) continue;
+      const lights = (n * 100) / of;
+      const [point, hundred] = [decimal(lights), percent(lights)];
+      // The numbers that one sees put one beside the other, the part that is left, or only one of them.
+      const near = of < 10 ? [n * 10 + of, 100 - lights, of * 10] : [of, n * 10, 100 - lights, n];
+      add(4, "named", say(part), point, [...(of < 10 ? [`${n}.${of}`] : []), ...near.map(decimal)]);
+      add(4, "share", say(part), hundred, near.filter((v) => v < 100).map(percent));
+      // The digits of the number, as if they were a fraction.
+      const [x, y] = [Math.floor(lights / 10), lights % 10];
+      const back = [over(x || 1, y || 10), over(1, lights), over(of, n), over(of - n, of)].filter((w) => {
+        const v = lightsIn(w);
+        return v < 100 || (v > 100 && v < 400 && !w.endsWith("/1"));
+      });
+      add(4, "back", point, say(part), back);
+      add(4, "turned", hundred, say(part), back);
+    }
+  return all;
+}
+
+/**
+ * Lanterns on a rope. First before or after a half, then among two others with the same number below or above, then among any
+ * two, then decimal numbers among fractions, and in the end on a rope that goes on to 2.
+ */
+function ropes(random: () => number): LanternsTask[] {
+  const all: LanternsTask[] = [];
+  const at = (text: string) => lightsIn(text);
+  const make = (level: number, kind: string, hung: readonly string[], mine: string, most: 1 | 2 = 1) => {
+    if (!hangs([mine, ...hung], most)) return null;
+    const task: LanternsTask = {
+      id: called(kind, [mine, ...hung], mine),
+      level,
+      at: "lanterns",
+      hung: [...hung].sort((a, b) => at(a) - at(b)),
+      mine,
+      most,
+    };
+    return task;
+  };
+  const add = (task: LanternsTask | null) => void (task && all.push(task));
+  const some = upTo(10).flatMap(partsOf).filter(plain);
+  for (const f of some) add(make(0, "half", ["1/2"], say(f)));
+  for (const of of range(4, 10))
+    for (const a of range(1, of - 1))
+      for (const b of range(a + 1, of - 1))
+        for (const c of range(1, of - 1))
+          if (c !== a && c !== b) add(make(1, "parts", [over(a, of), over(b, of)], over(c, of)));
+  for (const n of range(1, 4))
+    for (const a of upTo(10))
+      for (const b of upTo(10))
+        for (const c of upTo(10))
+          if (n < Math.min(a, b, c) && a > b && c !== a && c !== b)
+            add(make(1, "tops", [over(n, a), over(n, b)], over(n, c)));
+  const unlike = (...three: readonly Fraction[]) => new Set(three.map((f) => f.of)).size === 3;
+  all.push(
+    ...several(120, () => {
+      const [a, b, c] = [one(some, random), one(some, random), one(some, random)];
+      return unlike(a, b, c) ? make(2, "three", [say(a), say(b)], say(c)) : null;
+    }),
+  );
+  // Quarters may be written with two digits. The others have one.
+  const points = [...range(1, 9).map((n) => decimal(n * 10)), "0.25", "0.75"];
+  const named = upTo(6).flatMap(partsOf).filter(plain).map(say);
+  for (const kind of ["point", "among"] as const)
+    all.push(
+      ...several(60, () => {
+        const [a, b] = [one(named, random), one(kind === "point" ? named : points, random)];
+        const mine = one(
+          kind === "point" ? points.slice(0, 9) : random() < 0.5 ? named : points.slice(0, 9),
+          random,
+        );
+        return make(3, kind, [a, b], mine);
+      }),
+    );
+  const long = [2, 3, 4, 5]
+    .flatMap((of) => range(1, 2 * of - 1).map((n) => fraction(n, of)))
+    .filter((f) => plain(f) && f.of > 1);
+  const beyond = (t: string) => at(t) > 100;
+  all.push(
+    ...several(120, () => {
+      const wide = [...long.map(say), "0.5", "1.5", "1.2", "0.8"];
+      const [a, b, mine] = [one(wide, random), one(wide, random), one(wide, random)];
+      // One whole lies somewhere between them, or it is no new question.
+      const past = [a, b, mine].filter(beyond).length;
+      return past && past < 3 ? make(4, beyond(mine) ? "beyond" : "before", [a, b], mine, 2) : null;
+    }),
+  );
+  return all;
+}
+
 /** Whole ways and boards that are one part, then boards of several parts, then ways that are parts themselves. */
 function ditches(random: () => number): BoardsTask[] {
   const all: BoardsTask[] = [];
@@ -342,18 +596,75 @@ function ditches(random: () => number): BoardsTask[] {
   return all;
 }
 
-/** Everything that is asked in the street of the fractions, at all ten stations. It is computed when one comes there. */
-export function fractions(random: () => number): FractionsTask[] {
-  return [
-    ...fountains(),
-    ...walls(random),
-    ...races(),
-    ...pours(),
-    ...heaps(random),
-    ...wings(),
-    ...spans(),
-    ...stalls(),
-    ...floors(),
-    ...ditches(random),
-  ];
+/** Ditches where half a board is over, then a third or a quarter, then ways that aren't whole, and in the end to multiply. */
+function leftovers(random: () => number): RestTask[] {
+  const all: RestTask[] = [];
+  const add = (level: number, way: Fraction, board: Fraction) => {
+    const task = { level, way, board } as RestTask;
+    const { all: parts, each, boards, left } = measured(task);
+    if (!Number.isInteger(parts) || !left || boards < 1 || boards > 4 || shared(left, each) > 1) return;
+    if (level < 2 ? (each === 2) !== (level === 0) : false) return;
+    const right = restAnswer(task);
+    const value = amountOf(right);
+    const write = (w: number, n: number, of: number) =>
+      n > 0 && n < of ? [`${w || ""} ${n}/${of}`.trim()] : [];
+    const over = leftOver(task);
+    // What is left in wholes, what is missing of a board, and one part of the whole.
+    const wrong = [
+      ...write(boards, over.n, over.of),
+      ...write(boards, each - left, each),
+      ...write(boards, 1, board.of),
+      ...write(boards + 1, left, each),
+      ...write(boards, 1, each + 1),
+    ];
+    const fits = [...new Map(wrong.map((w) => [amountOf(w), w])).entries()]
+      .filter(([v]) => Math.abs(v - value) > 0.04)
+      .map(([, w]) => w);
+    const [first] = shuffled(fits.slice(0, 2), random);
+    const [other] = shuffled(fits, random).filter((w) => w !== first);
+    if (!first || !other) return;
+    const id = called("left", [level, way.n, way.of, board.n, board.of], right);
+    all.push({ id, level, at: "rest", way, board, offers: shuffled([right, first, other], random) });
+  };
+  const some = upTo(10)
+    .flatMap(partsOf)
+    .filter((f) => plain(f) && f.n > 1 && f.n < 6);
+  for (const board of some) {
+    for (const n of range(1, 3)) {
+      add(0, fraction(n, 1), board);
+      add(1, fraction(n, 1), board);
+      add(3, fraction(n, 1), board);
+    }
+    // At first the way may also end in the middle, in parts like those of the board.
+    for (const n of range(board.of + 1, Math.min(3 * board.of - 1, 12)))
+      if (plain(fraction(n, board.of))) add(0, fraction(n, board.of), board);
+    for (const of of [2, 3, 4, 5])
+      for (const n of range(of + 1, 3 * of - 1)) {
+        if (!plain(fraction(n, of)) || n > 12) continue;
+        add(2, fraction(n, of), board);
+        if (of < 4) add(3, fraction(n, of), board);
+      }
+  }
+  return all;
 }
+
+/** What is asked at each of its stations. */
+const MAKES: Readonly<Record<FractionsTask["at"], (random: () => number) => FractionsTask[]>> = {
+  fountain: fountains,
+  wall: walls,
+  boats: races,
+  barrels: pours,
+  towers: heaps,
+  butterfly: wings,
+  bridge: spans,
+  pies: stalls,
+  mixed: tables,
+  mosaic: floors,
+  lights: hundreds,
+  lanterns: ropes,
+  boards: ditches,
+  rest: leftovers,
+};
+/** Everything that is asked in the street of the fractions, or at one of its stations. It is computed when one comes there. */
+export const fractions = (random: () => number, at?: FractionsTask["at"]): FractionsTask[] =>
+  at ? MAKES[at](random) : Object.values(MAKES).flatMap((make) => make(random));

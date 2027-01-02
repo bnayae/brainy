@@ -4,11 +4,12 @@ export * from "./bones";
 export * from "./bones-item";
 export { CELL_HINTS, type CellState, FOUR, Journey } from "./cell";
 export * from "./cell-item";
+export { Clues } from "./clues";
 export { buildOf } from "./code";
 export { COPY_HINTS, Copy, type CopyState } from "./copy";
 export * from "./copy-item";
 export * as doors from "./doors";
-export { type Clue, Clues, cluesOf } from "./doors-clues";
+export { type Clue, cluesOf } from "./doors-clues";
 export { type Corner, type Door, type DoorsTask, doorsTask, type Outline, outlineOf } from "./doors-item";
 export * as ferry from "./ferry";
 export { FERRY, type FerryTask, ferryTask } from "./ferry-item";
@@ -29,13 +30,21 @@ export {
   type FountainTask,
   type FractionsTask,
   fractionsTask,
+  type LanternsTask,
+  type LightsTask,
+  type MixedTask,
   type MosaicTask,
   type PiesTask,
+  type RestTask,
   type TowersTask,
   type WallTask,
 } from "./fractions/item";
+export * as lanterns from "./fractions/lanterns";
+export * as lights from "./fractions/lights";
+export * as mixed from "./fractions/mixed";
 export * as mosaic from "./fractions/mosaic";
 export * as pies from "./fractions/pies";
+export * as rest from "./fractions/rest";
 export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
 export * as fruit from "./fruit";

@@ -3,7 +3,7 @@ import { help } from "./menu";
 import { pace, quick } from "./pace";
 import { does, press, says, shooter, slow, told, walk, watch } from "./walk";
 
-// The ten stations of the street of the fractions, each walked from the gate to the next task.
+// The twelve stations of the street of the fractions, each walked from the gate to the next task.
 const shot = shooter("fractions");
 
 test.describe("the fountain of the fractions", () => {
@@ -92,13 +92,19 @@ test.describe("the stations of the fractions", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
   };
   /** One was here before, and is on such a level. */
-  const comes = (page: Page, levels: Readonly<Record<string, number>>) =>
+  const comes = (page: Page, levels: Readonly<Record<string, number | readonly [number, number]>>) =>
     page.addInitScript(
       (kept) => {
         localStorage.setItem("brainy.keep.fractions-street", kept);
       },
       JSON.stringify(
-        Object.fromEntries(Object.entries(levels).map(([id, at]) => [id, { at, run: 0, lately: [] }])),
+        Object.fromEntries(
+          Object.entries(levels).map(([id, at]) => {
+            const [first, further] = typeof at === "number" ? [at] : at;
+            const kept = (at: number) => ({ at, run: 0, lately: [] });
+            return [id, { ...kept(first), ...(further !== undefined && { further: kept(further) }) }];
+          }),
+        ),
       ),
     );
   /** The first fraction that is asked for. */
@@ -140,6 +146,8 @@ test.describe("the stations of the fractions", () => {
     for (const to of way) await walk(page, to, 0.6);
   };
 
+  const stall: Way = [...over, [-6.6, 8.2]];
+  const far: Way = [...east, [6.6, -17]];
   const crane: Way = [
     [7, 2],
     [7, -5.4],
@@ -153,6 +161,17 @@ test.describe("the stations of the fractions", () => {
     ["boards", "להניח קרשים", [11.6, -23.5, -quarter], 1.7, 3.1, [6.6, -17], [...east, [6.6, -17]]],
     ["three barrels", "לשפוך", [6.9, -8.2, 0], 1.5, 3.6, [6.4, 2.6], [[9, 0]], { barrels: 4 }],
     ["three towers", "לשבור", [16.4, -8.9, 0], 1.65, 3.1, [22, -2.6], crane, { towers: 5 }],
+    ["mixed pies", "לבחור בתשובה הזאת", [-10.2, 4.6, 0], 1.55, 2.95, [-10.2, 12.4], stall, { pies: [3, 1] }],
+    [
+      "boards and a part",
+      "להניח קרשים",
+      [11.6, -23.5, -quarter],
+      1.7,
+      3.1,
+      [6.6, -17],
+      far,
+      { boards: [3, 1] },
+    ],
   ] as const;
   for (const [name, act, ground, side, line, away, way, levels] of choices)
     test(`${name}: one chooses, sees what is wrong, and says why it is right`, async ({ page }) => {
@@ -163,7 +182,7 @@ test.describe("the stations of the fractions", () => {
       const spots = [0, -side, side].map((x) => before(ground)(x, line));
       await walk(page, spots[0] ?? [0, 0], 0.4);
       await expect(told(page)).toBeVisible(slow);
-      if (levels) expect((await says(page)).match(/\d⁄\d/g)).toHaveLength(3);
+      if (/^three/.test(name)) expect((await says(page)).match(/\d⁄\d/g)).toHaveLength(3);
       await shot(page, `${name}-1-on`);
       for (const spot of spots) {
         await walk(page, spot, 0.35);
@@ -323,6 +342,86 @@ test.describe("the stations of the fractions", () => {
       [0, -1.7, 1.7].map((x) => at(x, 3.5)),
     );
     await leaves(page, "mosaic", [-6.8, -16.4]);
+    expect(errors).toEqual([]);
+  });
+
+  const floor = before([-12.6, -21.6, quarter]);
+  const three = [0, -1.75, 1.75].map((x) => floor(x, 2.95));
+  test("lights: one lights some of a hundred, and then says how else it is written", async ({ page }) => {
+    const errors = watch(page);
+    await arrive(page);
+    await along(page, north);
+    await walk(page, floor(4.4, 0.6), 0.4);
+    await expect(told(page)).toContainText("להדליק", slow);
+    const text = await says(page);
+    const columns = Number(/0\.(\d)/.exec(text)?.[1] ?? /(\d)⁄10/.exec(text)?.[1]);
+    expect(columns).toBeGreaterThan(0);
+    // Just before a column one lights all of it.
+    const column = (c: number) => floor(-2.2 + (c - 0.5) * 0.44, 2.06);
+    await walk(page, column(columns > 5 ? 2 : 9), 0.19);
+    await does(page, "להדליק עד כאן");
+    await expect(told(page)).toContainText("דולקים", slow);
+    await shot(page, "lights-2-off");
+    await walk(page, column(columns), 0.19);
+    await does(page, "להדליק עד כאן");
+    await expect(told(page)).toContainText("✓", slow);
+    await shot(page, "lights-3-why");
+    await explains(page, three);
+    await leaves(page, "lights", [-6.8, -16.4]);
+    expect(errors).toEqual([]);
+  });
+  test("lights: a point at the side tells what a digit is, and then one goes to the larger number", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await comes(page, { lights: 2 });
+    await arrive(page);
+    await along(page, north);
+    await walk(page, floor(4.4, 0.6), 0.4);
+    await expect(told(page)).toContainText("מי גדול יותר", slow);
+    await press(page, "ספרות");
+    await expect(told(page)).toContainText("טורים", slow);
+    await shot(page, "lights-5-point");
+    await does(page, "הבנתי, לשערים");
+    const [a = 0, b = 0] = [...(await says(page)).matchAll(/0\.\d+/g)].map(Number);
+    const [right, other] = a === b ? [0, 1.75] : a > b ? [-1.75, 1.75] : [1.75, -1.75];
+    await walk(page, floor(other, 2.95), 0.35);
+    await does(page, "לבחור בעיגול הזה");
+    await expect(told(page)).toContainText("הרצפה מראה את שניהם", slow);
+    await shot(page, "lights-6-off");
+    await walk(page, floor(right, 2.95), 0.35);
+    await does(page, "לבחור בעיגול הזה");
+    await expect(told(page)).toContainText("✓", slow);
+    await explains(page, three);
+    expect(errors).toEqual([]);
+  });
+
+  test("lanterns: one hangs it on the wrong side of a half, sees it slide, and hangs it where it belongs", async ({
+    page,
+  }) => {
+    const errors = watch(page);
+    await arrive(page);
+    // Round the bench that stands beside the water.
+    await along(page, [...over, [-5.3, 9], [-5.3, 13.4]]);
+    const at = before([-10.2, 18.3, quarter]);
+    await walk(page, at(0, 2.9), 0.4);
+    await expect(told(page)).toContainText("לתלות", slow);
+    const [n, of] = await asked(page);
+    const side = n * 2 < of ? -1 : 1;
+    await shot(page, "lanterns-1");
+    await walk(page, at(-side * 1.325, 2.9), 0.35);
+    await does(page, "לתלות כאן");
+    await expect(told(page)).toContainText("הפנס החליק", slow);
+    await shot(page, "lanterns-2-off");
+    await walk(page, at(side * 1.325, 2.9), 0.35);
+    await does(page, "לתלות כאן");
+    await expect(told(page)).toContainText("✓", slow);
+    await shot(page, "lanterns-3-why");
+    await explains(
+      page,
+      [0, -1.75, 1.75].map((x) => at(x, 2.9)),
+    );
+    await leaves(page, "lanterns", [-5.3, 11]);
     expect(errors).toEqual([]);
   });
 });

@@ -23,7 +23,13 @@ export const fractions = defineStreet<FractionsTask>({
     { id: "fraction-number", name: "שבר הוא מספר, עם מקום בין 0 ל-1", needs: ["fraction-part"] },
     { id: "fraction-eighths", name: "אותו חלק, בחלקים קטנים יותר", needs: ["fraction-part"] },
     { id: "fraction-equal", name: "שברים שווים, הרחבה וצמצום", needs: ["fraction-eighths"] },
+    { id: "fraction-hundred", name: "עשרוני ואחוזים", needs: ["fraction-equal"] },
     { id: "fraction-compare", name: "השוואה בין שברים", needs: ["fraction-equal"] },
+    {
+      id: "fraction-order",
+      name: "סדר וגודל על הקו מ-0 עד 1, ואחריו",
+      needs: ["fraction-number", "fraction-compare"],
+    },
     { id: "fraction-add-same", name: "חיבור וחיסור במכנה זהה", needs: ["fraction-part"] },
     { id: "fraction-mixed", name: "יותר משלם אחד", needs: ["fraction-add-same"] },
     { id: "fraction-common", name: "מכנה משותף", needs: ["fraction-equal", "fraction-add-same"] },

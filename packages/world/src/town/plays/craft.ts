@@ -358,24 +358,37 @@ export class Craft {
   }
   /** Numbers that stand in the air and look at the camera. No box, only a soft shade. */
   words(text: string, high: number, color = "#ffffff"): T.Mesh {
-    const board = this.own(new Board(140 + text.length * 44, 200, 30));
-    board.draw((c, w, h) => {
-      const shade = c.createRadialGradient(0, 0, 0, 0, 0, h / 2);
-      shade.addColorStop(0, "rgb(14 20 34 / 0.6)");
-      shade.addColorStop(0.6, "rgb(14 20 34 / 0.38)");
-      shade.addColorStop(1, "rgb(14 20 34 / 0)");
-      c.save();
-      c.translate(w / 2, h / 2);
-      c.scale(w / h, 1);
-      c.fillStyle = shade;
-      c.fillRect(-h / 2, -h / 2, h, h);
-      c.restore();
-      figures(c, text, w / 2, h / 2, h * 0.68, { color, edge: "rgb(14 20 34 / 0.75)", most: w * 0.9 });
-    });
+    const { mesh, say } = this.label(text.length, high);
+    say(text, color);
+    return mesh;
+  }
+  /** The same where they change again and again: one painting for all of them, with room for so many letters. */
+  label(letters: number, high: number): { mesh: T.Mesh; say(text: string, color?: string): void } {
+    const board = this.own(new Board(140 + letters * 44, 200, 30));
     board.mesh.material.depthTest = false;
     board.mesh.scale.setScalar(high);
     this.#words.push(board.mesh);
-    return board.mesh;
+    let said = "";
+    const say = (text: string, color = "#ffffff") => {
+      board.mesh.userData.silent = !text;
+      if (!text || said === text + color) return;
+      said = text + color;
+      board.draw((c, w, h) => {
+        const shade = c.createRadialGradient(0, 0, 0, 0, 0, h / 2);
+        shade.addColorStop(0, "rgb(14 20 34 / 0.6)");
+        shade.addColorStop(0.6, "rgb(14 20 34 / 0.38)");
+        shade.addColorStop(1, "rgb(14 20 34 / 0)");
+        c.save();
+        c.translate(w / 2, h / 2);
+        // As wide as what is said, and not as the room that there is.
+        c.scale(Math.min(w, 140 + text.length * 44) / h, 1);
+        c.fillStyle = shade;
+        c.fillRect(-h / 2, -h / 2, h, h);
+        c.restore();
+        figures(c, text, w / 2, h / 2, h * 0.68, { color, edge: "rgb(14 20 34 / 0.75)", most: w * 0.9 });
+      });
+    };
+    return { mesh: board.mesh, say };
   }
   dashes(color: string, thick = 0.045): Dashes {
     const d = this.own(new Dashes(color, thick));
@@ -436,7 +449,7 @@ export class Craft {
     const clear = Math.min(1, Math.max(0, (this.#there - ARRIVES) * 4));
     if (cam)
       for (const w of this.#words) {
-        w.visible = clear > 0;
+        w.visible = clear > 0 && !w.userData.silent;
         w.material.opacity = clear;
         w.quaternion.copy(this.group.quaternion).invert().multiply(cam.quaternion);
       }
@@ -452,6 +465,11 @@ export class Craft {
 
 /** A frame that lies flat: its middle, how wide and deep it is, and how high it lies. */
 export type Frame = readonly [x: number, z: number, wide: number, deep: number, y: number];
+/** A shape that lies flat, from corner to corner, and how high it lies. */
+export interface Round {
+  y: number;
+  at: readonly (readonly [x: number, z: number])[];
+}
 /** Broken lines around what isn't there yet. They are drawn again only when something else is asked for. */
 export class Dashes {
   readonly mesh: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
@@ -464,7 +482,23 @@ export class Dashes {
     this.mesh.visible = false;
   }
   show(frames: readonly Frame[], color?: string) {
-    const key = `${JSON.stringify(frames)}${color}`;
+    const rounds = frames.map(([x, z, wide, deep, y]): Round => {
+      const [a, b, c, d] = [x - wide / 2, x + wide / 2, z - deep / 2, z + deep / 2];
+      return {
+        y,
+        at: [
+          [a, c],
+          [b, c],
+          [b, d],
+          [a, d],
+        ],
+      };
+    });
+    this.around(rounds, color);
+  }
+  /** The same around any shape, from one corner to the next. */
+  around(rounds: readonly Round[], color?: string) {
+    const key = `${JSON.stringify(rounds)}${color}`;
     if (key === this.#said) return;
     this.#said = key;
     if (color) this.mesh.material.color.set(color);
@@ -483,18 +517,16 @@ export class Dashes {
         index.push(o, o + 1, o + 2, o + 1, o + 3, o + 2);
       }
     };
-    for (const [x, z, wide, deep, y] of frames) {
-      const [a, b, c, d] = [x - wide / 2, x + wide / 2, z - deep / 2, z + deep / 2];
-      line(a, c, b, c, y);
-      line(b, c, b, d, y);
-      line(b, d, a, d, y);
-      line(a, d, a, c, y);
-    }
+    for (const { y, at } of rounds)
+      at.forEach(([x, z], i) => {
+        const [p, q] = at[(i + 1) % at.length] as readonly [number, number];
+        line(x, z, p, q, y);
+      });
     this.mesh.geometry.dispose();
     this.mesh.geometry = new T.BufferGeometry();
     this.mesh.geometry.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
     this.mesh.geometry.setIndex(index);
-    this.mesh.visible = frames.length > 0;
+    this.mesh.visible = rounds.length > 0;
   }
   dispose() {
     this.mesh.geometry.dispose();
