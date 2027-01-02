@@ -31,7 +31,10 @@ const cut = (page: Page) =>
         const r = e.getBoundingClientRect();
         const off = r.width > 2 && (r.left < -1 || r.right > innerWidth + 1);
         const style = getComputedStyle(e);
-        const short = style.overflowX !== "visible" && e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1;
+        const short =
+          ["hidden", "clip"].includes(style.overflowX) &&
+          e.clientWidth > 2 &&
+          e.scrollWidth > e.clientWidth + 1;
         return off || short ? [`${off ? "off the side" : "cut"}: ${e.innerText.slice(0, 60)}`] : [];
       },
     ),
@@ -134,8 +137,9 @@ test.describe("somebody who reads English", () => {
     await expect(page.getByRole("group", { name: "Search" }).getByRole("button").first()).toContainText(
       "Fractions",
     );
-    await page.goto("/#/about");
-    await expect(page.getByRole("heading", { name: "About" })).toBeVisible(slow);
+    await menu.getByRole("textbox", { name: "Search the menu" }).fill("");
+    await menu.getByRole("button", { name: "About", exact: true }).click();
+    await expect(page.getByText("Started at home, open to everyone")).toBeVisible(slow);
     await shot(page, "about");
     await fits(page, "the About page");
     expect(errors).toEqual([]);

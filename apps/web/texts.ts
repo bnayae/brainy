@@ -227,14 +227,18 @@ export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he").split(","
       }
       for (const language of others) {
         const opening = rows(language, pathsOf(first));
+        /** For each file that has texts: what of the code comes with it, by its number in one list. */
         const files: string[] = [];
+        const code = new Set<string>();
+        const numberOf = (f: string) =>
+          [...code.add(f.replace(/^assets\//, ""))].indexOf(f.replace(/^assets\//, ""));
         for (const [path, name] of opens) {
           const it = holds(path);
           if (!it) continue;
           const own = [...comes(it.fileName)].filter((f) => !first.has(f));
           const mine = rows(language, pathsOf(own));
           if (!Object.keys(mine).length) continue;
-          files.push(name);
+          files.push([name, ...own.map(numberOf)].join(" "));
           this.emitFile({
             type: "asset",
             fileName: `texts/${language}/${name}.json`,
@@ -244,7 +248,7 @@ export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he").split(","
         this.emitFile({
           type: "asset",
           fileName: `texts/${language}/opening.json`,
-          source: JSON.stringify({ ...opening, "": files.join(" ") }),
+          source: JSON.stringify({ ...opening, "": [[...code].join(" "), ...files].join("\n") }),
         });
       }
     },

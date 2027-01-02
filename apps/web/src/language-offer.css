@@ -30,9 +30,16 @@
   width: 100%;
   pointer-events: auto;
 }
-@media (max-height: 480px) {
+/* Wide, what stands in the middle of the place has its name there, so the two ways stand at the side, under the name of it. */
+@media (min-aspect-ratio: 1) {
   .lo {
-    inset-block-start: calc(env(safe-area-inset-top) + 58px);
+    inset-block-start: calc(env(safe-area-inset-top) + 64px);
+    justify-content: flex-start;
+    gap: var(--gap-m);
+    padding-inline-start: calc(env(safe-area-inset-left) + 14px);
+  }
+  .lo > div {
+    flex-basis: 120px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

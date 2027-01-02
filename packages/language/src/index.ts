@@ -161,13 +161,30 @@ export const sentence = (line: string): string =>
   source ? line : line.replace(/(?:^|[.?!] )(?:✓ )?\p{Ll}(?=\p{Ll})/gu, (a) => a.toLocaleUpperCase(language));
 
 const came = new Map<string, Promise<void>>();
-/** Which files of the app have texts of their own. What the app opens with says so. */
-const files = () => texts.get("")?.split(" ") ?? [];
+/** Which files of the app have texts of their own, and what of the code comes with each. What the app opens with says so. */
+const files = () => {
+  const [code = "", ...rows] = texts.get("")?.split("\n") ?? [];
+  const all = code.split(" ");
+  return new Map(rows.map((row) => row.split(" ")).map(([name, ...of]) => [name, of.map((i) => all[+i])]));
+};
+/**
+ * The code is asked for together with its texts, or on a slow net it would stand in line once more behind the pictures of
+ * the place, after the texts have come.
+ */
+const fetchAhead = (name: string) => {
+  for (const file of files().get(name) ?? []) {
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.href = `./assets/${file}`;
+    document.head.append(link);
+  }
+};
 /** Brings the texts of one file of the app, such as a street. In Hebrew there is nothing to bring. */
 export function textsOf(name: string): Promise<void> | undefined {
-  if (source || (name !== "opening" && !files().includes(name))) return;
+  if (source || (name !== "opening" && !files().has(name))) return;
   const now = came.get(name);
   if (now) return now;
+  fetchAhead(name);
   const comes = fetch(`./texts/${language}/${name}.json`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${name}: ${r.status}`))))
     .then((all: Record<string, string>) => {
