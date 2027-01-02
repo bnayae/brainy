@@ -882,6 +882,34 @@
     "subject": "math"
   },
   {
+    "id": "warm-air-rises",
+    "name": "אוויר חם עולה, ואוויר אחר בא במקומו",
+    "needs": [],
+    "place": "mine",
+    "subject": "science"
+  },
+  {
+    "id": "wind-easy-way",
+    "name": "רוח הולכת בדרך הקלה",
+    "needs": ["warm-air-rises"],
+    "place": "mine",
+    "subject": "science"
+  },
+  {
+    "id": "gauge-by-halves",
+    "name": "למדוד בלי מכשיר: למצוא מה חוזר בכל צעד",
+    "needs": [],
+    "place": "mine",
+    "subject": "science"
+  },
+  {
+    "id": "lead-the-wind",
+    "name": "להוביל רוח לאן שצריך",
+    "needs": ["wind-easy-way", "gauge-by-halves"],
+    "place": "mine",
+    "subject": "science"
+  },
+  {
     "id": "water-vapour",
     "name": "מים מתאדים ועולים לאוויר",
     "needs": [],
@@ -1012,6 +1040,48 @@
     "name": "להקיף זה ליפול ולפספס",
     "needs": ["fall-faster"],
     "place": "physics",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-warm-is-faster",
+    "name": "חם מאיץ תגובה, וקור מאט אותה",
+    "needs": [],
+    "place": "potions",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-crystal-grows",
+    "name": "גביש גדל מהנקודה שבה התחיל",
+    "needs": [],
+    "place": "potions",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-what-is-left",
+    "name": "מה נשאר אחרי שחומצה ובסיס נפגשו",
+    "needs": [],
+    "place": "potions",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-halving",
+    "name": "כל צעד חצי: כמה זמן זה יימשך",
+    "needs": ["chemistry-warm-is-faster"],
+    "place": "potions",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-even-pace",
+    "name": "קצב קבוע: מתי זה יגיע",
+    "needs": ["chemistry-crystal-grows"],
+    "place": "potions",
+    "subject": "science"
+  },
+  {
+    "id": "chemistry-tenfold",
+    "name": "פי עשרה מים, צעד אחד בסולם",
+    "needs": ["chemistry-what-is-left"],
+    "place": "potions",
     "subject": "science"
   },
   {
