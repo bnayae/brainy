@@ -618,6 +618,14 @@ test.describe("the map, the compass and the treasure", () => {
     }
     await expect(told(page)).toContainText("✓ האוצר!", slow);
     await shot(page, "trove-3-found");
+    // The tent may stand right on the way to the circles, in another place each time, and a player walks around it.
+    const [, edge] = reasons[0] ?? [0, 0];
+    const from = (await where(page)) ?? { x: 0, z: 0 };
+    for (const aside of [0, 1.2, -1.2, 2.4, -2.4]) {
+      await walk(page, [from.x + aside, from.z], 0.3, true);
+      await walk(page, [from.x + aside, edge], 0.3, true);
+      if (((await where(page))?.z ?? 0) > edge - 0.5) break;
+    }
     await tries(page, reasons, /✓ הלכנו/, { near: 0.3 });
     await press(page, "הבא");
     await expect(told(page)).not.toContainText("✓", slow);
