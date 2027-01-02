@@ -41,6 +41,7 @@ export * as towers from "./fractions/towers";
 export * as wall from "./fractions/wall";
 export * as fruit from "./fruit";
 export { BOX, type FruitTask, fruitTask } from "./fruit-item";
+export * as fruitMade from "./fruit-made";
 export * from "./glow";
 export * from "./glow-item";
 export * as heights from "./heights";

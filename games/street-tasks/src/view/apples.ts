@@ -9,7 +9,7 @@ import {
   type PlayOptions,
   type Troupe,
 } from "@brainy/world/town/plays";
-import { type ApplesTask, apples } from "../logic";
+import { type ApplesTask, apples, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./apples-words";
 import { handed, saidOf, swiped } from "./by-hand";
@@ -44,10 +44,10 @@ export function boxOf({ task: t, phase }: apples.State, said: number | null) {
 
 /** A van with apples, a cloth over them, and a small monkey that takes some. */
 export const applesStation =
-  (tasks: readonly ApplesTask[]) =>
+  (tasks: readonly ApplesTask[], make?: typeof fruitMade.makeApples) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<apples.Apples> => {
     const id = "apples";
-    const game = new apples.Apples({ tasks, kept: apples.keptOf(kept(id)), keep });
+    const game = new apples.Apples({ tasks, ...(make && { make }), kept: apples.keptOf(kept(id)), keep });
     const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
     const friend = new Friend();
     const crate = new Crate(o.stage, "apple", (c) => appleHand(c, o.stage.calm, troupe, friend));

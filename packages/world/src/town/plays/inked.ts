@@ -186,7 +186,8 @@ export class Crowd {
     const [first, second] = this.#all;
     if (first && second) unmirrored(second).instanceMatrix = first.instanceMatrix;
   }
-  set(i: number, place: T.Matrix4) {
+  /** `_kind`: which of its paintings, where there are several (cutouts.ts). Here all are alike. */
+  set(i: number, place: T.Matrix4, _kind?: number) {
     this.#all[0]?.setMatrixAt(i, place);
   }
   /** What its colour is multiplied with. */

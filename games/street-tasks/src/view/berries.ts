@@ -8,7 +8,7 @@ import {
   type PlayOptions,
   type Troupe,
 } from "@brainy/world/town/plays";
-import { type BerriesTask, berries } from "../logic";
+import { type BerriesTask, berries, type fruitMade } from "../logic";
 import { CHOOSE } from "./acts";
 import { shown as example, words } from "./berries-words";
 import { handed, saidOf, swiped } from "./by-hand";
@@ -39,14 +39,14 @@ export function boxOf({ task: t, phase }: berries.State, said: number | null) {
 
 /** A stand with baskets of strawberries, and all of them go into one box with places in rows of ten. */
 export const berriesStation =
-  (tasks: readonly BerriesTask[]) =>
+  (tasks: readonly BerriesTask[], make?: typeof fruitMade.makeBerries) =>
   (
     o: PlayOptions,
     kept: (id: string) => unknown,
     keep: (kept: unknown) => void,
   ): Station<berries.Berries> => {
     const id = "berries";
-    const game = new berries.Berries({ tasks, kept: berries.keptOf(kept(id)), keep });
+    const game = new berries.Berries({ tasks, ...(make && { make }), kept: berries.keptOf(kept(id)), keep });
     const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
     const friend = new Friend();
     const crate = new Crate(o.stage, "berry", (c) => berryHand(c, o.stage.calm, troupe, friend));

@@ -91,6 +91,56 @@ w.xyz+=normalize(mat3(modelMatrix)*o)*thick*facing.w*distance(cameraPosition,w.x
   fragmentShader: "void main(){gl_FragColor=vec4(.16,.09,.11,1.);}",
 };
 
+/**
+ * The same van behind a painting of it (stall.ts), which is seen only from its sides and from behind. It is open, and a little
+ * larger. `aside` says how far to the side one looks. Gives what lets go of it.
+ */
+export function shell(craft: Craft, paint: string, lit: { value: number }, aside: string) {
+  const { r, g, b } = new T.Color(paint).getRGB({ r: 0, g: 0, b: 0 }, T.SRGBColorSpace);
+  const own: { dispose(): void }[] = [];
+  const half = { value: 0 };
+  const hides = (v: string) =>
+    v.replace("void main(){", `${aside}void main(){if(aside()<.9){gl_Position=vec4(2.,2.,2.,1.);return;}`);
+  const gives = vans.use(({ shape, coat, file }) => {
+    const pins = { value: new T.Vector4(...file.hinge, ...file.sill) };
+    const turns = { value: new T.Vector2(OPENS.up, OPENS.down) };
+    for (const m of [
+      new T.ShaderMaterial({
+        vertexShader: hides(LIT.vertexShader),
+        fragmentShader: LIT.fragmentShader,
+        uniforms: {
+          map: { value: coat },
+          sun: { value: SUN },
+          paint: { value: new T.Vector3(r, g, b) },
+          lit: half,
+          turns,
+          pins,
+        },
+      }),
+      new T.ShaderMaterial({
+        vertexShader: hides(LINE.vertexShader),
+        fragmentShader: LINE.fragmentShader,
+        side: T.BackSide,
+        uniforms: { turns, pins, thick: { value: 0.0013 } },
+      }),
+    ]) {
+      own.push(m);
+      const o = new T.Mesh(shape, m);
+      o.frustumCulled = false;
+      // In the painting its bulbs shine softer on the wood.
+      o.onBeforeRender = () => {
+        half.value = lit.value * 0.5;
+      };
+      o.scale.setScalar(LARGER);
+      craft.group.add(m.side === T.BackSide ? unmirrored(o) : o);
+    }
+  });
+  return () => {
+    for (const o of own) o.dispose();
+    gives();
+  };
+}
+
 /** What lies in it: how it looks, how wide each is, and how many of them lie in the trays before one gets to the next. */
 export interface Goods {
   shape: T.BufferGeometry;
@@ -101,6 +151,26 @@ export interface Goods {
 const TRAYS = { x: [-0.853, 0.035, 0.922], y: 1.13, z: 0.7, tilt: 0.5, wide: 0.81, deep: 0.62 } as const;
 const BOXES = { x: [-0.974, -0.487, 0.035, 0.545, 1.044], y: 1.66, z: 0.16, wide: 0.39, deep: 0.2 } as const;
 const MOST = 150;
+/** How much larger it is behind a painting of it. */
+const LARGER = 1.13;
+/** Where fruit of this size lies in the trays of that one, two layers of it. */
+export function* trays(wide: number) {
+  const cols = Math.floor((TRAYS.wide * LARGER) / wide);
+  const rows = Math.ceil((TRAYS.deep * LARGER) / wide);
+  for (const x of TRAYS.x)
+    for (let layer = 0; layer < 2; layer++)
+      for (let r = 0; r < rows - layer; r++)
+        for (let c = 0; c < cols - layer; c++) {
+          const u = (c - (cols - 1 - layer) / 2) * (TRAYS.wide / cols);
+          const v = ((r - (rows - 1 - layer) / 2) * TRAYS.deep) / rows;
+          const up = -0.06 + (wide / LARGER) * (0.46 + layer * 0.5);
+          const [s, k] = [Math.sin(TRAYS.tilt), Math.cos(TRAYS.tilt)];
+          const seed = (x + 2) * 71 + layer * 31 + r * 7 + c;
+          P.set(x + u, TRAYS.y + up * k - v * s, TRAYS.z + v * k + up * s).multiplyScalar(LARGER);
+          Q.setFromEuler(E.set(0.3 + chance(seed), 0, chance(seed + 9) * 2 - 1));
+          yield M.compose(P, Q, S.setScalar(wide));
+        }
+}
 /** The box and the sack on the ground beside it (swing.ts): how far to the right, and to the front. */
 export const BOX = [2.36, 2.3] as const;
 export const SACK = [2.86, 2.2] as const;

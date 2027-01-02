@@ -1,9 +1,11 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
 import { unmirrored } from "../reflected";
+import { Board } from "./board";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
-import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
+import { applesOf, CUTS, Painted } from "./cutouts";
+import { berry, melon, orange, seeded, stripes } from "./fruits";
 import { Crowd, chance } from "./inked";
 import { metals } from "./metal";
 import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
@@ -33,7 +35,7 @@ const ROOM = [4.3, 2.35] as const;
 const PLACE = { orange: 0.46, melon: 0.62, apple: 0.5, berry: 0.46 } as const;
 /** The box of the apples is narrower than their van, whose wheels are seen beside it. Over the box of the strawberries one still sees their baskets. */
 const ROOMS: Partial<Record<FruitKind, readonly [wide: number, high: number]>> = {
-  apple: [3.45, 2.5],
+  apple: [3.7, 2.6],
   berry: [3.5, 1.8],
 };
 const RIM = 0.13;
@@ -134,6 +136,10 @@ function hollow(craft: Craft): T.Material {
   map.colorSpace = T.SRGBColorSpace;
   return craft.own(new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
 }
+/** Which of its seven paintings lies in this place, so that no two alike are beside each other. */
+const KINDS = [0, 1, 2, 1, 3, 4, 5, 6] as const;
+const kindOf = (i: number, cols: number) =>
+  KINDS[((i % cols) + Math.floor(i / cols) * 3) % KINDS.length] as number;
 /** There is a fruit in it. */
 const lying = (p: Place | undefined) => p === "fruit" || p === "lost" || p === "back";
 const m4 = new T.Matrix4();
@@ -155,12 +161,15 @@ export class Crate {
   readonly #box: Timber;
   readonly #feet: Timber;
   readonly #parts: T.Mesh[];
-  readonly #fruit: Crowd;
+  /** It as it was painted, where there is such a painting. */
+  readonly #board: Board | null = null;
+  readonly #holes: Painted | null = null;
+  readonly #fruit: Crowd | Painted;
   /** Where the baskets are that they come out of, as the ground of this stand sees it. */
   baskets: readonly T.Vector3[] = [];
   readonly #wells: Alike;
   readonly #rings: Alike;
-  readonly #loose: Crowd;
+  readonly #loose: Crowd | Painted;
   /** What one does by hand with one of them. */
   readonly hand: ByHand;
   /** What lies over the box turns with it. Its middle is the middle of the box. */
@@ -223,7 +232,7 @@ export class Crate {
       kind === "melon"
         ? new Crowd(craft, melon(), most, { shine: 0.7, map: stripes(craft) })
         : kind === "apple"
-          ? new Crowd(craft, apple(), most, { shine: 0.9, map: blush(craft) })
+          ? applesOf(craft, most)
           : kind === "berry"
             ? new Crowd(craft, berry(), most, { shine: 0.8, map: seeded(craft), line: 0.0011 })
             : new Crowd(craft, orange(), most, { shine: 1 });
@@ -270,6 +279,16 @@ export class Crate {
     this.#leans.add(this.#turns);
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
+    if (kind === "apple") {
+      this.#board = new Board(craft);
+      this.#holes = new Painted(craft, ["hole"], MOST, {
+        wide: (CUTS.hole.size[0] * 0.78) / 0.84,
+        lies: true,
+      });
+      this.#turns.add(this.#board.mesh, this.#holes.group);
+      craft.add(this.#board.legs, 0, 0, EDGE[1] - 0.06);
+      this.#box.group.visible = this.#feet.group.visible = this.#wells.mesh.visible = false;
+    }
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
@@ -349,6 +368,8 @@ export class Crate {
   #build({ rows, cols, part, places, of }: CrateLook) {
     const u = this.#unit;
     const [w, h] = [cols * u, rows * u];
+    this.#board?.set(w, h, rows);
+    this.#board?.stands(w / 2 - 0.07, EDGE[0] - 0.1);
     const tall = 0.06 + u * 0.5;
     const z = tall / 2 - 0.06;
     this.#box.set(0, [0, 0, -0.045], [w + 0.02, h + 0.02, 0.05]);
@@ -380,12 +401,14 @@ export class Crate {
       if (p !== "gone" || part !== null) {
         if (this.kind === "berry")
           this.#wells.tint(wells, lying(p) ? (PAPERS[of?.[lie++] ?? 0] ?? HOLE) : HOLE);
+        this.#holes?.set(wells, M4.makeScale(u, u, u).setPosition(x, y, 0.008));
         this.#wells.set(wells++, x, y, 0.008, u);
       }
       if (p !== "lost" && p !== "lacks" && p !== "back") return;
       this.#rings.tint(rings, p === "back" ? BACK : WRONG);
       this.#rings.set(rings++, x, y, p === "lacks" ? 0.02 : u * 0.62, u * (p === "back" ? 0.94 : 1.04));
     });
+    this.#holes?.done(wells);
     this.#wells.done(wells);
     this.#rings.done(rings);
   }
@@ -518,7 +541,7 @@ export class Crate {
         at.y += Math.sin(Math.PI * way) * FLIES.high;
         at.z += Math.sin(Math.PI * way) * FLIES.high;
       }
-      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(at));
+      this.#fruit.set(n++, M4.scale(V3.set(s, s, s)).setPosition(at), kindOf(i, cols));
     });
     this.#fruit.done(n);
     for (let i = 0; i < Math.min(out, MOST); i++) {

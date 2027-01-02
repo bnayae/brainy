@@ -4,6 +4,7 @@ import type { Craft } from "./craft";
 import { appleHalf, blush, face, starred } from "./fruits";
 import { thing } from "./inked";
 import { type Part, reach, Spring, turnX, turnY, turnZ, twistOf } from "./limbs";
+import { type Joints, Puppet } from "./puppet";
 
 // How the small monkey lives: what it does with its hands, its back, its tail and its face. Everything it does has weight: it
 // gathers before it goes, goes a little too far, and its tail comes after.
@@ -109,8 +110,12 @@ export class Monkey {
   readonly #eyes = { to: new T.Vector2(), at: new T.Vector2(), next: 1, blinks: 2 };
   #were: number[][] = [];
 
-  constructor(craft: Craft, calm: boolean) {
+  readonly #puppet: Puppet | null;
+  #joints: Joints | null = null;
+  /** `puppet`: its painted parts, when it is drawn with them. */
+  constructor(craft: Craft, calm: boolean, puppet: Puppet | null = null) {
     this.#calm = calm;
+    this.#puppet = puppet;
     this.group.rotation.order = "YXZ";
     this.#half = new T.Group();
     this.#half.add(
@@ -121,11 +126,14 @@ export class Monkey {
     this.#half.visible = false;
     this.group.add(this.#half);
     craft.own(this);
-    this.#gives = capuchins.use((it) => {
-      this.#rig = rigged(it);
-      this.group.add(this.#rig.group);
-      this.step(0, 0);
-    });
+    this.#gives = puppet
+      ? () => {}
+      : capuchins.use((it) => {
+          this.#rig = rigged(it);
+          this.group.add(this.#rig.group);
+          this.step(0, 0);
+        });
+    if (puppet) this.step(0, 0);
   }
   dispose() {
     this.#rig?.dispose();
@@ -141,6 +149,7 @@ export class Monkey {
   }
   /** Its mouth, and what hangs on its head goes with it. */
   mouth(to = new T.Vector3()) {
+    if (this.#puppet) return to.copy(Puppet.MOUTH);
     return to
       .copy(MOUTH)
       .setY(MOUTH.y - GAPES * 0.5 * (this.#jaw.now[0] ?? 0))
@@ -168,6 +177,25 @@ export class Monkey {
   /** What it does with itself as long as nobody asks it for something. */
   #sits(look: number): Wants {
     const t = this.#calm ? 2 : this.#time;
+    if (this.#puppet && this.holds) {
+      // It hangs by one hand, and has an apple in the other. Now and then it looks at that, and lifts it a little.
+      const sees = ease(upto1(((t % 9) - 5) / 0.5)) * (1 - ease(upto1(((t % 9) - 7.4) / 0.5)));
+      return {
+        hands: [
+          Puppet.HAS.clone().add(v(0.03 * sees, 0.06 * sees + 0.006 * Math.sin(t * 2.1), 0)),
+          this.holds,
+        ],
+        palms: [[0.1, 0.95, 0.3], null],
+        grips: [0.2, 1],
+        nod: 0.1 * sees + 0.04 * Math.sin(t * 0.8),
+        side: -0.1 - 0.1 * sees + 0.06 * Math.sin(t * 0.47) + Math.max(0, look - 0.3) * 0.6,
+        tilt: 0.05 * Math.sin(t * 0.6) + 0.06 * sees,
+        lean: 0,
+        turn: 0,
+        face: sees > 0.6 ? "happy" : "smile",
+        jaw: 0,
+      };
+    }
     // For a while it holds its chin and thinks along, and then it looks around.
     const round = t % 13;
     const thinks = ease(upto1((round - 1.5) / 0.5)) * (1 - ease(upto1((round - 7.5) / 0.5)));
@@ -308,10 +336,17 @@ export class Monkey {
     }
     const rests = this.hangs && !eager && this.#mood === "sits";
     const kicks = live * Math.sin(t * 1.7);
-    const feet = [
-      rests ? [-0.13, -0.26 + 0.012 * kicks, 0.15 + 0.05 * kicks] : [-0.125, SOLE, 0.13],
-      [0.125, SOLE, 0.13],
-    ];
+    // Where it hangs by its hand both its feet do too.
+    const dangles = !!this.#puppet && !!this.holds;
+    const feet = dangles
+      ? [
+          [-0.065, 0.02 + 0.008 * kicks, 0.1 + 0.03 * kicks],
+          [0.115, 0.03 - 0.008 * kicks, 0.1 - 0.03 * kicks],
+        ]
+      : [
+          rests ? [-0.13, -0.26 + 0.012 * kicks, 0.15 + 0.05 * kicks] : [-0.125, SOLE, 0.13],
+          [0.125, SOLE, 0.13],
+        ];
     const far = [w.nod, w.side, w.tilt];
     if (live && dt > 0) {
       const [a, b] = this.#were;
@@ -351,9 +386,14 @@ export class Monkey {
         1 - Math.exp(-dt * 30),
       );
     }
-    if (!rig) return;
     const open = (this.#jaw.now[0] ?? 0) > 0.28;
     const shut = e.blinks < 0;
+    if (this.#puppet && this.#joints) {
+      this.#joints.face = open ? "open" : shut ? "blink" : w.face === "open" ? "smile" : w.face;
+      this.group.updateWorldMatrix(true, false);
+      this.#puppet.draw(this.#joints, this.group.matrixWorld);
+    }
+    if (!rig) return;
     const upper = shut && w.face !== "happy" ? "happy" : w.face;
     rig.does.value.set(FACES[upper], FACES[open ? "open" : w.face === "open" ? "smile" : w.face]);
     rig.gaze.value.copy(e.at);
@@ -393,6 +433,22 @@ export class Monkey {
     put("spine", spineAt, spine, AT.spine);
     put("chest", chestAt, chest, AT.chest);
     put("head", headAt, head, AT.head);
+    const t = this.#calm ? 1 : this.#time;
+    const hangs = !!this.#puppet && !!this.holds;
+    const idle = !this.plays && this.#mood === "sits";
+    const j: Joints = {
+      head: { side, nod, tilt },
+      arms: [],
+      // Each part of it does what the one before did a moment ago.
+      tail: Array.from(
+        { length: 9 },
+        (_, i) => 0.045 * Math.sin(t * 1.5 - i * 0.62) + (this.#wags.now[0] ?? 0) * 0.12,
+      ),
+      face: w.face,
+      hangs,
+      has: hangs && idle ? 0.05 * Math.sin(t * 0.9) - 0.1 * Math.max(0, nod) : null,
+    };
+    this.#joints = j;
     const jaw = Math.max(0, this.#jaw.now[0] ?? 0);
     put(
       "jaw",
@@ -404,7 +460,9 @@ export class Monkey {
     SIDES.forEach((e, i) => {
       const s = e > 0 ? "L" : "R";
       const rest = (p: Way) => [p[0] * e, p[1], p[2]] as const;
-      const shoulder = on(chestAt, chest, AT.chest, rest(ARM.at));
+      const shoulder = this.#puppet
+        ? (Puppet.SHOULDERS[i] as T.Vector3).clone()
+        : on(chestAt, chest, AT.chest, rest(ARM.at));
       const to = of(this.#arms[i]?.now as unknown as Way);
       const out = to.clone().sub(shoulder);
       // A shoulder goes a little to where its hand goes.
@@ -413,7 +471,9 @@ export class Monkey {
       const palm = w.palms[i] ?? (held ? ([e * 0.85, 0.05, -0.5] as const) : lies(e, to, out));
       const n = of(palm).normalize();
       const f = held
-        ? v(e * 0.5, 0.25, 0.85)
+        ? this.#puppet
+          ? v(e, -0.1, 0.2)
+          : v(e * 0.5, 0.25, 0.85)
         : out
             .clone()
             .normalize()
@@ -426,7 +486,15 @@ export class Monkey {
       const wrist = to.clone().sub(grip);
       const a0 = mirrored(ARM.fore, e).sub(mirrored(ARM.at, e));
       const b0 = mirrored(ARM.hand, e).sub(mirrored(ARM.fore, e));
-      const [upper, lower, end] = reach(shoulder, wrist, v(e * 0.75, -0.9, -0.55), a0, b0, chest);
+      const [upper, lower, end] = reach(
+        shoulder,
+        wrist,
+        // The arm that it hangs by is nearly straight.
+        held && hangs ? v(0.9, -0.2, 0) : v(e * 0.75, -0.9, -0.55),
+        a0,
+        b0,
+        chest,
+      );
       // Half of what the hand turns is in the arm under it, as it is with us.
       const way = b0.clone().normalize();
       const by = lower.turn.clone().invert().multiply(hand);
@@ -435,6 +503,14 @@ export class Monkey {
       limb(put, `fore${s}`, lower, rest(ARM.fore), b0);
       put(`hand${s}`, end, hand, rest(ARM.hand));
       (this.#palms[i] as T.Vector3).copy(end).add(grip);
+      j.arms.push({
+        shoulder: upper.at,
+        elbow: lower.at,
+        wrist: end,
+        palm: (this.#palms[i] as T.Vector3).clone(),
+        ahead: v(e, 0, 0).applyQuaternion(hand),
+        shut: w.grips[i] as number,
+      });
       const was = this.#shut[i] as number;
       const shut = was + ((w.grips[i] as number) - was) * k;
       this.#shut[i] = shut;
@@ -454,7 +530,7 @@ export class Monkey {
         rest(HAND.thumb),
       );
       if (i === 1) {
-        this.#half.visible = !!rig && this.#mood === "eats" && !this.plays;
+        this.#half.visible = (!!rig || !!this.#puppet) && this.#mood === "eats" && !this.plays;
         this.#half.position.copy(end).add(v(e * 0.06, -0.01, 0.055).applyQuaternion(hand));
         this.#half.quaternion.setFromUnitVectors(v(0, 1, 0), v(-0.15, 0.25, 0.95).normalize());
       }
@@ -463,7 +539,14 @@ export class Monkey {
       const down = upto1((SOLE - foot.y) / 0.25);
       const la = mirrored(LEG.shin, e).sub(mirrored(LEG.at, e));
       const lb = mirrored(LEG.foot, e).sub(mirrored(LEG.shin, e));
-      const [thigh, shin, ankle] = reach(hip, foot, v(e * 0.62, 0.9 - 0.4 * down, 0.75), la, lb, pelvis);
+      const [thigh, shin, ankle] = reach(
+        hip,
+        foot,
+        hangs ? v(e * 0.3, 1.4, 0.55) : v(e * 0.62, 0.9 - 0.4 * down, 0.75),
+        la,
+        lb,
+        pelvis,
+      );
       limb(put, `leg${s}`, thigh, rest(LEG.at), la);
       limb(put, `shin${s}`, shin, rest(LEG.shin), lb);
       const sole = turnY(e * (0.42 - 0.2 * down)).multiply(turnX(0.6 * down));

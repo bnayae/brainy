@@ -1,5 +1,6 @@
 import type { Takes } from "@brainy/world/town";
 import { APPLE_CART, BERRY_STAND, FRUIT, fruitAhead } from "@brainy/world/town/plays";
+import { fruitMade } from "../logic";
 import { applesStation } from "./apples";
 import { timesApples } from "./apples-street";
 import { berriesStation } from "./berries";
@@ -15,9 +16,18 @@ const stands = [FRUIT.ground, APPLE_CART.ground, BERRY_STAND.ground];
 export default together(
   house,
   streetOf([
-    fruitStation(timesFruit.packs.flatMap((p) => p.items)),
-    applesStation(timesApples.packs.flatMap((p) => p.items)),
-    berriesStation(timesBerries.packs.flatMap((p) => p.items)),
+    fruitStation(
+      timesFruit.packs.flatMap((p) => p.items),
+      fruitMade.makeFruit,
+    ),
+    applesStation(
+      timesApples.packs.flatMap((p) => p.items),
+      fruitMade.makeApples,
+    ),
+    berriesStation(
+      timesBerries.packs.flatMap((p) => p.items),
+      fruitMade.makeBerries,
+    ),
   ]),
   // Whoever goes to a van reads its name, also from where its light first reaches them.
   (at) => stands.some(([x, z]) => Math.hypot(at.x - x, at.z - z) < 12),
