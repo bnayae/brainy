@@ -48,7 +48,7 @@ const APART: Both = { wide: 1.27, tall: 1.0 };
 const MIDDLE: Both = { wide: -0.5, tall: 0 };
 /** Three circles from right to left, as one reads, and the one before the wheel. */
 export const spots: readonly (Spot & { id: string; r: number })[] = [
-  ...[0, 1, 2].map((i) => ({ id: `choice-${i}`, x: 0, z: -1.45, r: 0 })),
+  ...[0, 1, 2].map((i) => ({ id: `choice-${i}`, x: 0, z: -1.6, r: 0 })),
   { id: "wheel", x: WHEEL.x + WHEEL.beside, z: WHEEL.z + WHEEL.before + 0.06, r: 0.42 },
 ];
 /** In a tall picture they stand closer, so that all of them are seen. */

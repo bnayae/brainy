@@ -22,7 +22,7 @@ import { states as place, type States } from "@brainy/world/states";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import { placeById } from "@brainy/world/town/places";
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { counts, example, type Round, range, Session, soFar } from "../logic";
 import { useKeys } from "./keys";
 import { Guide } from "./Pages";
@@ -89,6 +89,7 @@ export default function Game({
   const [guide, setGuide] = useState(false);
   /** One holds the wheel. */
   const [holds, setHolds] = useState(false);
+  const [released, setReleased] = useState(false);
   const help = useHelp();
   const [leaving, setLeaving] = useState<{ go(): void } | null>(null);
   useEffect(
@@ -123,11 +124,15 @@ export default function Game({
 
   const { round, show, done, opens, turned, reads } = state;
   const asked = counts(round.asks) && !opens && !done;
-  // Whoever comes to the wheel takes it, and lets it go once it is solved.
-  const at = atWheel(state, spot);
+  // Whoever comes to the wheel takes it, and lets it go once it is solved. Whoever let go of it and still stands there
+  // takes it again only with the button, or there would be no way out of it.
+  const at = atWheel(state, spot) && !holds;
+  const stood = useRef(false);
   useEffect(() => {
-    if (at) setHolds(true);
-  }, [at]);
+    if (stood.current && !at && !holds) setReleased(false);
+    stood.current = at;
+    if (at && !released) setHolds(true);
+  }, [at, holds, released]);
   useEffect(() => {
     if (!asked) setHolds(false);
   }, [asked]);
@@ -144,16 +149,21 @@ export default function Game({
     if (now.opens || (now.done && !now.show)) return session.next();
     const it = choiceAt(now, spot);
     if (it) return session.act(it.act);
+    if (at) return setHolds(true);
     if (turns && now.turned) session.act();
-  }, [spot, session, turns]);
+  }, [spot, session, turns, at]);
   const turn = useCallback((by: number) => session.turn(by), [session]);
   const over = menu || guide;
   const walks = !!town && !over && !covered;
+  const letGo = useCallback(() => {
+    if (holds) setReleased(true);
+    setHolds(false);
+  }, [holds]);
   const walk = useCallback(() => {
     help.set(false);
     session.close();
-    setHolds(false);
-  }, [help.set, session]);
+    letGo();
+  }, [help.set, session, letGo]);
   useKeys(town, walks, act, walk, turns ? turn : null);
 
   // The way back closes one thing at a time, and only then leaves.
@@ -164,7 +174,7 @@ export default function Game({
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
     if (reads) return session.close();
-    if (turns) return setHolds(false);
+    if (turns) return letGo();
   };
   useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
 
@@ -298,9 +308,13 @@ export default function Game({
                 >
                   {warm}
                 </Action>
+              ) : choice ? (
+                <Action name={choice.word} ready={!show} onPress={act}>
+                  {choose}
+                </Action>
               ) : (
-                choice && (
-                  <Action name={choice.word} ready={!show} onPress={act}>
+                at && (
+                  <Action name="לקחת את הגלגל" ready onPress={act}>
                     {choose}
                   </Action>
                 )

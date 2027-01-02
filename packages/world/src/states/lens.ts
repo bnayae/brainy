@@ -49,7 +49,7 @@ gl_FragColor=vec4(k,show);}`,
   }
   /** Where the letters of the snow stand beside it. */
   get label() {
-    return new T.Vector3(AT.x + WIDE + 0.1, AT.y + WIDE * 0.9, AT.z + 0.1);
+    return new T.Vector3(AT.x, AT.y + WIDE + 0.22, AT.z + 0.1);
   }
   /** From 0 to 1. */
   get shown() {

@@ -42,7 +42,8 @@ export const counts = (a: Asks) => (numbers as readonly string[]).includes(a.wha
 const point = z.object({
   id: z.string(),
   side: z.enum(["left", "right"]),
-  title: z.string().max(14),
+  /** It is written under a button of 48, so it is short. */
+  title: z.string().max(9),
   text: line,
 });
 export type Point = z.infer<typeof point>;

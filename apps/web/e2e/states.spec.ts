@@ -40,7 +40,7 @@ async function fits(page: Page) {
 async function pick(page: Page, i: number, name: string) {
   const { width, height } = page.viewportSize() as { width: number; height: number };
   const [middle, apart] = width < height ? [0, 1] : [-0.5, 1.27];
-  await walk(page, [middle + (1 - i) * apart, -1.45], 0.2);
+  await walk(page, [middle + (1 - i) * apart, -1.6], 0.2);
   await expect(button(page, name)).toBeVisible(slow);
   await button(page, name).click();
 }
@@ -122,7 +122,11 @@ test.describe("on the mountain, before the snow and the wall", () => {
     await expect(button(page, "עוד אחד")).toBeVisible(slow);
     await page.goBack();
     await expect(page.locator(".b-stick")).toHaveCount(1, slow);
+    await button(page, "לקחת את הגלגל").click();
+    await expect(button(page, "עוד אחד")).toBeVisible(slow);
+    await page.goBack();
     await walk(page, [0.4, -1], 0.4);
+    await expect(page.locator(".b-stick")).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 });

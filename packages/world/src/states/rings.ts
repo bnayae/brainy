@@ -10,6 +10,13 @@ const BETWEEN = 0.14;
 const JUMP = 0.45;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
+/** The space that is nearest to the middle of some words, or -1. */
+function between(text: string) {
+  const all = [...text].flatMap((c, i) => (c === " " ? [i] : []));
+  const off = (i: number) => Math.abs(i - text.length / 2);
+  return all.reduce((a, b) => (a < 0 || off(b) < off(a) ? b : a), -1);
+}
+
 /** Three circles to choose from, with what each stands for written in it, and the one before the wheel. */
 export class Circles implements Rings {
   readonly group = new T.Group();
@@ -62,7 +69,7 @@ export class Circles implements Rings {
       const text = i < 3 && this.has(i) ? this.#now[i] : null;
       if (!text) return [];
       // Two words that are wider than the circle stand one over the other.
-      const cut = text.length > 7 ? text.indexOf(" ", 2) : -1;
+      const cut = text.length > 7 ? between(text) : -1;
       const lines = cut < 0 ? [text] : [text.slice(0, cut), text.slice(cut + 1)];
       return lines.map((line, k) => {
         const down = (k - (lines.length - 1) / 2) * s.r * 0.95;

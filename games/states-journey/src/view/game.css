@@ -109,6 +109,13 @@
   }
 }
 
+/* Upright the goal, the question and what came of it may take five lines, and the points begin under them. */
+@media (orientation: portrait) {
+  .sj .tw-points {
+    inset-block-start: calc(env(safe-area-inset-top) + 206px);
+  }
+}
+
 /* Without the 3D: the same three, in a row. */
 .sj-choices {
   position: absolute;
