@@ -1,5 +1,19 @@
 import { type Exercise, LADDER, Lesson, type Meet, type Point, type StageId } from "./lesson";
-import { type Board, cells, lamp, meter, reads, run } from "./lesson/board";
+import {
+  amps,
+  type Board,
+  cells,
+  fuse,
+  type Leaf,
+  lamp,
+  leaves,
+  meter,
+  reads,
+  resistor,
+  rest,
+  run,
+  thin,
+} from "./lesson/board";
 import type { Round } from "./round";
 
 export interface Result {
@@ -19,7 +33,17 @@ export interface Options {
 }
 
 /** The stages that already stand on the wall of the street. The others wait, and the way isn't lit to them. */
-export const READY = ["loop", "source", "same", "volts"] as const satisfies readonly StageId[];
+export const READY = [
+  "loop",
+  "source",
+  "same",
+  "volts",
+  "ohms",
+  "ways",
+  "law",
+  "power",
+  "fuse",
+] as const satisfies readonly StageId[];
 type Ready = (typeof READY)[number];
 const isReady = (s: StageId): s is Ready => (READY as readonly StageId[]).includes(s);
 
@@ -36,8 +60,36 @@ const withBar: Board = {
 /** A lamp, and beside it what counts the current: with one battery, and then with two. */
 const withMeter = (many: number): Board =>
   reads({ cells: cells(many), load: { row: [lamp("lamp"), meter("meter", "")] } });
-/** Does the lamp shine? It isn't written anywhere: the circuit is solved. */
-export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? run(board).amps.lamp0 ?? 0) > 0.1;
+/** What is new, by itself on the wall: the word, or its sign, and a circuit in which one sees it. */
+const NEW: Readonly<Record<string, () => Board>> = {
+  התנגדות: () => ({ cells: cells(1), load: { row: [lamp("lamp"), thin("wire", 2, 1)] } }),
+  נגד: () => ({ cells: cells(2), load: { row: [lamp("lamp"), resistor("guard", 3)] } }),
+  בטור: () => ({ cells: cells(2), load: { row: [lamp("lamp"), lamp("lamp2")] } }),
+  במקביל: () => ({ cells: cells(1), load: { side: [lamp("lamp"), lamp("lamp2")] } }),
+  // 6 volts, 3 ohms and 2 amps: the three numbers stand on the wall together.
+  "חוק אוהם": () => reads({ cells: cells(2), load: { row: [resistor("guard", 3), meter("meter", "")] } }),
+  הספק: () => ({ cells: cells(1), load: { ...lamp("lamp"), name: "3W" } as Leaf }),
+  קצר: () => ({ cells: cells(1), load: { side: [lamp("lamp"), { id: "past", kind: "wire" }] } }),
+  נתיך: () => ({ cells: cells(1), load: { row: [fuse("fuse", "2"), lamp("lamp")] } }),
+};
+/** Does a lamp shine, or flow what is asked about where there is none? It isn't written anywhere: the circuit is solved. */
+export function shines(board: Board) {
+  const now = run(board);
+  const lamps = leaves(board.load).filter((p) => p.kind === "lamp");
+  return !now.short && (lamps.length ? lamps.some((p) => amps(now, p.id) > 0.1) : amps(now, "cell0") > 0.1);
+}
+/** What can't bear it: a lamp whose thread tears, or a fuse that melts. */
+export function tears(board: Board): string | null {
+  const now = run(board);
+  const fuses = leaves(board.load).filter((p) => p.as === "fuse" && Number(p.name) > 0);
+  return fuses.find((p) => amps(now, p.id) > Number(p.name))?.id ?? rest(board)[0]?.burnt[0] ?? null;
+}
+/** Nothing that one chooses changes the circuit: one looks at it, and finds what is asked. The current may flow already. */
+export const flows = (e: Exercise) =>
+  e.stage === "same" ||
+  (e.boards.length === 1 &&
+    !e.choices.some((c) => c.board) &&
+    !leaves((e.boards[0] as Board).load).some((p) => p.kind === "lamp"));
 
 /**
  * The circuit of an exercise as it shines at last. Sometimes the answer itself is what stops it, such as the one material
@@ -53,7 +105,7 @@ export function works(e: Exercise): Board {
   const flipped = e.boards.flatMap((b) =>
     b.cells.map((c) => ({ ...b, cells: b.cells.map((o) => (o === c ? { ...c, turned: !c.turned } : o)) })),
   );
-  const good = [...all, ...flipped].find((b) => b && shines(b));
+  const good = [...all, ...flipped].find((b) => b && shines(b) && !tears(b));
   if (!good) throw new Error(`nothing makes it shine: ${e.id}`);
   return good;
 }
@@ -190,7 +242,9 @@ export class Street {
   }
   /** What is on the wall, when it isn't the circuit of an exercise. */
   get shown(): Board {
-    const sign = this.meet?.sign;
+    const { sign, word } = this.meet ?? {};
+    const own = NEW[word ?? ""];
+    if (own) return own();
     return sign === "bar"
       ? withBar
       : sign === "meter"

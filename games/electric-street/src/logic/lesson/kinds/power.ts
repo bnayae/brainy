@@ -1,6 +1,6 @@
 import type { Solution } from "../../circuits";
 import { say } from "../../circuits";
-import { amps, type Board, CELL, cells, LETTERS, type Leaf, lamp, run } from "../board";
+import { amps, type Board, CELL, cells, LETTERS, type Leaf, lamp, meter, reads, run } from "../board";
 import { type KindOf, near } from "../exercise";
 
 /** What a part turns into light and heat in every second, in watts. */
@@ -60,7 +60,7 @@ const more: KindOf = {
   stage: "power",
   from: 0,
   make(d, level) {
-    const many = level === 0 ? 2 : 3;
+    const many = level < 2 ? 2 : 3;
     const lamps = Array.from({ length: many }, () => ({
       cells: d.whole(1, 4),
       ohms: d.pick([1, 2, 3, 4, 6, 9, 12]),
@@ -151,14 +151,31 @@ const energy: KindOf = {
   },
 };
 
-/** Lamps beside each other, each on a way of its own to the same cells. */
-const street = (many: number, lamps: number, ohms: number): Board => ({
-  cells: cells(many),
-  load:
-    lamps === 1
-      ? lamp("lamp", ohms)
-      : { side: Array.from({ length: lamps }, (_, i): Leaf => lamp(i ? `lamp${i}` : "lamp", ohms)) },
-});
+/**
+ * Lamps beside each other, each on a way of its own to the same cells. The meter before them counts what the cells give, and with `tells`
+ * the power of each stands beside it.
+ */
+const street = (many: number, lamps: number, ohms: number, tells = false): Board => {
+  const name = tells ? { name: `${(many * CELL) ** 2 / ohms}W` } : {};
+  const one = (i: number): Leaf => ({ ...lamp(i ? `lamp${i}` : "lamp", ohms), ...name });
+  return reads({
+    cells: cells(many),
+    load: {
+      row: [
+        meter("all", ""),
+        lamps === 1 ? one(0) : { side: Array.from({ length: lamps }, (_, i) => one(i)) },
+      ],
+    },
+  });
+};
+/** The lamps that are known from the stage before, each with its cells: calm numbers, and the one of 6 volts and 2 amps comes first. */
+const KNOWN = [
+  { many: 2, ohms: 3 },
+  { many: 1, ohms: 3 },
+  { many: 2, ohms: 6 },
+  { many: 2, ohms: 2 },
+  { many: 4, ohms: 6 },
+] as const;
 const COUNT = ["", "פנס אחד", "שני פנסים", "שלושה פנסים", "ארבעה פנסים", "חמישה פנסים"] as const;
 /**
  * One more street lamp, and one more: each on a way of its own to the same cells. The push on each of them stays as it was, and what the
@@ -167,13 +184,13 @@ const COUNT = ["", "פנס אחד", "שני פנסים", "שלושה פנסים"
 const adds: KindOf = {
   stage: "power",
   from: 0,
+  first: true,
   make(d, level) {
-    const many = d.whole(1, 4);
+    const { many, ohms } = d.pick(KNOWN.slice(0, 3 + level));
     const v = many * CELL;
-    const ohms = d.pick([1, 2, 3, 4, 6, 12]);
     const lamps = level === 0 ? 2 : d.whole(2, level + 2);
     const before = street(many, lamps - 1, ohms);
-    const after = street(many, lamps, ohms);
+    const after = street(many, lamps, ohms, true);
     const now = run(after);
     const i = amps(now, "lamp");
     const p = round(watts(now, "lamp"));

@@ -5,13 +5,12 @@ import { HALF, mid } from "./way";
 type Point = readonly [number, number, number];
 /** A cable between two hooks: from, to, how low it hangs, and into how many parts its bulbs divide it. */
 type Cable = readonly [Point, Point, number, number];
-/** Over the street. All of them light up together. */
+/** Over the street. Each of them has three ways of its own to the same source, and so one of them shines without the others. */
 export const OVER: readonly (readonly Cable[])[] = [
-  [
-    [[-6.9, 12.2, -3.5], [6.9, 13.6, -7.5], 1.7, 15],
-    [[-7.2, 11.2, -14], [6.9, 12.6, -11.5], 1.5, 14],
-  ],
+  [[[-6.9, 12.2, -3.5], [6.9, 13.6, -7.5], 1.7, 16]],
+  [[[-7.2, 11.2, -14], [6.9, 12.6, -11.5], 1.5, 16]],
 ];
+export const WAYS = 3;
 /** Along a house, from hook to hook: on which side of the street, from where to where along it, and how high. */
 const along = (side: -1 | 1, from: number, to: number, y: number): Cable[] => {
   const n = Math.max(1, Math.round(Math.abs(to - from) / 3));
@@ -30,6 +29,14 @@ export const HOUSES: readonly (readonly Cable[])[] = [
   along(-1, -12.1, -17.9, 5.35),
   along(-1, 11.5, 3.2, 5.2),
 ];
+/** Under the awning of the cafe. They hang on one dimmer, and shine as strong as it lets them. */
+export const CAFE: readonly (readonly Cable[])[] = [
+  [
+    [[-4.42, 3.16, -5.5], [-4.42, 3.16, -7.6], 0.26, 5],
+    [[-4.42, 3.16, -7.6], [-4.55, 3.16, -9.7], 0.26, 5],
+    [[-4.55, 3.16, -9.7], [-4.75, 3.16, -11.8], 0.26, 5],
+  ],
+];
 /** A bulb with the light around it, in metres. */
 const WIDE = 0.95;
 
@@ -43,7 +50,8 @@ export class Strings {
   /** To which of the groups each bulb belongs. */
   readonly #of: readonly number[];
 
-  constructor(groups: readonly (readonly Cable[])[]) {
+  /** `ways`: into how many parts the bulbs of a group are divided, which light up one after another. */
+  constructor(groups: readonly (readonly Cable[])[], ways = 1) {
     const bulbs: T.Vector3[] = [];
     const of: number[] = [];
     const ropes: T.BufferGeometry[] = [];
@@ -57,7 +65,7 @@ export class Strings {
         ropes.push(new T.TubeGeometry(line, sag > 1 ? 24 : 10, 0.024, 3));
         for (let i = 1; i < count; i++) {
           bulbs.push(at(i / count).add(new T.Vector3(0, -0.2, 0)));
-          of.push(k);
+          of.push(k * ways + Math.floor(((i - 1) / (count - 1)) * ways));
         }
       }
     });

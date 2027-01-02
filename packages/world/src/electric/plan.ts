@@ -8,7 +8,18 @@ import { CLIMB, DUCT, KERB, LAMPS, RISE, ROOM, SHOPS, signX, WALL } from "./way"
  */
 export type On = readonly [x: number, y: number];
 export interface PlanPart {
-  sign: "battery" | "lamp" | "switch" | "bar" | "gap" | "mark" | "meter";
+  sign:
+    | "battery"
+    | "lamp"
+    | "switch"
+    | "bar"
+    | "gap"
+    | "mark"
+    | "meter"
+    | "thin"
+    | "resistor"
+    | "fuse"
+    | "maybe";
   at: On;
   /** Which way it points, in radians. y goes down, as on a page. */
   turn: number;
@@ -29,15 +40,26 @@ export interface PlanPart {
   from: number;
   /** Whether there is a current in it. */
   on: boolean;
-  /** How strong a lamp shines: 1 is as it should. And one whose thread is torn, because it was too much. */
+  /** How fast the small lights go through it, to the street and back. */
+  pace?: number;
+  /** How strong a lamp shines: 1 is as it should. And a lamp or a fuse whose thread is torn, because it was too much. */
   much?: number;
   burnt?: boolean;
+  /** A thin wire: how long it is, and how many of them lie side by side. */
+  long?: number;
+  strands?: number;
 }
 export interface PlanLine {
   points: readonly On[];
   /** Where on the way around it begins, in units. */
   from: number;
   on: boolean;
+  /** Only a wire that may still be joined. */
+  maybe?: boolean;
+  /** So much flows in it that it glows with heat: a short circuit. */
+  hot?: boolean;
+  /** How fast the small lights run in it, and 1 is with one amp. More current is faster. */
+  pace?: number;
 }
 export interface Plan {
   wide: number;
@@ -50,6 +72,8 @@ export interface Plan {
   parts: readonly PlanPart[];
   /** Where on the way around the street lamp is, in units. */
   lamp: number;
+  /** Some that are compared: none of them goes on to the street. */
+  apart?: boolean;
   /** The current goes the other way around. */
   back?: boolean;
   /** What is new in it, and is told now: a ring of chalk goes around it. */
@@ -69,6 +93,14 @@ const R = 0.048;
 /** What a lamp looks like that gets too little, and one that gets more than it can bear. */
 const WEAK = "#a5661c";
 const TOO = "#ffe7a8";
+/** The ohms of a part, a wire that is nearly as hot as a thread, and a thin one by what it is made of. */
+export const VIOLET = "#b79bff";
+export const RED = "#ff5436";
+const WIRES: Readonly<Record<string, string>> = { נחושת: "#ff9666", ברזל: "#b9c2d2" };
+/** How long one of the waves of a thin wire is, in units, and how high. */
+const WAVE = [0.25, 0.13] as const;
+/** The dashes of a wire that isn't joined yet, and the gaps between them, in units. */
+const DASH = [0.13, 0.17] as const;
 const X = WALL.x + 0.06;
 /** What never lights up. */
 const NEVER = 1e9;
@@ -76,6 +108,9 @@ const NEVER = 1e9;
 export const SHINES = 1.2;
 
 type Point = readonly [x: number, y: number, z: number];
+/** The lamp over which nothing hangs. From there its two wires go on, and cross none of the others. */
+export const highest = <P extends { sign: string; at: On }>(parts: readonly P[]): P | undefined =>
+  parts.filter((p) => p.sign === "lamp").sort((a, b) => a.at[1] - b.at[1])[0];
 const long = (points: readonly Point[]) =>
   points
     .slice(1)
@@ -155,7 +190,7 @@ export interface Drawn {
   /** The middle of the channel that they lie in. */
   channel: Point[];
   /** The street lamp that they go into, and where on the way around the one that goes up begins at its foot, and the other at its top. */
-  post?: { lamp: number; up: number; down: number };
+  post?: { lamp: number; up: number; down: number; pace: number };
   /** The way around, in metres. */
   around: number;
   /** A point of the plan, in the world. */
@@ -192,7 +227,9 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
   const at = (flows: boolean) => (flows ? 0 : NEVER);
 
   // The wires of the lamp go out of its two sides, around what hangs there, and down beside the circuit.
-  const bulb = goal && plan.parts.find((p) => p.sign === "lamp");
+  const bulb = goal && !plan.apart ? highest(plan.parts) : undefined;
+  // What is written is never too small to be read, also where a circuit is small.
+  const high = Math.max(0.4, 0.17 / u);
   const legs = ([-1, 1] as const).map((k): { wall: Point[]; air: Point[] } => {
     if (!bulb || !goal) return { wall: [], air: [] };
     const d: On = [Math.cos(bulb.turn), Math.sin(bulb.turn)];
@@ -214,10 +251,20 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
   const shines = (p: PlanPart) => (p.on ? (bulb ? SHINES : 0.05) : NEVER);
 
   for (const l of plan.lines)
-    tubes.push({ points: l.points.map(on), colour: CYAN, at: at(l.on), flow: far(l.from), r: R, halo: 0.9 });
+    if (l.maybe) dashes(l.points);
+    else
+      tubes.push({
+        points: l.points.map(on),
+        colour: l.hot ? RED : CYAN,
+        at: at(l.on),
+        flow: far(l.from),
+        ...(l.pace && { pace: l.pace }),
+        r: R,
+        halo: l.hot ? 1.3 : 0.9,
+      });
   if (bulb) {
     const go = (plan.lamp - bulb.half) * u;
-    const wire = { colour: CYAN, at: at(bulb.on), r: 0.04 };
+    const wire = { colour: CYAN, at: at(bulb.on), r: 0.04, ...(bulb.pace && { pace: bulb.pace }) };
     const inStone = { ...wire, r: 0.034, halo: 0.5, wall: UP };
     const turn = go + leg(there) + 2 * climb;
     tubes.push({ ...wire, points: there.wall, flow: go, halo: 0.6 });
@@ -225,7 +272,7 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
     free.push({ ...inStone, points: [...back.air].reverse(), flow: turn });
     tubes.push({ ...wire, points: [...back.wall].reverse(), flow: turn + long(back.air), halo: 0.6 });
     if (goal && "lamp" in goal)
-      post = { lamp: goal.lamp, up: go + leg(there), down: go + leg(there) + climb };
+      post = { lamp: goal.lamp, up: go + leg(there), down: go + leg(there) + climb, pace: bulb.pace ?? 1 };
   }
 
   for (const p of plan.parts) {
@@ -300,27 +347,90 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
       tubes.push({ points: ring, colour: WHITE, at: at(p.on), r: 0.034, halo: 0 });
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
       dials.push({ text: p.name ?? "", at: p.at, on: p.on });
+    } else if (p.sign === "thin") {
+      // One wave after another, and as many of them side by side as there are wires.
+      const { long: many = 1, strands = 1 } = p;
+      const [wave, high] = WAVE;
+      const waves = many * 3;
+      const half = (waves * wave) / 2;
+      const colour = WIRES[p.name ?? ""] ?? VIOLET;
+      for (let j = 0; j < strands; j++) {
+        const y = (j - (strands - 1) / 2) * 0.27;
+        const points: [number, number][] = [[-p.half, 0]];
+        for (let i = 0; i <= waves * 8; i++)
+          points.push([-half + (i / 8) * wave, y - high * Math.sin((i / 4) * Math.PI)]);
+        points.push([p.half, 0]);
+        tubes.push({ points: line(...points), colour, at: at(p.on), r: 0.024, halo: 0.12 });
+      }
+      for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
+    } else if (p.sign === "resistor" || p.sign === "fuse") {
+      const [x, y] = [p.half, p.sign === "fuse" ? 0.28 : 0.24];
+      const box = { colour: p.sign === "fuse" ? RED : VIOLET, at: at(p.on), r: 0.036, halo: 0.35 };
+      tubes.push({ ...box, points: line([-x, -y], [x, -y], [x, y], [-x, y], [-x, -y]) });
+      // The thread of a fuse goes through its glass, until it melts.
+      if (p.sign === "fuse")
+        for (const points of p.burnt
+          ? [line([-x, 0], [-0.17, 0], [-0.11, 0.08]), line([x, 0], [0.17, 0], [0.11, -0.07])]
+          : [line([-x, 0], [x, 0])])
+          tubes.push({ ...box, points, r: 0.024, halo: 0.2 });
     } else if (p.sign === "bar") bars.push({ name: p.name ?? "", at: p.at, upright: Math.abs(s) > 0.5 });
     else if (p.sign === "mark" && !p.bare) dot(on(p.at), CYAN, at(p.on));
     else if (p.sign === "gap")
       // Two bare ends, and nothing between them.
       for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, NEVER);
-    // How hard it pushes stands beside it.
-    if (p.sign === "battery" && p.name)
+    // How hard it pushes, how much it holds back or how much it takes stands beside it.
+    if (p.name && p.sign === "battery")
       words.push({
         text: p.name,
         // Beside the plates it is as wide as it is high above them.
-        at: [p.at[0] - p.out[0] * 0.92, p.at[1] - p.out[1] * 0.76],
-        high: 0.4,
+        at: [p.at[0] - p.out[0] * (0.48 + 1.1 * high), p.at[1] - p.out[1] * 0.76],
+        high,
       });
+    else if (p.name && p.sign === "lamp")
+      words.push({
+        text: p.name,
+        // Beside its foot, or under it where there is no room for more.
+        at: plan.apart
+          ? [p.at[0] + 0.45, p.at[1] + 1.1 + high / 2]
+          : [p.at[0] + 0.6 + high, p.at[1] + 0.34 + high / 2],
+        high,
+      });
+    else if (p.name && (p.sign === "resistor" || p.sign === "fuse" || p.sign === "thin"))
+      words.push({ text: p.name, at: [p.at[0] + p.out[0] * 0.86, p.at[1] + p.out[1] * 0.64], high });
     if (p.mark) {
-      const by = p.sign === "mark" ? 0.5 : p.sign === "meter" ? 0.92 : 0.72;
+      const by =
+        p.sign === "mark" || p.sign === "maybe" ? 0.5 : p.sign === "meter" || p.sign === "fuse" ? 0.92 : 0.72;
       words.push({
         text: p.mark,
-        at: [p.at[0] - p.out[0] * by, p.at[1] - p.out[1] * by],
+        // Beside a bulb, and never on its glass or on its foot.
+        at:
+          p.sign === "lamp"
+            ? [p.at[0] - 0.86, p.at[1] - 0.56]
+            : [p.at[0] - p.out[0] * by, p.at[1] - p.out[1] * by],
         high: p.bare ? 1.1 : 0.62,
       });
     }
+  }
+  /** Where a wire may still go. */
+  function dashes(points: readonly On[]) {
+    const [dash, gap] = DASH;
+    points.slice(1).forEach((q, i) => {
+      const p = points[i] as On;
+      const far2 = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const many = Math.max(1, Math.round(far2 / (dash + gap)));
+      const at2 = (t: number): On => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      for (let k = 0; k < many; k++) {
+        const mid = (k + 0.5) / many;
+        const half = dash / 2 / far2;
+        tubes.push({
+          points: [on(at2(mid - half)), on(at2(mid + half))],
+          colour: WHITE,
+          at: NEVER,
+          r: 0.03,
+          halo: 0,
+        });
+      }
+    });
   }
   /** A drop of glass: as wide as a wire and a half. */
   function dot(p: Point, colour: string, when: number) {
@@ -357,7 +467,12 @@ export function draws(plan: Plan, goal: Goal | null, hand = false): Drawn {
     bars,
     dials,
     things: plan.parts.flatMap(({ sign, at: where, turn, mirror, turned, much, burnt, on: flows }) =>
-      sign === "battery" || sign === "lamp" || sign === "switch" || sign === "meter"
+      sign === "battery" ||
+      sign === "lamp" ||
+      sign === "switch" ||
+      sign === "meter" ||
+      sign === "resistor" ||
+      sign === "fuse"
         ? [{ kind: sign, at: where, turn, mirror, turned, much, burnt, dark: !flows }]
         : [],
     ),

@@ -2,7 +2,7 @@ import { type Electric, picks, views } from "@brainy/world/electric";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
 import type { Board } from "../logic";
-import { opening, rest, type Street, shines, works } from "../logic";
+import { flows, opening, STAGES, type Street, shines, tears, works } from "../logic";
 import { drawingOf } from "./picks";
 import { firstPlan, plans } from "./plan";
 
@@ -18,7 +18,29 @@ const STOPS = 1700;
 const BEARS = 700;
 
 /** What the circuits of each stage light. */
-const GOES = { loop: "moths", source: "shops", same: "rows", volts: "homes" } as const;
+const GOES = {
+  loop: "moths",
+  source: "shops",
+  same: "rows",
+  volts: "homes",
+  ohms: "cafe",
+  ways: "strings",
+  law: "clock",
+  power: "lamps",
+  fuse: "bridge",
+} as const;
+/** And from where one sees all of it at the end of the stage. */
+const ENDS = {
+  loop: "lamp",
+  source: "street",
+  same: "street",
+  volts: "street",
+  ohms: "cafe",
+  ways: "strings",
+  law: "clock",
+  power: "street",
+  fuse: "street",
+} as const satisfies Record<keyof typeof GOES, keyof typeof views>;
 
 /** Shows in the street what the lesson says. It asks what is now, and changes only what is different. */
 export class Scene {
@@ -35,7 +57,7 @@ export class Scene {
   /** The right answer is what stops the circuit, and it is seen first. */
   #stops = false;
   /** What is tried is too much for the lamp. */
-  #burns: Board | null = null;
+  #burns: { board: Board; torn: string } | null = null;
 
   constructor(street: Street, sound: Sound) {
     this.#street = street;
@@ -76,7 +98,10 @@ export class Scene {
     this.#burns = null;
     if (burns) {
       clearTimeout(this.#later);
-      this.#later = window.setTimeout(() => this.#plan && this.#live?.breaks(this.#plan(burns, true)), BEARS);
+      this.#later = window.setTimeout(
+        () => this.#plan && this.#live?.breaks(this.#plan(burns.board, burns.torn)),
+        BEARS,
+      );
       return;
     }
     if (scene !== "solved" && !(scene === "first" && closed)) return;
@@ -92,7 +117,7 @@ export class Scene {
     }
     this.#later = window.setTimeout(
       () => this.#town?.look(views[this.#live?.sees ?? "street"]),
-      this.#street.stage === "same" ? READS : LOOKS,
+      flows(this.#street.lesson.exercise) ? READS : LOOKS,
     );
   }
   /** Somebody stands in a circle: there the hand goes to the wall. */
@@ -119,18 +144,23 @@ export class Scene {
     // Everything that was lit before stays so, and what is on the wall lights the next of its stage.
     const lit = {
       lit: {
-        lamps: Number(street.lamp),
+        // The first one is there already when the others are added to it.
+        lamps: Number(street.lamp) + street.kept("power"),
         moths: street.kept("loop"),
         shops: street.kept("source"),
         rows: street.kept("same"),
         homes: street.kept("volts"),
+        cafe: street.kept("ohms"),
+        strings: street.kept("ways"),
+        clock: street.kept("law"),
+        bridge: street.kept("fuse"),
       },
       // Every circuit of the first stage is that of the first lamp, and each time one more moth comes to it.
       to: stage === "loop" ? ("lamps" as const) : GOES[stage],
       ...(stage === "loop" && { at: 0, brings: true }),
     };
-    /** Here the current flows while one is asked what the meters show. */
-    const runs = stage === "same";
+    /** Here the current flows while one is asked what comes of it. */
+    const runs = flows((scene === "example" && lesson.example?.exercise) || lesson.exercise);
     town.beckon(scene === "first" && !street.closed ? "switch" : null);
     live.calls(scene === "first");
     live.still = !!street.open;
@@ -154,9 +184,8 @@ export class Scene {
       if (scene === "first") live.draw(firstPlan(opening(true)), { hand: true, live: street.closed });
       else if (scene === "meet") {
         const sign = street.meet?.sign;
-        const part =
-          sign === "battery" || sign === "lamp" || sign === "switch" || sign === "bar" || sign === "meter";
-        live.draw(firstPlan(street.shown, part ? sign : undefined, { volts: stage === "volts" }), {
+        const volts = STAGES.indexOf(stage) >= STAGES.indexOf("volts");
+        live.draw(firstPlan(street.shown, sign === "gap" || sign === "maybe" ? undefined : sign, { volts }), {
           ...lit,
           to: "lamps",
           brings: false,
@@ -182,7 +211,9 @@ export class Scene {
     } else if (scene === "solved" && lesson.chosen !== this.#tried) this.#try(lesson.chosen);
     else if (scene === "street") {
       live.ends(GOES[stage]);
-      town.look(stage === "loop" ? views.lamp : views.street);
+      // With the last one all of the city comes back.
+      if (street.whole) live.all();
+      town.look(views[ENDS[stage]]);
     }
   }
   /** The hand does it, and then one sees what comes of it. */
@@ -199,14 +230,15 @@ export class Scene {
     // A place that isn't where the way is cut is only looked at. Everything else is tried on the wall.
     const board =
       choice?.board ??
-      (right && exercise.stage === "same"
+      (right && flows(exercise)
         ? works(exercise)
         : right || id === "lights"
           ? exercise.boards[0]
           : undefined);
     // Three that are compared shine all at once, each as strong as it can.
-    this.#stops = right && !!board && exercise.boards.length < 2 && !shines(board);
-    this.#burns = board && rest(board).length > 1 ? board : null;
+    const torn = board ? tears(board) : null;
+    this.#stops = right && !!board && exercise.boards.length < 2 && (!shines(board) || !!torn);
+    this.#burns = board && torn ? { board, torn } : null;
     if (this.#plan && board) this.#live?.tries(this.#plan(board));
   }
 }

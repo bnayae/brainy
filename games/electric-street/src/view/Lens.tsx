@@ -54,6 +54,31 @@ const KNOB = "M-58 -15H-66Q-70 -15 -70 -11V11Q-70 15 -66 15H-58Z";
 const CHAIN = "M-46 -33L52 -21A21 21 0 0 1 52 21L-46 33A33 33 0 0 1 -46 -33Z";
 const COIL = "M16 84V46L24 -6L16 -22L8 -4L0 -22L-8 -4L-16 -22L-24 -6L-16 46V84";
 
+/** A thin wire: as many waves as it is long. */
+const waves = (from: number, to: number, many: number, high = 9) => {
+  const w = (to - from) / many / 2;
+  return `M${from} 0${Array.from({ length: many }, () => `q${w / 2} ${-high} ${w} 0t${w} 0`).join("")}`;
+};
+/** A tube of glass with two caps, and the thread in it, whole or melted. */
+const Fuse = ({ y = 0, torn = false }: { y?: number; torn?: boolean }) => (
+  <g transform={`translate(0 ${y})`}>
+    <path className="es-wire" d="M-110 0H-52M52 0H110" />
+    <path className={torn ? "es-pipe es-dark" : "es-pipe"} d="M-46 -19H46V19H-46Z" />
+    <path className="es-cap" d="M-56 -21H-32V21H-56ZM32 -21H56V21H32Z" />
+    <path className="es-red" d={torn ? "M-32 0H-10L-5 7M32 0H12L7 -6" : "M-32 0H32"} />
+  </g>
+);
+/** What is written in a round sign of its own. */
+const Letter = ({ x, y = 0, children }: { x: number; y?: number; children: string }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <circle className="es-face" r={22} />
+    <text className="es-count es-small" y={9}>
+      {children}
+    </text>
+  </g>
+);
+const RAYS = "M0 -74V-90M-44 -58L-54 -71M44 -58L54 -71M-66 -16H-82M66 -16H82";
+
 const SIGN = "M-23 -23L23 23M-23 23L23 -23M-100 0H-33M33 0H100";
 
 const views: Readonly<Record<string, ReactNode>> = {
@@ -247,6 +272,218 @@ const views: Readonly<Record<string, ReactNode>> = {
       <path className="es-ink" d="M-23 62H23M-23 72H23" />
     </g>
   ),
+  // Thick, thin and long, and thick again: in the thin one it gets warm.
+  "ohms-0": (
+    <g data-runs>
+      <ellipse rx={74} ry={44} fill="url(#es-warm)" opacity={0.7} />
+      <Wire id="es-l" from={-110} to={-58} />
+      <Wire id="es-m" from={58} to={110} />
+      <path className="es-thin" d={waves(-58, 58, 7)} />
+      <path className="es-air" d="M-18 -30q5 -7 0 -14t0 -14M0 -30q5 -7 0 -14t0 -14M18 -30q5 -7 0 -14t0 -14" />
+      <text className="es-count es-small" y={54}>
+        Ω
+      </text>
+    </g>
+  ),
+  // Two of them, one beside the other: twice the room.
+  "ohms-1": (
+    <g data-runs>
+      <Wire id="es-n" from={-110} to={-62} />
+      <Wire id="es-o" from={62} to={110} />
+      <path className="es-wire" d="M-62 -26V26M62 -26V26" />
+      <path className="es-thin" d={waves(-62, 62, 7)} transform="translate(0 -26)" />
+      <path className="es-thin" d={waves(-62, 62, 7)} transform="translate(0 26)" />
+      <path className="es-way" d="M22 -54H-22M-14 -61l-9 7 9 7M22 54H-22M-14 47l-9 7 9 7" />
+    </g>
+  ),
+  // The same wire of copper and of iron, and how hard it is to go through each.
+  "ohms-2": (
+    <g>
+      <g transform="translate(-18 -34)">
+        <path className="es-thin es-of-copper" d={waves(-70, 62, 8, 12)} />
+      </g>
+      <g transform="translate(-18 38)">
+        <path className="es-thin es-of-iron" d={waves(-70, 62, 8, 12)} />
+      </g>
+      <text className="es-count es-small" x={64} y={-25}>
+        1
+      </text>
+      <text className="es-count es-small" x={64} y={47}>
+        6
+      </text>
+      <path className="es-way" d="M-50 2H50" opacity={0.4} />
+    </g>
+  ),
+  // From the plus with a finger: here another way begins.
+  "ways-0": (
+    <g>
+      <path className="es-wire" d="M110 0H42M42 0V-46H-48V0M42 0V46H-48V0M-48 0H-110" />
+      <circle className="es-dot" cx={42} r={10} />
+      <circle className="es-dot" cx={-48} r={10} />
+      <path className="es-way" d="M16 -66H-22M-14 -73l-9 7 9 7M16 66H-22M-14 59l-9 7 9 7" />
+      <text className="es-count es-small" y={-18}>
+        1
+      </text>
+      <text className="es-count es-small" y={28}>
+        2
+      </text>
+    </g>
+  ),
+  // One battery, two ways, and the same push in both.
+  "ways-1": (
+    <g>
+      <path className="es-wire" d="M-62 54V-60H62V54M-62 -6H62M-62 54H62" />
+      <g transform="translate(0 54) scale(.52)">
+        <path className="es-knob" d={KNOB} />
+        <path className="es-cell" d={CELL} />
+        <path className="es-top" d="M-22 -37H-52Q-58 -37 -58 -31V31Q-58 37 -52 37H-22Z" />
+        <text className="es-count" x={18} y={14}>
+          3V
+        </text>
+      </g>
+      <Letter x={0} y={-60}>
+        3V
+      </Letter>
+      <Letter x={0} y={-6}>
+        3V
+      </Letter>
+    </g>
+  ),
+  // All that comes goes on: some here and some there.
+  "ways-2": (
+    <g data-runs>
+      <Wire id="es-p" from={10} to={110} />
+      <g transform="translate(6 0) rotate(28)">
+        <Wire id="es-q" from={-120} to={0} />
+      </g>
+      <g transform="translate(6 0) rotate(-28)">
+        <Wire id="es-r" from={-120} to={0} />
+      </g>
+      <circle className="es-dot" cx={8} r={17} />
+      <text className="es-count es-small" x={62} y={-26}>
+        2
+      </text>
+      <text className="es-count es-small" x={-42} y={-52}>
+        1
+      </text>
+      <text className="es-count es-small" x={-42} y={70}>
+        1
+      </text>
+    </g>
+  ),
+  "law-0": (
+    <g>
+      <Letter x={-66}>V</Letter>
+      <path className="es-way" d="M-39 -5H-27M-39 6H-27" />
+      <Letter x={0}>A</Letter>
+      <path className="es-way" d="M28 -5L38 5M38 -5L28 5" />
+      <Letter x={66}>Ω</Letter>
+    </g>
+  ),
+  // Twice as many ohms with the same push: half of the current.
+  "law-1": (
+    <g>
+      <g transform="translate(-22 -36)">
+        <path className="es-thin" d={waves(-30, 30, 3)} />
+      </g>
+      <g transform="translate(-22 36)">
+        <path className="es-thin" d={waves(-60, 60, 6)} />
+      </g>
+      <text className="es-count es-small" x={60} y={-27}>
+        2A
+      </text>
+      <text className="es-count es-small" x={60} y={45}>
+        1A
+      </text>
+    </g>
+  ),
+  // The hotter its thread, the harder it is to go through it.
+  "law-2": (
+    <g>
+      <circle r={58} cy={-6} fill="url(#es-warm)" />
+      <path className="es-glass es-clear" d={BULB} transform="translate(0 -4) scale(1.16)" />
+      <path className="es-coil" d={COIL} />
+      <path className="es-ink" d="M-23 62H23M-23 72H23" />
+      <text className="es-count es-small" x={70} y={12}>
+        Ω
+      </text>
+      <path className="es-way" d="M70 -18V-48M63 -40l7 -9 7 9" />
+    </g>
+  ),
+  "power-0": (
+    <g>
+      <Letter x={-66}>W</Letter>
+      <path className="es-way" d="M-39 -5H-27M-39 6H-27" />
+      <Letter x={0}>V</Letter>
+      <path className="es-way" d="M28 -5L38 5M38 -5L28 5" />
+      <Letter x={66}>A</Letter>
+    </g>
+  ),
+  // So much in every second, and for how long.
+  "power-1": (
+    <g>
+      <g transform="translate(-42 2) scale(.72)">
+        <circle r={66} cy={-6} fill="url(#es-warm)" />
+        <path className="es-glass" d={BULB} />
+        <path className="es-ink" d="M-20 58H20M-20 67H20" />
+      </g>
+      <path className="es-way" d="M4 -5L14 5M14 -5L4 5" />
+      <g transform="translate(54 0)">
+        <circle className="es-face" r={30} />
+        <path className="es-way" d="M0 0V-19M0 0L12 8" />
+        <path className="es-way" d="M0 -27v3M0 24v3M-27 0h3M24 0h3" />
+      </g>
+    </g>
+  ),
+  // Out of it come light and heat.
+  "power-2": (
+    <g>
+      <circle r={80} cy={-14} fill="url(#es-warm)" />
+      <path className="es-glass" d={BULB} transform="translate(0 2) scale(.9)" />
+      <path className="es-thread" d="M-8 46L-14 10L-6 -4L0 10L6 -4L14 10L8 46" />
+      <path className="es-way" d={RAYS} />
+      <path className="es-air" d="M-58 62q6 -8 0 -16t0 -16M58 62q6 -8 0 -16t0 -16" />
+      <path className="es-ink" d="M-18 54H18M-18 62H18" />
+    </g>
+  ),
+  // First what went wrong is mended, and only then a new one goes in.
+  "fuse-0": (
+    <g>
+      <Fuse y={-42} torn />
+      <path className="es-way" d="M0 -8V8M-7 1l7 9 7 -9" />
+      <Fuse y={42} />
+    </g>
+  ),
+  // So much goes through it that all of it glows.
+  "fuse-1": (
+    <g data-runs>
+      <ellipse rx={110} ry={46} fill="url(#es-warm)" opacity={0.8} />
+      <g className="es-hurry">
+        <Wire id="es-s" from={-110} to={110} />
+      </g>
+      <path
+        className="es-hot"
+        d="M-52 -34q7 -10 0 -20t0 -20M0 -34q7 -10 0 -20t0 -20M52 -34q7 -10 0 -20t0 -20"
+      />
+      <text className="es-count es-small" y={56}>
+        A
+      </text>
+    </g>
+  ),
+  // At home nobody touches it.
+  "fuse-2": (
+    <g>
+      <path
+        className="es-plate"
+        d="M-46 -46H46Q54 -46 54 -38V38Q54 46 46 46H-46Q-54 46 -54 38V-38Q-54 -46 -46 -46Z"
+      />
+      <circle className="es-socket" r={34} />
+      <circle className="es-hole" cx={-14} r={5} />
+      <circle className="es-hole" cx={14} r={5} />
+      <circle className="es-stop" r={74} />
+      <path className="es-stop" d="M-52 -52L52 52" />
+    </g>
+  ),
 };
 
 /** What is drawn on the button of each point, in a square of 24. */
@@ -263,6 +500,23 @@ export const ideas: Readonly<Record<string, string>> = {
   "volts-0": "M3 9h8v6H3zM13 9h8v6h-8zM11 11h2v2h-2M5.500 12h3M17 10.500v3M15.500 12h3",
   "volts-1": "M4 12l7-6v3.500h9v5h-9V18z",
   "volts-2": "M8.500 17c0-3-3-4-3-8a6.500 6.500 0 0 1 13 0c0 4-3 5-3 8zM9.500 20.500h5M10 14l1-3M14 14l-1-3",
+  "ohms-0": "M2 12h3l1.500-4 3 8 3-8 3 8 3-8 1.500 4h2",
+  "ohms-1": "M2 12h3v-4h14v4h3M5 12v4h14v-4M9 8l1.500-2M9 16l1.500 2",
+  "ohms-2": "M2 8h20M2 16h6M10 16h3M15 16h3M20 16h2",
+  "ways-0": "M2 12h4M6 12V6h12v6M6 12v6h12v-6M18 12h4",
+  "ways-1": "M4 18V6h16v12M4 12h16M4 18h5M15 18h5M9.500 15v6M14.500 16.500v3",
+  "ways-2": "M2 12h8M10 12l10-6M10 12l10 6",
+  "law-0": "M3 7l3.500 10L10 7M13.500 10.500h7M13.500 14h7",
+  "law-1": "M3 9h18v6H3zM9 9v6M15 9v6",
+  "law-2":
+    "M9 17c0-3-3.500-4-3.500-8a6.500 6.500 0 0 1 13 0c0 4-3.500 5-3.500 8zM9.500 20.500h5M12 13V7M9.500 9.500L12 7l2.500 2.500",
+  "power-0": "M13 2.500L5.500 13.500h5L10 21.500l7.500-11h-5z",
+  "power-1": "M12 3.500a8.500 8.500 0 1 0 .01 0M12 7.500V12l3.500 2",
+  "power-2":
+    "M7 20c2-2.500-2-4.500 0-7M12 20c2-2.500-2-4.500 0-7M17 20c2-2.500-2-4.500 0-7M12 9V3M7 9L5 5M17 9l2-4",
+  "fuse-0": "M3 8h18v8H3zM7 8v8M17 8v8M7 12h3l1 1.500M17 12h-3l-1-1.500",
+  "fuse-1": "M2 17h20M7 13c2-2.500-2-4.500 0-7M12 13c2-2.500-2-4.500 0-7M17 13c2-2.500-2-4.500 0-7",
+  "fuse-2": "M4 11l8-7 8 7M6 10v10h12V10M10 14v2M14 14v2",
   "source-2": "M5 7.500h13v9H5zM18 10h2.500v4H18M8 12h3M14 10.500v3M12.500 12h3",
 };
 

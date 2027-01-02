@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { draws, type Goal, type Plan, type PlanPart } from "./plan";
+import { CYAN, draws, type Goal, type Plan, type PlanPart, RED } from "./plan";
 import type { Tube } from "./tubes";
 import { CLIMB, DUCT, LAMPS, ORDER, RISE, SHOPS } from "./way";
 
@@ -89,4 +89,27 @@ test("the two wires never cross, on the wall and in the stone", () => {
 });
 test("behind the sign of a battery, a lamp and a switch is the real thing", () => {
   expect(draws(plan(0), { lamp: 0 }).things.map((t) => t.kind)).toEqual(["battery", "lamp", "switch"]);
+});
+test("with more lamps beside each other the two wires go on from the one that hangs highest", () => {
+  const one = plan(0);
+  const two = { ...one, parts: [...one.parts, { ...part("lamp", [1.6, -1.2], 0, [0, -1]), from: 9 }] };
+  const top = (p: Plan) =>
+    Math.max(...draws(p, { lamp: 0 }).tubes.flatMap((t) => t.points.map(([, y]) => y)));
+  expect(top(two)).toBeGreaterThan(top(one));
+  // And those that are only compared go nowhere.
+  expect(draws({ ...two, apart: true }, { lamp: 0 }).free).toHaveLength(0);
+});
+test("a short circuit glows, and a wire that isn't joined is only dashes", () => {
+  const points = [
+    [0, 0],
+    [3, 0],
+  ] as const;
+  const of = (line: object) =>
+    draws({ ...plan(0), parts: [], lines: [{ points, from: 0, on: true, ...line }] }, null).tubes;
+  expect(of({}).map((t) => t.colour)).toEqual([CYAN]);
+  expect(of({ hot: true }).map((t) => t.colour)).toEqual([RED]);
+  const dashes = of({ on: false, maybe: true });
+  expect(dashes.length).toBeGreaterThan(5);
+  // Nothing flows there, and nothing lights up.
+  expect(dashes.every((t) => t.flow === undefined && t.at > 1e6)).toBe(true);
 });

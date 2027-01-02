@@ -2,6 +2,7 @@ export { solve } from "./circuits";
 export * from "./lesson";
 export { type Round, round } from "./round";
 export {
+  flows,
   type Options,
   opening,
   READY,
@@ -11,5 +12,6 @@ export {
   Street,
   shines,
   soFar,
+  tears,
   works,
 } from "./street";

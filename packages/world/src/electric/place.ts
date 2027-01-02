@@ -46,7 +46,31 @@ export const views = {
   /** Near the first post, where one sees the current go up in it. A piece of the circuit is still there. */
   lamp: {
     wide: { from: [0.9, 2.1, 2.9], to: [-4.9, 3.0, -4.9], fov: 50 },
-    tall: { from: [1.3, 2.1, 3.3], to: [-4.9, 3.15, -5.1], fov: 62 },
+    tall: { from: [1.3, 2.1, 3.3], to: [-4.9, 3.62, -5.1], fov: 62 },
+  },
+  /** One post after another on the side of the wall. */
+  row: {
+    wide: { from: [3.4, 2.0, 4.2], to: [-3.2, 3.6, -12], fov: 54 },
+    tall: { from: [1.6, 1.9, 6.6], to: [-4.6, 4.6, -12], fov: 62 },
+  },
+  /** Under the awning of the cafe. */
+  cafe: {
+    wide: { from: [1.4, 1.8, -2.6], to: [-4.7, 3.1, -8.8], fov: 54 },
+    tall: { from: [1.9, 1.7, -2.2], to: [-4.9, 3.3, -8.7], fov: 66 },
+  },
+  /** What hangs over the street. */
+  strings: {
+    wide: { from: [0.4, 1.7, 9.5], to: [-0.3, 7.4, -9], fov: 60 },
+    tall: { from: [0.4, 1.7, 13], to: [-0.4, 9.2, -9], fov: 66 },
+  },
+  /** The clock over the bridge. */
+  clock: {
+    wide: { from: [3.2, 2.0, 11], to: [-10.4, 21, -55], fov: 34 },
+    tall: { from: [3.2, 2.0, 11], to: [-10.6, 20, -55], fov: 42 },
+  },
+  bridge: {
+    wide: { from: [1.0, 1.9, -1.5], to: [-1.6, 6.4, -19.5], fov: 46 },
+    tall: { from: [0.8, 1.9, 2.5], to: [-1.7, 7.2, -19.5], fov: 58 },
   },
   /** The shops across the street, from the pavement of the wall. */
   across: {

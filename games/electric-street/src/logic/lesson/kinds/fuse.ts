@@ -5,6 +5,7 @@ import {
   CELL,
   cells,
   DARK,
+  fuse,
   LETTERS,
   type Leaf,
   lamp,
@@ -84,14 +85,6 @@ const branches = (d: Dice, many: number) => {
   const ohms = Array.from({ length: many }, () => d.pick(fits));
   return { volts, load: { side: ohms.map((r, i) => lamp(`lamp${i}`, r)) } as Tree };
 };
-const fuse = (id: string, name: string, mark?: string): Leaf => ({
-  id,
-  kind: "wire",
-  as: "fuse",
-  name,
-  ...(mark && { mark }),
-});
-
 /** The fuse has to bear what always flows, and hardly more than that. */
 const size: KindOf = {
   stage: "fuse",
@@ -111,7 +104,16 @@ const size: KindOf = {
       choices: d.mix([less, right, big]).map((s) => ({
         id: String(s),
         name: `${s} אמפר`,
-        board: swap(board, { fuse: (p) => ({ ...p, name: String(s) }) }),
+        // One that bears too much is seen only when something goes wrong: a lamp lets more through than the wires bear, and it doesn't cut.
+        board: {
+          ...swap(board, {
+            fuse: (p) => ({ ...p, name: String(s) }),
+            ...(s > right && {
+              lamp0: (p: Leaf) => lamp(p.id, volts / ((right + s) / 2 - i + amps(run(board), p.id))),
+            }),
+          }),
+          bears: right,
+        },
         tells:
           s < i
             ? `נתיך של ${s} ניתך גם כשהכול תקין, והאור כבה`
@@ -152,7 +154,13 @@ const place: KindOf = {
       choices: LETTERS.slice(0, many + 1).map((m) => ({
         id: m,
         name: `ב-${m}`,
-        board: swap(board, { [`s${marks.indexOf(m)}`]: (p) => fuse(p.id, "", m) }),
+        // Where it guards only one way, something goes wrong in another one, and the wires glow.
+        board: swap(board, {
+          [`s${marks.indexOf(m)}`]: (p) => fuse(p.id, "", m),
+          ...(m !== answer && {
+            [`lamp${(marks.indexOf(m) % many) as number}`]: (p: Leaf) => ({ id: p.id, kind: "wire" }),
+          }),
+        }),
         tells:
           m === answer
             ? `כל הזרם עובר ב-${m}, ולכן קצר בכל אחת מהדרכים יתיך את הנתיך`

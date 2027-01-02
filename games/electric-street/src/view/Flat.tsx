@@ -23,6 +23,7 @@ export function Flat({ street }: { street: Street }) {
           key={l.points.join(" ")}
           d={l.points.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join("")}
           data-on={(on && l.on) || undefined}
+          data-maybe={l.maybe || undefined}
         />
       ))}
       {plan.parts.map((p) => (
@@ -31,14 +32,23 @@ export function Flat({ street }: { street: Street }) {
     </svg>
   );
 }
-const signs: Record<Exclude<PlanPart["sign"], "bar">, string> = {
+const signs: Record<Exclude<PlanPart["sign"], "bar" | "thin">, string> = {
   battery: "M.12-.46V.46M-.12-.23V.23",
   lamp: "M.42 0A.42.42 0 1 1-.42 0A.42.42 0 1 1 .42 0M-.3-.3.3.3M-.3.3.3-.3",
   switch: "M-.45 0H.45",
   gap: "M-.45-.1V.1M.45-.1V.1",
   mark: "M0-.1V.1",
   meter: "M.46 0A.46.46 0 1 1-.46 0A.46.46 0 1 1 .46 0",
+  resistor: "M-.55-.24H.55V.24H-.55Z",
+  fuse: "M-.55-.28H.55V.28H-.55ZM-.55 0H.55",
+  maybe: "M0-.1V.1",
 };
+/** As many waves as it is long, and as many lines as there are wires. */
+const thin = ({ long = 1, strands = 1, half }: PlanPart) =>
+  Array.from({ length: strands }, (_, j) => {
+    const w = (long * 3 * 0.25) / 2;
+    return `M${-half} 0L${-w} ${(j - (strands - 1) / 2) * 0.27}${"q.0625-.2.125 0t.125 0".repeat(long * 3)}L${half} 0`;
+  }).join("");
 function Part({ p, on }: { p: PlanPart; on: boolean }) {
   const turn = `rotate(${(p.turn * 180) / Math.PI}) scale(${p.turned ? -1 : 1} ${p.mirror ? -1 : 1})`;
   return (
@@ -58,13 +68,24 @@ function Part({ p, on }: { p: PlanPart; on: boolean }) {
         </>
       ) : (
         <path
-          d={p.sign === "switch" && p.open ? "M-.45 0 .24-.5" : signs[p.sign]}
+          d={p.sign === "thin" ? thin(p) : p.sign === "switch" && p.open ? "M-.45 0 .24-.5" : signs[p.sign]}
           transform={turn}
           data-on={on || undefined}
           data-sign={p.sign}
         />
       )}
       {p.sign === "meter" && <text>{p.name}</text>}
+      {p.sign === "lamp" && p.name && (
+        <text x="1" y=".56">
+          {p.name}
+        </text>
+      )}
+      {(p.sign === "resistor" || p.sign === "fuse" || p.sign === "thin" || p.sign === "battery") &&
+        p.name && (
+          <text x={p.out[0] * 0.86} y={p.out[1] * 0.66}>
+            {p.name}
+          </text>
+        )}
       {p.mark && (
         <text x={-p.out[0] * 0.72} y={-p.out[1] * 0.72}>
           {p.mark}

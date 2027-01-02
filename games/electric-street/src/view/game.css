@@ -228,6 +228,61 @@
   fill: var(--es-chalk);
   font-size: 15px;
 }
+.es-small {
+  font-size: 25px;
+}
+.es-wire {
+  stroke: var(--es-coat);
+  stroke-width: 8;
+  paint-order: stroke;
+}
+.es-dot {
+  fill: var(--es-lit);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-thin {
+  stroke: var(--es-thin);
+  stroke-width: 5;
+}
+.es-of-copper {
+  stroke: var(--es-copper);
+  stroke-width: 7;
+}
+.es-of-iron {
+  stroke: var(--es-iron);
+  stroke-width: 7;
+}
+.es-pipe {
+  fill: var(--es-core);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-pipe.es-dark {
+  fill: var(--es-crack);
+}
+.es-cap,
+.es-plate,
+.es-socket {
+  fill: var(--es-air);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-socket {
+  fill: var(--es-crack);
+}
+.es-hole {
+  fill: var(--es-ink);
+}
+.es-red,
+.es-hot {
+  stroke: var(--es-red);
+  stroke-width: 5;
+}
+.es-stop {
+  stroke: var(--es-red);
+  stroke-width: 9;
+}
 .es-chain path {
   stroke: var(--es-ink);
   stroke-width: 15;
@@ -330,6 +385,9 @@
   }
   [data-waits] .es-charges {
     animation: es-steps 5s linear infinite;
+  }
+  [data-runs] .es-hurry .es-charges {
+    animation-duration: 0.22s;
   }
   [data-runs] .es-back .es-charges {
     animation-direction: reverse;

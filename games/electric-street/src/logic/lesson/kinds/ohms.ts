@@ -1,30 +1,20 @@
-import { amps, type Board, cells, LETTERS, type Leaf, lamp, run, swap, type Tree } from "../board";
+import { amps, type Board, cells, HARD, LETTERS, lamp, run, swap, type Tree, thin } from "../board";
 import type { Dice } from "../dice";
 import type { KindOf } from "../exercise";
 
-/** How much harder it is to get through, beside copper of the same size. Iron: about six times. */
-const HARD: Readonly<Record<string, number>> = { נחושת: 1, ברזל: 6 };
-/**
- * A wire so thin and long that it holds the current back. Twice as long holds back twice as much, and two wires side
- * by side let twice as much through as one.
- */
-const thin = (id: string, long: number, strands: number, of?: string): Leaf => ({
-  id,
-  kind: "resistor",
-  as: "thin",
-  long,
-  strands,
-  ohms: ((of ? (HARD[of] as number) : 3) * long) / strands,
-  ...(of && { name: of }),
-});
-
-/** Two or three wires between the same cells and the same lamp. Where is the light the strongest? */
+/** Two wires between the same cells and the same lamp. Where is the light the strongest? */
 const wire: KindOf = {
   stage: "ohms",
   from: 0,
   make(d, level) {
-    const many = level === 1 ? 3 : 2;
-    const what = d.pick(level === 2 ? (["both", "both", "of"] as const) : (["long", "strands"] as const));
+    const many = 2;
+    const what = d.pick(
+      level === 2
+        ? (["both"] as const)
+        : level === 1
+          ? (["long", "strands", "of"] as const)
+          : (["long", "strands"] as const),
+    );
     const base = { long: d.whole(1, 3), strands: d.whole(1, 2) };
     const wires = Array.from({ length: many }, () => ({
       long: what === "long" || what === "both" ? d.whole(1, 4) : base.long,

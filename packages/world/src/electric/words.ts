@@ -175,6 +175,8 @@ export class Words {
         c.font = `700 ${px}px "Rubik Variable", sans-serif`;
         const [x, y] = place(at);
         const spot = [x, y + px * 0.06] as const;
+        // A number with a fraction is read from the left.
+        c.direction = /[א-ת]/.test(text) ? "rtl" : "ltr";
         c.lineWidth = px * 0.2;
         c.strokeStyle = INK;
         c.strokeText(text, ...spot);

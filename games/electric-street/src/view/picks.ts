@@ -62,7 +62,25 @@ function material(c: Pen, wide: number, name: string) {
 }
 
 /** Short enough for a circle. The whole of it is read above once one stands there. */
-const SHORT: Readonly<Record<string, string>> = { both: "א+ב", one: "אחד", a: "א", b: "ב" };
+const SHORT: Readonly<Record<string, string>> = {
+  both: "א+ב",
+  one: "אחד",
+  a: "א",
+  b: "ב",
+  even: "=",
+  // A change that one makes to a circuit.
+  place: "להזיז",
+  longer: "ארוך",
+  shorter: "לקצר",
+  thicker: "+חוט",
+  cell: "+סוללה",
+  against: "להפוך",
+  lamp: "+נורה",
+  // What a lamp adds to.
+  volts: "V",
+  amps: "A",
+  watts: "W",
+};
 export const drawingOf =
   (e: Exercise, { id, name }: Choice) =>
   (c: Pen, wide: number) =>

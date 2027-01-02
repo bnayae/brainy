@@ -1,6 +1,22 @@
 import { expect, test, vi } from "vitest";
 import pack from "../packs/rounds.json";
-import { KINDS, make, opening, READY, run, type Scene, Street, shines, TOP, works } from ".";
+import {
+  draw,
+  flows,
+  ground,
+  KINDS,
+  leaves,
+  make,
+  opening,
+  READY,
+  run,
+  type Scene,
+  Street,
+  shines,
+  TOP,
+  tears,
+  works,
+} from ".";
 import { round } from "./round";
 
 const start = (kept?: unknown) => {
@@ -43,6 +59,52 @@ test("every circuit of a stage that is on the wall shines at last", () => {
       for (let level = from; level <= TOP; level++)
         for (let seed = 0; seed < 60; seed++)
           expect(shines(works(make(stage, kind, level, seed)))).toBe(true);
+});
+test("what can't bear it tears, and the right answer never does", () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const fuse = make("fuse", "size", 1, seed);
+    for (const { id, board } of fuse.choices) {
+      if (!board) throw new Error("it is seen on the wall");
+      const [size, needed] = [Number(id), Number(fuse.answer)];
+      // Too small: it melts though nothing is wrong. Too big: more flows than the wires bear, and it doesn't cut.
+      expect(tears(board), fuse.id).toBe(size < needed ? "fuse" : null);
+      expect((run(board).amps.fuse ?? 0) > (board.bears ?? 0), fuse.id).toBe(size > needed);
+    }
+    const guard = make("law", "guard", 1, seed);
+    for (const { id, board } of guard.choices)
+      if (board && id === guard.answer) expect(tears(board), guard.id).toBeNull();
+      else if (board && Number(id) < Number(guard.answer)) expect(tears(board), guard.id).toBe("lamp");
+    for (const e of [fuse, guard]) expect(tears(works(e))).toBeNull();
+  }
+});
+test("where nothing on the wall changes and no lamp waits, the current flows while one is asked", () => {
+  expect(flows(make("same", "other", 0, 1))).toBe(true);
+  expect(flows(make("law", "third", 0, 1))).toBe(true);
+  expect(flows(make("ways", "join", 1, 1))).toBe(true);
+  // A lamp that shines before one answers would say it.
+  for (const [stage, kind] of [
+    ["ways", "strong"],
+    ["ohms", "wire"],
+    ["power", "rate"],
+  ] as const)
+    expect(flows(make(stage, kind, 0, 1)), kind).toBe(false);
+});
+test("power begins with the lamp that is known, and each that is added takes as much as it does", () => {
+  for (let seed = 0; seed < 60; seed++) {
+    expect(draw("power", ground, [], seed).exercise.kind).toBe("adds");
+    const e = make("power", "adds", seed % 3, seed);
+    const lamps = (b: (typeof e.boards)[number]) => leaves(b.load).filter((p) => p.kind === "lamp");
+    const [before, after] = [e.boards[0], e.after];
+    if (!before || !after) throw new Error("one sees it before and after");
+    expect(lamps(after).length).toBeGreaterThan(lamps(before).length);
+    const now = run(after);
+    const each = lamps(after).map((p) => now.amps[p.id] ?? 0);
+    expect(new Set(each.map((i) => i.toFixed(6))).size).toBe(1);
+    // Calm numbers: whole amps, and never more than three in one lamp. And the meter shows all of them together.
+    expect([1, 2, 3]).toContain(each[0]);
+    const all = leaves(after.load).find((p) => p.as === "meter");
+    expect(Number(all?.name)).toBe((each[0] ?? 0) * each.length);
+  }
 });
 test("first it says what is built and why it doesn't work yet, and then that it works and why", () => {
   const { street, onMoment, onFinish } = start();

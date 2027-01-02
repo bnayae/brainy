@@ -33,12 +33,14 @@ export interface Wall {
 }
 
 const WIDE = { cell: 1.25, lamp: 1.9, switch: 1.7, resistor: 1.8, block: 1.5, wire: 0.5 } as const;
-const wideOf = (p: Leaf): number => {
+export const wideOf = (p: Leaf): number => {
   if (p.as === "meter") return 1.5;
   if (p.as === "bar") return 2;
   if (p.as === "fuse") return 1.9;
   if (p.as === "maybe") return 1.2;
   if (p.as === "thin") return 1 + 0.75 * (p.long ?? 1);
+  // What is written beside a lamp has room before the next wire.
+  if (p.kind === "lamp" && p.name) return 2.9;
   if (p.kind === "wire") return p.mark ? 1.1 : WIDE.wire;
   return WIDE[p.kind as keyof typeof WIDE] ?? 1.8;
 };

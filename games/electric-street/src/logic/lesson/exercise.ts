@@ -41,6 +41,8 @@ export interface KindOf {
   stage: StageId;
   /** From which level on it comes. */
   from: number;
+  /** With this one the stage begins. */
+  first?: boolean;
   make: Maker;
 }
 /** The levels of each stage, from 0. */

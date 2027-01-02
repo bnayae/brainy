@@ -9,6 +9,7 @@ import {
   meter,
   resistor,
   run,
+  reads as shown,
   swap,
   type Tree,
 } from "../board";
@@ -79,21 +80,27 @@ const strong: KindOf = {
     const even = top.length === marks.length;
     const answer = even ? "even" : (top[0] as string);
     const row = !("side" in board.load);
+    // No more than four circles on the pavement.
+    const offered = even
+      ? marks.slice(0, 3)
+      : [answer, ...d.mix(marks.filter((m) => m !== answer)).slice(0, 2)];
     return {
       boards: [board],
       ask: "כל הנורות זהות. מי מאירה הכי חזק?",
       choices: [
-        ...marks.map((m, i) => ({
-          id: m,
-          name: `נורה ${m}`,
-          tells: even
-            ? "כולן מאירות באותה עוצמה"
-            : m === answer
-              ? `ב-${m} עובר הזרם החזק ביותר`
-              : (light[i] as number) < best
-                ? `ב-${m} עובר פחות זרם מאשר ב-${answer}`
-                : `ב-${m} עובר זרם חזק`,
-        })),
+        ...marks
+          .flatMap((m, i) => (offered.includes(m) ? [{ m, i }] : []))
+          .map(({ m, i }) => ({
+            id: m,
+            name: `נורה ${m}`,
+            tells: even
+              ? "כולן מאירות באותה עוצמה"
+              : m === answer
+                ? `ב-${m} עובר הזרם החזק ביותר`
+                : (light[i] as number) < best
+                  ? `ב-${m} עובר פחות זרם מאשר ב-${answer}`
+                  : `ב-${m} עובר זרם חזק`,
+          })),
         {
           id: "even",
           name: "כולן שוות",
@@ -157,6 +164,7 @@ const join: KindOf = {
     const others = parts.filter((_, i) => `b${i}` !== ask);
     return {
       boards: [{ cells: cells(volts / 3), load: load(names) }],
+      after: shown({ cells: cells(volts / 3), load: load(names) }),
       ask: `מה יראה מד ${mark}?`,
       choices: numbers.map((n) => ({
         id: String(n),

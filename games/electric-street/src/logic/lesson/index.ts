@@ -1,3 +1,4 @@
+export { say } from "../circuits";
 // The ladder of the lesson: what comes after what, and the exercises that are made for it while playing.
 export { amps, type Board, isRow, isSide, LETTERS, type Leaf, leaves, rest, run, type Tree } from "./board";
 export { type Choice, type Exercise, STAGES, type StageId, TOP } from "./exercise";

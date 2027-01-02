@@ -6,7 +6,7 @@ import type { On } from "./plan";
  * bulb changes: it is warm as long as its sign shines.
  */
 export interface Thing {
-  kind: "battery" | "lamp" | "switch" | "meter";
+  kind: "battery" | "lamp" | "switch" | "meter" | "resistor" | "fuse";
   at: On;
   turn: number;
   mirror: boolean;
@@ -43,6 +43,13 @@ const PLATE =
 const CASE =
   "M-.50 -.56H.50Q.58 -.56 .58 -.48V.56Q.58 .64 .50 .64H-.50Q-.58 .64 -.58 .56V-.48Q-.58 -.56 -.50 -.56Z";
 
+/** A resistor is thick at its two ends, with rings of paint around it, and a fuse is a tube of glass between two caps. */
+const CLAY =
+  "M-.76 -.30Q-.56 -.48 -.38 -.36H.38Q.56 -.48 .76 -.30V.30Q.56 .48 .38 .36H-.38Q-.56 .48 -.76 .30Z";
+const ring = (x: number) => `M${x - 0.07} -.36H${x + 0.07}V.36H${x - 0.07}Z`;
+const PIPE =
+  "M-.66 -.34H.66Q.74 -.34 .74 -.26V.26Q.74 .34 .66 .34H-.66Q-.74 .34 -.74 .26V-.26Q-.74 -.34 -.66 -.34Z";
+
 const coats: Readonly<Record<Thing["kind"], (lit: boolean, burnt?: boolean) => readonly Coat[]>> = {
   battery: () => [
     [BODY, "#4b4468", 1],
@@ -59,6 +66,17 @@ const coats: Readonly<Record<Thing["kind"], (lit: boolean, burnt?: boolean) => r
     ["M.32 -.13H.58V.17H.32Z", "#9a6a44"],
   ],
   meter: () => [[CASE, "#566083", 1]],
+  resistor: () => [
+    [CLAY, "#b79c6c", 1],
+    [ring(-0.24), "#a83a1c"],
+    [ring(0), "#4b3a86"],
+    [ring(0.26), "#c08a30"],
+  ],
+  fuse: (_, burnt) => [
+    [PIPE, burnt ? "#3a3440" : "#6f93a0", 1],
+    ["M-.74 -.26Q-.74 -.34 -.66 -.34H-.44V.34H-.66Q-.74 .34 -.74 .26Z", "#a7adba"],
+    ["M.74 -.26Q.74 -.34 .66 -.34H.44V.34H.66Q.74 .34 .74 .26Z", "#a7adba"],
+  ],
 };
 /** The light edge and the lines of the pen that are inside it. */
 const inside: Readonly<Record<Thing["kind"], readonly [light: string, lines: string]>> = {
@@ -68,6 +86,8 @@ const inside: Readonly<Record<Thing["kind"], readonly [light: string, lines: str
     "M-.25 .71H.25M-.25 .82H.25M-.10 .58L-.16 .30M.10 .58L.16 .30",
   ],
   switch: ["M-.61 -.19H.61", "M-.45 .07V.09M.45 .07V.09M-.25 .17H.25"],
+  resistor: ["M-.62 -.27H.62", "M-.38 -.34V.34M.38 -.34V.34"],
+  fuse: ["M-.38 -.25H.38", "M-.60 -.34V.34M.60 -.34V.34"],
   meter: ["M-.46 -.49H.46", "M-.47 .54L-.41 .54M.41 .54L.47 .54M-.47 -.43L-.44 -.43M.44 -.43L.47 -.43"],
 };
 /** How far its paint goes, for the grains that fell beside it. */
@@ -76,6 +96,8 @@ const spread: Readonly<Record<Thing["kind"], readonly [x: number, y: number, mid
   lamp: [0.62, 0.72, 0.1],
   switch: [0.72, 0.24, 0],
   meter: [0.58, 0.6, 0.04],
+  resistor: [0.74, 0.34, 0],
+  fuse: [0.72, 0.32, 0],
 };
 
 /** `u`: how many dots a unit is. The pen already stands in its middle. */
@@ -190,4 +212,7 @@ export const PAINTS = {
   "--es-lit": "#ffc766",
   "--es-hot": "#fff3cf",
   "--es-copper": "#b4603f",
+  "--es-iron": "#8b929d",
+  "--es-thin": "#b79bff",
+  "--es-red": "#ff5436",
 } as const;

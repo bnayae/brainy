@@ -10,10 +10,24 @@ import { MOTHS, Moths } from "./moths";
 import { Night } from "./night";
 import { evening, pen } from "./pen";
 import { spots } from "./place";
-import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, SHINES } from "./plan";
-import { OVER, HOUSES as ROWS, Strings } from "./strings";
+import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, RED, SHINES } from "./plan";
+import { CAFE, OVER, HOUSES as ROWS, Strings, WAYS } from "./strings";
 import { type Tube, Tubes } from "./tubes";
-import { BRIDGE, HALF, HOMES, KERB, LAMPS, mid, ORDER, onBridge, RISE, SHOPS, STRIPES, WALL } from "./way";
+import {
+  BRIDGE,
+  HALF,
+  HOMES,
+  KERB,
+  LAMPS,
+  mid,
+  ORDER,
+  onBridge,
+  RISE,
+  SHOPS,
+  STRIPES,
+  TOWER,
+  WALL,
+} from "./way";
 import { Words } from "./words";
 
 /** How fast the small lights run along a loop, in metres a second. They only show which way the current goes. */
@@ -34,6 +48,10 @@ const AFTER = {
   rows: 2.2,
   homes: 2.6,
   moths: 1.5,
+  cafe: 1.9,
+  strings: 1.05,
+  bridge: 0.75,
+  clock: 9,
   next: 0.34,
   houses: 3.2,
   goes: 15,
@@ -54,6 +72,7 @@ const LOW = 3.42;
 const THROWS: Readonly<Record<string, readonly [number, number, number]>> = {
   [CYAN]: [0.1, 0.62, 0.74],
   [GREEN]: [0.16, 0.72, 0.34],
+  [RED]: [0.9, 0.2, 0.1],
 };
 
 const long = (points: readonly (readonly number[])[]) =>
@@ -201,15 +220,40 @@ export interface Lit {
   moths: number;
   /** The houses with light in their windows. */
   homes: number;
+  /** How far the dimmer of the cafe is open, in steps. */
+  cafe: number;
+  /** The ways of the strings over the street. */
+  strings: number;
+  /** The lamps behind the face of the clock, and the pieces of the sign on the bridge. */
+  clock: number;
+  bridge: number;
 }
+/** So many steps until the cafe, the clock and the sign on the bridge shine as they should. */
+const STEPS = 6;
 const MANY: Readonly<Lit> = {
   lamps: LAMPS.length,
   shops: SHOPS.length * 2,
   rows: ROWS.length,
   homes: HOMES.length,
   moths: MOTHS,
+  cafe: STEPS,
+  strings: OVER.length * WAYS,
+  clock: STEPS,
+  bridge: STEPS,
 };
-const NONE: Readonly<Lit> = { lamps: 0, shops: 0, rows: 0, homes: 0, moths: 0 };
+const NONE: Readonly<Lit> = {
+  lamps: 0,
+  shops: 0,
+  rows: 0,
+  homes: 0,
+  moths: 0,
+  cafe: 0,
+  strings: 0,
+  clock: 0,
+  bridge: 0,
+};
+/** What the face of the clock looks at, for the graphics card: how far around from twelve a point of it is. */
+const AROUND = `float around(vec3 p){vec3 d=p-vec3(${TOWER.x.toFixed(2)},${TOWER.clock.toFixed(2)},${TOWER.z.toFixed(2)});return fract(atan(d.x*${Math.cos(TOWER.turn).toFixed(4)}-d.z*${Math.sin(TOWER.turn).toFixed(4)},d.y)/6.28318+1.);}`;
 /** What the street tells whoever plays there. */
 export interface Hears {
   /** The hand closes the circuit, or opens it. */
@@ -260,7 +304,8 @@ export class Electric implements Live {
   readonly #hears: Hears;
   readonly #made: T.Object3D[] = [];
   readonly #lamps: Lamps;
-  readonly #strings = new Strings(OVER);
+  readonly #strings = new Strings(OVER, WAYS);
+  readonly #cafe = new Strings(CAFE);
   /** The small bulbs along the houses, a house after a house. */
   readonly #rows = new Strings(ROWS);
   readonly #moths = new Moths();
@@ -270,6 +315,7 @@ export class Electric implements Live {
   readonly #free: Tubes;
   readonly #words = new Words();
   readonly #named = { value: 0 };
+  readonly #hours = { value: 0 };
   readonly #shops = { SIGNS: { value: new T.Vector3() }, ROOMS: { value: new T.Vector3() } };
   readonly #homes = { HOMES: { value: HOMES.map(() => 0) } };
   readonly #load = newLoad();
@@ -356,17 +402,17 @@ export class Electric implements Live {
     const shines = parts.find((p) => p.name === "shines");
     if (shines) {
       const m = scene.painted(tex.street, { single: false });
-      Object.assign(m.uniforms, { called: this.#named, ...this.#shops, ...this.#homes });
+      Object.assign(m.uniforms, { called: this.#named, hours: this.#hours, ...this.#shops, ...this.#homes });
       // The sign is made of tubes too: without power they are grey glass.
       m.fragmentShader = reaches(m.fragmentShader)
-        .replace("void main(){", "uniform float called;uniform vec3 SIGNS;void main(){")
+        .replace("void main(){", `uniform float called,hours;uniform vec3 SIGNS;${AROUND}void main(){`)
         .replace(
           "vec3 n=normalize",
-          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4758&&vU.y>.2469;float named=vU.y>.3650?called:max(vP.x<0.?SIGNS.x:vP.z>-10.?SIGNS.y:SIGNS.z,reached(vP));if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
+          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4758&&vU.y>.2469;float named=vU.y>.3650?smoothstep(-.03,.0,called*1.03-(.595-vU.x)/.44):max(vP.x<0.?SIGNS.x:vP.z>-10.?SIGNS.y:SIGNS.z,reached(vP));if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
         )
         .replace(
           /}$/,
-          "gl_FragColor.rgb=mix(gl_FragColor.rgb,t.rgb*(sign?1.:1.06),sign?named:reached(vP));}",
+          "gl_FragColor.rgb=mix(gl_FragColor.rgb,t.rgb*(sign?1.:1.06),sign?named:max(reached(vP),vP.z<-50.?smoothstep(0.,.012,hours*1.012-around(vP)):0.));}",
         );
       add(new T.Mesh(shapeOf(shines), m));
     }
@@ -375,6 +421,7 @@ export class Electric implements Live {
     add(this.#lamps.halo);
     add(this.#strings.group);
     add(this.#rows.group);
+    add(this.#cafe.group);
     add(this.#moths.mesh);
     add(this.#night.light);
 
@@ -389,7 +436,7 @@ export class Electric implements Live {
       "uniform float wet;",
       `uniform float wet;uniform vec4 LINES[${STRIPES}];uniform vec3 TINTS[${STRIPES}];uniform float LIT[${LAMPS.length}];`,
     );
-    this.glows.push(this.#lamps.halo, this.#strings.halo, this.#rows.halo);
+    this.glows.push(this.#lamps.halo, this.#strings.halo, this.#rows.halo, this.#cafe.halo);
     scene.power.value = 0;
     this.#set(0);
   }
@@ -557,9 +604,11 @@ export class Electric implements Live {
     if (now) this.#told = { own: true, done: true };
   }
   /** From where one sees best what the circuit on the wall has lit. */
-  get sees(): "lamp" | "street" | "across" {
-    if (this.#goal === "rows" || this.#goal === "homes") return "street";
-    return this.#goal === "shops" ? (this.#at < 2 ? "street" : "across") : this.#at ? "street" : "lamp";
+  get sees() {
+    const goal = this.#goal;
+    if (goal === "shops") return this.#at < 2 ? "street" : "across";
+    if (goal === "lamps" || goal === "moths") return this.#at ? "row" : "lamp";
+    return goal === "rows" || goal === "homes" ? "street" : goal;
   }
   #grip(dt: number) {
     const { Right, Left } = this.#load.hands;
@@ -628,7 +677,7 @@ export class Electric implements Live {
         this.#ends === "lamps" ? this.#coming - (next + 1) * AFTER.next : -1,
         t < 0 ? -1 : t - AFTER.lamps - next * AFTER.next,
       );
-      const is = i === this.#at && this.#goal === "lamps" && flows;
+      const is = i === this.#at && this.#goal === "lamps" && flows && !!this.#now?.drawn.post;
       return Math.max(
         ease(since / CLIMBS),
         is ? (this.#time >= 0 ? ease((this.#time * calm) / CLIMBS) : gone) : 0,
@@ -645,11 +694,15 @@ export class Electric implements Live {
         t < 0 ? 0 : glows(t - AFTER[what] - next * AFTER.next - waits),
       );
     };
+    /** The same for what shines a step more with every circuit. */
+    const part = (what: keyof Lit) =>
+      Array.from({ length: MANY[what] }, (_, i) => much(what, i)).reduce((a, b) => a + b, 0) / MANY[what];
+    const bridge = part("bridge");
     // The houses one by one, and then faster, to the towers far behind them.
     const goes = Math.max(0, t - AFTER.houses) * AFTER.goes;
     return {
       loop,
-      pairs: t < 0 ? -1 : t - AFTER.line,
+      pairs: Math.max(t < 0 ? -1 : t - AFTER.line, bridge > 0 ? bridge * STEPS * 0.3 : -1),
       own,
       mine,
       lamps: LAMPS.map((_, k) => much("lamps", ORDER.indexOf(k))),
@@ -665,7 +718,10 @@ export class Electric implements Live {
           (this.#ends === "moths" ? this.#coming * 1.6 : 0),
       ),
       power: t < 0 ? 0 : Math.min(ALL, goes + goes ** 2 / 110),
-      strings: t < 0 ? 0 : ease((t - AFTER.sign - 0.3) / 0.5),
+      strings: Array.from({ length: MANY.strings }, (_, i) => much("strings", i)),
+      cafe: [part("cafe")],
+      clock: [part("clock")],
+      bridge: [bridge],
     };
   }
   #set(dt: number, high = 1) {
@@ -694,19 +750,25 @@ export class Electric implements Live {
     this.#pairs.step(now.pairs, now.pairs > 0 ? runs : 0);
     this.#free.step(now.pairs, now.pairs > 0 ? runs : 0);
     this.#words.light(now.own > 0.3);
-    this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
+    this.#named.value = now.bridge[0] ?? 0;
+    this.#hours.value = now.clock[0] ?? 0;
     this.#lamps.set(now.lamps, high);
     this.#lamps.inside(
       now.posts,
-      this.still ? 0 : runs,
-      is?.drawn.post && { ...is.drawn.post, ...is.air.lights },
+      this.still ? 0 : runs * (is?.drawn.post?.pace ?? 1),
+      is?.drawn.post && {
+        ...is.drawn.post,
+        ...is.air.lights,
+        run: is.air.lights.run * is.drawn.post.pace,
+      },
     );
     for (const i of [0, 1, 2]) {
       this.#shops.SIGNS.value.setComponent(i, now.shops[2 * i] ?? 0);
       this.#shops.ROOMS.value.setComponent(i, now.shops[2 * i + 1] ?? 0);
     }
     this.#lines.LIT.value = now.lamps;
-    this.#strings.set([now.strings], high);
+    this.#strings.set(now.strings, high);
+    this.#cafe.set(now.cafe, high);
     this.#rows.set(now.rows, high);
     this.#moths.set(now.moths, now.lamps[ORDER[0] ?? 0] ?? 0, this.#stage.calm || this.still ? 0 : dt, high);
     this.#homes.HOMES.value = now.homes;
@@ -770,6 +832,7 @@ export class Electric implements Live {
     this.#lamps.dispose();
     this.#strings.dispose();
     this.#rows.dispose();
+    this.#cafe.dispose();
     this.#moths.dispose();
     this.#night.dispose();
     this.#take();

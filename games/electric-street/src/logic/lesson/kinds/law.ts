@@ -19,7 +19,7 @@ const third: KindOf = {
   stage: "law",
   from: 0,
   make(d, level) {
-    const many = d.whole(1, 6);
+    const many = d.whole(1, 4);
     const v = many * CELL;
     const parts = level === 0 ? 1 : 2;
     const side = level === 2 && d.chance(50);
@@ -71,6 +71,8 @@ const third: KindOf = {
             ? swap(board, { r0: (p): Leaf => ({ ...p, name: "?" }) })
             : board,
       ],
+      after:
+        ask === "v" ? { ...board, cells: [{ id: "cell0", kind: "cell", volts: v, name: `${V}V` }] } : board,
       ask:
         ask === "i"
           ? `${V} וולט דוחפים. כמה זרם יוצא מהסוללות?`
@@ -101,10 +103,10 @@ const guard: KindOf = {
   stage: "law",
   from: 1,
   make(d) {
-    const many = d.whole(3, 6);
+    const many = d.whole(2, 4);
     const v = many * CELL;
     const good = d.pick([1, 3 / 2, 2, 3]);
-    const own = d.pick([1, 2, 3]);
+    const own = d.pick([2, 3, 6]);
     const r = v / good - own;
     if (!Number.isInteger(r) || r < 1) return null;
     const gap: Leaf = { id: "guard", kind: "block", mark: "?" };

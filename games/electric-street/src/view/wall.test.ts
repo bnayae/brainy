@@ -71,6 +71,7 @@ it("follows one way around through every piece of wire, also between batteries a
         );
         const parts = wall.spots.reduce((sum, p) => sum + bodyOf(p.part), 0);
         // Where the way parts, one of the two is longer than the other.
-        if (!kind.match(/path|switches/)) expect(Math.abs(around - wires - parts), e.id).toBeLessThan(0.02);
+        if (!JSON.stringify(board.load).includes(`"side"`))
+          expect(Math.abs(around - wires - parts), e.id).toBeLessThan(0.02);
       }
 });

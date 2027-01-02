@@ -1,6 +1,6 @@
 import { dice } from "./dice";
 import { type Exercise, STAGES, type StageId, TOP } from "./exercise";
-import { face, kindsOf, make, picture } from "./make";
+import { face, KINDS, kindsOf, make, picture } from "./make";
 
 /** Where the player is in one stage. It belongs to the player and never to a school class, and nothing is ever taken away. */
 export interface Rung {
@@ -45,10 +45,12 @@ export function draw(
   const d = dice(seed);
   const kinds = kindsOf(stage, rung.level);
   const last = lately.at(-1)?.kind;
+  const begins = !last && !rung.level && !rung.run ? kinds.filter((k) => KINDS[stage][k]?.first) : [];
   const open = kinds.filter((k) => rung.level < TOP || !rung.knows.includes(k));
   const from =
-    [open.filter((k) => k !== last), open, kinds.filter((k) => k !== last), kinds].find((k) => k.length) ??
-    kinds;
+    [begins, open.filter((k) => k !== last), open, kinds.filter((k) => k !== last), kinds].find(
+      (k) => k.length,
+    ) ?? kinds;
   const circuits = new Set(lately.map(face));
   const pictures = new Set(lately.map(picture));
   // At the first steps there are few circuits, and then at least it is laid in another way.

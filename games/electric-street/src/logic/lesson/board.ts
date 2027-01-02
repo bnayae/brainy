@@ -24,6 +24,8 @@ export type Tree = Leaf | { row: readonly Tree[] } | { side: readonly Tree[] };
 export interface Board {
   cells: readonly Leaf[];
   load: Tree;
+  /** More amps than this are too much for its wires, and they glow. */
+  bears?: number;
 }
 
 export const isRow = (t: Tree): t is { row: readonly Tree[] } => "row" in t;
@@ -94,6 +96,29 @@ export const resistor = (id: string, ohms: number, mark?: string): Leaf => ({
   id,
   kind: "resistor",
   ohms,
+  ...(mark && { mark }),
+});
+/** How much harder it is to get through, beside copper of the same size. Iron: about six times. */
+export const HARD: Readonly<Record<string, number>> = { נחושת: 1, ברזל: 6 };
+/**
+ * A wire so thin and long that it holds the current back. Twice as long holds back twice as much, and two wires side
+ * by side let twice as much through as one.
+ */
+export const thin = (id: string, long: number, strands: number, of?: string): Leaf => ({
+  id,
+  kind: "resistor",
+  as: "thin",
+  long,
+  strands,
+  ohms: ((of ? (HARD[of] as number) : 3) * long) / strands,
+  ...(of && { name: of }),
+});
+/** `name`: how many amps it bears. */
+export const fuse = (id: string, name: string, mark?: string): Leaf => ({
+  id,
+  kind: "wire",
+  as: "fuse",
+  name,
   ...(mark && { mark }),
 });
 export const meter = (id: string, mark: string, name = "?"): Leaf => ({
