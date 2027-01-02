@@ -22,4 +22,6 @@ for (const [part, files] of Object.entries(parts)) {
   }
   console.log(`${part}: ${files.length} files`);
 }
+// The picture that others show beside the address of the site. The app has no address, and nobody in it sees this.
+rmSync(join(install, "share.jpg"), { force: true });
 writeFileSync(list, JSON.stringify(parts));
