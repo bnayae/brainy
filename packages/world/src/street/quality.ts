@@ -50,7 +50,9 @@ export const qualities: [Quality, Quality, Quality] = [
   },
 ];
 
-const KEY = "brainy.street.level";
+/** Until 1.14.0 it was called `brainy.street.level`. One slow moment was enough to lower it, and nothing raised it again, so what
+ * is remembered under that name isn't asked for any more. */
+const KEY = "brainy.street.detail";
 /** The level this device ended with last time. The middle one until something is known. */
 export function savedLevel(): Level {
   const n = Number(localStorage.getItem(KEY) ?? 1);

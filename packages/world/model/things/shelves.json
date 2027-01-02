@@ -218,5 +218,28 @@
     "chest",
     "lantern",
     "paddle"
-  ]
+  ],
+  "tenses": ["shoe", "cup", "apple", "book"],
+  "thrice": [
+    "stool",
+    "full",
+    "empty",
+    "planter",
+    "flower",
+    "butterfly",
+    "cafe",
+    "slice",
+    "bird",
+    "crate",
+    "lid",
+    "balloon",
+    "lectern",
+    "pen",
+    "paintbrush",
+    "bench",
+    "teddybear",
+    "umbrella",
+    "cloud"
+  ],
+  "bell": ["bell"]
 }

@@ -11,11 +11,13 @@ export const button = (page: Page, name: string | RegExp) => page.getByRole("but
 export async function fits(page: Page) {
   const size = page.viewportSize() as { width: number; height: number };
   // After another ground comes, the camera is still on its way for a moment, and what stands in the world with it.
+  // A button may leave while they are gone over. Then they are gone over again, and nobody waits for it to come back.
+  const soon = { timeout: 2000 };
   await expect(async () => {
     for (const b of await page.getByRole("button").all()) {
-      const box = await b.boundingBox();
+      const box = await b.boundingBox(soon);
       if (!box) continue;
-      const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
+      const name = (await b.getAttribute("aria-label", soon)) ?? (await b.innerText(soon));
       expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
       expect(box.x, name).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);

@@ -27,12 +27,22 @@ export interface Voice {
 }
 export const VoiceContext = createContext<Voice | undefined>(undefined);
 
-const reasons: Record<Deaf, string> = {
+/** What is told when nothing was heard, in the menu and in every other place that listens. */
+export const reasons: Record<Deaf, string> = {
   denied: "אין רשות למיקרופון. אפשר לתת אותה בהגדרות הטלפון, או להקליד.",
   busy: "המיקרופון תפוס. אם יש שיחה, מסיימים אותה ומנסים שוב.",
   network: "אין חיבור לזיהוי הדיבור. אפשר לנסות שוב, או להקליד.",
   silence: "לא שמעתי כלום. אפשר לנסות שוב, או להקליד.",
   language: "הטלפון הזה לא מזהה דיבור בעברית. אפשר להקליד.",
+};
+
+/** What is told while one listens: the same words in every place. */
+export const listening = {
+  opens: "פותחים את המיקרופון",
+  slow: "אם הטלפון שואל על המיקרופון, צריך לאשר",
+  open: "מקשיבים, אפשר לדבר",
+  stays: "הקול נשאר בטלפון.",
+  goes: "הדיבור הופך לטקסט בשירות של הטלפון, שיכול לשלוח את הקול לשרת שלו.",
 };
 
 /** Waiting this long says yes, but never to something that is lost with it. */
@@ -147,10 +157,10 @@ export function Heard({
       ? said
         ? `“${said}”`
         : state.open
-          ? "מקשיבים, אפשר לדבר"
+          ? listening.open
           : state.slow
-            ? "אם הטלפון שואל על המיקרופון, צריך לאשר"
-            : "פותחים את המיקרופון"
+            ? listening.slow
+            : listening.opens
       : state.step === "think"
         ? "רגע, מחפשים"
         : said && `“${said}”`;
@@ -227,11 +237,7 @@ export function Heard({
         </li>
         {state.step === "lost" && state.why && <li className="b-hang-note">{reasons[state.why]}</li>}
         {state.step === "listen" && state.open && !hit && (
-          <li className="b-hang-note">
-            {state.open === "stays"
-              ? "הקול נשאר בטלפון."
-              : "הדיבור הופך לטקסט בשירות של הטלפון, שיכול לשלוח את הקול לשרת שלו."}
-          </li>
+          <li className="b-hang-note">{listening[state.open]}</li>
         )}
       </ul>
     </div>

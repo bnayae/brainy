@@ -26,14 +26,6 @@ export interface Credit {
   /** Goes out only in a build with accounts. */
   accounts?: true;
 }
-/** The things of the race by ear that the sixty words of the street don't have (packages/world/model/race/things.py). */
-const raceThings = [
-  { name: "Bag", by: "afazel", id: "1ac3789442f34d17a1605eb019eea9cc" },
-  { name: "Cargo Ship", by: "niallplatt", id: "82105cda3eb541debec026cba74381ec" },
-  { name: "Beetle", by: "Softmind Game Factory", id: "1fc1cabfad294fcd91689426f8b44554" },
-];
-const RACE = ["cap", "cup", "ball"];
-
 export type Kind = "music" | "voices" | "world" | "things" | "science" | "fonts" | "code";
 export type Licence =
   | "CC BY 4.0"
@@ -58,6 +50,13 @@ export const licences: Record<Licence, { at: string; shown?: true }> = {
   "OpenRAIL-M": { at: "https://huggingface.co/spaces/bigscience/license", shown: true },
   "Play Core Terms": { at: "https://developer.android.com/guide/playcore/license", shown: true },
 };
+
+/** What comes alive between the two mirrors. */
+const MIRRORS = "packages/world/assets/mirrors/things/";
+const mirrored = ["pan", "goat", "boat"];
+/** What one hears in the race by ear (packages/world/model/race/things.py). */
+const RACE = "packages/world/assets/race/";
+const raced = ["ship", "cap", "cup", "ball", "bag", "ladybug", "pan"];
 
 export const credits: Credit[] = [
   // Songs of the band come here, with `changed: "cut"`. A song under CC BY needs its row before it may go out.
@@ -115,7 +114,7 @@ export const credits: Credit[] = [
     at: "https://huggingface.co/notmax123/BlueV3-onnx",
     files: ["packages/world/assets/explain/"],
   },
-  // Who says the words in the street of languages (tools/words), and who calls them in the race by ear.
+  // Who says the words in the street of languages (tools/words), between its mirrors, and who calls them in the race by ear.
   {
     kind: "voices",
     name: "Kokoro-82M",
@@ -123,11 +122,15 @@ export const credits: Credit[] = [
     licence: "Apache 2.0",
     at: "https://huggingface.co/hexgrad/Kokoro-82M",
     text: { copy: "Apache-2.0", notice: "Kokoro-82M, by hexgrad" },
-    files: ["packages/world/assets/words/", "games/ear-race/src/assets/"],
+    files: [
+      "packages/world/assets/words/",
+      "packages/world/assets/mirrors/words/",
+      "games/ear-race/src/assets/",
+    ],
   },
   // The things of the street of languages (packages/world/model/things). Those without a row are our own. The collection is
   // Objaverse, and each thing has the page of its maker.
-  ...[...things, ...raceThings.map((t) => ({ ...t, word: "race" }))].map(
+  ...things.map(
     ({ name, by, id, word }): Credit => ({
       kind: "things",
       name,
@@ -135,9 +138,11 @@ export const credits: Credit[] = [
       licence: "CC BY 4.0",
       at: `https://sketchfab.com/3d-models/${id}`,
       changed: "models",
+      // The pan, the goat and the boat also come alive between the two mirrors, and some are in the race by ear.
       files: [
-        ...(word === "race" ? [] : ["packages/world/assets/words/"]),
-        ...(word === "race" || RACE.includes(word) ? ["packages/world/assets/race/"] : []),
+        "packages/world/assets/words/",
+        ...(mirrored.includes(word) ? [MIRRORS] : []),
+        ...(raced.includes(word) ? [RACE] : []),
       ],
     }),
   ),
@@ -158,6 +163,16 @@ export const credits: Credit[] = [
     at: "https://www.naturalearthdata.com",
     files: ["packages/world/assets/town/countries/", "packages/world/assets/town/globe/"],
   },
+  // The flags that have a picture on them, such as the eagle of Egypt (packages/world/model/sheets).
+  {
+    kind: "world",
+    name: "flag-icons",
+    by: "Panayiotis Lipiridis",
+    licence: "MIT",
+    at: "https://github.com/lipis/flag-icons",
+    files: ["packages/world/assets/town/flags/"],
+    text: { copy: "MIT", notice: "Copyright (c) 2013 Panayiotis Lipiridis" },
+  },
   // The two proteins of the street of chemistry (packages/world/model/proteins.py).
   {
     kind: "science",
@@ -165,6 +180,37 @@ export const credits: Credit[] = [
     by: "Pawel Burkhardt et al., PNAS 108, 15264 (2011)",
     licence: "CC0 1.0",
     at: "https://doi.org/10.2210/pdb2XHE/pdb",
+  },
+  // The bones, the heart and the brain of the hall of skeletons (packages/world/model/body): posed, and made lighter.
+  {
+    kind: "science",
+    name: "BodyParts3D 4.0",
+    by: "© The Database Center for Life Science",
+    licence: "CC BY 4.0",
+    at: "https://doi.org/10.1093/nar/gkn613",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // Who made them fit for the browser, where we took them from.
+  {
+    kind: "science",
+    name: "A Bússola MED, human-atlas",
+    by: "A Bússola Notes, ashemag",
+    licence: "CC BY 4.0",
+    at: "https://www.abussoladraw.com.br/med.html",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+  },
+  // The bones of the dog, which also gave the flying fox its head and its chest.
+  {
+    kind: "science",
+    name: "dm_control",
+    by: "The dm_control Authors",
+    licence: "Apache 2.0",
+    at: "https://github.com/google-deepmind/dm_control",
+    changed: "models",
+    files: ["packages/world/assets/town/body/"],
+    text: { copy: "Apache-2.0", notice: "Copyright The dm_control Authors" },
   },
   {
     kind: "fonts",

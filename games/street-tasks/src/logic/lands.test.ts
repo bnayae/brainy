@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { lands } from "..";
 import {
   AIR,
+  enough,
   fits,
   homesOf,
   LANDS_TOP,
@@ -16,13 +17,20 @@ import {
 } from "./index";
 
 const tasks = lands.packs[0]?.items ?? [];
+/** One has looked around before it is asked. */
+const looked = (game: Lands) => {
+  const { ask } = game.state;
+  if (ask.is === "look" || ask.is === "beam") for (let i = 0; i < 3; i++) game.visit(i);
+  game.ask();
+  return game;
+};
 const only = (task: LandsTask, random = () => 0.4) =>
-  new Lands({ tasks: [task], kept: { ...landsNothing, at: task.level }, keep() {}, random });
+  looked(new Lands({ tasks: [task], kept: { ...landsNothing, at: task.level }, keep() {}, random }));
 const right = (game: Lands) => game.state.ask.of.findIndex((_, i) => fits(game.state.ask, i));
 
 test("each plant has its home, and no tree grows on the ice", () => {
   expect(homesOf("banana")).toEqual([0]);
-  expect(homesOf("palm")).toEqual([15, 30]);
+  expect(homesOf("palm")).toEqual([30]);
   expect(homesOf("oak")).toEqual([45]);
   expect(homesOf("fir")).toEqual([45, 60]);
   for (const plant of PLANTS) for (const lat of homesOf(plant)) expect(AIR[lat]).not.toBe("ice");
@@ -87,6 +95,45 @@ test("who leaves in the middle finds it as it was, and what is over begins anew"
   expect(game.state).toMatchObject({ phase: "ask", solved: 1, tried: [] });
 });
 
+test("whoever comes for the first time looks around, and nothing is asked before three places", () => {
+  const game = new Lands({
+    tasks: tasks.filter((t) => t.ask === "plant"),
+    kept: landsNothing,
+    keep() {},
+    random: () => 0.4,
+  });
+  expect(game.state.ask.is).toBe("look");
+  game.choose(0);
+  game.visit(0);
+  game.visit(0);
+  game.visit(3);
+  game.ask();
+  expect(game.state).toMatchObject({ open: [0, 45], missed: 0, ask: { is: "look" } });
+  game.visit(6);
+  expect(enough(game.state)).toBe(true);
+  game.ask();
+  expect(game.state.ask.is).toBe("plant");
+  // It is asked at once for whoever has been here before.
+  game.choose(right(game));
+  game.choose(right(game));
+  game.next();
+  expect(game.state.ask.is).toBe("plant");
+});
+
+test("the beam is seen on the equator and far from it before it is asked why", () => {
+  const game = new Lands({
+    tasks: tasks.filter((t) => t.id === "sun-cold"),
+    kept: { ...landsNothing, at: 1 },
+    keep() {},
+  });
+  expect(game.state.ask.is).toBe("beam");
+  for (const i of [0, 1]) game.visit(i);
+  expect(enough(game.state)).toBe(false);
+  game.visit(2);
+  game.ask();
+  expect(game.state.ask.is).toBe("cold");
+});
+
 test("for who made a mistake before, two in a row lead up, and it is kept", () => {
   let kept: typeof landsNothing = { at: 0, run: 0, lately: [] };
   const game = new Lands({
@@ -98,6 +145,7 @@ test("for who made a mistake before, two in a row lead up, and it is kept", () =
     random: () => 0.2,
   });
   for (let n = 0; n < 2; n++) {
+    looked(game);
     while (game.state.phase !== "done") game.choose(right(game));
     game.next();
   }

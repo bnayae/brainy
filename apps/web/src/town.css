@@ -69,10 +69,44 @@ body > .tw-canvas {
   font-size: var(--text-l);
   unicode-bidi: plaintext;
 }
+/* An example: a small word over it says that it isn't one's own. */
+.tw-told > small {
+  display: block;
+  font-size: var(--text-s);
+}
+/* Its way out is beside the words, and never under the map. */
+.tw-told:has(> .b-close) {
+  --beside: max(54px, calc(50cqw - 230px));
+  padding-inline: var(--beside);
+}
+.tw-told > .b-close {
+  position: absolute;
+  top: 0;
+  right: calc(var(--beside) - 48px);
+  margin: 0;
+  filter: drop-shadow(0 1px 2px var(--halo));
+  pointer-events: auto;
+}
 /* On a narrow screen the line of the task takes the place of the name of the street,
    and whoever hears the page still hears where they are. */
 @media (max-width: 480px) {
-  .b-frame[data-full]:has(.tw-told) h1 {
+  .b-frame[data-full]:has(.tw-told) > header > h1 {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+/* Upright an example has more to say, so its small word stands between the buttons above, and the rest keeps off the picture. */
+@media (max-width: 480px) {
+  .tw-told[data-example] {
+    margin-block-start: -38px;
+  }
+  .tw-told[data-example] > .b-close {
+    top: 38px;
+  }
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .tw-told {
     opacity: 0;
   }
 }
@@ -102,6 +136,33 @@ body > .tw-canvas {
   .tw-told {
     inset-block-start: calc(env(safe-area-inset-top) + 14px);
     padding-inline: max(150px, calc(50cqw - 230px));
+  }
+  .tw-told:has(> .b-close) {
+    --beside: max(150px, calc(50cqw - 230px));
+  }
+  /* Its way out stands where the name of the street does. */
+  .b-frame[data-full]:has(.tw-told > .b-close) h1 {
+    opacity: 0;
+  }
+}
+/* Sideways there is little room over the picture, and the world writes there too. So an example is told beside it, between
+   the settings and the stick. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tw-told[data-example] {
+    inset: calc(env(safe-area-inset-top) + 58px) auto auto calc(env(safe-area-inset-left) + 14px);
+    width: min(28cqw, 250px);
+    padding: 0;
+  }
+  .tw-told[data-example] > .b-close {
+    right: -46px;
+  }
+}
+@media (orientation: landscape) {
+  /* Beside what is looked at, under the map and over the button. */
+  .tw-told[data-aside] {
+    inset: calc(env(safe-area-inset-top) + 84px) calc(env(safe-area-inset-right) + 14px) auto auto;
+    width: min(36cqw, 300px);
+    padding: 0;
   }
 }
 /* The ring around the globe: a thin line and a soft shadow. Only the line itself takes a finger, with room around it. */
@@ -139,21 +200,99 @@ body > .tw-canvas {
   stroke-width: 10;
   stroke-opacity: 0.35;
 }
+/* Without 3D the place is a picture. */
 .tw-flat {
   position: absolute;
-  z-index: 3;
   inset: 0;
-  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
-  display: grid;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   background: center / cover;
 }
-.tw-flat > .b-panel {
-  margin: auto;
-  width: min(100%, 640px);
-  display: grid;
-  gap: 12px;
+/* Words under the map, that offer to begin from it. */
+.tw-offer {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 62px);
+  /* On the side of the map, whichever way one reads. */
+  inset-inline: calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 16px) auto;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  color: var(--over-ink);
+  font: 600 var(--text-m) / 1.3 var(--font-text);
+  text-shadow:
+    0 1px 3px var(--halo),
+    0 0 12px var(--halo);
+  pointer-events: none;
+}
+/* One thing is asked at a time: where the app asks for the language, that comes first. */
+:root:has(.lo) .tw-offer {
+  visibility: hidden;
+}
+/* The same soft shade that the name of the place has. */
+.tw-offer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2px 0;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--shade) 80%, transparent);
+  filter: blur(18px);
+}
+.tw-offer[data-fades] {
+  animation: tw-offer 10s linear both;
+}
+/* On a phone held sideways the board with its exercise is right under the map. There the words stand beside the map, and
+   the name of the place comes back after them. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tw-offer[data-fades] {
+    top: calc(env(safe-area-inset-top) + 21px);
+    inset-inline-start: calc(max(env(safe-area-inset-left), env(safe-area-inset-right)) + 74px);
+  }
+  .b-frame[data-full]:has(.tw-offer[data-fades]) > header > h1 {
+    opacity: 0;
+  }
+}
+@keyframes tw-offer {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  4%,
+  92% {
+    opacity: 1;
+  }
+}
+/* What is before whoever climbs, beside them. */
+.tw-climb {
+  visibility: hidden;
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  isolation: isolate;
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--over-ink);
+  font: 600 var(--text-m) / 1.15 var(--font-text);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 7px var(--halo),
+    0 0 16px var(--halo);
+  pointer-events: none;
+}
+.tw-climb b {
+  display: block;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+/* The letters of the wall are right behind it, so the shade is fuller than elsewhere. */
+.tw-climb::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -6px -10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--shade) 35%, transparent);
 }
 /* Why a gate is closed: one wide line under the name of the place, clear of the sign, the player and both thumbs. */
 .tw-wait.b-panel {
@@ -167,4 +306,68 @@ body > .tw-canvas {
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+/* The names in the landscape of a country. Each stands under its thing, and only the name itself takes a finger. */
+.tw-signs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tw-sign {
+  visibility: hidden;
+  position: absolute;
+  inset-block-start: 0;
+  left: 0;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--over-ink);
+  font: 600 var(--text-s) / 1.25 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 7px var(--halo),
+    0 0 16px var(--halo),
+    0 0 30px var(--halo);
+}
+.tw-sign small {
+  font: inherit;
+}
+button.tw-sign {
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.tw-sign[data-over] {
+  align-content: end;
+}
+.tw-sign[data-next],
+.tw-sign[data-home],
+.tw-sign[aria-pressed] {
+  color: var(--link);
+}
+/* These are words over the world, with no box of their own, so the letters breathe and not the space around them. */
+.tw-sign[data-next] {
+  box-shadow: none;
+  animation-name: tw-calls;
+}
+@keyframes tw-calls {
+  50% {
+    text-shadow:
+      0 1px 3px var(--halo),
+      0 0 10px var(--link),
+      0 0 22px var(--link);
+  }
+}
+/* The sign that leads to where one learns: under the words, and over the stick. */
+.tw > .b-signpost {
+  top: 42%;
 }

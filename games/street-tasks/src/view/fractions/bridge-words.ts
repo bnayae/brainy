@@ -1,4 +1,4 @@
-import { bridge } from "../../logic";
+import { type BridgeTask, bridge } from "../../logic";
 import { many, over, SAYS } from "./say";
 import type { Words } from "./station";
 
@@ -14,14 +14,13 @@ export function words(s: bridge.State, jumps: number | null): Words {
       ? { name: `✓ כאן נמצא ${over(ask)}`, text: "איך הגענו לכאן? חוזרים אל ה-0 וסופרים קפיצות" }
       : {
           name: jumps ? `${jumps} × ${unit} = ${over({ n: jumps, of: ask.of })}` : `כל קפיצה היא ${unit}`,
-          text: hints ? `צריך ${ask.n} קפיצות כאלה` : "הולכים לכיוון ה-1, וכל קפיצה נדלקת",
+          text: hints ? "המספר למעלה אומר כמה קפיצות" : "הולכים או קופצים לכיוון ה-1, וכל קפיצה נדלקת",
         };
   if (phase === "done")
     return { name: `${ask.n} × ${unit} = ${over(ask)}`, text: "שבר הוא מספר, ויש לו מקום" };
   const help = [
     "הגשר הוא מספרים: 0 בצד אחד ו-1 בצד השני",
-    `מחלקים אותו ל-${ask.of} חלקים שווים, וכל אחד הוא ${unit}`,
-    `מה-0 הולכים ${ask.n} כאלה`,
+    `המספר למטה, ${ask.of}: לכמה קפיצות שוות לחלק את הגשר`,
   ];
   const hint = help[hints - 1];
   if (phase === "off" && miss) {
@@ -45,4 +44,14 @@ export function words(s: bridge.State, jumps: number | null): Words {
       hint ??
       next(marks ? `הגשר מסומן ב${many(marks)}. הולכים ולוחצים` : "אין סימנים. הולכים לפי ההרגשה ולוחצים"),
   };
+}
+/** Another place on the bridge, found step by step. */
+export function shown({ ask }: BridgeTask): readonly Words[] {
+  const unit = over({ n: 1, of: ask.of });
+  return [
+    { name: `איפה ${over(ask)} על הגשר?`, text: "0 בצד אחד, ו-1 בצד השני" },
+    { name: `המספר למטה הוא ${ask.of}`, text: `מחלקים את הגשר ל-${ask.of} קפיצות שוות` },
+    { name: `כל קפיצה היא ${unit}`, text: "מתחילים תמיד מה-0" },
+    { name: `${ask.n} × ${unit} = ${over(ask)}`, text: `המספר למעלה הוא ${ask.n}, אז ${ask.n} קפיצות` },
+  ];
 }

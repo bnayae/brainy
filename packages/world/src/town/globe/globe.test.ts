@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import { DataTexture, type Mesh, Texture } from "three";
 import { beforeAll, describe, expect, test } from "vitest";
 import { unpack } from "../../street/load";
+import { ASIDE, another } from "./another";
 import { ballUniforms } from "./ball";
 import {
   type Country,
@@ -20,7 +21,8 @@ import { REST } from "./gaze";
 import { type Land, lands } from "./lands";
 import { picturesOf } from "./landscape";
 import { arrange, type Wish } from "./names";
-import { Piece } from "./piece";
+import { Piece, partsOf } from "./piece";
+import { farOf } from "./size";
 
 const path = (url: string) =>
   url.startsWith("file:") ? fileURLToPath(url) : `${process.cwd()}${new URL(url, "http://x").pathname}`;
@@ -213,13 +215,15 @@ describe.each(lands.map((l): [string, Land] => [l.id, l]))("the entry of %s", (i
     }
   });
   test("its face covers all of it, and its landscape the whole picture", () => {
-    const { box } = by(id);
     if (land.face) {
       const { west, south, side } = land.face;
-      expect(west).toBeLessThanOrEqual(box[0]);
-      expect(south).toBeLessThanOrEqual(box[2]);
-      // Islands far away may stay outside: the picture goes on at its edge.
-      expect(west + side).toBeGreaterThan((box[0] + box[1]) / 2);
+      // Small islands far away stay on the globe.
+      const rises = partsOf(by(id).rings).flatMap((p) => p.as);
+      const [lons, lats] = [rises.map((a) => a[0]), rises.map((a) => a[1])];
+      expect(west).toBeLessThanOrEqual(Math.min(...lons));
+      expect(south).toBeLessThanOrEqual(Math.min(...lats));
+      // Others may stay outside: the picture goes on at its edge.
+      expect(west + side).toBeGreaterThan((Math.min(...lons) + Math.max(...lons)) / 2);
     }
     for (const [which, wide, high] of [
       ["up", 180, 780],
@@ -237,5 +241,32 @@ describe.each(lands.map((l): [string, Land] => [l.id, l]))("the entry of %s", (i
         if (b.part && b.part[0] > 0) expect(b.at[0] + b.size[0], which).toBeGreaterThan(wide + 20);
         else if (b.part) expect(b.at[0], which).toBeLessThan(-wide - 20);
     }
+  });
+});
+
+describe("the help", () => {
+  test("says where one looks, with names that the globe shows, and never the country's own", () => {
+    const named = new Set(earth.map((c) => c.name));
+    for (const land of lands) {
+      const own = by(land.id).name;
+      for (const line of land.find) {
+        expect(line).not.toContain(own);
+        expect(line.length, line).toBeLessThan(60);
+      }
+      const told = ["ארגנטינה", "ונצואלה", "לוב", "קניה", "אקוודור", "גרינלנד", "טורקיה", "שוודיה", "לבנון"];
+      for (const name of told) expect([...named], name).toContain(name);
+    }
+  });
+  test("shows how one finds another country, far from the one that is asked for", () => {
+    const asked = lands.filter((l) => !l.waits);
+    for (const land of asked)
+      for (let turn = 0; turn < 4; turn++) {
+        const other = another(asked, land.id, by, turn);
+        expect(other, land.id).not.toBeNull();
+        if (!other) continue;
+        expect(other.id).not.toBe(land.id);
+        expect(farOf(by(other.id).at, by(land.id).at), `${land.id} ${other.id}`).toBeGreaterThan(ASIDE);
+        for (const line of other.find) expect(line).not.toContain(by(land.id).name);
+      }
   });
 });

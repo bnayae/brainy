@@ -18,6 +18,13 @@ export function lineOf(
       return know.wrong.length ? "הולכים לעיגול של מטיל אחר." : "הולכים לעיגול של המטיל הנכון.";
     case "known":
       return "לוחצים על החץ וממשיכים.";
+    case "guess":
+      if (flat) return "לוחצים על הניחוש.";
+      return fresh ? "זה הניחוש? לוחצים על הווי." : "הולכים לעיגול של הניחוש.";
+    case "peek":
+      return "לוחצים על החץ ומציצים פנימה.";
+    case "work":
+      return "לוחצים על החץ ויוצקים לוח חדש.";
     case "copper":
       return "בוחרים כמה נחושת.";
     case "tin":
@@ -68,6 +75,6 @@ export function walkLine(waits: Waits, session: Session): [said: string, next: s
     case "whole":
       return ["טאלוס שלם!", "בשולחן אפשר לצקת עוד"];
     case "fresh":
-      return ["", "בואו לשולחן, יוצקים לענק לוח"];
+      return ["", "בונים ענק מברונזה. בואו לשולחן, יוצקים לו לוח"];
   }
 }

@@ -10,8 +10,9 @@ import {
 } from "@brainy/world/town/plays";
 import type { FractionsTask } from "../../logic";
 import { fountain } from "../../logic";
+import { SLICES } from "../drawings";
 import { CHECK, tick } from "./acts";
-import { words } from "./fountain-words";
+import { shown as example, words } from "./fountain-words";
 import { FRONT as DOOR, holds } from "./reach";
 import type { Pads, Point, Station } from "./station";
 
@@ -83,10 +84,11 @@ export const fountainStation =
       was = key;
       wheel.flood(s.did);
       const { ask, dry } = s.task;
-      const lines = ask.of < fountain.PARTS && (s.hints > 0 || s.miss?.counted || s.phase === "done");
+      const lines =
+        ask.of < fountain.PARTS && (s.shows || s.hints > 0 || s.miss?.counted || s.phase === "done");
       wheel.cut(here && lines && !dry ? (ask.of as 2 | 4) : 0);
       wheel.edges((i): Edge | null => {
-        if (!here || !game.open) return null;
+        if (!here || !game.free) return null;
         if (i === on) return { hue: hues.now };
         if (s.miss?.marked.includes(i)) return { hue: hues.off, broken: true };
         return on === null && !s.touched && !s.miss && i === first() ? { hue: hues.now, calls: true } : null;
@@ -96,6 +98,7 @@ export const fountainStation =
     return {
       id,
       title: "מציפים חלק מהמזרקה",
+      drawing: SLICES,
       game,
       door: DOOR,
       name: [WHEEL.x, 3.6, WHEEL.z],
@@ -134,6 +137,7 @@ export const fountainStation =
           },
         };
       },
+      example,
       words: (here) => words(game.state, on, here >= 0),
       step(dt, at) {
         on = at ? partAt(at[0], at[1]) : null;

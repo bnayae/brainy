@@ -8,7 +8,7 @@ function Keys({ street, globe = false, on = true }: { street: Town; globe?: bool
   return null;
 }
 const begin = () => {
-  const all = { steer: vi.fn(), climb: vi.fn(), enter: vi.fn() };
+  const all = { steer: vi.fn(), climb: vi.fn(), enter: vi.fn(), run: vi.fn(), does: vi.fn() };
   return { ...all, street: all as unknown as Town };
 };
 
@@ -41,4 +41,22 @@ test("a letter that is held walks on at the globe, and an arrow turns the globe 
   fireEvent.keyDown(window, { code: "ArrowUp" });
   expect(climb).toHaveBeenCalledWith(12);
   expect(steer).toHaveBeenLastCalledWith(0, 0);
+});
+
+test("the space bar jumps and enter is the action, and at the globe both choose", () => {
+  const { street, run, does, enter } = begin();
+  const { rerender } = render(<Keys street={street} />);
+  fireEvent.keyDown(window, { code: "ShiftLeft" });
+  expect(run).toHaveBeenLastCalledWith(true);
+  for (const code of ["Space", "KeyC", "KeyF"]) fireEvent.keyDown(window, { code });
+  expect(does.mock.calls).toEqual([["tap"], ["down"], ["aside"]]);
+  fireEvent.keyUp(window, { code: "ShiftLeft" });
+  expect(run).toHaveBeenLastCalledWith(false);
+  expect(enter).not.toHaveBeenCalled();
+  fireEvent.keyDown(window, { code: "Enter" });
+  expect(enter).toHaveBeenCalledOnce();
+  rerender(<Keys street={street} globe />);
+  fireEvent.keyDown(window, { code: "Space" });
+  expect(enter).toHaveBeenCalledTimes(2);
+  expect(does).toHaveBeenCalledTimes(3);
 });

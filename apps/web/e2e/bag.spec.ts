@@ -18,7 +18,7 @@ async function open(page: Page, { held, last = false }: { held?: Record<string, 
       // Only the first time: after that the app keeps what it kept.
       if (localStorage.getItem("brainy.skin")) return;
       localStorage.setItem("brainy.skin", "city");
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
       localStorage.setItem("brainy.demo.geometry-fields", "half road cross peak");

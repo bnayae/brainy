@@ -1,17 +1,24 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
+import type { Learned, PlayGoal } from "../plays/play";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
+import { Lead } from "./lead";
 import { Library, STORIES, TELLS } from "./library";
+import { opened } from "./open";
 import { choose, chosen, type Language } from "./pack";
 import { Press } from "./press";
+import { FRIEND } from "./shots";
 import { Sounds } from "./sounds";
-import { RADIUS, Words } from "./spots";
+import { apart, Dusk, RADIUS, Words } from "./spots";
 import type { Stage } from "./stage";
 import { ASKS, Stall } from "./stall";
+import { type People, Talk } from "./talk";
+import type { Times } from "./times";
 import { Voice } from "./voice";
 import { Written } from "./written";
 
@@ -23,12 +30,38 @@ const SLOW = 1.2;
 const STOPS = 0.3;
 /** From how near whoever asks at the stall is brought, in metres. */
 const NEAR = 30;
+/** The names of the stations of the tenses. */
+const TIMES: Record<string, string> = {
+  עכשיו: "now",
+  "כל יום": "days",
+  "שלושה זמנים": "thrice",
+  הפעמון: "bell",
+  כבר: "done",
+};
+/** From how near a place has its name over it, in metres. */
+const CLOSE = 11;
 /** And whoever tells the stories, with their voice. */
 const SOON = 24;
 
 const seen = new T.Vector3();
+/** Where one chooses which language is learned here. */
+const LANGUAGES: PlayGoal = {
+  id: "language",
+  name: "איזו שפה לומדים?",
+  drawing: "M3 4h12v9H9.500l-3.500 3.500V13H3zM18 8h3v9h-2v3l-3-3h-5",
+  at: [-0.3, 16.2],
+  sight: [0, 2, 11],
+};
 
+/** Somebody who came: who it is, and whether a sentence says "he". */
+export interface Came {
+  who: Player;
+  id: string;
+  he: boolean;
+}
 export interface WordsOptions {
+  /** The stations of the tenses, which are a file of their own. */
+  Times: typeof Times;
   scene: PlaceScene;
   walk: Walk;
   /** The pictures of the words. */
@@ -43,15 +76,17 @@ export interface WordsOptions {
   mixer(): Sound["mixer"];
   glad(): void;
   run(x: number, z: number): void;
-  /** Somebody else of the world, ready to stand there. Each number is another one. */
-  guest(which: number): Promise<Player>;
+  /** Somebody else of the world, ready to stand there: a character by its id, or each number another one. */
+  guest(which: number | string): Promise<Came>;
+  /** Who plays. */
+  plays: People;
 }
 
 /**
  * What the street of words has and no other place: the line with a page for each language, the writing that comes once one
  * is chosen, and the stall where one learns its words. Its code comes only with that street.
  */
-export class WordStreet {
+export class WordStreet implements Learned {
   readonly group = new T.Group();
   readonly #o: WordsOptions;
   readonly #written: Written;
@@ -61,8 +96,16 @@ export class WordStreet {
   readonly #sounds: Sounds;
   readonly #press: Press;
   readonly #library: Library;
+  readonly #times: Times;
+  readonly #dusk = new Dusk();
+  readonly #lead = new Lead();
+  readonly #talk: Talk;
+  /** Whoever asks at the stall. */
+  #asker: Pick<Came, "who" | "id"> | null = null;
+  /** Who was asked to come and talk. */
+  #friend = "";
   /** What is learned where, for whoever is on the way. */
-  readonly #signs: readonly { words: Words; at: T.Vector3 }[];
+  readonly #signs: readonly { name: string; words: Words; at: T.Vector3 }[];
   readonly #all: readonly Stage[];
   #language: Language | null = chosen();
   #now: Stage | null = null;
@@ -71,6 +114,7 @@ export class WordStreet {
   #said = "";
   #still = 0;
   readonly #met = new Set<string>();
+  readonly #guests = new Map<number, Promise<Came>>();
   #gone = false;
   readonly #was = new T.Vector3(0, -99, 0);
   readonly #eye = new T.PerspectiveCamera();
@@ -82,6 +126,7 @@ export class WordStreet {
       say: (what: string, loud?: number) =>
         what ? void this.#voice.say(this.#language?.id ?? "", what, loud) : this.#voice.hush(),
       more: (shelf: string) => this.#voice.more(`${this.#language?.id}-${shelf}`),
+      ready: (shelf: string) => void this.#voice.ready(`${this.#language?.id}-${shelf}`),
       glad: o.glad,
       run: o.run,
     };
@@ -96,23 +141,58 @@ export class WordStreet {
     this.#press.hold();
     this.#library = new Library(o.scene, hands, o.goods, o.shade.clone());
     this.#library.hold();
-    this.#all = [this.#choose, this.#sounds, this.#stall, this.#press, this.#library];
+    this.#times = new o.Times({
+      scene: o.scene,
+      hands,
+      signal: o.signal,
+      people: o.plays,
+      bring: () =>
+        Promise.all(
+          // Whoever tells the stories is one of them.
+          [2, 3, 1].map(async (which) => {
+            const guest = await this.#guest(which);
+            this.group.add(guest.who.group);
+            return { ...guest, shade: o.shade.clone() };
+          }),
+        ),
+    });
+    o.walk.posts.push(...this.#times.friends.posts);
+    this.#talk = new Talk(hands, o.plays, o.shade.clone(), o.signal);
+    this.#all = [
+      this.#choose,
+      this.#sounds,
+      this.#stall,
+      this.#press,
+      ...this.#times.all,
+      this.#library,
+      this.#talk,
+    ];
     this.#signs = (
       [
         ["מילים", 4.5, 3.75, 0.9],
         ["צלילים", 0, 0.75, 14.6],
         ["משפטים", -2.85, 4.5, -1.6],
         ["סיפורים", 0, 3.6, -27.4],
+        ["עכשיו", 0.6, 2.9, -12.1],
+        ["כל יום", -6.3, 1.9, 12],
+        ["שלושה זמנים", -4.9, 2.4, 2.8],
+        ["הפעמון", 5, 2.9, -13.6],
+        ["כבר", -5.5, 2.7, -24.6],
+        ["שיחה", ...Talk.sign],
       ] as const
-    ).map(([name, ...at]) => {
+    ).flatMap(([name, ...at]) => {
+      if (TIMES[name] && !opened(TIMES[name])) return [];
       const words = new Words(18);
       words.write(name, "rtl");
-      return { words, at: new T.Vector3(...at) };
+      return [{ name, words, at: new T.Vector3(...at) }];
     });
     this.group.add(
       this.#choose.line.group,
       ...this.#all.map((s) => s.ground),
       ...this.#signs.map((s) => s.words.mesh),
+      this.#times.friends.group,
+      this.#dusk.mesh,
+      this.#lead.group,
     );
     if (!this.#language) return;
     this.#learns(this.#language);
@@ -127,7 +207,9 @@ export class WordStreet {
     this.#stall.speaks(language);
     this.#sounds.speaks(language);
     this.#press.speaks(language);
+    this.#times.speaks(language);
     this.#library.speaks(language);
+    this.#talk.speaks(language);
   }
   #opens(language: Language, from: [number, number]) {
     if (!language.pack) return;
@@ -142,6 +224,14 @@ export class WordStreet {
   get on() {
     return this.#here && this.#look > 0.3;
   }
+  /** One place at a time: what comes next, to where the arrows on the ground run as well. Before that, the line of the languages. */
+  get goals(): readonly PlayGoal[] {
+    if (!this.#language) return [LANGUAGES];
+    const { next } = this.#lead;
+    return next ? [{ ...next, sight: [next.at[0], 0.3, next.at[1]] }] : [];
+  }
+  /** Its circle calls all the time, until one is there. */
+  calls() {}
   /** From which side the camera looks there. */
   get side() {
     return 0;
@@ -155,6 +245,12 @@ export class WordStreet {
   hint() {
     if (this.#here) this.#now?.hint();
   }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
+  }
+  easier() {
+    if (this.#here) this.#now?.easier?.();
+  }
   get asks() {
     return this.#here;
   }
@@ -167,8 +263,9 @@ export class WordStreet {
     const ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(x * 2 - 1, 1 - y * 2), cam);
     const floor = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
-    for (const c of floor ? this.#all.flatMap((s) => s.circles()) : [])
-      if (floor && Math.hypot(floor.x - c.x, floor.z - c.z) < RADIUS * 1.25) return { to: [c.x, c.z] };
+    const near = (c: { x: number; z: number }) => (floor ? Math.hypot(floor.x - c.x, floor.z - c.z) : 99);
+    const [c] = this.#all.flatMap((s) => s.circles()).sort((a, b) => near(a) - near(b));
+    if (c && near(c) < RADIUS * 1.25) return { to: [c.x, c.z] };
     const page = this.#choose.line.tap(ray);
     if (!page || page.pack) return null;
     if (this.#here && this.#now === this.#choose) {
@@ -196,6 +293,7 @@ export class WordStreet {
       this.#voice.more(`${this.#language.id}-stories`);
       void this.#bring("tells", 1, TELLS, this.#library);
     }
+    if (Math.hypot(her.x - FRIEND[0], her.z - FRIEND[1]) < NEAR) void this.#meets();
     // Whoever is at one stays there until they leave it, also where two of them are close to each other.
     const still = this.#still > STOPS;
     const mine = this.#here && this.#now?.holds(her.x, her.z, true, still) ? this.#now : null;
@@ -226,6 +324,10 @@ export class WordStreet {
       cam.updateProjectionMatrix();
       cam.updateMatrixWorld(true);
     }
+    if (this.#language) {
+      const at = this.#here ? this.#now : null;
+      this.#library.lent = this.#times.step(dt, her, { at, cam, page, calm });
+    }
     for (const s of this.#all) {
       const mine = s === this.#now;
       s.step({
@@ -240,14 +342,46 @@ export class WordStreet {
         free: !this.#here,
       });
     }
-    for (const { words, at } of this.#signs) {
-      // Only what is well inside the picture has its name, so that none comes under the buttons.
+    // It may be the same one who waits for a talk, and nobody is at two places in one picture.
+    if (this.#asker) {
+      const talks = seen.set(FRIEND[0], 1, FRIEND[1]).project(cam);
+      const twice = this.#asker.id === this.#friend && Math.abs(talks.x) < 1.25 && talks.z < 1;
+      this.#asker.who.group.visible = !twice || this.#now === this.#stall;
+    }
+    const open = !!this.#language && !this.#here && this.#look === 0;
+    this.#lead.step(
+      { dt, her, cam, page, up, calm, here: false, look: 0, free: open },
+      this.#language?.pack && this.#language.id,
+    );
+    // Only what is close has its name, so that nothing is louder than where one goes next.
+    const lead = { name: "", words: this.#lead.words, at: this.#lead.at };
+    const close = this.#signs.filter(
+      (s) => s.name !== this.#lead.name && Math.hypot(s.at.x - her.x, s.at.z - her.z) < CLOSE,
+    );
+    const names = (this.#lead.words.shown ? [lead, ...close] : close).flatMap(({ words, at }) => {
+      // And only what is well inside the picture, so that none comes under the buttons.
+      const far = words === lead.words ? -99 : at.distanceTo(cam.position);
       const { x, y, z } = seen.copy(at).project(cam);
-      const clear = Math.abs(x) < 0.86 && Math.abs(y) < (up ? 0.72 : 0.6) && z < 1;
-      words.shown = !!this.#language && !this.#here && this.#look === 0 && clear;
+      if (!open || z >= 1) return [];
+      // Where one goes next is written there in any case, so the others make room for it.
+      if (words !== lead.words && (Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6))) return [];
+      const { half, shown } = words;
+      // It always stays whole on the page.
+      const most = Math.max(0, page[0] / 2 - half[0] - 10);
+      const on = T.MathUtils.clamp((x * page[0]) / 2, -most, most);
+      return { words, x: on, y: (y * page[1]) / 2, half, far, shown };
+    });
+    const kept = new Set([...apart(names)].map((n) => n.words));
+    for (const { words, at } of this.#signs) {
+      words.shown = kept.has(words);
       words.step(dt, at, cam, page, calm);
     }
-    this.#written.quiet = this.#here && this.#now === this.#sounds;
+    const now = this.#here ? this.#now : null;
+    this.#written.quiet = now === this.#sounds;
+    // Before a sentence there are no other words, and the days don't lie among other stones.
+    this.#written.hushed = this.#times.has(now) || now === this.#talk;
+    this.#written.bare = this.#times.bare(now);
+    this.#dusk.step(this.#times.has(this.#now) ? look : 0);
     this.#written.step(calm ? 99 : dt);
     this.#tell();
   }
@@ -255,6 +389,12 @@ export class WordStreet {
     if (!this.#here) return;
     this.#here = false;
     this.#now?.leave();
+  }
+  #guest(which: number) {
+    const guest = this.#guests.get(which) ?? this.#o.guest(which);
+    this.#guests.set(which, guest);
+    guest.catch(() => this.#guests.delete(which));
+    return guest;
   }
   async #bring(
     who: string,
@@ -265,14 +405,31 @@ export class WordStreet {
     if (this.#met.has(who)) return;
     this.#met.add(who);
     try {
-      const guest = await this.#o.guest(which);
+      const { who: guest, id } = await this.#guest(which);
       if (this.#gone) return guest.dispose();
       to.welcome(guest);
+      if (who === "asks") this.#asker = { who: guest, id };
       // Nobody walks through somebody.
       this.#o.walk.posts.push([...at, 0.28]);
       this.group.add(guest.group);
     } catch {
       // It goes on alone.
+    }
+  }
+  /** A friend to talk to. When whoever plays becomes that friend, another one comes. */
+  async #meets() {
+    const who = this.#talk.wants;
+    if (!who || who === this.#friend) return;
+    const before = this.#friend;
+    this.#friend = who;
+    try {
+      const { who: guest } = await this.#o.guest(who);
+      if (this.#gone || this.#friend !== who) return guest.dispose();
+      this.#talk.welcome(guest, who);
+      if (!before) this.#o.walk.posts.push([...FRIEND, 0.28]);
+      this.group.add(guest.group);
+    } catch {
+      // Without a friend there is no talk, and the rest of the street goes on.
     }
   }
   /** The page hears only what is new. */
@@ -286,8 +443,11 @@ export class WordStreet {
   dispose() {
     this.#gone = true;
     for (const s of this.#all) s.dispose();
+    this.#times.dispose();
+    this.#lead.dispose();
     for (const { words } of this.#signs) words.dispose();
     this.#written.dispose();
+    this.#dusk.dispose();
     this.#voice.dispose();
   }
 }

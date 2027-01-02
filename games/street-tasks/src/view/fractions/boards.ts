@@ -1,7 +1,8 @@
 import type { Act } from "@brainy/world/town";
 import { Boards as Planks, type PlayOptions } from "@brainy/world/town/plays";
 import { boards, type FractionsTask } from "../../logic";
-import { words } from "./boards-words";
+import { BOARDS } from "../drawings";
+import { shown as example, words } from "./boards-words";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
@@ -41,6 +42,7 @@ export const boardsStation =
     return {
       id,
       title: "כמה קרשים צריך?",
+      drawing: BOARDS,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 2.8, 0]),
@@ -58,6 +60,7 @@ export const boardsStation =
           return game.state.phase === "why" ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt, me, cam) {
         show();

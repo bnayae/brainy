@@ -1,8 +1,14 @@
+import { alike } from "@brainy/game-sdk";
 import type { Shelf, Word } from "./pack";
 
 /** So many words are asked for until a round is over, and so many pictures lie before the stall. */
 export const LONG = 6;
 export const CHOICES = 3;
+/** So many hints each question has, and after so many misses one may take an easier one. */
+export const HINTS = 2;
+export const HARD = 2;
+/** An example: what is asked, how one sees it, and that it is right. */
+export const STEPS = [0, 1, 2] as const;
 /** From here on a word is known: it was found at once so many times. */
 const KNOWN = 2;
 
@@ -40,7 +46,10 @@ export class Known {
   readonly key: string;
   readonly #all: Record<string, number> = {};
   /** `of`: where it is learned. */
-  constructor(language: string, of: "words" | "sounds" | "press" = "words") {
+  constructor(
+    language: string,
+    of: "words" | "sounds" | "press" | "now" | "days" | "thrice" | "bell" | "done" = "words",
+  ) {
     this.key = `brainy.${of}.${language}`;
     try {
       const all: unknown = JSON.parse(kept(this.key) ?? "{}");
@@ -55,6 +64,10 @@ export class Known {
   }
   has(id: string) {
     return this.of(id) >= KNOWN;
+  }
+  /** How many of them were found already. */
+  get many() {
+    return Object.values(this.#all).filter((n) => n > 0).length;
   }
   /** A word that was missed begins again, so that it is asked for again soon. */
   tell(id: string, atOnce: boolean) {
@@ -72,6 +85,7 @@ export class Turns<A extends { id: string; step?: number }> {
   readonly #all: readonly A[];
   readonly #known: Known;
   readonly #missed = new Set<string>();
+  #misses = 0;
   #left: A[];
   #now: A;
   /** What was found, in the order in which it was. */
@@ -102,6 +116,36 @@ export class Turns<A extends { id: string; step?: number }> {
   }
   miss(other: string) {
     this.#missed.add(other);
+    this.#misses++;
+  }
+  /** How often something else was chosen in its place. */
+  get misses() {
+    return this.#misses;
+  }
+  /** One that is easier than this: it is learned before it, or it was found already. */
+  get easier(): A | null {
+    const step = (a: A) => a.step ?? 0;
+    const now = this.#now;
+    const all = this.#all.filter(
+      (a) =>
+        a.id !== now.id &&
+        a !== this.found.at(-1) &&
+        (step(a) < step(now) || (step(a) === step(now) && this.#known.of(a.id) > 0)),
+    );
+    return all.sort((a, b) => this.#known.of(b.id) - this.#known.of(a.id) || step(a) - step(b))[0] ?? null;
+  }
+  /** Asks for that one instead. What was asked now goes without being counted. */
+  instead(): A | null {
+    const to = this.easier;
+    if (!to) return null;
+    this.#clears();
+    this.#left = this.#left.filter((a) => a !== to);
+    this.#now = to;
+    return to;
+  }
+  #clears() {
+    this.#missed.clear();
+    this.#misses = 0;
   }
   hit() {
     const now = this.#now;
@@ -121,7 +165,7 @@ export class Turns<A extends { id: string; step?: number }> {
   next(): A {
     const next = this.#left.shift();
     if (next) {
-      this.#missed.clear();
+      this.#clears();
       this.#now = next;
     }
     return this.#now;
@@ -174,8 +218,22 @@ export class Round extends Turns<Word> {
     this.#asked = this.#ask(super.next());
     return this.now;
   }
-  #ask(word: Word): Asked {
-    const others = this.#words.filter((w) => w !== word && apart(word, w, this.#known));
+  /** Another word with other pictures, to look at how one finds it. Nothing of one's own is there. */
+  another(turn = 0): Asked | null {
+    const { word, choices } = this.#asked;
+    const among = () => this.#words.filter((w) => !choices.includes(w));
+    const id = (w: Word) => w.id;
+    const size = (w: Word) => (w === word ? 1 : this.#known.of(w.id) ? 0 : 1);
+    const other = alike(this.#words, word, { among, tells: (w) => [w.id], answer: id, size }, turn);
+    return other && this.#ask(other, choices);
+  }
+  override instead(): Word | null {
+    const to = super.instead();
+    if (to) this.#asked = this.#ask(to);
+    return to;
+  }
+  #ask(word: Word, not: readonly Word[] = []): Asked {
+    const others = this.#words.filter((w) => w !== word && !not.includes(w) && apart(word, w, this.#known));
     const list: Word[] = [];
     // What only sounds alike is the real question once both are known.
     const close = others.find((w) => word.close?.includes(w.id));
@@ -192,6 +250,13 @@ export class Round extends Turns<Word> {
 
 /** So many words of a shelf were found once, and the next one opens. */
 const OPENS = LONG;
+/** How many shelves are open: the next one opens once one knows a little of the one before. */
+export function openOf(shelves: readonly Shelf[], known: Known): number {
+  const met = (s: Shelf | undefined) => s?.words.filter((w) => known.of(w.id)).length ?? 0;
+  let open = 1;
+  while (open < shelves.length && met(shelves[open - 1]) >= OPENS) open++;
+  return open;
+}
 /**
  * The shelf of the next round: one of those that are open, by chance, and not the one before. What isn't known yet comes
  * first.
@@ -202,10 +267,7 @@ export function shelfOf(
   random: () => number = Math.random,
   last: string | null = kept(`${known.key}.shelf`),
 ): Shelf {
-  const met = (s: Shelf | undefined) => s?.words.filter((w) => known.of(w.id)).length ?? 0;
-  let open = 1;
-  while (open < shelves.length && met(shelves[open - 1]) >= OPENS) open++;
-  const all = shelves.slice(0, open);
+  const all = shelves.slice(0, openOf(shelves, known));
   const others = all.filter((s) => s.id !== last);
   const news = others.filter((s) => s.words.some((w) => !known.has(w.id)));
   const from = news.length ? news : others.length ? others : all;

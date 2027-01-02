@@ -1,5 +1,6 @@
 import * as T from "three";
 import { bytes, kindOf } from "../../street/load";
+import { models as waiting } from "./waiting";
 
 /** The shelves whose things have a model: their shapes, and the painting of all of them. Made by `model/things`. */
 const files: Record<string, readonly [shapes: string, painting: string]> = {
@@ -15,6 +16,47 @@ const files: Record<string, readonly [shapes: string, painting: string]> = {
     new URL("../../../assets/words/animals.bin", import.meta.url).href,
     new URL("../../../assets/words/animals.avif", import.meta.url).href,
   ],
+  tenses: [
+    new URL("../../../assets/words/tenses.bin", import.meta.url).href,
+    new URL("../../../assets/words/tenses.avif", import.meta.url).href,
+  ],
+  thrice: [
+    new URL("../../../assets/words/thrice.bin", import.meta.url).href,
+    new URL("../../../assets/words/thrice.avif", import.meta.url).href,
+  ],
+  bell: [
+    new URL("../../../assets/words/bell.bin", import.meta.url).href,
+    new URL("../../../assets/words/bell.avif", import.meta.url).href,
+  ],
+  home: [
+    new URL("../../../assets/words/home.bin", import.meta.url).href,
+    new URL("../../../assets/words/home.avif", import.meta.url).href,
+  ],
+  clothes: [
+    new URL("../../../assets/words/clothes.bin", import.meta.url).href,
+    new URL("../../../assets/words/clothes.avif", import.meta.url).href,
+  ],
+  school: [
+    new URL("../../../assets/words/school.bin", import.meta.url).href,
+    new URL("../../../assets/words/school.avif", import.meta.url).href,
+  ],
+  city: [
+    new URL("../../../assets/words/city.bin", import.meta.url).href,
+    new URL("../../../assets/words/city.avif", import.meta.url).href,
+  ],
+  nature: [
+    new URL("../../../assets/words/nature.bin", import.meta.url).href,
+    new URL("../../../assets/words/nature.avif", import.meta.url).href,
+  ],
+  tools: [
+    new URL("../../../assets/words/tools.bin", import.meta.url).href,
+    new URL("../../../assets/words/tools.avif", import.meta.url).href,
+  ],
+  adventure: [
+    new URL("../../../assets/words/adventure.bin", import.meta.url).href,
+    new URL("../../../assets/words/adventure.avif", import.meta.url).href,
+  ],
+  ...waiting,
 };
 /** Only this many stay here at once: the one in play and the next one. */
 const KEEPS = 2;
@@ -113,12 +155,20 @@ export class Shelves {
     painting.dispose();
     (painting.image as ImageBitmap).close();
   }
+  /** Lets go of one of them. */
+  drop(id: string) {
+    this.#drop(id);
+  }
   #drop(id: string) {
     void this.#here.get(id)?.then((shelf) => shelf && this.#free(shelf));
     this.#here.delete(id);
   }
+  /** Lets go of all of them. Each comes again when it is asked for. */
+  rest() {
+    for (const id of [...this.#here.keys()]) this.#drop(id);
+  }
   dispose() {
     this.#gone = true;
-    for (const id of [...this.#here.keys()]) this.#drop(id);
+    this.rest();
   }
 }

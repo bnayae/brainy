@@ -1,9 +1,10 @@
 """The voice of the street of words: every word of a language and how somebody asks for it, in one small recording.
 
-    python3 tools/words/say.py <folder with model.onnx, tokenizer.json and af_heart.bin>
+    python3 tools/words/say.py <folder with model.onnx, tokenizer.json, af_heart.bin and am_michael.bin> [en-now]
 
 The voice is Kokoro-82M (Apache 2.0, onnx-community/Kokoro-82M-v1.0-ONNX). How each line sounds is written here by hand,
-so nothing guesses it. It needs onnxruntime, numpy, soundfile and ffmpeg. Writes one `voice-*.mp3`
+so nothing guesses it. With the name of a part only
+that one is said anew. It needs onnxruntime, numpy, soundfile and ffmpeg. Writes one `voice-*.mp3`
 for each part into the assets, and `voice.json` beside the code of the street: where each clip begins and ends, in seconds.
 """
 
@@ -120,22 +121,165 @@ STONES = {
     "can-ask": (ASK, "kæn ju sˈi ɐ kˈæn?"),
     "cane-ask": (ASK, "wˌɛɹ ɪz ðə kˈAn?"),
 }
+# What the friends do now, and what returns on the days of the week (tenses.ts).
+WHO = {"she": "ʃi", "he": "hi", "they": "ðA"}
+# As one sees it happen, once again and again, and for some of them together.
+VERBS = {
+    "run": ("ɹˈʌnɪŋ", "ɹˈʌnz", "ɹˈʌn"),
+    "wave": ("wˈAvɪŋ", "wˈAvz", "wˈAv"),
+    "drink": ("dɹˈɪŋkɪŋ", "dɹˈɪŋks mˈɪlk", "dɹˈɪŋk mˈɪlk"),
+    "eat": ("ˈitɪŋ", "ˈits ɐn ˈæpᵊl", "ˈit ɐn ˈæpᵊl"),
+    "jump": ("ʤˈʌmpɪŋ", "ʤˈʌmps", "ʤˈʌmp"),
+    "read": ("ɹˈidɪŋ", "ɹˈidz", "ɹˈid"),
+}
+WAYS = {
+    "every": "{who} {verb} ˈɛvɹi dˈA.",
+    "mon": "{who} {verb} ˌɑn mˈʌndˌAz.",
+    "sat": "{who} {verb} ˌɑn sˈæTəɹdˌAz.",
+    "two": "{who} {verb} ˌɑn sˈʌndˌAz ænd wˈɛnzdˌAz.",
+    "never": "{who} nˈɛvəɹ {verb}.",
+    "some": "{who} sˈʌmtˌImz {verb}.",
+}
+DAYS = "run-every drink-mon read-sat eat-every run-two read-every drink-never eat-some run-never read-some drink-every"
+
+
+def now() -> dict:
+    out = {}
+    for act, (ing, again, many) in VERBS.items():
+        for who in ("she", "he"):
+            out[f"{who}-is-{act}"] = (ASK, f"{WHO[who]} ˈɪz {ing}.")
+            out[f"{who}-not-{act}"] = (ASK, f"{WHO[who]} ɪz nˈɑt {ing}.")
+        out[f"they-is-{act}"] = (ASK, f"ðA ˈɑɹ {ing}.")
+        out[f"me-{act}"] = (ASK, f"I ˈæm {ing}.")
+        # He says it himself.
+        out[f"me-he-{act}"] = (ASK, f"I ˈæm {ing}.", 0, "am_michael")
+    return out
+
+
+def days() -> dict:
+    # What returns is compared with what happens now, so that is here too.
+    out = {k: v for k, v in now().items() if k.split("-")[1] == "is" and k.split("-")[2] in DAYS}
+    for day in DAYS.split():
+        act, way = day.split("-")
+        for who in ("she", "he"):
+            out[f"{who}-{way}-{act}"] = (ASK, WAYS[way].format(who=WHO[who], verb=VERBS[act][1]))
+        # Where "never" or "sometimes" is new, nothing else is.
+        if way not in ("never", "some"):
+            out[f"they-{way}-{act}"] = (ASK, WAYS[way].format(who="ðA", verb=VERBS[act][2]))
+    return out
+
+
+# What was going on when the bell rang (midst.ts), and what is done already (done.ts).
+AMID = {
+    "spill": ("he", "spˈɪlɪŋ", "spˈɪld", " ðə mˈɪlk"),
+    "plant": ("they", "plˈæntɪŋ", "plˈæntᵻd", " ɐ flˈWəɹ"),
+    "eat": ("she", "ˈitɪŋ", "ˈAt", " ðə kˈAk"),
+    "open": ("they", "ˈOpənɪŋ", "ˈOpənd", " ðə bˈɑks"),
+    "write": ("she", "ɹˈITɪŋ", "ɹˈOt", " ɐ lˈɛTəɹ"),
+    "paint": ("he", "pˈAntɪŋ", "pˈAntᵻd", " ðə wˈɔl"),
+    "rain": ("it", "ɹˈAnɪŋ", "ɹˈAnd", ""),
+}
+NAMES = {"she": "ʃi", "he": "hi", "they": "ðA", "it": "ɪt"}
+RANG = "wɛn ðə bˈɛl ɹˈæŋ."
+FEATS = {
+    "plant": ("she", "plˈæntᵻd", "ɐ flˈWəɹ"),
+    "open": ("he", "ˈOpənd", "ðə bˈɑks"),
+    "eat": ("they", "ˈiTᵊn", "ðə kˈAk"),
+    "write": ("he", "ɹˈɪTᵊn", "ɐ lˈɛTəɹ"),
+    "paint": ("they", "pˈAntᵻd", "ðə wˈɔl"),
+    "spill": ("she", "spˈɪld", "ðə mˈɪlk"),
+}
+LONG = {
+    "ten": "fɔɹ tˈɛn mˈɪnəts",
+    "two": "fɔɹ tˈu dˈAz",
+    "monday": "sˈɪns mˈʌndˌA",
+    "morning": "sˈɪns ðɪs mˈɔɹnɪŋ",
+}
+
+
+def chime(seconds: float = 1.5) -> np.ndarray:
+    """A small bell of our own: some clear tones that fade, the high ones first."""
+    t = np.arange(int(seconds * RATE)) / RATE
+    tones = ((1, 1, 2.6), (2.0, 0.55, 3.6), (2.41, 0.5, 4.4), (3.01, 0.35, 6), (4.17, 0.25, 9), (5.43, 0.15, 13))
+    a = sum(much * np.sin(2 * np.pi * 784 * k * t) * np.exp(-fades * t) for k, much, fades in tones)
+    a *= np.minimum(1, t / 0.004) * np.minimum(1, (seconds - t) / 0.08)
+    return (a / abs(a).max() * 0.5).astype(np.float32)
+
+
+def bell() -> dict:
+    out = {"chime": None}
+    for who in ("she", "he", "they"):
+        out[f"stops-{who}"] = (ASK, f"{NAMES[who]} fˈɪnɪʃt {RANG}")
+    for act, (who, doing, did, what) in AMID.items():
+        was = "wɜɹ" if who == "they" else "wʌz"
+        out[f"midst-{act}"] = (ASK, f"{NAMES[who]} {was} {doing}{what} {RANG}")
+        out[f"starts-{act}"] = (ASK, f"{NAMES[who]} {did}{what} {RANG}")
+    return out
+
+
+def done() -> dict:
+    out = {}
+    for feat, (who, form, what) in FEATS.items():
+        have = "hæv" if who == "they" else "hæz"
+        out[f"has-{feat}"] = (ASK, f"{NAMES[who]} {have} {form} {what}.")
+        out[f"not-{feat}"] = (ASK, f"{NAMES[who]} {have} nˈɑt {form} {what} jˈɛt.")
+    out["once-open"] = (ASK, "hi ˈOpənd ðə bˈɑks jˈɛstəɹdˌA.")
+    for of, time in LONG.items():
+        out[f"long-{of}"] = (ASK, f"ʃi hæz wˈATᵻd {time}.")
+    return out
+
+
+# The same deed in three times (thrice.ts): who, and what one sees of it.
+WHOSE = {"she": ("ʃi", "ɪz"), "he": ("hi", "ɪz"), "they": ("ðA", "ɑɹ")}
+SEEN = {
+    "spill": ("spˈɪld", "spˈɪlɪŋ", "spˈɪl", "ðə mˈɪlk"),
+    "plant": ("plˈæntᵻd", "plˈæntɪŋ", "plˈænt", "ɐ flˈWəɹ"),
+    "eat": ("ˈAt", "ˈitɪŋ", "ˈit", "ðə kˈAk"),
+    "open": ("ˈOpənd", "ˈOpənɪŋ", "ˈOpən", "ðə bˈɑks"),
+    "write": ("ɹˈOt", "ɹˈITɪŋ", "ɹˈIt", "ɐ lˈɛTəɹ"),
+    "paint": ("pˈAntᵻd", "pˈAntɪŋ", "pˈAnt", "ðə wˈɔl"),
+}
+
+
+def thrice(deeds: str) -> dict:
+    out = {}
+    for deed in deeds.split():
+        if deed == "rain":
+            out["did-rain-it"] = (ASK, "ɪt ɹˈAnd jˈɛstəɹdˌA.")
+            out["is-rain-it"] = (ASK, "ɪt ɪz ɹˈAnɪŋ nˈW.")
+            out["going-rain-it"] = (ASK, "ɪt ɪz ɡˌOɪŋ tə ɹˈAn.")
+            continue
+        did, doing, do, what = SEEN[deed]
+        for who, (name, be) in WHOSE.items():
+            out[f"did-{deed}-{who}"] = (ASK, f"{name} {did} {what} jˈɛstəɹdˌA.")
+            out[f"is-{deed}-{who}"] = (ASK, f"{name} {be} {doing} {what} nˈW.")
+            out[f"going-{deed}-{who}"] = (ASK, f"{name} {be} ɡˌOɪŋ tə {do} {what}.")
+    return out
+
+
 # Single words need every high sound. Whole sentences are clear with less.
 FILES = {
     "en": ("32k", LINES),
     "en-first": ("32k", {**STONES, **shelf(EN["first"])}),
     "en-food": ("32k", shelf(EN["food"])),
     "en-animals": ("32k", shelf(EN["animals"])),
+    **{f"en-{k}": ("32k", shelf(EN[k])) for k in ("home", "clothes", "school", "city", "nature", "tools", "adventure")},
+    "en-now": ("24k", now()),
+    "en-days": ("24k", days()),
+    "en-thrice": ("24k", thrice("spill plant eat rain")),
+    "en-thrice-more": ("24k", thrice("open write paint")),
+    "en-bell": ("24k", bell()),
+    "en-done": ("24k", done()),
     "en-stories": ("24k", {k: (ASK, v) for k, v in STORIES.items()}),
 }
 
 
-def main(folder: Path) -> None:
+def main(folder: Path, only: list[str]) -> None:
     signs = json.loads((folder / "tokenizer.json").read_text())["model"]["vocab"]
     model = onnxruntime.InferenceSession(str(folder / "model.onnx"))
-    voice = np.fromfile(folder / "af_heart.bin", dtype=np.float32).reshape(-1, 1, 256)
 
-    def say(speed: float, sounds: str, cut: float = 0) -> np.ndarray:
+    def say(speed: float, sounds: str, cut: float = 0, who: str = "af_heart") -> np.ndarray:
+        voice = np.fromfile(folder / f"{who}.bin", dtype=np.float32).reshape(-1, 1, 256)
         ids = [signs[c] for c in sounds]
         given = {
             "input_ids": np.array([[0, *ids, 0]], dtype=np.int64),
@@ -153,10 +297,14 @@ def main(folder: Path) -> None:
 
     pause = np.zeros(int(0.16 * RATE), dtype=np.float32)
     tables = {}
+    was = json.loads(TABLE.read_text())
     for file, (rate, lines) in FILES.items():
+        if only and file not in only:
+            tables[file] = ",\n".join(f'    "{k}": [{a}, {b}]' for k, (a, b) in was[file].items())
+            continue
         table, all_, at = {}, [pause], len(pause)
         for name, line in lines.items():
-            clip = say(*line)
+            clip = say(*line) if line else chime()
             # A little room on both sides, because mp3 isn't exact about where it begins.
             table[name] = [round(at / RATE - 0.04, 3), round((at + len(clip)) / RATE + 0.08, 3)]
             all_ += [clip, pause]
@@ -175,4 +323,4 @@ def main(folder: Path) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2:])

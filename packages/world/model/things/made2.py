@@ -406,6 +406,316 @@ def glass():
 
 
 @made
+def empty():
+    """The same glass, after somebody drank the water."""
+
+    def c(p, n):
+        r = np.hypot(p[:, 0], p[:, 2])
+        y = p[:, 1]
+        a = np.arctan2(p[:, 2], p[:, 0])
+        o = np.tile(hexc("#9dbfcb"), (len(p), 1))
+        inside = (r < 0.302) & (r < 0.24 + 0.07 * y)
+        o[inside] = hexc("#6f97a6")
+        # A little milk is left at the bottom, and where it ran down.
+        o[(y < 0.15) & (n[:, 1] < 0.5)] = hexc("#fbf7ec")
+        o[(y < 0.15 + 0.5 * np.clip(1 - 9 * abs(a - 1.2), 0, 1)) & (n[:, 1] < 0.5)] = hexc("#fbf7ec")
+        o[y < 0.045] = hexc("#7ea5b3")
+        o[y > 0.955] = hexc("#f6fdff")
+        for t, d in ((1.95, 0.08), (2.25, 0.035)):
+            o[(abs(a - t) < d) & (y > 0.2) & (y < 0.9) & ~inside] = hexc("#f2fcff")
+        return o
+
+    b = turned(
+        [
+            (0, 0),
+            (0.245, 0),
+            (0.265, 0.03),
+            (0.33, 0.98),
+            (0.335, 1.0),
+            (0.31, 1.0),
+            (0.3, 0.97),
+            (0.235, 0.07),
+            (0, 0.07),
+        ],
+        22,
+    )
+    return built([Part(b, c)]), dict(faces=420, angle=50, turn=(0, 0, 0))
+
+
+@made
+def full():
+    """The same glass, with milk in it."""
+
+    def c(p, n):
+        r = np.hypot(p[:, 0], p[:, 2])
+        y = p[:, 1]
+        a = np.arctan2(p[:, 2], p[:, 0])
+        o = np.tile(hexc("#9dbfcb"), (len(p), 1))
+        o[y < 0.85] = hexc("#fbf7ec")
+        o[(r < 0.302) & (n[:, 1] > 0.5)] = hexc("#fffdf6")
+        o[y < 0.045] = hexc("#7ea5b3")
+        o[y > 0.955] = hexc("#f6fdff")
+        return o
+
+    b = turned(
+        [(0, 0), (0.245, 0), (0.265, 0.03), (0.33, 0.98), (0.335, 1.0), (0.31, 1.0), (0.305, 0.97), (0.3, 0.86), (0, 0.86)],
+        22,
+    )
+    return built([Part(b, c)]), dict(faces=420, angle=50, turn=(0, 0, 0))
+
+
+@made
+def planter():
+    """A box of planks with soil in it, and a hollow where something is about to grow."""
+
+    def wood(p, n):
+        plank = np.floor(p[:, 1] / 0.145)
+        o = hexc("#b9793f") * (1 + 0.06 * np.sin(plank * 2.4) + 0.06 * noise(p * [1, 6, 1], 5, 3, 2))[:, None]
+        o[abs(p[:, 1] / 0.145 - np.round(p[:, 1] / 0.145)) < 0.05] = hexc("#6d4020")
+        o[n[:, 1] > 0.6] = hexc("#d59a5c")
+        return o
+
+    def soil(p, n):
+        o = hexc("#5a3a26") * (1 + 0.22 * noise(p, 14, 5, 2))[:, None]
+        o[np.hypot(p[:, 0] * 1.0, p[:, 2] * 1.3) < 0.1] = hexc("#2e1c13")
+        o[noise(p, 30, 9, 1) > 0.5] = hexc("#7d5536")
+        return o
+
+    P = [Part(box(1.0, 0.58, 0.05, (0, 0.29, z)), wood) for z in (-0.25, 0.25)]
+    P += [Part(box(0.05, 0.58, 0.5, (x, 0.29, 0)), wood) for x in (-0.475, 0.475)]
+    P += [Part(box(0.09, 0.64, 0.09, (x, 0.32, z)), wood) for x in (-0.48, 0.48) for z in (-0.25, 0.25)]
+    earth = grid(
+        lambda u, v: (
+            (u - 0.5) * 0.92,
+            0.53 + 0.045 * np.sin(u * 9 + 1) * np.sin(v * 7) - 0.07 * np.exp(-((u - 0.5) ** 2 + (v - 0.5) ** 2) * 60),
+            (0.5 - v) * 0.46,
+        ),
+        19,
+        11,
+    )
+    P.append(Part(earth, soil))
+    return built(P), dict(faces=620, angle=40, turn=(0, 0, 0))
+
+
+@made
+def cafe():
+    """A little round table with a cloth of squares."""
+
+    def cloth(p, n):
+        a = np.arctan2(p[:, 2], p[:, 0])
+        r = np.hypot(p[:, 0], p[:, 2])
+        top = n[:, 1] > 0.7
+        s = np.where(top, p[:, 0], a * 0.46)
+        t = np.where(top, p[:, 2], p[:, 1])
+        q = (np.floor(s / 0.085) + np.floor(t / 0.085)) % 2
+        o = np.where(q[:, None] > 0, hexc("#e8604f"), hexc("#fff3e2"))
+        o = np.where(((np.floor(s / 0.085) % 2 == 0) & (q == 0))[:, None], hexc("#f5a08f"), o)
+        o[(p[:, 1] < 0.655) & ~top] = hexc("#fff3e2")
+        o[top & (abs(r - 0.465) < 0.008)] = hexc("#c94b3d")
+        return o
+
+    def iron(p, n):
+        return hexc("#3b4a58") * (1 + 0.16 * np.clip(n[:, 0], -1, 1))[:, None]
+
+    P = [Part(turned([(0, 0.79), (0.45, 0.79), (0.48, 0.775), (0.5, 0.63), (0.47, 0.63), (0.45, 0.76), (0, 0.76)], 28), cloth)]
+    china = lambda p, n: np.where((abs(np.hypot(p[:, 0], p[:, 2]) - 0.34) < 0.02)[:, None], hexc("#4f8fc4"), hexc("#fbfaf5"))
+    P.append(Part(turned([(0, 0.8), (0.27, 0.8), (0.36, 0.83), (0.37, 0.825), (0.28, 0.79), (0, 0.79)], 28), china))
+    P.append(Part(turned([(0, 0.77), (0.045, 0.77), (0.035, 0.1), (0.07, 0.06), (0, 0.06)], 10), iron))
+    for i in range(3):
+        a = 2 * np.pi * i / 3 + 0.5
+        c, s = np.cos(a), np.sin(a)
+        P.append(Part(tube([(0.03 * c, 0.1, 0.03 * s), (0.2 * c, 0.09, 0.2 * s), (0.33 * c, 0.02, 0.33 * s)], 0.026, 6), iron))
+    return built(P), dict(faces=620, angle=45, turn=(0, 0, 0))
+
+
+@made
+def slice():
+    """A sixth of a cake, with its tip in the middle of the plate."""
+
+    def c(p, n):
+        y = p[:, 1]
+        o = hexc("#f0c987") * (1 + 0.1 * noise(p, 26, 3, 2))[:, None]
+        o[abs(y - 0.17) < 0.03] = hexc("#fff6ea")
+        o[abs(y - 0.17) < 0.011] = hexc("#e0485a")
+        r = np.hypot(p[:, 0], p[:, 2])
+        drip = 0.285 - 0.05 * (0.5 + 0.5 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 17))
+        o[(y > 0.325) | ((r > 0.455) & (y > drip))] = hexc("#f7a9b8")
+        o[(r > 0.455) & (y <= drip)] = hexc("#fff1df")
+        return o
+
+    a = np.linspace(-np.pi / 6 + 0.03, np.pi / 6 - 0.03, 7)
+    ring = [(0.012, 0)] + [(0.47 * np.cos(t), 0.47 * np.sin(t)) for t in a]
+    body = T.Trimesh([(x, y, z) for x, z in ring for y in (0, 0.35)]).convex_hull
+    P = [Part(body, c)]
+    P.append(Part(ball_((0.34, 0.385, 0), 0.07, "#fffaf2", 2).m, "#fffaf2"))
+
+    def berry(p, n):
+        o = np.tile(hexc("#e23a4c"), (len(p), 1))
+        o[noise(p, 60, 2, 1) > 0.45] = hexc("#ffd28a")
+        o[p[:, 1] > 0.505] = hexc("#5fa044")
+        return o
+
+    P.append(Part(ball_((0.34, 0.455, 0), 0.062, "#e23a4c", 2).m, berry))
+    return built(P), dict(faces=300, angle=45, turn=(0, 0, 0))
+
+
+def _kraft(p, n):
+    o = hexc("#3fa7a0") * (1 + 0.05 * noise(p, 6, 3, 2))[:, None]
+    x, y, z = p.T
+    face = np.where(abs(n[:, 0]) > 0.5, z, x)
+    o[abs(face) < 0.075] = hexc("#ffcf5c")
+    o[abs(abs(face) - 0.082) < 0.01] = hexc("#c98d1f")
+    star = (np.sin(x * 23 + 1) * np.sin(y * 23 + 2) * np.sin(z * 23 + 1.5)) > 0.55
+    o[star & (abs(face) > 0.1)] = hexc("#8fdad2")
+    return o
+
+
+@made
+def crate():
+    """A box with something in it. Its lid is another thing."""
+
+    def c(p, n):
+        o = _kraft(p, n)
+        x, y, z = p.T
+        o[(abs(x) < 0.425) & (abs(z) < 0.375) & (y < 0.69)] = hexc("#1f4d52")
+        o[(abs(x) < 0.425) & (abs(z) < 0.375) & (y < 0.3)] = hexc("#123338")
+        o[y > 0.69] = hexc("#2c7f7a")
+        return o
+
+    P = [Part(box(0.9, 0.7, 0.035, (0, 0.35, z)), c) for z in (-0.3825, 0.3825)]
+    P += [Part(box(0.035, 0.7, 0.8, (x, 0.35, 0)), c) for x in (-0.4325, 0.4325)]
+    P.append(Part(box(0.86, 0.03, 0.76, (0, 0.03, 0)), c))
+    return built(P), dict(faces=200, angle=35, turn=(0, 0, 0), ink=60)
+
+
+@made
+def lid():
+    """The lid of that box, with its bow."""
+    P = [Part(rbox(1.0, 0.16, 0.9, 0.015, (0, 0.08, 0), 1), _kraft)]
+    gold = lambda p, n: hexc("#ffcf5c") * (1 + 0.14 * n[:, 1])[:, None]
+    for s in (-1, 1):
+        t = np.linspace(0, 2 * np.pi, 15)
+        loop = np.c_[s * (0.17 - 0.17 * np.cos(t)), 0.19 + 0.11 * np.sin(t) * (0.35 + 0.65 * (0.5 - 0.5 * np.cos(t))) + 0.05 * (1 - np.cos(t)), 0 * t]
+        P.append(Part(tube(loop, 0.035, 6), gold))
+    P.append(Part(ball_((0, 0.2, 0), 0.06, "#ffcf5c", 2).m, gold))
+    return built(P), dict(faces=420, angle=45, turn=(0, 0, 0))
+
+
+@made
+def lectern():
+    """A desk to write at while one stands, with its top leaning to whoever looks."""
+
+    def wood(p, n):
+        o = hexc("#8d5a34") * (1 + 0.08 * noise(p * [1, 0.3, 1], 9, 3, 2))[:, None]
+        o[np.sin(p[:, 0] * 60 + 2 * noise(p, 6, 2, 2)) > 0.93] = hexc("#6f4325")
+        return o
+
+    top = box(0.82, 0.05, 0.62)
+    top.apply_transform(TT.rotation_matrix(np.radians(58), [1, 0, 0]))
+    top.apply_translation([0, 0.72, 0])
+    edge = box(0.86, 0.06, 0.07)
+    edge.apply_transform(TT.rotation_matrix(np.radians(58), [1, 0, 0]))
+    edge.apply_translation([0, 0.455, 0.2])
+    P = [Part(top, wood), Part(edge, wood)]
+    P.append(Part(tube([(0, 0.66, -0.04), (0, 0.06, -0.04)], [0.055, 0.045], 10), wood))
+    for a in (0.6, 2.5, 4.7):
+        P.append(Part(tube([(0, 0.1, -0.04), (0.3 * np.cos(a), 0.02, -0.04 + 0.26 * np.sin(a))], [0.045, 0.032], 7), wood))
+    return built(P), dict(faces=420, angle=40, turn=(0, 0, 0))
+
+
+@made
+def stool():
+    """A round stool of wood, for a glass that stands too close to its edge."""
+
+    def wood(p, n):
+        ring = np.hypot(p[:, 0] + 0.05, p[:, 2]) * 46 + 1.6 * noise(p, 7, 3, 2)
+        top = n[:, 1] > 0.6
+        o = hexc("#b9743d") * (1 + 0.07 * noise(p, 5, 4, 2))[:, None]
+        o[top & (np.sin(ring) > 0.72)] = hexc("#9a5a2b")
+        o[~top & (np.sin(p[:, 1] * 70 + 3 * noise(p, 9, 5, 2)) > 0.86)] = hexc("#8a4f27")
+        return o
+
+    top = turned([(0, 0.9), (0.44, 0.9), (0.5, 0.925), (0.5, 0.985), (0.47, 1.0), (0, 1.0)], 26)
+    P = [Part(top, wood)]
+    for i in range(3):
+        a = 2 * np.pi * i / 3 + 0.52
+        c, s = np.cos(a), np.sin(a)
+        P.append(Part(tube([(0.3 * c, 0.93, 0.3 * s), (0.42 * c, 0, 0.42 * s)], [0.055, 0.042], 8), wood))
+    ring = [(0.35 * np.cos(t), 0.36, 0.35 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 25)]
+    P.append(Part(tube(ring, 0.024, 6), wood))
+    return built(P), dict(faces=700, angle=45, turn=(0, 0, 0))
+
+
+@made
+def painted():
+    """The box after somebody painted it."""
+
+    def c(p, n):
+        o = hexc("#7a4bd0") * (1 + 0.07 * noise(p * [5, 1, 5], 5, 3, 2))[:, None]
+        x, y, z = p.T
+        t = n[:, 1] > 0.5
+        o[t] = hexc("#8f62e0")
+        side = abs(n[:, 1]) < 0.5
+        u = np.where(abs(n[:, 0]) > 0.5, z, x)
+        # The paint ran down, and at the bottom one still sees the box.
+        low = 0.10 + 0.06 * np.sin(u * 19 + 1) + 0.05 * np.sin(u * 41)
+        o[side & (y < low)] = hexc("#c9965c")
+        o[side & (abs(y - low - 0.012) < 0.012)] = hexc("#5f35b0")
+        star = np.hypot(x + 0.02, y - 0.4)
+        w = np.arctan2(y - 0.4, x + 0.02)
+        o[(n[:, 2] > 0.5) & (star < 0.11 + 0.055 * np.cos(5 * (w - np.pi / 2)))] = hexc("#ffcf5a")
+        return o
+
+    return built([Part(rbox(0.86, 0.68, 0.66, 0.012, (0, 0.34, 0), 1), c)]), dict(
+        turn=(0, -30, 0), faces=200, angle=35, ink=60
+    )
+
+
+@made
+def ajar():
+    """The door of the first shelf, open: one sees what is behind it, and the leaf stands to the side."""
+    w, h = 0.5, 1.0
+    red, dk = hexc("#c8402f"), hexc("#8e2a22")
+    wood = lambda p, n: hexc("#a8703c") * (
+        1 + 0.14 * np.sin(p[:, 1] * 9 + 6 * noise(p * [6, 1, 6], 3, 1))[:, None]
+    )
+    a = np.radians(-68)
+    hinge = np.array([-w / 2 + 0.04, 0, 0.03])
+    turn = TT.translation_matrix(hinge) @ TT.rotation_matrix(a, [0, 1, 0]) @ TT.translation_matrix(-hinge)
+    back = np.linalg.inv(turn)
+
+    def leaf(p, n):
+        q = p @ back[:3, :3].T + back[:3, 3]
+        m = n @ back[:3, :3].T
+        o = np.tile(red, (len(p), 1))
+        f = abs(m[:, 2]) > 0.5
+        for cx in (-0.105, 0.105):
+            for y0, y1 in ((0.1, 0.42), (0.52, 0.9)):
+                e = np.maximum(abs(q[:, 0] - cx) / 0.078, abs(q[:, 1] - (y0 + y1) / 2) / ((y1 - y0) / 2))
+                o[f & (e < 1)] = red * 0.86
+                o[f & (e < 1) & (e > 0.86)] = dk
+        return o
+
+    def light(p, n):
+        # A warm room, brighter in its middle.
+        d = np.hypot(p[:, 0] / 0.24, (p[:, 1] - 0.45) / 0.5)
+        return mix(np.tile(hexc("#ffe9a8"), (len(p), 1)), hexc("#e8953f"), np.clip(d, 0, 1))
+
+    door = box(w - 0.08, h - 0.05, 0.05, (0, h / 2 - 0.02, 0)).apply_transform(turn)
+    knob = C.icosphere(2, 0.032).apply_translation((0.155, 0.47, 0.05)).apply_transform(turn)
+    P = [
+        Part(box(w - 0.06, h - 0.04, 0.02, (0, h / 2, -0.045)), light),
+        Part(door, leaf),
+        Part(box(0.07, h, 0.11, (-w / 2, h / 2, 0)), wood),
+        Part(box(0.07, h, 0.11, (w / 2, h / 2, 0)), wood),
+        Part(box(w + 0.14, 0.085, 0.13, (0, h + 0.01, 0)), wood),
+        Part(box(w + 0.1, 0.04, 0.14, (0, 0, 0)), wood),
+        Part(knob, "#efbf45"),
+    ]
+    return built(P), dict(turn=(0, -8, 0), ink=40, faces=560)
+
+
+@made
 def towel():
     P = []
     A, B = hexc("#3f9fb5"), hexc("#f4ead2")

@@ -132,6 +132,8 @@ export class Circles {
   #call = 0;
   /** This one goes on calling, until someone stands in it. -1: none. */
   next = -1;
+  /** All of them go on calling together. */
+  all = false;
   /** And this one is what the place is for: it shines all the time, and a light stands over it. -1: none. */
   leads = -1;
   /** All of them share it. */
@@ -202,6 +204,10 @@ void main() {
       return { ...one, beam };
     });
   }
+  /** On which layer the plates on the ground lie. The light that stands over them stays where it was. */
+  lies(layer: number) {
+    this.#ground.layers.set(layer);
+  }
   /** Another colour of light. */
   paint(light: string) {
     this.#color.set(light);
@@ -268,7 +274,12 @@ void main() {
       this.#lit[i] = Math.abs(to - lit) < 0.004 ? to : lit;
       // Less motion: it doesn't blink, it is only bright for that moment.
       const call = this.#off[i] ? 0 : this.#call;
-      const come = i === this.next && !to ? (calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#time * 4)) : 0;
+      const come =
+        (i === this.next || (this.all && here && !this.#off[i])) && !to
+          ? calm
+            ? 0.8
+            : 0.5 + 0.4 * Math.sin(this.#time * 4)
+          : 0;
       const leads = i === this.leads && !to ? (calm ? 0.9 : 0.85 + 0.15 * Math.sin(this.#time * 2.6)) : 0;
       this.#is.setXYZW(
         i,

@@ -11,6 +11,10 @@ export const INK: Record<string, string> = {
   Sn: "#b8c4c4",
   Na: "#d3a9f8",
   Cl: "#79f679",
+  Mg: "#a8f04a",
+  Zn: "#b9b8e0",
+  Ag: "#dfe3ea",
+  S: "#ffe96b",
 };
 /** A piece of a formula. `low`: a small number that stands lower. What is between two materials has no colour. */
 export interface Piece {
@@ -20,7 +24,7 @@ export interface Piece {
 }
 /** The pieces of a formula: Fe2O3 is Fe, a small 2, O and a small 3, each in the colour of its element. Cu + Sn is a mixture. */
 export function pieces(formula: string): Piece[] {
-  return [...formula.matchAll(/([A-Z][a-z]?)(\d*)|[^A-Za-z\d]+/g)].flatMap(
+  return [...formula.matchAll(/([A-Z][a-z]?|\))(\d*)|[^A-Za-z\d)]+/g)].flatMap(
     ([all, element, count]): Piece[] => {
       if (!element) return [{ text: all, low: false }];
       const one = { text: element, colour: INK[element], low: false };

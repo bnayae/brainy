@@ -1,7 +1,8 @@
 import type { Act } from "@brainy/world/town";
 import { type PlayOptions, Race } from "@brainy/world/town/plays";
 import { boats, type FractionsTask } from "../../logic";
-import { words } from "./boats-words";
+import { SAILS } from "../drawings";
+import { shown as example, words } from "./boats-words";
 import { circles } from "./circles";
 import { holds } from "./reach";
 import { plain } from "./say";
@@ -49,6 +50,7 @@ export const boatsStation =
     return {
       id,
       title: "איזה שבר גדול יותר?",
+      drawing: SAILS,
       game,
       door: race.pad(0),
       name: craft.out([0, 2.6, 0]),
@@ -66,6 +68,7 @@ export const boatsStation =
           return game.state.phase === "why" ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt, at, cam) {
         show();

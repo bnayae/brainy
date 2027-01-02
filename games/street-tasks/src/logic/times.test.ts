@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { times as street } from "../index";
-import { climb, homes, type Kept, keptOf, nothing, offBy, SIDE, Times, TOP, waysTo } from "./index";
+import { climb, homes, type Kept, keptOf, nearTo, nothing, offBy, SIDE, Times, TOP, waysTo } from "./index";
 
 const tasks = street.packs[0]?.items ?? [];
 const begin = (kept: Kept = nothing) => {
@@ -158,9 +158,12 @@ test("whoever leaves finds it as it was, and what is kept may be anything", () =
     expect(keptOf(odd).at).toBeLessThanOrEqual(TOP);
 });
 
-test("a hint begins from what is easy to know", () => {
-  const t = new Times({ tasks: tasks.filter((x) => x.id === "light-42"), kept: nothing, keep: () => {} });
-  expect(t.helps).toEqual({ from: { floors: 6, columns: 5 }, to: { floors: 6, columns: 7 } });
+test("an example begins from what is easy to know", () => {
+  const [task] = tasks.filter((x) => x.id === "light-42");
+  expect(task && nearTo(task, [])).toEqual({
+    from: { floors: 6, columns: 5 },
+    to: { floors: 6, columns: 7 },
+  });
 });
 
 test("how one knows: whatever comes to the number is taken, for every rectangle that can be asked about", () => {

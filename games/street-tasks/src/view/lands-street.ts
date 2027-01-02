@@ -5,8 +5,8 @@ import places from "../packs/lands-grow.json";
 export const lands = defineStreet<LandsTask>({
   id: "lands-grow",
   place: "countries",
-  title: "איפה זה גדל?",
-  summary: "מקו המשווה עד הקוטב, ולמה בצפון קר",
+  title: "מה גדל איפה?",
+  summary: "למה כאן ג׳ונגל ושם שלג",
   subjects: ["גיאוגרפיה", "מדעים"],
   skills: [
     { id: "climate-plants", name: "צמחים חיים לפי מזג האוויר", needs: [] },

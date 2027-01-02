@@ -4,7 +4,7 @@ import game from "../index";
 import cards from "../packs/cards.json";
 import orders from "../packs/orders.json";
 import stories from "../packs/stories.json";
-import { answer, judge, type Kept, keptOf, lay, nothing, plates, Session, story } from "./index";
+import { answer, judge, type Kept, keptOf, lay, nothing, PAIR, plates, Session, soFar, story } from "./index";
 
 const begin = (kept: Kept = nothing, had: string[] = [], saved?: unknown) => {
   const seen = { kept: [] as Kept[], cards: [...had], moments: [] as string[], results: [] as unknown[] };
@@ -24,12 +24,20 @@ const begin = (kept: Kept = nothing, had: string[] = [], saved?: unknown) => {
   return { s, seen };
 };
 /** Plays one order as it should be, up to the plate on the giant. */
+/** Through the trial of the two plates, where there is one. */
+const tries = (s: Session) => {
+  s.guess("cooled");
+  s.weighed();
+  s.goOn();
+  s.goOn();
+};
 const make = (s: Session) => {
   const { order } = s.state;
   for (const k of order.know ?? []) {
     s.pick(k.right);
     s.known();
   }
+  tries(s);
   const want = answer(order.ask);
   s.add("copper", want.copper - s.state.mix.copper);
   s.add("tin", want.tin - s.state.mix.tin);
@@ -172,10 +180,36 @@ describe("a visit", () => {
   });
   test("what was given stays", () => {
     const { s } = begin({ made: 2 });
+    tries(s);
     s.add("copper", 5);
     s.add("tin", -3);
     s.add("tin", 99);
     expect(s.state.mix).toEqual({ copper: 18, tin: 12 });
+  });
+  test("before the third plate one guesses which of two bends more, and no guess is a mistake", () => {
+    for (const guess of PAIR) {
+      const { s } = begin({ made: 2 });
+      s.come();
+      expect(s.state.phase).toBe("trial");
+      // Nothing goes on before one guessed, and nothing is poured.
+      s.goOn();
+      s.weighed();
+      s.pour();
+      expect(s.state.trial).toEqual({ at: "guess", guess: null });
+      s.choice?.pick(PAIR.indexOf(guess));
+      expect([s.choice, s.busy, s.state.trial]).toEqual([null, true, { at: "load", guess }]);
+      // Whoever walks away in the middle comes back to what came of it.
+      s.leave();
+      s.come();
+      expect(s.state.trial).toEqual({ at: "seen", guess });
+      expect(soFar(s.state).wrong).toBe(0);
+      s.goOn();
+      expect(s.state.trial.at).toBe("look");
+      s.goOn();
+      expect(s.state.phase).toBe("mix");
+    }
+    // Once the giant is whole it doesn't come again, and not in a test.
+    for (let i = 0; i < 8; i++) expect(begin({ made: 8 }, [], undefined).s.state.phase).toBe("mix");
   });
   test("eight plates finish the giant, four cards come on the way, each once, and all of it is kept", () => {
     const { s, seen } = begin();
@@ -265,4 +299,21 @@ describe("walking away", () => {
     for (const odd of [null, 7, "x", { ...saved, mix: { copper: -4, tin: 9999 } }, { order: saved.order }])
       expect(() => begin({ made: 1 }, [], odd)).not.toThrow();
   });
+});
+
+test("whoever listens hears how it goes: what was right, what wasn't, and that a plate is ready", () => {
+  const { s } = begin({ made: 1 });
+  const { order } = s.state;
+  s.add("copper", 1);
+  s.add("tin", 9);
+  s.pour();
+  s.cast();
+  expect(s.state.verdict?.right).toBe(false);
+  expect(soFar(s.state)).toMatchObject({ wrong: 1, right: 0, over: false, at: order.id });
+  s.goOn();
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 0 });
+  make(s);
+  expect(soFar(s.state)).toMatchObject({ wrong: 0, right: 1, over: true });
+  s.goOn();
+  expect(soFar(s.state)).toMatchObject({ right: 0, over: false });
 });

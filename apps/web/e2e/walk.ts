@@ -9,16 +9,39 @@ type Place = HTMLCanvasElement & { where?(): { x: number; z: number; ahead: numb
 export const where = (page: Page) =>
   page.evaluate(() => [...document.querySelectorAll<Place>("canvas")].find((c) => c.where)?.where?.());
 
-/** Walks to a place in the street with the stick. */
-export async function walk(page: Page, [x, z]: readonly [number, number], near = 0.5) {
-  await page.addStyleTag({ content: ".b-stick { display: grid !important; }" });
+/** The stick is there on a computer too, so that one test walks in every size. */
+export async function showStick(page: Page) {
+  // A sheet of the page's own making: the headers of the site let no style in from outside, and the tests keep to them.
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(".b-stick { display: grid !important; }");
+    document.adoptedStyleSheets = [sheet];
+  });
+}
+
+/**
+ * Walks to a place in the street with the stick. Whoever `tries` stops before what stands in the way, instead of pushing
+ * against it.
+ */
+export async function walk(
+  page: Page,
+  [x, z]: readonly [number, number],
+  near = 0.5,
+  tries = false,
+  again = 2,
+): Promise<void> {
+  await showStick(page);
   const box = await page.locator(".b-stick").boundingBox();
   const [cx, cy] = box ? [box.x + box.width / 2, box.y + box.height / 2] : [0, 0];
   await page.mouse.move(cx, cy);
   await page.mouse.down();
+  let [before, still] = [[0, 0] as readonly [number, number], 0];
   for (let i = 0; i < 500; i++) {
     const at = await where(page);
     if (!at) throw new Error("nobody walks here");
+    still = Math.hypot(at.x - before[0], at.z - before[1]) < 0.004 ? still + 1 : 0;
+    before = [at.x, at.z];
+    if (tries && still > 40) break;
     const [dx, dz] = [x - at.x, z - at.z];
     const far = Math.hypot(dx, dz);
     if (far < near) break;
@@ -33,13 +56,46 @@ export async function walk(page: Page, [x, z]: readonly [number, number], near =
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.evaluate(() => new Promise(requestAnimationFrame));
   await pace(page, 8);
+  const end = tries ? undefined : await where(page);
+  if (end && Math.hypot(x - end.x, z - end.z) > near + 1)
+    console.log(`on the way to ${x}, ${z} one got only to ${end.x.toFixed(1)}, ${end.z.toFixed(1)}`);
+  // Where a picture takes half a second one may still slide past it. Then a player would step back, and so does the test.
+  const at = tries || !again ? undefined : await where(page);
+  const past = at ? Math.hypot(x - at.x, z - at.z) : 0;
+  if (past > near + 0.1 && past < near + 2) await walk(page, [x, z], near, false, again - 1);
 }
+
+/** The buttons that turn an example stand clear of every other button. */
+export const clear = async (page: Page) =>
+  expect(
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>("button")].filter((b) => b.checkVisibility());
+      const name = (b: HTMLElement) => b.getAttribute("aria-label") ?? b.innerText;
+      const turns = all.filter((b) => ["הקודם", "הבא", "עכשיו תורי"].includes(name(b)));
+      const box = (b: HTMLElement) => b.getBoundingClientRect();
+      return turns.flatMap((t) =>
+        all.flatMap((b) => {
+          const [p, q] = [box(t), box(b)];
+          const wide = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const high = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          return b !== t && wide > 2 && high > 2 ? [`${name(t)} / ${name(b)}`] : [];
+        }),
+      );
+    }),
+  ).toEqual([]);
 
 /** What is asked here now, and the button that does it. */
 export const told = (page: Page) => page.locator(".tw-told");
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
 export const says = async (page: Page) => (await told(page).textContent()) ?? "";
+
+/**
+ * Presses the button that has this name now. An ordinary click waits for a few pictures, and where only one is drawn in a
+ * second the same button may meanwhile answer the next question.
+ */
+export const hits = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true, disabled: false }).dispatchEvent("click", undefined, slow);
 
 /** Presses, and waits until that has come to something: other words, or a choice that stays closed. */
 export async function does(page: Page, name: string) {
@@ -53,7 +109,7 @@ export async function does(page: Page, name: string) {
     console.log(`"${name}" stays closed at ${JSON.stringify(await where(page))}: ${await says(page)}`);
     throw error;
   }
-  await button.click();
+  await hits(page, name);
   // On the way to what it does nothing can be pressed either, so closed counts only when it stays like that.
   let closed = 0;
   await expect
@@ -68,17 +124,52 @@ export async function does(page: Page, name: string) {
     )
     .toBe(true);
 }
+/**
+ * Presses the button of this name whenever it is open, until something was said. Looking and pressing are one step inside
+ * the page, and whatever was said is kept, because some words stay for a moment only: where pictures come slowly they may
+ * come and go between two looks from outside, and the button may be another one by the time it is pressed.
+ */
+export async function presses(page: Page, name: string, until: RegExp) {
+  await page.evaluate(() => {
+    const all = document.querySelector(".tw-told");
+    const heard = [all?.textContent ?? ""];
+    Object.assign(window, { heard });
+    new MutationObserver(() => {
+      heard.push(document.querySelector(".tw-told")?.textContent ?? "");
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ([label, words]) => {
+            const { heard } = window as unknown as { heard: string[] };
+            if (heard.some((h) => new RegExp(words ?? "").test(h))) return "said";
+            const button = [...document.querySelectorAll("button")].find((b) => b.ariaLabel === label);
+            if (button && button.ariaDisabled !== "true") button.click();
+            return heard.at(-1);
+          },
+          [name, until.source],
+        ),
+      { timeout: 240_000, intervals: [500] },
+    )
+    .toBe("said");
+}
 /** Goes from circle to circle and chooses, like somebody who doesn't know, until it says so. */
 export async function tries(
   page: Page,
   spots: readonly (readonly [number, number])[],
   until: RegExp,
-  { name = "לבחור בדרך הזאת", near = 0.4 } = {},
+  /** `meanwhile`: what is said as long as one waits for what comes of it. */
+  { name = "לבחור בדרך הזאת", near = 0.4, meanwhile = "" } = {},
 ) {
   for (const spot of spots) {
     if (until.test(await says(page))) return;
     await walk(page, spot, near);
+    // On a slow computer what the last one came to is told only on the way to the next.
+    if (until.test(await says(page))) return;
     await does(page, name);
+    if (meanwhile) await expect(told(page)).not.toContainText(meanwhile, slow);
   }
   await expect(told(page)).toContainText(until, slow);
 }
@@ -112,3 +203,27 @@ export const watch = (page: Page) => {
   page.on("pageerror", (e) => errors.push(e.message));
   return errors;
 };
+/**
+ * The help shows another one of the same kind step by step, and then one's own is asked again as it was
+ * (docs/game-patterns.md). `shot` takes a picture of each step.
+ */
+export async function looksAtAnother(page: Page, shot: (name: string) => Promise<unknown>) {
+  const line = told(page).locator("b").first();
+  const own = await line.textContent();
+  await page.getByRole("button", { name: "עזרה", exact: true }).click();
+  await page.getByRole("button", { name: "לראות דוגמה דומה", exact: true }).click();
+  const label = told(page).locator("small");
+  await expect(label).toHaveText("דוגמה", slow);
+  const ends = page.getByRole("button", { name: "עכשיו תורי", exact: true });
+  for (let i = 1; i < 9; i++) {
+    // What one sees is on its way for a moment.
+    await page.waitForTimeout(1800);
+    await clear(page);
+    await shot(`another-${i}`);
+    if (await ends.isVisible()) break;
+    await does(page, "הבא");
+  }
+  await hits(page, "עכשיו תורי");
+  await expect(label).toHaveCount(0, slow);
+  await expect(line).toHaveText(own ?? "", slow);
+}

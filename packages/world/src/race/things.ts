@@ -59,7 +59,13 @@ export class Thing {
       shape,
       new T.ShaderMaterial({
         side: T.DoubleSide,
-        uniforms: { map: { value: map }, pale: { value: 0 }, light: { value: LIGHT }, lit: this.#lit },
+        uniforms: {
+          map: { value: map },
+          pale: { value: 0 },
+          dark: { value: 0 },
+          light: { value: LIGHT },
+          lit: this.#lit,
+        },
         vertexShader: solid.vertex,
         // In the evening it has a light of its own, or one wouldn't see from afar what it is.
         fragmentShader: solid.fragment

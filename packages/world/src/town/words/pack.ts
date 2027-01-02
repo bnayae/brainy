@@ -1,4 +1,5 @@
 import shelves from "./en.json" with { type: "json" };
+import { type Tenses, tenses } from "./tenses";
 import type { PlaceId } from "./written";
 
 /** Something that has a word and a picture. */
@@ -78,7 +79,18 @@ export interface Story {
   start: Part;
   /** Its parts, by the thing that leads there. */
   parts: Readonly<Record<string, Part>>;
-  ask: { says: string; means: string; right: string; wrong: string; why: string };
+  ask: {
+    says: string;
+    means: string;
+    right: string;
+    wrong: string;
+    why: string;
+    /** The word that asks, and what it looks for. */
+    word: string;
+    seeks: string;
+    /** Another question with the same word, about something that is told in one sentence. Help shows it. */
+    like: { tells: string; says: string; right: string; wrong: string; why: string };
+  };
 }
 /** A language that one can learn here. Another one is another entry here with its voice, and no code. */
 export interface Pack {
@@ -93,6 +105,8 @@ export interface Pack {
   /** What the press prints. Its sentences are "she" with one of the forms. */
   deeds: readonly Deed[];
   scenes: readonly Scene[];
+  /** When something happens: what one sees now, and what returns on the days of the week. */
+  tenses: Tenses;
   /** What is told at the library. Everything one can go to there is one of the words or the things. */
   stories: readonly Story[];
   /** A thing as one would say where to go: "the tree". */
@@ -201,6 +215,15 @@ const stories: readonly Story[] = [
       right: "pine",
       wrong: "door",
       why: "הכובע היה באורן.",
+      word: "Where",
+      seeks: "בעברית: איפה. מחפשים מקום.",
+      like: {
+        tells: "The bat is by the door.",
+        says: "Where is the bat?",
+        right: "door",
+        wrong: "book",
+        why: "המחבט ליד הדלת.",
+      },
     },
   },
   {
@@ -267,6 +290,15 @@ const stories: readonly Story[] = [
       right: "milk",
       wrong: "apple",
       why: "בספל היה חלב.",
+      word: "What",
+      seeks: "בעברית: מה. מחפשים דבר, ולא מקום.",
+      like: {
+        tells: "I see a pin in the can.",
+        says: "What is in the can?",
+        right: "pin",
+        wrong: "map",
+        why: "בפחית יש נעץ.",
+      },
     },
   },
 ];
@@ -283,7 +315,14 @@ const asks = {
   where: (w: string) => `Where is the ${w}?`,
 };
 /** The words of a shelf, from `en.json`. */
-const from = (list: readonly (typeof shelves.food)[number][]): Word[] =>
+interface Row {
+  id: string;
+  word?: string;
+  means: string;
+  asks: string;
+  never?: string[];
+}
+const from = (list: readonly Row[]): Word[] =>
   list.map(({ id, means, asks: how, ...more }) => {
     const word = more.word ?? id;
     const ask = asks[how as keyof typeof asks](word, /^[aeiou]/.test(word) ? "an" : "a");
@@ -342,6 +381,13 @@ export const english: Pack = {
     { id: "first", name: "דברים מסביב", words: [...words, ...things, ...from(shelves.first)] },
     { id: "food", name: "אוכל", words: from(shelves.food) },
     { id: "animals", name: "חיות", words: from(shelves.animals) },
+    { id: "home", name: "בבית", words: from(shelves.home) },
+    { id: "clothes", name: "בגדים", words: from(shelves.clothes) },
+    { id: "school", name: "לימוד ומשחק", words: from(shelves.school) },
+    { id: "city", name: "בדרך", words: from(shelves.city) },
+    { id: "nature", name: "טבע", words: from(shelves.nature) },
+    { id: "tools", name: "כלים ומוזיקה", words: from(shelves.tools) },
+    { id: "adventure", name: "הרפתקה", words: from(shelves.adventure) },
   ],
   changes: [
     { id: "hat-bat", from: "hat", to: "bat", at: 0, step: 0, letters: ["b", "s", "f"], why: first },
@@ -354,6 +400,7 @@ export const english: Pack = {
   ],
   deeds,
   scenes: deeds.flatMap(({ id }) => times.map((time) => scene(id, time))),
+  tenses,
   stories,
   the: (word) => (word === "milk" ? word : `the ${word}`),
   sentence: ["She ", "."],

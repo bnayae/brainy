@@ -1,0 +1,10 @@
+apply plugin: 'com.android.asset-pack'
+
+// The sea of monsters: her heads, the rocks and the water around them. It comes when someone walks in the square, where the
+// boat is that leads there.
+assetPack {
+    packName = "sea"
+    dynamicDelivery {
+        deliveryType = "on-demand"
+    }
+}

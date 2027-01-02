@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import type * as T from "three";
 import type { Task } from "../lab/data";
 
@@ -8,6 +9,8 @@ export interface Hands {
   say(what: string, loud?: number): void;
   /** Brings the recording of a shelf of words. */
   more(shelf: string): void;
+  /** What is said next from that recording is heard at once. */
+  ready(shelf: string): void;
   /** The player is glad for a moment. */
   glad(): void;
   /** The player runs there alone. */
@@ -42,13 +45,18 @@ export interface Stage {
   view(up: boolean): Shot;
   /** How much of the camera it may have, by where somebody is. */
   share(x: number, z: number): number;
-  facing(x: number, z: number): number;
+  /** Which way somebody there looks. Null: the way they go. */
+  facing(x: number, z: number): number | null;
   begin(): void;
   leave(): void;
   step(now: Now): void;
   says(): Task;
   act(): void;
   hint(): void;
+  /** Looks at another one of the same kind, and turns its steps. */
+  example?(way: Showing): void;
+  /** Takes an easier one instead. */
+  easier?(): void;
   /** The circles that a finger may send the player to. */
   circles(): readonly { x: number; z: number }[];
   dispose(): void;

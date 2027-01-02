@@ -58,4 +58,13 @@ describe("the order of the countries", () => {
     turns.seen();
     expect(ids).toContain(turns.now);
   });
+  test("another one may be asked for instead, and the first one comes back at the end", () => {
+    const turns = new Turns(ids);
+    const first = turns.now as string;
+    const to = turns.rest[3] as string;
+    turns.instead(to);
+    expect(turns.now).toBe(to);
+    expect(turns.rest).toHaveLength(ids.length - 1);
+    expect(turns.rest.at(-1)).toBe(first);
+  });
 });

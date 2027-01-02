@@ -1,0 +1,5 @@
+import re; s=open('/home/user/work/body3/exp.py').read(); i=s.index("put('leap'"); exec(s[:i])
+d=up(A.dog({})); put('dogskull',[q for q in d if q[0] in('MergedSkull','Jaw')]); put('skull',[(l,p,i) for g,l,p,i in A.BONES if g in('skull','mandible','teeth')])
+put('femur',[(l,p,i) for g,l,p,i in A.BONES if g=='femur_l']); put('hand',[(l,p,i) for g,l,p,i in A.BONES if g=='hand_l'])
+W=dict(A.RUN); W.update(shoulder_r=[(Z,-10),(X,18)],elbow_r=[(X,-30)],shoulder_l=[(Z,8),(X,-22)],elbow_l=[(X,-34)],hip_l=[(X,-26)],knee_l=[(X,16)],ankle_l=[(X,8)],hip_r=[(X,20)],knee_r=[(X,14)],ankle_r=[(X,18)],root=[(X,2)],spine=[(X,2)],neck=[(X,-4)],head=[(X,-6)]); put('walk',A.human(W))
+np.savez('/tmp/b3/more.npz',**D)

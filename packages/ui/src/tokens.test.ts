@@ -33,7 +33,10 @@ const pairs = [
   ["right", "right-soft"],
   ["wrong", "wrong-soft"],
   ["picked", "picked-soft"],
-  ...["learn", "place", "character", "sound", "look", "find"].map((n) => ["on-sign", `sign-${n}`] as const),
+  ...["over", "hard", "peek", "some"].map((n) => ["on-visit", `visit-${n}`] as const),
+  ...["learn", "mine", "place", "character", "sound", "look", "find"].map(
+    (n) => ["on-sign", `sign-${n}`] as const,
+  ),
   ["on-sign-tips", "sign-tips"],
   ["on-slat", "slat"],
   ["on-slat-on", "slat-on"],
