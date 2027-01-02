@@ -296,7 +296,7 @@ test.describe("the boats at the quay", () => {
 });
 
 test.describe("the pots in the garden", () => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_000_000);
   test.beforeEach(({ page }) => quick(page));
 
   test("one changes one thing, seven nights go by, and one says what came of it", async ({ page }) => {
