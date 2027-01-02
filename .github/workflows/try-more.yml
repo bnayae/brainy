@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: try-more-2
+  group: try-more-3
   cancel-in-progress: true
 jobs:
   play:
@@ -15,11 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         what:
-          - later.spec.ts about.spec.ts --grep "plays in English|back to the same task|how one played here" --project=galaxy-a16
-          - menu.spec.ts about.spec.ts --grep "every sign|back to the same task" --project=galaxy-a16-sideways
-          - menu.spec.ts later.spec.ts --grep "every sign|plays in English" --project=desktop
-          - languages.spec.ts menu.spec.ts --grep "the game wind|every sign" --project=galaxy-a16
-          - speed.spec.ts --grep "what it costs to open" --project=galaxy-a16
+          - menu.spec.ts about.spec.ts --project=galaxy-a16-sideways
+          - menu.spec.ts about.spec.ts mine.spec.ts --grep "every sign|back to the same task|one's own" --project=galaxy-a16
+          - languages.spec.ts --grep "isn't asked" --project=galaxy-a16-sideways
+          - languages.spec.ts --grep "isn't asked" --project=galaxy-a16
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     steps:
@@ -30,20 +29,21 @@ jobs:
       - run: sh ci/browser.sh
       - run: npm run build
       - run: |
-          if [[ '${{ matrix.what }}' == speed* ]]; then
+          if [[ "$WHAT" == speed* ]]; then
             git fetch -q --depth=1 origin main
             git worktree add -q --detach ../base FETCH_HEAD
             (cd ../base && npm ci --prefer-offline --no-audit --no-fund >/dev/null && npm run build >/dev/null)
             (cd ../base/apps/web && exec npx vite preview --host 127.0.0.1 --port 4174 --strictPort >/dev/null 2>&1) &
             export SPEED_BASE=http://127.0.0.1:4174/
           fi
-          npm run e2e -- ${{ matrix.what }}
+          eval "npm run e2e -- $WHAT"
+        env: { WHAT: "${{ matrix.what }}" }
       - if: always()
         run: |
           cd apps/web/shots 2>/dev/null || exit 0
           which convert > /dev/null || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick) > /dev/null
-          for f in *signs.png *wind-sailing*.png *english*.png; do
+          for f in *sideways-menu-city-[tf]*.png *galaxy-a16-menu-city-fields-[s1]*.png *-en-menu*.png *languages*menu*.png *mine.png; do
             [ -e "$f" ] || continue
-            convert "$f" -resize 780x780 -quality 66 /tmp/p.jpg
+            convert "$f" -resize 780x780 -quality 60 /tmp/p.jpg
             echo "PICTURE $f"; base64 -w 4000 /tmp/p.jpg; echo "END"
           done

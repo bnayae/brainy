@@ -160,6 +160,8 @@ test.describe("somebody who reads English", () => {
     const signs = menu.locator(".b-sign");
     for (let i = 0; i < (await signs.count()); i++) {
       const name = ((await signs.nth(i).getAttribute("aria-label")) ?? "").split(":")[0];
+      // One's own area is a page that covers the menu.
+      if (name === "My space") continue;
       await signs.nth(i).click();
       await page.waitForTimeout(900);
       await shot(page, `menu-${name}`);
@@ -167,6 +169,12 @@ test.describe("somebody who reads English", () => {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(600);
     }
+    await menu.getByRole("button", { name: "My space" }).click();
+    await expect(page.getByRole("dialog", { name: "My space" })).toBeVisible(slow);
+    await page.waitForTimeout(900);
+    await shot(page, "mine");
+    await fits(page, "one's own area");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await menu.getByRole("textbox", { name: "Search the menu" }).fill("fractions");
     await expect(page.getByRole("group", { name: "Search" }).getByRole("button").first()).toContainText(
       "Fractions",
