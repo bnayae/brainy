@@ -1,0 +1,63 @@
+name: Try
+on: { push: { branches: [claude/help-teaches-6zhuf0] } }
+permissions: { contents: read }
+concurrency: { group: try-help-2, cancel-in-progress: true }
+jobs:
+  try-help:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        what:
+          - {
+              name: words-1,
+              size: galaxy-a16-sideways,
+              file: "town.spec",
+              grep: "plays a round at the stall|three friends",
+            }
+          - {
+              name: words-2,
+              size: galaxy-a16-sideways,
+              file: "town.spec",
+              grep: "one thing stands there|the bell rings",
+            }
+          - {
+              name: globe,
+              size: galaxy-a16-sideways,
+              file: "town.spec",
+              grep: "asks for a country|elements of water from the wall",
+            }
+          - {
+              name: streets-1,
+              size: galaxy-a16-sideways,
+              file: "streets.spec",
+              grep: "times table|quay of the harbour|boats at|pots in",
+            }
+          - {
+              name: streets-2,
+              size: galaxy-a16-sideways,
+              file: "streets.spec",
+              grep: "jets in|what time it is|map that lies|treasure|island and",
+            }
+          - {
+              name: streets-3,
+              size: galaxy-a16-sideways,
+              file: "streets.spec",
+              grep: "plates of|doors of|what grows|ladder of|hall of skel|shows the way with",
+            }
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - name: The help
+        run: |
+          VITE_WAITING_GAMES=1 npm run build
+          npm run e2e -- ${{ matrix.what.file }} --project=${{ matrix.what.size }} --grep "${{ matrix.what.grep }}"
+      - name: Pictures
+        if: always()
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          sh ci/print-shots.sh
