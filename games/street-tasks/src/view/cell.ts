@@ -34,7 +34,7 @@ export class CellTopic implements Topic {
   };
   readonly #way: Journey;
   readonly thing: Cell;
-  readonly #pairs: readonly Choice[];
+  #pairs: readonly Choice[] = [];
   #here = -1;
   on = false;
 
@@ -42,9 +42,7 @@ export class CellTopic implements Topic {
     const task = street.packs[0]?.items[0];
     if (!task) throw new Error("There is no cell");
     this.#way = new Journey(task);
-    const numbers = task.chromosomes.map((c) => c.number);
-    this.thing = new Cell(GARDEN_LAB, calm, numbers);
-    this.#pairs = numbers.map((n) => ({ text: `${n}` }));
+    this.thing = new Cell(GARDEN_LAB, calm);
   }
   get covers() {
     return this.thing.covers;
@@ -52,9 +50,15 @@ export class CellTopic implements Topic {
   get hints() {
     return this.#way.state.hints;
   }
+  get over() {
+    return this.#way.state.read.length === FOUR.length;
+  }
   open() {
     this.on = true;
     this.#way.open();
+    const numbers = this.#way.three.map((c) => c.number);
+    this.thing.choose(numbers);
+    this.#pairs = numbers.map((n) => ({ text: `${n}` }));
   }
   back() {
     this.on = false;
@@ -88,7 +92,7 @@ export class CellTopic implements Topic {
     if (this.on && on && !this.thing.goes) way.reads(here);
     const { depth, chosen, read } = way.state;
     const last = read.at(-1);
-    const number = depth === "pairs" ? way.task.chromosomes[here]?.number : chosen?.number;
+    const number = depth === "pairs" ? way.three[here]?.number : chosen?.number;
     this.thing.step(dt, {
       on: this.on,
       strip,

@@ -11,7 +11,7 @@ export interface BonesState {
   task: BoneTask;
   /** `found`: one stands on it, and sees it in every body. `over`: that was the last one. */
   phase: "ask" | "found" | "over";
-  /** The name of the other bone that one chose last. */
+  /** The other bone that one chose last. */
   other: string | null;
   hints: number;
   /** How many were found in this round. */
@@ -30,7 +30,7 @@ export class Bones {
   readonly #all: readonly BoneTask[];
   readonly #random: () => number;
   #round: readonly BoneTask[];
-  #stood: { name: string; since: number } | null = null;
+  #stood: { bone: string; since: number } | null = null;
   #own: BonesState;
   readonly #example = new Example<BonesState>();
   #looked = 0;
@@ -70,20 +70,20 @@ export class Bones {
     return { task, phase: "ask", other: null, hints: 0, found, told: 0 };
   }
   /** What is under the feet now, or null. Gives whether that was the one just now. */
-  stand(name: string | null, dt: number): boolean {
+  stand(bone: string | null, dt: number): boolean {
     const s = this.#own;
     if (s.phase !== "ask" || this.#example.on) return false;
-    if (!name) {
+    if (!bone) {
       this.#stood = null;
       return false;
     }
-    if (this.#stood?.name !== name) this.#stood = { name, since: 0 };
+    if (this.#stood?.bone !== bone) this.#stood = { bone, since: 0 };
     const stood = this.#stood;
     const before = stood.since;
     stood.since += dt;
     if (before >= STAYS || stood.since < STAYS) return false;
-    if (!s.task.plate.includes(name)) {
-      this.#own = { ...s, other: name };
+    if (!s.task.plate.includes(bone)) {
+      this.#own = { ...s, other: bone };
       return false;
     }
     const found = s.found + 1;

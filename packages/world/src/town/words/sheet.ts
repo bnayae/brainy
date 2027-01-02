@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import type { Time } from "./pack";
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
@@ -125,7 +126,7 @@ export function print(
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.lineCap = "round";
-  c.direction = "rtl";
+  c.direction = dir;
   pictures[time](c, figure);
   c.strokeStyle = INK;
   c.lineWidth = 7;

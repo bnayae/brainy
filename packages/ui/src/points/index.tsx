@@ -33,7 +33,10 @@ export default function SidePoints({
           <div key={id} data-next={next || undefined} data-seen={seen || undefined}>
             <button type="button" aria-label={name} aria-expanded={!!open} onClick={() => onPress(id)}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d={open === "more" ? MORE : open ? CLOSE : drawing} />
+                <path
+                  data-turns={open === "more" || undefined}
+                  d={open === "more" ? MORE : open ? CLOSE : drawing}
+                />
               </svg>
             </button>
             <span aria-hidden="true">{name}</span>

@@ -496,6 +496,12 @@
 .lm-at .b-steps {
   margin: 0;
 }
+/* On its side the two words stand beside it. Seven steps and the words both have room so. */
+@container (min-aspect-ratio: 105 / 100) {
+  .lm-at .b-steps {
+    gap: 4px;
+  }
+}
 .lm-ask {
   position: absolute;
   z-index: 1;
@@ -562,7 +568,8 @@
   /* The mirror under it can be touched. */
   pointer-events: none;
 }
-.lm-slow > :not(.lm-shade, .lm-ask) {
+/* The row of parts is for a keyboard, and while it isn't in use a finger reaches the mouth through it (lay/lay.css). */
+.lm-slow > :not(.lm-shade, .lm-ask, .lm-parts) {
   pointer-events: auto;
 }
 .lm-slow > .b-close {

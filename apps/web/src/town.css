@@ -144,6 +144,10 @@ body > .tw-canvas {
   .b-frame[data-full]:has(.tw-told > .b-close) h1 {
     opacity: 0;
   }
+  /* In English both are longer, and there is no room for the two of them in one line. */
+  [dir="ltr"] .b-frame[data-full]:has(.tw-told) > header > h1 {
+    opacity: 0;
+  }
 }
 /* Sideways there is little room over the picture, and the world writes there too. So an example is told beside it, between
    the settings and the stick. */
@@ -337,6 +341,12 @@ body > .tw-canvas {
 }
 .tw-sign small {
   font: inherit;
+}
+/* "2,800 years ago" is twice as long as the same in Hebrew, and three of them stand side by side. */
+[dir="ltr"] .tw-sign:has(small) {
+  max-width: calc(6em + 20px);
+  text-align: center;
+  white-space: normal;
 }
 button.tw-sign {
   justify-content: center;

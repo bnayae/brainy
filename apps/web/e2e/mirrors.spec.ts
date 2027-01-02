@@ -288,6 +288,10 @@ test.describe("before the two mirrors", () => {
     await says(page, "איזה פה אומר three?");
     await page.waitForTimeout(1200);
     await shot(page, "30-way");
+    // The words come in another order every time. Here they come as they are written, and begin with beg.
+    await page.evaluate(() => {
+      Math.random = () => 0;
+    });
     await button(page, "מה זז בפה?").click();
     const here = page.getByRole("region", { name: "מה זז בפה?" });
     await expect(here).toBeVisible(slow);
@@ -430,7 +434,8 @@ test.describe("before the two mirrors", () => {
           await fits(page);
         }
         if (where === "הגרון") {
-          // By a finger, on the place where it hums.
+          // By a finger, on the place where it hums. The row of parts is there only for a keyboard, while it is in use.
+          await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
           const box = await hums.boundingBox();
           if (!box) throw new Error("no throat");
           await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

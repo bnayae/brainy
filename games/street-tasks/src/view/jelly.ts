@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import type { Act, Task } from "@brainy/world/town";
 import {
   type Choice,
@@ -13,7 +14,7 @@ import {
   type Sent,
   threeOf,
 } from "@brainy/world/town/plays";
-import { CLUES, Glow, type GlowState, INTRO, PAGES, type PointId } from "../logic";
+import { CLUES, Glow, type GlowState, INTRO, PAGES, type PointId, rewritten } from "../logic";
 import { BASES } from "./cell-words";
 import { jelly as street } from "./jelly-street";
 import { jellyWords, LIGHT, LINKS } from "./jelly-words";
@@ -29,9 +30,10 @@ const LAMP = [
   "M12 3.500a5.500 5.500 0 0 0-3.300 9.900c.800.700 1.300 1.500 1.300 2.400h4c0-.900.500-1.700 1.300-2.400a5.500 5.500 0 0 0-3.300-9.900z",
 ] as const;
 const LIGHTS: Act = { name: "להאיר", drawing: LAMP.join("") };
-/** On is to the left, as one reads. */
-export const ON: Act = { name: "הלאה", drawing: "M19 12H6M11.500 6l-6 6 6 6" };
-export const BEFORE: Act = { name: "צעד אחורה", drawing: "M5 12h13M12.500 6l6 6-6 6" };
+const [LEFT, RIGHT] = ["M19 12H6M11.500 6l-6 6 6 6", "M5 12h13M12.500 6l6 6-6 6"];
+/** On is where one reads to. */
+export const ON: Act = { name: "הלאה", drawing: dir === "ltr" ? RIGHT : LEFT };
+export const BEFORE: Act = { name: "צעד אחורה", drawing: dir === "ltr" ? LEFT : RIGHT };
 const on: Choice = { draw: lined(ON.drawing) };
 const before: Choice = { draw: lined(BEFORE.drawing) };
 const lamp: Choice = { draw: lined(...LAMP), under: "להאיר" };
@@ -86,7 +88,7 @@ export class JellyTopic implements Topic {
   constructor(lab: Laboratory, calm: boolean) {
     const task = street.packs[0]?.items[0];
     if (!task) throw new Error("There is no jellyfish");
-    this.#glow = new Glow(task);
+    this.#glow = new Glow(rewritten(task, Math.random));
     this.#lab = lab;
     this.thing = new Jelly(GARDEN_LAB, calm);
     this.#lessons = new Lessons(GARDEN_LAB, calm);
@@ -101,6 +103,9 @@ export class JellyTopic implements Topic {
   }
   get hints() {
     return this.#glow.state.hints;
+  }
+  get over() {
+    return this.#glow.state.part === "free";
   }
   /** Whoever comes back finds it as it was left. */
   open() {

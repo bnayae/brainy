@@ -19,12 +19,12 @@ const HINTS = {
 } as const;
 
 /** What is said now, and under it what one does next or what there is to know about it. `meant`: the chromosome one stands at. */
-export function cellWords({ state, task }: Journey, meant: number): { name: string; text: string } {
+export function cellWords({ state, three }: Journey, meant: number): { name: string; text: string } {
   const { depth, chosen, read, hints } = state;
   const help = HINTS[depth][hints - 1];
   if (depth === "cell") return { name: "מה יש בתוך תא?", text: help ?? "נכנסים אל הגרעין" };
   if (depth === "pairs") {
-    const one = task.chromosomes[meant];
+    const one = three[meant];
     return {
       name: "46 כרומוזומים, ב-23 זוגות",
       text: help ?? (one ? `ב-${one.number} יש אות של ${LEADS[one.leads]}` : "בוחרים כרומוזום, ונכנסים"),

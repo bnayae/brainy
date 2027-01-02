@@ -1,11 +1,12 @@
 """Shares the browser tests out between the computers, so that all of them are done at about the same time.
 
   parts.py run 3 8        The third of eight parts: builds what its tests need, plays them, and sees that each one answered.
+  parts.py names 8 3 5    The names of the tests of the third and the fifth of eight parts of a full round.
   parts.py learn FOLDER   Writes ci/times.json anew from the reports of a round (gh run download RUN -p 'part-*' -D FOLDER).
 
 The tests are read from Playwright itself, so a new one is in a part without being named anywhere. How long each one took
 is in ci/times.json, and one that isn't there counts as an ordinary one. ONLY holds the spec files that are needed, or
-nothing for all of them (ci/plan.py). MATCH is only for a try (.github/workflows/try.yml): a pattern for the size and the
+nothing for all of them, and ALSO single tests beside them, by name (ci/plan.py). MATCH is only for a try (.github/workflows/try.yml): a pattern for the size and the
 titles. docs/check-once.md tells why.
 """
 import json, math, os, re, subprocess, sys
@@ -53,19 +54,24 @@ def found(report):
     return out
 
 
-def ours(tests, only=(), match=""):
+def asked(name, only, also):
+    """Whether this test is needed. With neither files nor names, all of them are."""
+    return (not only and not also) or spec(name.split(" › ")[1]) in only or name in also
+
+
+def ours(tests, only=(), match="", also=()):
     """Without those that have a job of their own."""
     own = lambda t: spec(t["file"]) in OWN and re.search(OWN[spec(t["file"])], t["titles"][0])
-    return [t for t in tests if not own(t) and (not only or spec(t["file"]) in only) and re.search(match, name(t))]
+    return [t for t in tests if not own(t) and asked(name(t), only, also) and re.search(match, name(t))]
 
 
 def seconds(test, times):
     return times.get(name(test), UNKNOWN)
 
 
-def many(times, only=(), match=""):
+def many(times, only=(), match="", also=()):
     """How many parts there are."""
-    all_ = sum(s for n, s in times.items() if (not only or spec(n.split(" › ")[1]) in only) and re.search(match, n))
+    all_ = sum(s for n, s in times.items() if asked(n, only, also) and re.search(match, n))
     return max(1, math.ceil(all_ / PART))
 
 
@@ -107,10 +113,11 @@ def listed():
     return found(json.loads(subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True, **where).stdout))
 
 
-def run(part, parts, only, match=""):
+def run(part, parts, only, match="", also=()):
     all_ = listed()
-    mine = share(ours(all_, only, match), known(), parts)[part - 1]
+    mine = share(ours(all_, only, match, also), known(), parts)[part - 1]
     gone = [s for s in only if os.path.exists(f"{WEB}/e2e/{s}.spec.ts") and not any(spec(t["file"]) == s for t in all_)]
+    gone += [n for n in also if n not in set(map(name, all_)) and spec(n.split(" › ")[1]) not in only]
     if match and not ours(all_, only, match):
         sys.exit(f"No test matches {match}.")
     if gone:
@@ -161,5 +168,9 @@ def learn(folder):
 if __name__ == "__main__":
     if sys.argv[1] == "learn":
         learn(sys.argv[2])
+    elif sys.argv[1] == "names":
+        parts, times = int(sys.argv[2]), known()
+        whole = share(ours(listed()), times, parts)
+        print(json.dumps([name(t) for one in sys.argv[3:] for t in whole[int(one) - 1]] if parts == many(times) else []))
     else:
-        run(int(sys.argv[2]), int(sys.argv[3]), os.environ.get("ONLY", "").split(), os.environ.get("MATCH", ""))
+        run(int(sys.argv[2]), int(sys.argv[3]), os.environ.get("ONLY", "").split(), os.environ.get("MATCH", ""), json.loads(os.environ.get("ALSO") or "[]"))

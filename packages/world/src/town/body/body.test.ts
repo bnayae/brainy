@@ -7,7 +7,7 @@ import { readPlace } from "../data";
 import { placeById } from "../places";
 import { stand } from "../walk";
 import { wayTo } from "../way";
-import { SAME } from "./bones";
+import { PLATE, SAME } from "./bones";
 import { SUBJECTS } from "./index";
 import { type BodyData, loose, shapesOf } from "./shapes";
 
@@ -53,7 +53,7 @@ test("every bone in the stone has a name, and every name has a bone", () => {
   const bones = blob.bones as Uint8Array;
   expect(bones.length).toBe(side * side);
   expect(new Set(bones).size).toBe(names.length + 1);
-  for (const name of names) expect(name).toMatch(/^[֐-׿ ׳״'-]+$/);
+  expect(PLATE.map(([, name]) => name)).toEqual(names);
 });
 
 test("each of the bones that are looked for is there in everybody", () => {

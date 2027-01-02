@@ -13,12 +13,12 @@ const aims: Partial<Record<Show["what"], [x: number, y: number, z: number]>> = {
 };
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 /** What is seen when nothing moves. */
-const seen = ({ round, air, done, found }: State): Seen => ({
+const seen = ({ round, air, done }: State): Seen => ({
   vapour: air.vapour,
   cloud: air.cloud ? "sea" : null,
-  after: done || round.id === "where",
-  way: done && round.id !== "where",
-  drop: round.id === "where" && !done && found.length < round.choices.length,
+  after: done || round.kind === "where",
+  way: done && round.kind !== "where",
+  drop: round.kind === "where" && !done,
 });
 
 /**
@@ -35,6 +35,8 @@ export class Scene {
   #gone = false;
   /** Counts what was begun, so that what is over already says nothing. */
   #turn = 0;
+  /** What was there before is still on its way out. Whoever is quick does something already, and it is shown right after. */
+  #comes: Promise<void> | null = null;
 
   constructor(session: Session, sound: Sound) {
     this.#session = session;
@@ -47,6 +49,7 @@ export class Scene {
     this.#town = town;
     this.#rain = rain;
     this.#turn++;
+    this.#comes = null;
     if (this.#session.state.show?.what === "fall" && rain) {
       rain.set({ ...seen(this.#session.state), drop: false });
       this.#signs();
@@ -75,7 +78,8 @@ export class Scene {
   }
   async #begin(now: State) {
     const turn = ++this.#turn;
-    await this.#rain?.to({ ...seen(now), drop: false });
+    this.#comes = this.#rain?.to({ ...seen(now), drop: false }) ?? null;
+    await this.#comes;
     if (this.#gone || turn !== this.#turn) return;
     if (now.show) await this.#play(now.show);
   }
@@ -87,7 +91,7 @@ export class Scene {
     const solved = done && !show;
     rain.rings.show(
       round.choices.map(({ act, word }) =>
-        solved ? null : { id: `${round.id} ${act}`, lines: lines[act], word, near: round.id === "bring" },
+        solved ? null : { id: `${round.id} ${act}`, lines: lines[act], word, near: round.kind === "bring" },
       ),
     );
     rain.rings.done = round.choices.map((c) => !solved && found.includes(c.act));
@@ -105,7 +109,9 @@ export class Scene {
         // Whoever plays does it, each in its own way.
         await Promise.race([this.#town?.power(aim, 0.35), wait(1300)]);
       }
-      if (still()) await this.#shows(rain, show, still);
+      // The end of it would stop what begins now, and then nobody could go on.
+      await this.#comes;
+      for (const one of [show, ...(show.after ?? [])]) if (still()) await this.#shows(rain, one, still);
     } else await wait(300);
     if (!still()) return;
     const { done } = this.#session.state;
@@ -114,7 +120,7 @@ export class Scene {
       this.#town?.glad();
     }
     this.#session.shown();
-    if (done && rain && this.#session.state.round.id !== "where") void rain.way();
+    if (done && rain && this.#session.state.round.kind !== "where") void rain.way();
   }
   async #shows(rain: Rain, show: Show, still: () => boolean) {
     switch (show.what) {

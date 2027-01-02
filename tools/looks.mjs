@@ -7,6 +7,8 @@ const RAW = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch|oklab|lab|lch)a?\(/i;
 const PANEL = /corner-shape|backdrop-filter|var\(--veil\)/;
 /** The words of a look inside the 3D world: `sign.back` is the soft shade behind them, and only `lettering` paints it. */
 const BOX = /\bsign\.back\b/;
+/** What is painted in words is read in the direction of the language: `dir` from @brainy/language. */
+const SIDED = /\.direction = "rtl"|(?:Intl\.\w+|toLocale\w*)\("he"/;
 /** Where `lettering` is. */
 const WRITES = ["packages/world/src/street/marks.ts"];
 /** The fade at the end of the menu's list, which stands still and is small. */
@@ -42,6 +44,8 @@ export function checkLooks(files, read) {
     }
     if (/\.tsx?$/.test(f) && !WRITES.includes(f) && BOX.test(read(f)))
       say("words over the world have no box: use lettering() from packages/world/src/street/marks.ts");
+    if (/\.tsx?$/.test(f) && SIDED.test(read(f)))
+      say("words go by the language that was chosen: use `dir` and `language` from @brainy/language");
     if (!f.endsWith(".css")) continue;
     const css = strip(read(f));
     if (LOST.test(css))

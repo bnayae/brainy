@@ -1,3 +1,4 @@
+import { now as spoken } from "@brainy/language";
 import { type Deaf, type Voice, VoiceError } from "@brainy/ui";
 
 /** What a recognizer tells while it listens to one sentence. */
@@ -108,7 +109,6 @@ interface Place {
   webkitSpeechRecognition?: new () => Recognition;
 }
 
-const LANGUAGE = "he-IL";
 const reasons: Record<string, Deaf> = {
   "not-allowed": "denied",
   "service-not-allowed": "language",
@@ -121,7 +121,7 @@ export const browserEar =
   (Kind: new () => Recognition): Ear =>
   (told) => {
     const r = new Kind();
-    r.lang = LANGUAGE;
+    r.lang = spoken.voice;
     r.interimResults = true;
     r.maxAlternatives = 3;
     let why: Deaf | undefined;
@@ -164,7 +164,7 @@ export function appEar(ears: Ears): Ear {
   return (told) => {
     const mine = ++turn;
     now = { turn: mine, told };
-    ears.start({ turn: mine, language: LANGUAGE }).catch(() => told.end("busy"));
+    ears.start({ turn: mine, language: spoken.voice }).catch(() => told.end("busy"));
     return () => {
       if (now?.turn === mine) now = undefined;
       ears.drop({ turn: mine }).catch(() => {});

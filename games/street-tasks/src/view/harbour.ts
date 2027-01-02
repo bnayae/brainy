@@ -12,7 +12,7 @@ import {
   Sent,
   Watch,
 } from "@brainy/world/town/plays";
-import { Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
+import { made, Share, type ShareState, shareKeptOf, soFar, totalOf } from "../logic";
 import { CHOOSE, NEXT } from "./acts";
 import { CARTS } from "./drawings";
 import { onePlace } from "./goal";
@@ -34,7 +34,7 @@ export const takes = harbourTakes;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
   const game = new Share({
-    tasks: street.packs[0]?.items ?? [],
+    tasks: made.shares(),
     kept: shareKeptOf(o.memory.read()),
     keep: (k) => o.memory.write(k),
   });

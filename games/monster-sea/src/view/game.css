@@ -361,6 +361,12 @@
     animation: none;
   }
 }
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .ms-ask {
+    opacity: 0;
+  }
+}
 
 /* Without the 3D the name of the sailing has no boat to lie under, and stands by itself. */
 .ms-across[data-flat] {

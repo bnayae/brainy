@@ -399,17 +399,24 @@ test.describe("in the forge of Hephaestus", () => {
     };
     // Whoever looks the other way still sees where to go.
     const sign = page.locator(".b-signpost");
-    for (let i = 0; i < 4 && !(await sign.isVisible()); i++) {
+    const turns = async () => {
       const { width, height } = page.viewportSize() as { width: number; height: number };
       await page.mouse.move(width * 0.5, height * 0.45);
       await page.mouse.down();
       await page.mouse.move(width * 0.5 + 170, height * 0.45, { steps: 4 });
       await page.mouse.up();
       await page.waitForTimeout(700);
-    }
-    await fits(page);
+    };
+    // How far one turn goes depends on the computer, and it may come round to the table again.
+    const away = (then: () => Promise<unknown>) =>
+      expect(async () => {
+        if (!(await sign.isVisible())) await turns();
+        await expect(sign).toBeVisible({ timeout: 1000 });
+        await then();
+      }).toPass(slow);
+    await away(() => fits(page));
     await shot(page, "signpost");
-    await sign.click();
+    await away(() => sign.click({ timeout: 2000 }));
     await expect(button(page, "לשולחן העבודה")).toBeVisible(slow);
     // In the middle of the casting.
     await toBench(page);

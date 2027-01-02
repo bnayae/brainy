@@ -62,6 +62,47 @@ const EMPTY: GlowState = {
   hints: 0,
 };
 
+/** All the orders of three letters. */
+const orders = (three: string) => {
+  const [a, b, c] = three;
+  return [
+    ...new Set([three, `${a}${c}${b}`, `${b}${a}${c}`, `${b}${c}${a}`, `${c}${a}${b}`, `${c}${b}${a}`]),
+  ];
+};
+/** The same letters in another order, that build other links, one of each. What ends the chain isn't among them. */
+const othersOf = (three: string, random: () => number): string[] => {
+  const links = new Set([buildOf(three), "*"]);
+  return shuffled(orders(three), random).filter((o) => !links.has(buildOf(o)) && links.add(buildOf(o)));
+};
+/**
+ * The same protein, written in other letters: each link is built by several threes, and any of them is as right. The
+ * lights are asked for in another order too, only that the same light in other letters isn't the first one: before it
+ * one has seen that other letters change something.
+ */
+export function rewritten(task: GlowTask, random: () => number): GlowTask {
+  const links = task.links.map((old) => {
+    const all = threesOf(buildOf(old.letters)).map((letters) => ({
+      letters,
+      others: othersOf(letters, random).slice(0, 2),
+    }));
+    // Where all three letters are alike there is no other order to choose from.
+    return (
+      shuffled(
+        all.filter((l) => l.others.length === 2),
+        random,
+      )[0] ?? old
+    );
+  });
+  const middle = links[1]?.letters;
+  const goals = shuffled(task.goals, random).map((g) => (g.not ? { ...g, not: middle } : g));
+  const first = goals.findIndex((g) => !g.not);
+  return {
+    ...task,
+    links,
+    goals: [...goals.slice(first, first + 1), ...goals.filter((_, i) => i !== first)],
+  };
+}
+
 /** The jellyfish that gives light: why it does, and which letters change it. Nothing in it is a mistake: each three builds. */
 export class Glow {
   readonly task: GlowTask;

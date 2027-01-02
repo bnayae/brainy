@@ -431,9 +431,21 @@
 .ws-edge[data-to="right"] {
   right: 4px;
 }
+/* Beside the points, and never over their words. */
 .ws-edge[data-to="left"] {
-  left: 4px;
+  left: calc(env(safe-area-inset-left) + 68px);
   scale: -1 1;
+}
+/* Wide: the points are in a row above it, and on a low screen it stands after them. */
+@container (min-width: 641px) {
+  .ws-edge[data-to="left"] {
+    left: calc(env(safe-area-inset-left) + 4px);
+  }
+}
+@media (max-height: 480px) {
+  .ws-edge[data-to="left"] {
+    left: calc(env(safe-area-inset-left) + 222px);
+  }
 }
 .ws-edge svg {
   width: 100%;
@@ -570,6 +582,12 @@
 .ws-leg[data-bad] {
   stroke: var(--wrong);
   stroke-dasharray: 0.8 1.2;
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .ws-ask {
+    opacity: 0;
+  }
 }
 /* Without the 3D there is no balloon to stand under. */
 .ws:has(.ws-flat) .b-way-sign {

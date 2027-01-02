@@ -1,3 +1,4 @@
+import { divide } from "@brainy/language";
 import type { Act } from "@brainy/world/town";
 import { figures, fromGround, HOURS, HoursMap, type PlayOptions } from "@brainy/world/town/plays";
 import { CITIES, type HoursTask, hours } from "../../logic";
@@ -113,7 +114,7 @@ export const hoursStation =
         big: 0.94,
         draw: (r) => {
           const text = `${r}`;
-          if (text.startsWith("=")) return { draw: reckoned(text.slice(1)) };
+          if (text.startsWith("=")) return { draw: reckoned(text.slice(1).replace(":", divide)) };
           const draw = drawingOf(text);
           return { ...(draw ? { draw } : { text: SIGNS[text] }), under: REASONS[text] };
         },

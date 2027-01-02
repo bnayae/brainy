@@ -4,6 +4,7 @@ import vercel from "../../vercel.json" with { type: "json" };
 import { laterPlugin } from "./later";
 import { licencesPlugin } from "./licences";
 import { openingPlugin } from "./opening";
+import { textsPlugin } from "./texts";
 import { versionPlugin } from "./version";
 import { waitingPlugin } from "./waiting";
 
@@ -138,6 +139,7 @@ const beside = {
 export default defineConfig({
   base: "./",
   plugins: [
+    textsPlugin(),
     react(),
     licencesPlugin(),
     versionPlugin(),
@@ -155,6 +157,15 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
+            // It brings the texts of the first file, which waits for them (texts.ts).
+            ...((process.env.VITE_LANGUAGES ?? "he,en").includes(",")
+              ? [
+                  {
+                    name: "language",
+                    test: (id: string) => /[\\/]packages[\\/]language[\\/]/.test(id),
+                  },
+                ]
+              : []),
             ...Object.entries(together).map(([name, files]) => ({
               name,
               test: (id: string) => files.some((file) => id.replaceAll("\\", "/").endsWith(file)),
