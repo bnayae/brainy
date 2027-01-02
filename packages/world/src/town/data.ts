@@ -3,6 +3,7 @@ import type { LabData } from "./lab/data";
 import type { TownPlace } from "./places";
 import { arms, turned } from "./signs";
 import type { Walk } from "./walk";
+import { whole } from "./whole";
 
 type Three = [number, number, number];
 /** The colours of an hour of the day. Three numbers are red, green and blue, and 1 leaves a colour as it was painted. */
@@ -10,6 +11,8 @@ export interface Mood {
   /** By day no lamp gives light. */
   day?: boolean;
   mist: Three;
+  /** How much of it there is far away, from 0 to 1. Without it, 0.8. */
+  haze?: number;
   shade: Three;
   dark: Three;
   warm: Three;
@@ -24,6 +27,11 @@ export interface Mood {
   /** At night: what a colour without light of its own is multiplied by, and white the same way. Every lamp has a colour. */
   night?: Three;
   white?: Three;
+  /**
+   * There is no power until somebody brings it back: x and z of where it comes from. How far it has come is `PlaceScene.power`. What
+   * it hasn't reached lies in the light of the moon, and its windows are dark.
+   */
+  power?: [x: number, z: number];
   /** A round building, so that the light of the lamps goes around it with no corners: x, z, and how far it reaches. */
   round?: Three;
 }
@@ -283,7 +291,7 @@ export async function readPlace(
     const xyz = real(blob[`P${i}`] as Uint16Array, at);
     const gate = moved.find((w) => !w.sleeps && w.to === arms[name]);
     const wide = gate ? xyz.reduce((most, v, k) => (k % 3 ? most : Math.max(most, v)), 0) : 0;
-    return {
+    return whole({
       name,
       sheet,
       live,
@@ -297,7 +305,7 @@ export async function readPlace(
       shade: blob[`S${i}`] as Uint8Array,
       index: blob[`I${i}`] as Uint16Array | Uint32Array,
       thin: blob[`T${i}`] as Uint16Array | Uint32Array | undefined,
-    };
+    });
   });
   const ring = place.parts.find((p) => p.name === "gate");
   const rings = ring ? spotsOf("gate", ring.spots) : [];

@@ -1,9 +1,20 @@
 import { expect, test } from "vitest";
 import pack from "../packs/geo-sizes.json";
+import { range } from "./made/kit";
+import { chance } from "./made/seeds";
+import { sizes } from "./made/sizes";
 import { keptOf, LEVELS, largerOf, looks, movesOf, ratioOf, rightOf, Sizes, timesAt } from "./sizes";
 import { sizesTask } from "./sizes-item";
 
-const all = pack.items.map((t) => sizesTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => sizes(chance(seed)))].map((t) => [
+      t.id,
+      sizesTask.parse(t),
+    ]),
+  ).values(),
+];
 
 test("every task has one answer, and each level has enough of them", () => {
   expect(new Set(all.map((t) => t.id)).size).toBe(all.length);

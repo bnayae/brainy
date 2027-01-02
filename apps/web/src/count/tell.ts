@@ -11,7 +11,13 @@ export type Said = [ms: number, what: Parameters<Says>[0] | "in", at?: string, g
  */
 const waits: Said[] = [];
 let hears: ((said: Said) => void) | undefined;
-const say = (...said: Said) => (hears ? hears(said) : void waits.push(said));
+/** Who else in the app listens to how it goes, such as the lanterns (path/hear.ts). They hear it at once. */
+export const listeners = new Set<(what: Said[1], at?: string) => void>();
+const say = (...said: Said) => {
+  for (const to of listeners) to(said[1], said[2]);
+  if (hears) hears(said);
+  else waits.push(said);
+};
 export const tell: Says = (what, at) => say(performance.now(), what, at);
 
 let asked = false;

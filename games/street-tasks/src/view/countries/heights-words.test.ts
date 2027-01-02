@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
-import { heights } from "../../logic";
+import { heights, made } from "../../logic";
+import { chance } from "../../logic/made/seeds";
 import { unread } from "../sums";
 import { teaches } from "../teaches";
 import { geoHeights } from "./heights-street";
 import { shown, words } from "./heights-words";
 
-const tasks = geoHeights.packs.flatMap((p) => p.items);
+const tasks = [...geoHeights.packs.flatMap((p) => p.items), ...made.heights(chance(3))];
 
 test("whatever one did at the island, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();

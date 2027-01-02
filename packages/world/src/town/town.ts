@@ -52,6 +52,7 @@ import { outline, pointedAt, rayOf, type Sign, signsOf, type Body as Thing, touc
 import { BODY, clear, type Eye, eyeAt, follow, height, hides, stand, steer } from "./walk";
 import { OnFoot, type Trip, wayTo } from "./way";
 import type { Came, WordStreet } from "./words";
+import type { Press } from "./words/press";
 import type { Times } from "./words/times";
 
 /** The circles on the ground of a place. */
@@ -333,10 +334,11 @@ export class Town {
     this.#fine = fineOf(canvas, this.#gl.getContext(), {
       level: this.#level,
       adapt: options.adapt,
-      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before, and there are fewer strokes.
       spare: () => {
         const more = !this.#place.sparing;
         this.#place.sparing = true;
+        this.#place.plain.value = 1;
         return more;
       },
     });
@@ -377,25 +379,39 @@ export class Town {
     };
     const { file, pictures } = place;
     const ways = readyWays(place.id, this.#o.shut);
-    const [{ place: data, parts }, who, lab, breaks, words, times, body, lies, tex, paints, play, moves] =
-      await Promise.all([
-        readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
-        this.#summon(id, count),
-        place.lab && import("./lab"),
-        place.breaks && import("./breaking"),
-        place.words && import("./words"),
-        place.words && import("./words/times"),
-        place.body ? this.#bodily(place.body, count) : undefined,
-        place.lying && !this.#o.shut?.includes(place.lying.to)
-          ? this.#picture(lyingMap(place.lying), count)
-          : undefined,
-        Promise.all(
-          Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
-        ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
-        painted(ways, this.#pictures, count),
-        place.first ? undefined : this.#learned(),
-        place.chalk && import("./math"),
-      ]);
+    const [
+      { place: data, parts },
+      who,
+      lab,
+      breaks,
+      words,
+      times,
+      press,
+      body,
+      lies,
+      tex,
+      paints,
+      play,
+      moves,
+    ] = await Promise.all([
+      readPlace(file, count, signal, this.#o.shut, movedBy(ways)),
+      this.#summon(id, count),
+      place.lab && import("./lab"),
+      place.breaks && import("./breaking"),
+      place.words && import("./words"),
+      place.words && import("./words/times"),
+      place.words && import("./words/press"),
+      place.body ? this.#bodily(place.body, count) : undefined,
+      place.lying && !this.#o.shut?.includes(place.lying.to)
+        ? this.#picture(lyingMap(place.lying), count)
+        : undefined,
+      Promise.all(
+        Object.entries(pictures).map(async ([k, url]) => [k, await this.#picture(url, count)] as const),
+      ).then((list) => Object.fromEntries(list) as Record<string, Texture>),
+      painted(ways, this.#pictures, count),
+      place.first ? undefined : this.#learned(),
+      place.chalk && import("./math"),
+    ]);
     if (this.#dead) return who.dispose();
     makeRoom(data, place.aside);
     if (this.#o.home && data.gates[0]) data.gates[0].to = this.#o.home;
@@ -452,7 +468,8 @@ export class Town {
     );
     if (lies) this.#lying = new Lying(place, data.gates, this.#place, lies);
     this.#place.scene.add(this.#gates.group, this.#ways.group, this.#shadow);
-    if (words && times) await this.#writes(words.WordStreet, times.Times, data.walk, tex);
+    if (words && times && press)
+      await this.#writes(words.WordStreet, { Times: times.Times, Press: press.Press }, data.walk, tex);
     if (body) {
       this.#body = new body.Body({ scene: this.#place, data, parts, tex, calm }, body.blob);
       this.#place.scene.add(this.#body.group);
@@ -465,7 +482,14 @@ export class Town {
 
     const live = this.#o.live ?? (moves || undefined)?.live;
     if (live) {
-      const made = await live({ scene: this.#place, data, parts, tex, calm });
+      const made = await live({
+        scene: this.#place,
+        data,
+        parts,
+        tex,
+        calm,
+        compile: (o) => this.#gl.compileAsync(o, this.#camera, this.#place.scene),
+      });
       if (this.#dead) return made.dispose();
       this.#live = made;
       this.#place.glows.push(...(this.#live.glows ?? []));
@@ -688,18 +712,17 @@ export class Town {
   /** The street of words, in the language that was chosen there. */
   async #writes(
     Street: typeof WordStreet,
-    Tenses: typeof Times,
+    more: { Times: typeof Times; Press: typeof Press },
     walk: PlaceData["walk"],
-    { goods, printed }: { [name: string]: Texture | undefined },
+    { goods }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
     const words = new Street({
-      Times: Tenses,
+      ...more,
       scene: this.#place,
       walk,
       goods: goods as Texture,
-      people: printed as Texture,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,
       onTask: (task) => {
@@ -1525,6 +1548,8 @@ export class Town {
       cz - Math.cos(yaw) * 2,
     );
     this.#watch(dt);
+    // To look somewhere turns the camera only for the next picture, and whoever follows now asks where things are in this one.
+    this.#camera.updateMatrixWorld();
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
     // While one chooses, only the circles of the question are there.
@@ -1605,7 +1630,7 @@ export class Town {
       const heads = Math.hypot(x, y) > 0.2 ? this.where.ahead + Math.atan2(-x, y) : null;
       const now = { x: at.x, z: at.z, turn: this.#turn, floor: at.y, speed: this.#speed, stick, heads };
       const to = moves.step(dt, now);
-      if (moves.leads || moves.climb) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
+      if (to.leads) [at.x, at.z, this.#turn] = [to.x, to.z, to.turn];
       if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
     }
     const { climb, leap } = moves;

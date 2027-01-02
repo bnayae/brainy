@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { lettering } from "../street/marks";
 
@@ -63,7 +64,7 @@ export class Words {
     if (over && under) this.#fraction(c, x, [whole, over, under], look);
     else {
       [c.width, c.height] = [Math.ceil(x.measureText(text).width) + 76, 128];
-      x.direction = "rtl";
+      x.direction = dir;
       lettering(x, text, [c.width / 2, 64, c.width - 4, 124], PX, look);
     }
     const map = new T.CanvasTexture(c);

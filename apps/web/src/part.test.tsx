@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { usePart } from "./part";
+import { together, usePart } from "./part";
 
 vi.mock("@brainy/world/ahead", () => ({ quiet: async () => {} }));
 
@@ -77,4 +77,12 @@ test("what is on the device already isn't brought", async () => {
   expect(result.current.here).toBeUndefined();
   await waitFor(() => expect(result.current.here).toBe(true));
   expect(brought).toEqual([]);
+});
+
+test("two parts that are of use only together are here when both are", () => {
+  const here = { here: true, share: 0 };
+  expect(together(here, { here: undefined, share: 0 }).here).toBeUndefined();
+  expect(together(here, { here: false, share: 0.5 })).toEqual({ here: false, share: 0.75 });
+  expect(together(here, { here: false, share: 0, failed: true }).failed).toBe(true);
+  expect(together(here, { here: true, share: 1 })).toEqual({ here: true, share: 1 });
 });

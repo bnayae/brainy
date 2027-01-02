@@ -40,6 +40,27 @@
   border-width: 2px;
   background: linear-gradient(var(--go) 0 0), var(--under);
 }
+/* The light of the next one is a part of its own behind the button. On the button itself it is drawn together with the
+   shadow, and then it flickers, and some screens show a white square. */
+.tw-points [data-next] > button:not([aria-disabled="true"]) {
+  box-shadow: none;
+  animation: none;
+}
+.tw-points [data-next]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 2px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  box-shadow: var(--calls);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tw-points [data-next]::before {
+    animation: b-calls 1.9s ease-in-out infinite;
+  }
+}
 .tw-points svg {
   width: 27px;
   height: 27px;

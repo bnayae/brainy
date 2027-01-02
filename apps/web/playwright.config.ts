@@ -3,10 +3,13 @@ import { defineConfig } from "@playwright/test";
 const base = process.env.E2E_BASE_URL;
 const executablePath = process.env.CHROMIUM_PATH;
 // The street is drawn in 3D. A computer without a graphics chip, such as the one that runs CI, draws it in software.
+// Mesa (lavapipe) draws the same street three to four times sooner than what comes with the browser, so it is used
+// wherever it is installed (ci/browser.sh) and VK_DRIVER_FILES names it. docs/check-once.md has the numbers.
 const args = [
   "--use-gl=angle",
-  "--use-angle=swiftshader",
-  "--enable-unsafe-swiftshader",
+  ...(process.env.VK_DRIVER_FILES
+    ? ["--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"]
+    : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]),
   "--ignore-gpu-blocklist",
 ];
 
@@ -52,10 +55,12 @@ export default defineConfig({
         "sailing.spec.ts",
         "vessel.spec.ts",
         "physics.spec.ts",
+        "electric.spec.ts",
         "mirrors.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
         "fractions.spec.ts",
+        "languages.spec.ts",
         "run.spec.ts",
       ],
       use: { viewport: { width: 780, height: 360 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
@@ -72,7 +77,12 @@ export default defineConfig({
       testMatch: ["tablet.spec.ts"],
       use: { viewport: { width, height }, deviceScaleFactor: 0.5, isMobile: true, hasTouch: true },
     })),
-    { name: "desktop", testIgnore: ["tablet.spec.ts"], use: { viewport: { width: 1280, height: 800 } } },
+    // What it costs is measured as on a phone.
+    {
+      name: "desktop",
+      testIgnore: ["tablet.spec.ts", "speed.spec.ts"],
+      use: { viewport: { width: 1280, height: 800 } },
+    },
   ],
   webServer: base
     ? undefined

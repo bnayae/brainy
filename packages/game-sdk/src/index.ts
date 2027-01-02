@@ -134,6 +134,8 @@ export interface GameSign<Item = unknown> {
   id: string;
   title: string;
   summary: string;
+  /** The languages of the app that it is made for, such as a game about the sounds of another one. Without it, all. */
+  languages?: readonly string[];
   /** What it teaches, its content, and what checks that. */
   game(): Promise<{ default: GameDefinition<Item> }>;
   /** What draws it. It comes together with the game, or quietly while another one is played. */
@@ -166,6 +168,7 @@ export * from "./cards";
 export * from "./define";
 export * from "./example";
 export * from "./finds";
+export * from "./lately";
 export * from "./menu";
 export * from "./skill";
 export * from "./so";

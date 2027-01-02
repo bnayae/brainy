@@ -6,6 +6,7 @@ export const GROUNDS = {
   boards: [11.6, -23.5, -Math.PI / 2],
   boats: [0, -13.1, Math.PI],
   butterfly: [-17.2, 12.2, 0],
+  lanterns: [-10.2, 18.3, Math.PI / 2],
   mosaic: [-12.6, -21.6, Math.PI / 2],
   pies: [-10.2, 4.6, 0],
   towers: [16.4, -8.9, 0],

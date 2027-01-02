@@ -1,8 +1,9 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
+import { language, offer } from "@brainy/language";
 import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
-import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
+import { placeById as anyPlace, inside, outside, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
@@ -21,14 +22,26 @@ import {
   leadsOn,
   opening,
   partOf,
+  places,
   shut,
 } from "./games";
 import { keep, waiting } from "./kept";
 import { rememberScreen } from "./notes/before";
-import { type Far, usePart } from "./part";
+import { type Far, together, usePart } from "./part";
+import { glad } from "./path/hear";
 import { Whole } from "./Stuck";
+import { rememberWorld } from "./share/before";
 import { useSkin } from "./skin";
-import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import {
+  characterTopic,
+  languageTopic,
+  lookTopic,
+  mineTopic,
+  onItsWay,
+  placeTopic,
+  shareTopic,
+  tipsTopic,
+} from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 import type { Held } from "./wishes/stones";
@@ -46,6 +59,8 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+/** A place that is there in this language. The address of any other one leads to the square. */
+const placeById = (id?: string) => (shut.includes(id ?? "") ? undefined : anyPlace(id));
 const WHO = "brainy.character";
 /** The box for suggestions is there only where its notes have somewhere to go. */
 const NOTES = !!import.meta.env.VITE_NOTES_URL;
@@ -58,6 +73,7 @@ const whereNow = () => {
 /** A note was written, and has gone or waits for the net. The page that says so is closed by then, and the game isn't. */
 const WROTE = "brainy:wrote";
 const MinePage = lazy(() => import("./mine/Mine"));
+const SharePage = lazy(() => import("./share/Share"));
 /** Every menu leads here, whatever the game. */
 const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
   <About
@@ -78,19 +94,31 @@ const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
 const about: MenuPage = {
   name: he.title,
   Page: AboutPage,
-  before: NOTES ? () => rememberScreen(whereNow()) : undefined,
   signs: {
     mine: (page) => (
       <Suspense>
         <MinePage {...page} />
       </Suspense>
     ),
+    share: (page) => (
+      <Suspense>
+        <SharePage {...page} />
+      </Suspense>
+    ),
   },
+  // The screen is remembered for whoever writes to us, and the world for whoever shares it. The door glows after something
+  // went well.
+  before: () => {
+    if (NOTES) rememberScreen(whereNow());
+    rememberWorld();
+  },
+  glad,
 };
 /** What already covers the world. A stone that was found waits until it is gone. */
 const COVERS = ".ab, .b-menu, .b-bag, .b-loading, .nt-said, [role=dialog]";
 const Found = lazy(() => import("./wishes/Found"));
 const StreetCheck = lazy(() => import("./StreetCheck"));
+const LanguageOffer = lazy(() => import("./LanguageOffer"));
 const Town = lazy(() => import("./Town"));
 const GameScreen = lazy(() => import("./GameScreen"));
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -109,6 +137,11 @@ export function App() {
         <Whole>
           <Screens />
         </Whole>
+        {offer && (
+          <Suspense>
+            <LanguageOffer of={offer} />
+          </Suspense>
+        )}
       </SaysContext>
     </VoiceContext>
   );
@@ -118,7 +151,10 @@ function Screens() {
   const [[screen, id], go] = useRoute();
   const [skin, setSkin, coming] = useSkin();
   // What the install of the Android app doesn't hold, and everyone gets.
-  const far = usePart("places");
+  const streets = usePart("places");
+  // The signs of the streets in English come with them, and only to who plays in English. Hebrew is in the streets.
+  const signs = usePart("english", language === "en" ? undefined : false);
+  const far = language === "en" ? together(streets, signs) : streets;
   const [said, say] = useState<boolean>();
   useEffect(() => {
     const on = (e: Event) => say((e as CustomEvent<boolean>).detail);
@@ -188,7 +224,7 @@ function Screens() {
   const stands = elsewhere ? undefined : screen === "place" && placeById(id) ? id : home;
   const near = (part: Part) => !!far.here && !!stands && stands === comesIn[part];
   const body = usePart("body", near("body"));
-  const words = usePart("languages", near("languages"));
+  const words = usePart("languages", near("languages") && !shut.includes("languages"));
   const mouths = usePart("mouths", near("mouths"));
   const orchard = usePart("physics", near("physics"));
   const sea = usePart("sea", near("sea"));
@@ -259,6 +295,7 @@ function Screens() {
     };
     return [
       mineTopic(heldCards().length),
+      shareTopic(gateTo(here) ?? here, () => !!glad.now()),
       placeTopic(here, [
         ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
         ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),
@@ -268,6 +305,7 @@ function Screens() {
         setCharacter(characterById(id));
       }),
       lookTopic(skin, setSkin, coming),
+      ...languageTopic(),
       tipsTopic(tips, (on) => {
         localStorage.setItem("brainy.tips", on ? "on" : "off");
         setTips(on);

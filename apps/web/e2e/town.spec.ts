@@ -29,13 +29,20 @@ async function fits(page: Page) {
     ),
   );
   const size = page.viewportSize() as { width: number; height: number };
-  for (const b of await page.getByRole("button").all()) {
-    const box = await b.boundingBox();
-    if (!box) continue;
-    const name = (await b.getAttribute("aria-label")) ?? (await b.innerText());
-    expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(47.9);
-    expect(box.x, name).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width, name).toBeLessThanOrEqual(size.width);
+  // All of them in one look: she may still come to a stop, and then a sign that is counted goes away before its turn.
+  const all = await page.getByRole("button").evaluateAll((buttons) =>
+    buttons
+      .filter((b) => b.checkVisibility())
+      .map((b) => {
+        const { x, width, height } = b.getBoundingClientRect();
+        return { name: b.getAttribute("aria-label") ?? b.textContent ?? "", x, width, height };
+      }),
+  );
+  expect(all.length).toBeGreaterThan(0);
+  for (const { name, x, width, height } of all) {
+    expect(Math.min(width, height), name).toBeGreaterThanOrEqual(47.9);
+    expect(x, name).toBeGreaterThanOrEqual(0);
+    expect(x + width, name).toBeLessThanOrEqual(size.width);
   }
 }
 /** Runs until the player stands at a gate: with the thumb on the stick of a phone, and with the keys of a computer. */
@@ -859,14 +866,49 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the app opens right in the square, and a few words under the map offer to begin from it", async ({
+    page,
+  }) => {
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await page.goto("/");
+    await expect(offer).toBeVisible(slow);
+    await expect(button(page, "הגדרות")).toBeVisible();
+    // They touch nothing that is pressed.
+    const words = await offer.boundingBox();
+    for (const b of await page.getByRole("button").all()) {
+      const box = await b.boundingBox();
+      if (!box || !words) continue;
+      const apart =
+        box.x >= words.x + words.width ||
+        box.x + box.width <= words.x ||
+        box.y >= words.y + words.height ||
+        box.y + box.height <= words.y;
+      expect(apart, (await b.getAttribute("aria-label")) ?? "").toBe(true);
+    }
+    await shot(page, "1-opens");
+    await expect(offer).toBeHidden(slow);
+    await shot(page, "1-opened");
+    // Whoever opens the map before that has understood, and whoever opens the app again is offered again.
+    await page.reload();
+    await expect(offer).toBeVisible(slow);
+    await button(page, "מפה").click();
+    await expect(offer).toBeHidden();
+    await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "לסגור את המפה" }).click();
+    await expect(button(page, "הגדרות")).toBeVisible();
+    await expect(offer).toBeHidden();
+  });
+
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
   }) => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
     });
-    await page.goto("/#/place/square");
-    await expect(page.getByRole("heading", { name: "לאן הולכים?" })).toBeVisible();
+    await page.goto("/");
+    // The square is seen whole, with nothing over it but the map and a few words, and they stay.
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await expect(offer).toBeVisible();
+    await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     await fits(page);
     await shot(page, "5-flat");
     const map = page.getByRole("dialog", { name: "מפה" });
@@ -887,12 +929,29 @@ test.describe("walking between the places", () => {
       await map.getByRole("button", { name: "לסגור את המפה" }).click();
       await expect(map).toBeHidden();
     }
+    // Everywhere the map alone leads on: from the square to all that it has, and back.
     await page.goto("/#/place/square");
-    await button(page, "רחוב לוח הכפל").click();
-    await expect(page.getByRole("heading", { name: "רחוב לוח הכפל" })).toBeVisible();
-    await button(page, "כיכר המזרקה").click();
-    await button(page, "שכונת הגאומטריה").click();
-    await button(page, "רחוב הגגות").click();
+    await button(page, "מפה").click();
+    for (const title of [
+      "רחוב לוח הכפל",
+      "אזור השברים",
+      "שכונת הגאומטריה",
+      "נמל החילוק",
+      "רחוב המילים",
+      "הגן החי",
+      "רחוב הארצות",
+      "רחוב הכימיה",
+      "הנפחייה",
+      "רחוב הפיזיקה",
+    ])
+      await expect(map.getByRole("button", { name: new RegExp(`^${title}`) })).toBeAttached();
+    await map.getByRole("button", { name: "לסגור את המפה" }).click();
+    for (const title of ["רחוב לוח הכפל", "כיכר המזרקה", "שכונת הגאומטריה"]) {
+      await byMap(page, title);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(offer).toBeVisible();
+    }
+    await byMap(page, "רחוב הגגות");
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
@@ -1562,9 +1621,65 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the press asks when something happens, and a story at the library goes where one chooses", async ({
+  test("the press prints a newspaper: four pictures, each with its own sentence, and a wrong one is compared", async ({
     page,
   }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      localStorage.setItem("brainy.language", "en");
+      // Whoever was at every station gets every way to say when.
+      for (const at of ["thrice", "bell", "done"]) localStorage.setItem(`brainy.${at}.en`, '{"a":1}');
+    });
+    await page.goto("/#/place/languages");
+    await at(page, "רחוב המילים");
+    const words = page.locator(".tw-told");
+    const on = button(page, "הלאה");
+    // From the middle of the press: so far to its side, and so far before it.
+    const before = (u: number, v: number) =>
+      [-4.8 + u * Math.cos(0.42) + v * Math.sin(0.42), -6 - u * Math.sin(0.42) + v * Math.cos(0.42)] as const;
+    await walk(page, [1, 8]);
+    await walk(page, before(0.92, 10.4), 0.3);
+    const sentences = new Set<string>();
+    let missed = false;
+    for (let picture = 1; picture <= 4; picture++) {
+      await expect(words).toContainText(`תמונה ${picture} מתוך 4`, slow);
+      await pictures(page, 8);
+      await fits(page);
+      if (picture === 1) await shot(page, "37-press");
+      for (const u of [-1.72, 0, 1.72]) {
+        await walk(page, before(u, 8.7), 0.3);
+        await expect(button(page, "לבחור")).toBeVisible(slow);
+        await button(page, "לבחור").click();
+        await expect(words).toContainText(/^.?(She|He|They|It) /, slow);
+        const wrong = (await words.innerText()).includes("ומה רואים בתמונה של העיתון?");
+        if (!wrong) break;
+        // What was chosen hangs beside the picture, and one tries once more.
+        if (!missed) await shot(page, "38-compared");
+        missed = true;
+        await expect(on).toBeVisible(slow);
+        await on.click();
+        await expect(words).toContainText("איזה משפט מתאים לתמונה?", slow);
+      }
+      sentences.add(await words.locator("b").first().innerText());
+      if (picture === 1) await shot(page, "38-printed");
+      await expect(on).toHaveAttribute("aria-disabled", "false", slow);
+      await on.click();
+    }
+    expect(sentences.size).toBe(4);
+    await expect(words).toContainText("העיתון מוכן!", slow);
+    const paper = page.locator(".tw-paper img");
+    await expect(paper).toBeVisible(slow);
+    await pictures(page, 12);
+    await fits(page);
+    await shot(page, "38-newspaper");
+    // One may walk away from it at once, and it isn't in the way any more.
+    await walk(page, [0.6, -3]);
+    await expect(paper).toBeHidden(slow);
+    expect(errors).toEqual([]);
+  });
+
+  test("a story at the library goes where one chooses, and always comes to its end", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem("brainy.language", "en"));
@@ -1575,20 +1690,6 @@ test.describe("walking between the places", () => {
     const choose = button(page, "לבחור");
     const on = button(page, "הלאה");
     await walk(page, [1, 8]);
-    await walk(page, [0, 2.85]);
-    await expect(words).toContainText("מה קורה בציור?", slow);
-    await fits(page);
-    await shot(page, "37-press");
-    // It happens every day, and that isn't what one sees.
-    await walk(page, [-2.8, 2.65]);
-    await choose.click();
-    await expect(words).toContainText("היא עושה את זה כל יום", slow);
-    await walk(page, [-1.25, 1.94]);
-    await expect(choose).toBeVisible(slow);
-    await choose.click();
-    await expect(words).toContainText(/She is \w+ing\./, slow);
-    await shot(page, "38-printed");
-
     await walk(page, [0.6, -3]);
     await expect(words).toBeHidden(slow);
     await walk(page, [0, -21.5]);

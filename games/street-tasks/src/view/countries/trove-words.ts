@@ -8,8 +8,8 @@ type Side = trove.Side;
 const TO: Readonly<Record<Side, string>> = { north: "צפונה", south: "דרומה", east: "מזרחה", west: "מערבה" };
 const AT: Readonly<Record<Side, string>> = { north: "צפון", south: "דרום", east: "מזרח", west: "מערב" };
 const THE: Readonly<Record<Stands, string>> = { flag: "הדגל", tent: "האוהל", sledge: "המזחלת" };
-/** "the flag" after a letter that is joined to it: to the flag. */
-const to = (thing: Stands) => `ל${THE[thing].slice(1)}`;
+const TO_THE: Readonly<Record<Stands, string>> = { flag: "לדגל", tent: "לאוהל", sledge: "למזחלת" };
+const to = (thing: Stands) => TO_THE[thing];
 const stepsOf = (n: number) => (n === 1 ? "צעד אחד" : `${n} צעדים`);
 
 export const REASONS: Readonly<Record<string, string>> = {

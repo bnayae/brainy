@@ -220,7 +220,7 @@ export default function Game({
             <Help
               help={help}
               about={laid ? `${laid.set.id} ${laid.lay.over} ${laid.step}` : `${pair.id} ${step}`}
-              missed={laid ? laid.missed : step === "see"}
+              missed={laid ? !!laid.missed : step === "see"}
               so={laid ? laySoFar(laid) : soFar(state)}
               hint={
                 laid

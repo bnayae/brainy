@@ -20,6 +20,8 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   // The street of the words comes by itself, and its sign, its map and what one sees through its gate don't wait for it.
   expect(partOf([file("town/languages/gate.avif")])).toBe("languages");
   expect(partOf([file("words/food.bin")])).toBe("languages");
+  expect(partOf([file("words/news-eat.avif")])).toBe("news");
+  expect(partOf([file("words/voice-en-news-more.mp3")])).toBe("news");
   expect(partOf([file("ways/to/languages.webp")])).toBe("places");
   expect(partOf([file("town/maps/languages.webp")])).toBe("places");
   expect(partOf([file("town/views/languages.webp")])).toBeUndefined();
@@ -29,6 +31,9 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/views/mirrors.webp")])).toBeUndefined();
   // Who lives in the sea comes with it, and so does the boat, also the one that waits in the square.
   expect(partOf([file("town/sea/beast.avif")])).toBe("sea");
+  // The recordings come once somebody stands by what they are about. What they say is written, and stays.
+  expect(partOf([file("explain/rust.mp3")])).toBe("talks");
+  expect(partOf([file("explain/rust.json")])).toBeUndefined();
   expect(partOf([file("town/sea/boat.bin")])).toBe("sea");
   // Through a closed gate one sees only light, so what one sees behind it comes with the sea too.
   expect(partOf([file("ways/to/sea.avif")])).toBe("sea");
@@ -40,6 +45,12 @@ test("what isn't needed at first is in a part, and everything else is in the ins
   expect(partOf([file("town/vessel/wall.avif")])).toBe("body");
   expect(partOf([file("town/maps/body.webp")])).toBe("places");
   expect(partOf([file("town/views/body.webp")])).toBeUndefined();
+  // What is in another language comes only to who plays in it, but for what one sees at first.
+  expect(partOf([file("town/times/boards.en.avif")])).toBe("english");
+  expect(partOf([file("town/body/boards.en.avif")])).toBe("english");
+  expect(partOf([file("town/maps/times.en.webp")])).toBe("english");
+  expect(partOf([file("town/square/signs.en.avif")])).toBeUndefined();
+  expect(partOf([file("town/views/times.en.webp")])).toBeUndefined();
   expect(partOf([file("characters/runner.glb")])).toBeUndefined();
   expect(partOf(["src/index.css"])).toBeUndefined();
   expect(partOf([])).toBeUndefined();

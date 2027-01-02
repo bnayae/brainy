@@ -1,8 +1,8 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 import { type WorldId, worlds } from "./leap";
 import { layers } from "./slope";
 
-const line = z.string().min(2).max(110);
+const line = said(2, 110);
 /** What one can choose in the circles: where to stand, what lands first, how far it falls, and how fast one throws. */
 const SLOPE = ["layer", "grain", "tilt", "start", "load", "dare"] as const;
 const CART = ["puff", "wall", "stones", "size"] as const;
@@ -72,7 +72,7 @@ export const sideOf = (id: Idea) => (ideas.indexOf(id) % 6 < 3 ? "left" : "right
 const point = z.object({
   id: z.enum(ideas),
   /** One word under it. */
-  name: z.string().min(2).max(7),
+  name: said(2, 7),
   title: line,
   more: line,
 });
@@ -88,7 +88,7 @@ export const round = z
     /** The same for whoever was brought here by what they saw in another subject. */
     comes: z.object({ title: line, more: line }).optional(),
     /** From right to left. */
-    choices: z.array(z.object({ act: z.enum(acts), word: z.string().min(1).max(14) })).min(1),
+    choices: z.array(z.object({ act: z.enum(acts), word: said(1, 14) })).min(1),
     /** What came out of a choice that wasn't it, and why. */
     tells: z.partialRecord(z.enum(acts), line),
     done: line,
@@ -117,7 +117,7 @@ export const round = z
           why: line.optional(),
           hint: line.optional(),
           tells: z.partialRecord(z.enum(acts), line).optional(),
-          words: z.partialRecord(z.enum(acts), z.string().min(1).max(14)).optional(),
+          words: z.partialRecord(z.enum(acts), said(1, 14)).optional(),
           points: z.partialRecord(z.enum(ideas), z.object({ title: line.optional(), more: line.optional() })).optional(), // biome-ignore format: in a line
         }),
       )

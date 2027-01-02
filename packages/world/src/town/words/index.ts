@@ -11,7 +11,7 @@ import { Lead } from "./lead";
 import { Library, STORIES, TELLS } from "./library";
 import { opened } from "./open";
 import { choose, chosen, type Language } from "./pack";
-import { Press } from "./press";
+import type { Press } from "./press";
 import { FRIEND } from "./shots";
 import { Sounds } from "./sounds";
 import { apart, Dusk, RADIUS, Words } from "./spots";
@@ -62,12 +62,12 @@ export interface Came {
 export interface WordsOptions {
   /** The stations of the tenses, which are a file of their own. */
   Times: typeof Times;
+  /** The press and its newspaper, another one. */
+  Press: typeof Press;
   scene: PlaceScene;
   walk: Walk;
   /** The pictures of the words. */
   goods: T.Texture;
-  /** The figures that the press prints. */
-  people: T.Texture;
   /** A soft shadow for whoever stands at the stall. */
   shade: T.Mesh;
   signal: AbortSignal;
@@ -137,8 +137,7 @@ export class WordStreet implements Learned {
     );
     this.#stall = new Stall(hands, o.shade, o.signal);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
-    this.#press = new Press(o.scene, hands, o.people, o.walk);
-    this.#press.hold();
+    this.#press = new o.Press(o.scene, hands, o.walk, o.signal);
     this.#library = new Library(o.scene, hands, o.goods, o.shade.clone());
     this.#library.hold();
     this.#times = new o.Times({
@@ -171,7 +170,7 @@ export class WordStreet implements Learned {
       [
         ["מילים", 4.5, 3.75, 0.9],
         ["צלילים", 0, 0.75, 14.6],
-        ["משפטים", -2.85, 4.5, -1.6],
+        ["העיתון", -2.85, 4.5, -1.6],
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],

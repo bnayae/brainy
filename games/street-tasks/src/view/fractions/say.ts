@@ -26,5 +26,9 @@ export const parts = (n: number) => (n === 1 ? "חלק אחד" : `${n} חלקי�
 /** The same for the rows and the columns of a floor. */
 export const columns = (n: number) => (n === 1 ? "טור אחד" : `${n} טורים`);
 export const rows = (n: number) => (n === 1 ? "שורה אחת" : `${n} שורות`);
+/** And for the lights of a floor. */
+export const lamps = (n: number) => (n === 1 ? "אור אחד" : `${n} אורות`);
+/** What is written somehow, such as 3/10 or 0.3 or 30%, in a line of words. */
+export const said = (text: string) => text.replace("/", "⁄");
 /** For so many tasks it is also said what one does next. After that one knows, and the question mark says it again. */
 export const SAYS = 3;

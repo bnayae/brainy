@@ -5,8 +5,8 @@ import type { PlaceScene } from "../scene";
 import { Goods, own, pictureOf } from "./goods";
 import { otherOf } from "./helps";
 import { Kit } from "./kit";
+import { MOMENT } from "./moment";
 import type { Change, Language, Pack, Thing } from "./pack";
-import { PRESS } from "./press";
 import { HARD, HINTS, Known, mixed, STEPS, Turns } from "./rounds";
 import { Choice, letters, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -234,9 +234,9 @@ export class Sounds implements Stage {
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
-        text: `${[...new Set(round.found)].map((c) => own(this.#thing(c.to).word)).join(", ")}. עכשיו אל המשפטים שבמכונת הדפוס.`,
+        text: `${[...new Set(round.found)].map((c) => own(this.#thing(c.to).word)).join(", ")}. עכשיו אל החברים שברחבה: מי עושה מה.`,
         act: "go",
-        of: "מכונת הדפוס",
+        of: "החברים",
         ready: this.#t > GOES,
       };
     if (this.#phase === "right")
@@ -280,7 +280,7 @@ export class Sounds implements Stage {
     const round = this.#round;
     if (!round) return;
     if (this.#example.on) return this.example("on");
-    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...PRESS) : undefined;
+    if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...MOMENT) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const spot = this.#spots[this.#at];
     const letter = this.#letters[this.#at];

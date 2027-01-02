@@ -9,6 +9,8 @@
       "id": "cell",
       "chromosomes": [
         { "number": 5, "leads": "skin" },
+        { "number": 11, "leads": "skin" },
+        { "number": 19, "leads": "skin" },
         { "number": 12, "leads": "hair" },
         { "number": 15, "leads": "eyes" }
       ],

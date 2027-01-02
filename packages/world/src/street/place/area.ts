@@ -1,3 +1,5 @@
+import { keenOf } from "../keen";
+
 /** What packages/world/model/area.mjs writes about a painted area, beside its shapes. All in metres. */
 export interface Area {
   /** The paintings that the shapes wear. Each one is one mesh. */
@@ -100,7 +102,8 @@ vec3 mist(vec3 c) {
 }
 vec3 facing() {
   return normalize(cross(dFdx(vAt), dFdy(vAt)));
-}`;
+}
+${keenOf()}`;
 
 export const standing = /* glsl */ `
 attribute float shade;
@@ -116,7 +119,7 @@ void main() {
 }`;
 export const covered = (mood: Mood) => /* glsl */ `${air(mood)}
 void main() {
-  gl_FragColor = vec4(mist(sunny(grade(texture2D(map, vMap).rgb, vShade), facing())), 1.0);
+  gl_FragColor = vec4(mist(sunny(grade(keen(map, vMap).rgb, vShade), facing())), 1.0);
 }`;
 
 /** Trees: a picture that stands on one line and turns to whoever looks. \`from\` is the camera, or the sun for their shadow. */
@@ -208,19 +211,19 @@ void main() {
   vec3 up = facing();
   if (vAt.y > ${num(f.rise / 2)}) {
     vec2 e = p / 0.9, i = floor(e), k = floor(vec2(hash(i), hash(i + 7.0)) * ${vec(f.slabs.count)});
-    c = textureGrad(map, ${at(f.slabs.at)} + (k * 0.9 + fract(e) * 0.9) * S, dx * S, dy * S).rgb * (0.94 + 0.12 * hash(i + 3.0));
+    c = keen(map, ${at(f.slabs.at)} + (k * 0.9 + fract(e) * 0.9) * S, dx * S, dy * S).rgb * (0.94 + 0.12 * hash(i + 3.0));
     vec2 o = min(fract(e), 1.0 - fract(e)) * 0.9;
     c = mix(vec3(0.30, 0.24, 0.22), c, 0.62 + 0.38 * smoothstep(0.0, 0.016 + far, min(o.x, o.y)));
     // The stones of the edge.
     if (u.y > ${num(f.edge - 0.24)})
-      c = textureGrad(map, ${at(f.paint.at)} + vec2(fract(u.x * 0.25) * 2.0, 0.4) * S, dx * S * 0.5, dy * S * 0.5).rgb * vec3(0.93, 0.90, 0.86)
+      c = keen(map, ${at(f.paint.at)} + vec2(fract(u.x * 0.25) * 2.0, 0.4) * S, dx * S * 0.5, dy * S * 0.5).rgb * vec3(0.93, 0.90, 0.86)
         * mix(0.35, 1.0, smoothstep(0.0, 0.014 + far, min(u.y + ${num(0.24 - f.edge)}, min(fract(u.x / 1.2), 1.0 - fract(u.x / 1.2)) * 1.2)));
   } else {
     const vec2 r = ${vec([f.hex * Math.sqrt(3), f.hex * 3])};
     vec2 a = mod(p, r) - r * 0.5, b = mod(p - r * 0.5, r) - r * 0.5, g = dot(a, a) < dot(b, b) ? a : b, id = floor((p - g) / r * 2.0 + 0.5);
     float q = floor(hash(id * 1.7 + 5.0) * ${num(f.stones.length)});
     vec2 m = ${f.stones.map((o, i) => (i < f.stones.length - 1 ? `q<${num(i + 0.5)}?${at(o)}:` : at(o))).join("")};
-    c = textureGrad(map, m + g * S, dx * S, dy * S).rgb * (0.95 + 0.10 * hash(id + 3.0));
+    c = keen(map, m + g * S, dx * S, dy * S).rgb * (0.95 + 0.10 * hash(id + 3.0));
     g = abs(g);
     c = mix(vec3(0.25, 0.20, 0.18), c, smoothstep(0.002, 0.012 + far, ${num(f.hex * 0.866)} - max(g.x, g.x * 0.5 + g.y * 0.866)));
     float d = 1e3;
@@ -232,7 +235,7 @@ void main() {
     if (d < far) {
       vec3 stone = c;
       vec2 e = abs(fract(p / 8.0) * 2.0 - 1.0);
-      l = dot(textureGrad(map, ${at(f.paint.at)} + e * vec2(3.9, 3.0) * S, dx * S * 0.9, dy * S * 0.75).rgb, vec3(0.3, 0.59, 0.11));
+      l = dot(keen(map, ${at(f.paint.at)} + e * vec2(3.9, 3.0) * S, dx * S * 0.9, dy * S * 0.75).rgb, vec3(0.3, 0.59, 0.11));
       float worn = smoothstep(0.62, 0.80, clouds(u * 0.9) * 0.55 + clouds(u * 3.7) * 0.30 + clouds(u * 13.0) * 0.15);
       c = mix(k * (0.42 + 0.72 * l), c, worn * 0.45);
       c = mix(c, vec3(0.95, 0.93, 0.86) * (0.5 + 0.55 * l), smoothstep(-0.075 - far, -0.055 + far * 0.5, d) * (1.0 - worn * 0.7));

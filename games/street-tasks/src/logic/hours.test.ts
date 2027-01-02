@@ -2,8 +2,19 @@ import { expect, test } from "vitest";
 import pack from "../packs/geo-hours.json";
 import { clockAt, Hours, inDay, keptOf, LEVELS, linesOf, noonOf, offBy, rightOf, say, sunAt } from "./hours";
 import { CITIES, hoursTask } from "./hours-item";
+import { hours } from "./made/hours";
+import { range } from "./made/kit";
+import { chance } from "./made/seeds";
 
-const all = pack.items.map((t) => hoursTask.parse(t));
+/** What stands in the pack, and what somebody meets who comes again and again. */
+const all = [
+  ...new Map(
+    [...pack.items, ...range(1, 12).flatMap((seed) => hours(chance(seed)))].map((t) => [
+      t.id,
+      hoursTask.parse(t),
+    ]),
+  ).values(),
+];
 
 test("every task has one line that is right, and each level has enough of them", () => {
   for (let level = 0; level < LEVELS; level++)

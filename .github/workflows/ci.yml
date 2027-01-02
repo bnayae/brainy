@@ -7,6 +7,7 @@
 name: CI
 
 on:
+  push:
   workflow_dispatch:
     inputs:
       upload:
@@ -21,20 +22,25 @@ on:
 permissions:
   contents: read
 
+# One version at a time. What is pushed while one is checked waits until it ends, and of those that wait only the newest
+# runs, so that more work joins it. A round that already failed is cancelled by hand, and then its correction begins.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: false
 
 jobs:
   plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: read
       actions: read # which commits already passed
     outputs:
       run: ${{ steps.plan.outputs.run }}
       proof: ${{ steps.plan.outputs.proof }}
+      parts: ${{ steps.plan.outputs.parts }} # of the browser tests
+      only: ${{ steps.plan.outputs.only }} # the browser tests that are needed, or nothing for all
+      also: ${{ steps.plan.outputs.also }} # single tests beside them, whose part failed in the round before
       release: ${{ steps.settings.outputs.AUTO_RELEASE }}
       provider: ${{ steps.settings.outputs.GOOGLE_WIF_PROVIDER }}
       account: ${{ steps.settings.outputs.PLAY_UPLOAD_ACCOUNT }}
@@ -42,6 +48,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 } # what changed since a commit that passed
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
       - id: settings
         run: grep -E '^[A-Z0-9_]+=' ci/release.env | tee -a "$GITHUB_OUTPUT"
       - id: plan
@@ -49,6 +57,29 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           AGAIN: ${{ inputs.again }}
+      # The browser and its packages come once, and the other computers take them from here. On a slow day four machines of
+      # eighty waited ten minutes each for the same files. When it doesn't work out, each one brings them by itself.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
+          lookup-only: true
+      - id: fetch
+        if: steps.kept.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: npm ci --ignore-scripts && sh ci/browser.sh fetch
+      - if: steps.fetch.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
 
   check:
     needs: plan
@@ -66,6 +97,48 @@ jobs:
       - run: python3 -m unittest discover -s ci -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/notes -p 'test_*.py'
 
+  # The build of the store, shrunk and signed, opens on a phone that runs inside this computer, and what isn't in the
+  # install comes when it is asked for. A debug build isn't shrunk, so it can't stand in for it.
+  android-later:
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.run), 'android-later')
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ["34", "36"]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: "21", cache: gradle }
+      - run: npm ci
+      - run: npm run android:sync
+      - name: The build of the store, with a key made for this run and thrown away
+        env:
+          VERSION_CODE: "2"
+        run: |
+          KEY="$RUNNER_TEMP/throwaway"
+          echo "KEY=$KEY" >> "$GITHUB_ENV"
+          bash ci/setup/upload-key.sh --only-make "$KEY"
+          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
+          bash ci/build-release.sh
+      - name: A phone inside this computer
+        env:
+          ANDROID: ${{ matrix.android }}
+        run: bash ci/start-phone.sh
+      - run: bash ci/try-later.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: android-later-${{ matrix.android }}
+          path: |
+            apps/web/shots/android*.png
+            ${{ runner.temp }}/phone.log
+          retention-days: 14
+
   play-through:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-through')
@@ -76,9 +149,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
       - name: A real Supabase, on this machine only
-        run: npx -y supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor
+        # What it is made of comes from a public place that now and then says "too many requests". Half of it is then left
+        # behind and holds the doors that the next try needs, so it is cleared first.
+        run: |
+          for try in 1 2 3; do
+            if npx -y supabase@3.8.0 start -x studio,imgproxy,edge-runtime,logflare,vector,mailpit,postgres-meta,supavisor; then exit 0; fi
+            npx -y supabase@3.8.0 stop --no-backup || true
+            sleep $((try * 20))
+          done
+          exit 1
       - name: Database tests
         run: npx -y supabase@3.8.0 test db
       - name: Database lint
@@ -91,8 +178,8 @@ jobs:
           # Not a build for players: it also carries the games that wait for approval, so playing together stays checked.
           export VITE_WAITING_GAMES=1
           npm run build
-          # The games in the world have jobs of their own, so that all are done sooner. Whatever is new runs here.
-          E2E_BACKEND=1 npm run e2e -- --grep-invert "later.spec|areas.spec|shapes.spec|triangles.spec|fields.spec|bag.spec|mosaic.spec|free.spec|menu.spec|mine.spec|characters.spec|town.spec|crossings.spec|run.spec|forge.spec|rain.spec|vessel.spec|physics.spec|sea.spec|sailing.spec|mirrors.spec|streets.spec|fractions.spec|about.spec|notes.spec|wishes.spec|speed.spec|tablet.spec"
+          # All the other tests are shared out in the parts of `play`.
+          E2E_BACKEND=1 npm run e2e -- rooms.spec solo.spec site.spec
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -102,550 +189,82 @@ jobs:
             apps/web/playwright-report
           retention-days: 14
 
-  play-later:
+  # All the other browser tests, in parts of equal length (ci/parts.py). A new test is in one by itself.
+  play:
     needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-later')
+    if: contains(fromJSON(needs.plan.outputs.run), 'play')
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        size: [galaxy-a16, desktop]
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
-      - name: What comes after the install, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- later.spec --project=${{ matrix.size }}
+      - name: Play part ${{ matrix.part }} of the browser tests
+        run: python3 ci/parts.py run ${{ matrix.part }} ${{ strategy.job-total }}
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+          ALSO: ${{ needs.plan.outputs.also }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screens-later-${{ matrix.size }}
+          name: part-${{ matrix.part }}
           path: |
             apps/web/shots
             apps/web/playwright-report
           retention-days: 14
-
-  play-street:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-street')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Play in the street of roofs, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- triangles.spec --project=${{ matrix.size }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with:
-          name: screens-street-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-town:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-town')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [ways, crossings, run, chemistry, hints, globe, sheets, tenses, places]
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      # Parts, so that no long one is still running when all the others are done. The last takes whatever the others
-      # don't.
-      - name: Walk between the places, and open the map, on ${{ matrix.size }}
-        run: |
-          WAYS="the way to the" CHEMISTRY="in the street of chemistry|the rust on the iron gate" HINTS="a hint "
-          GLOBE="the globe|Peru"
-          SHEETS="its history hangs on painted sheets"
-          TENSES="what happens every day|a friend in the street of words|stands there in three times|the bell rings in the midst of things"
-          case "${{ matrix.what }}" in
-            ways) PART=(--grep "$WAYS") ;;
-            crossings | run) ;;
-            chemistry) PART=(--grep "$CHEMISTRY") ;;
-            hints) PART=(--grep "$HINTS") ;;
-            globe) PART=(--grep "$GLOBE" --grep-invert "$WAYS|$CHEMISTRY|$HINTS|$SHEETS") ;;
-            sheets) PART=(--grep "$SHEETS") ;;
-            tenses) PART=(--grep "$TENSES") ;;
-            places) PART=(--grep-invert "$WAYS|$CHEMISTRY|$HINTS|$GLOBE|$SHEETS|$TENSES") ;;
-          esac
-          npm run build
-          if [ "${{ matrix.what }}" = crossings ]; then
-            npm run e2e -- crossings.spec --project=${{ matrix.size }}
-          elif [ "${{ matrix.what }}" = run ]; then
-            npm run e2e -- run.spec --project=${{ matrix.size }}
-          else
-            npm run e2e -- town.spec --project=${{ matrix.size }} "${PART[@]}"
-          fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-town-${{ matrix.size }}-${{ matrix.what }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-free:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-free')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Walk away and leave from every state, and play with the shapes, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- free.spec shapes.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-free-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-stage:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-stage')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Play on the stage, on ${{ matrix.size }}, from the street and back
-        run: |
-          npm run build
-          npm run e2e -- areas.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-stage-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-menu:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-menu')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Choose from the signs, and swap whoever plays, on ${{ matrix.size }}
-        run: |
-          # Here the search listens in the browser too, with a recognizer that the test brings.
-          export VITE_VOICE=1
-          npm run build
-          npm run e2e -- menu.spec mine.spec characters.spec about.spec notes.spec wishes.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-menu-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-fields:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-fields')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Play in the fields, on ${{ matrix.size }}, from the stage and back, and feed the cow
-        run: |
-          npm run build
-          npm run e2e -- fields.spec bag.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-fields-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-mosaic:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-mosaic')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Play on the mosaic until the fox lives, on Galaxy A16 and desktop
-        run: |
-          npm run build
-          npm run e2e -- mosaic.spec
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-mosaic
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-forge:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-forge')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Cast bronze in the forge, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- forge.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-forge-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-rain:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-rain')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Bring rain to the field, and swim in the blood vessels, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- rain.spec vessel.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-rain-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-physics:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-physics')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Let the apple fall, and throw it round the earth, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- physics.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-physics-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-sea:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-sea')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [sea, sailing]
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Sail between the monsters, and by the wind, on ${{ matrix.size }}
-        run: |
-          npm run build
-          case "${{ matrix.what }}" in
-            sea) npm run e2e -- sea.spec --project=${{ matrix.size }} ;;
-            sailing) npm run e2e -- sailing.spec --project=${{ matrix.size }} ;;
-          esac
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-${{ matrix.what }}-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-mirrors:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-mirrors')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Put the mistakes right before the two mirrors, on ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- mirrors.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-mirrors-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-tablet:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-tablet')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [tablet, tablet-sideways, tablet-large]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      - name: Every place and every game has all of it on a ${{ matrix.size }}
-        run: |
-          npm run build
-          npm run e2e -- tablet.spec --project=${{ matrix.size }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-tablet-${{ matrix.size }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-streets:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-streets')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [first, second, board, apples, hands, lands, maps, ground, quays, letters, jellyfish, table]
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      # Parts, so that no long one is left at the end. The second takes whatever the others don't.
-      - name: Play in the streets, on ${{ matrix.size }}
-        run: |
-          FIRST="as they are|the house of the times table|the quay of the harbour"
-          LAB="the laboratory of the living garden"
-          TABLE="the table of experiments"
-          LANDS="what grows in the lands|what time it is there"
-          MAPS="the map that lies|the map, the compass and the treasure"
-          GROUND="an island and its map|the plates of the ground|the doors of the geometry"
-          QUAYS="one calls boats until|seven nights go by|the jets come one by one"
-          BOARD="the board in the square"
-          APPLES="the cart with the apples"
-          HANDS="the fruit stand|what one learns beside the pots|after two mistakes one may"
-          case "${{ matrix.what }}" in
-            first) PART=(--grep "$FIRST" --grep-invert "$HANDS") ;;
-            board) PART=(--grep "$BOARD") ;;
-            apples) PART=(--grep "$APPLES") ;;
-            hands) PART=(--grep "$HANDS") ;;
-            letters) PART=(--grep "$LAB.*(changes letters|into a cell)") ;;
-            jellyfish) PART=(--grep "$LAB" --grep-invert "changes letters|into a cell") ;;
-            table) PART=(--grep "$TABLE") ;;
-            lands) PART=(--grep "$LANDS") ;;
-            maps) PART=(--grep "$MAPS") ;;
-            ground) PART=(--grep "$GROUND") ;;
-            quays) PART=(--grep "$QUAYS") ;;
-            second) PART=(--grep-invert "$FIRST|$LAB|$TABLE|$LANDS|$MAPS|$GROUND|$QUAYS|$BOARD|$APPLES|$HANDS") ;;
-          esac
-          npm run build
-          npm run e2e -- streets.spec --project=${{ matrix.size }} "${PART[@]}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-streets-${{ matrix.size }}-${{ matrix.what }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
-
-  play-fractions:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'play-fractions')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        size: [galaxy-a16, galaxy-a16-sideways, desktop]
-        what: [water, heights, ways]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - run: npm ci
-      - run: sh ci/browser.sh
-      # Three parts, so that no long one is left at the end. The last takes whatever the first two don't.
-      - name: Play the stations of the fractions, on ${{ matrix.size }}
-        run: |
-          WATER="fountain of the fractions|boats:|bridge:|boards:" HEIGHTS="barrels:|towers:"
-          case "${{ matrix.what }}" in
-            water) PART=(--grep "$WATER") ;;
-            heights) PART=(--grep "$HEIGHTS") ;;
-            ways) PART=(--grep-invert "$WATER|$HEIGHTS") ;;
-          esac
-          npm run build
-          npm run e2e -- fractions.spec --project=${{ matrix.size }} "${PART[@]}"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: screens-fractions-${{ matrix.size }}-${{ matrix.what }}
-          path: |
-            apps/web/shots
-            apps/web/playwright-report
-          retention-days: 14
+        with: # what every place costs, kept longer to compare with
+          name: speed-${{ matrix.part }}
+          path: apps/web/shots/speed-*.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   play-speed:
     needs: plan
     if: contains(fromJSON(needs.plan.outputs.run), 'play-speed')
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        what: [open, the-rest, streets, countries]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version-file: .nvmrc, cache: npm }
       - run: npm ci
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/browser-packages
+            ~/.cache/ms-playwright
+          key: browser-${{ hashFiles('ci/browser.sh', 'apps/web/package.json') }}
       - run: sh ci/browser.sh
-      - name: What it costs to open, to play and to go from place to place (budgets.json)
-        # What is on main is built beside it. When this computer is slow, the two are compared on it.
+      - name: What it costs to open (budgets.json). What it costs to stand in a place is in the parts of `play`
+        # What is on main is built beside it. When this computer is slow, the two are compared on it. It is drawn as it was
+        # when the seconds in budgets.json were set, and not by Mesa. Empty isn't enough: then the browser finds no drawer.
         run: |
+          unset VK_DRIVER_FILES
           npm run build
-          if [ "${{ matrix.what }}" = open ]; then
-            git fetch -q --depth=1 origin main
-            git worktree add -q --detach ../base FETCH_HEAD
-            (cd ../base && npm ci --prefer-offline --no-audit --no-fund >/dev/null && npm run build >/dev/null)
-            (cd ../base/apps/web && exec npx vite preview --host 127.0.0.1 --port 4174 --strictPort >/dev/null 2>&1) &
-            export SPEED_BASE=http://127.0.0.1:4174/
-          fi
-          case "${{ matrix.what }}" in
-            open) PART=(--grep "what it costs to open") ;;
-            streets) PART=(--grep "what it costs to stand" --grep-invert "in a street: countries") ;;
-            countries) PART=(--grep "in a street: countries") ;;
-            the-rest) PART=(--grep-invert "what it costs to open|what it costs to stand") ;;
-          esac
-          npm run e2e -- speed.spec --project=galaxy-a16 "${PART[@]}"
+          git fetch -q --depth=1 origin main
+          git worktree add -q --detach ../base FETCH_HEAD
+          (cd ../base && npm ci --prefer-offline --no-audit --no-fund >/dev/null && npm run build >/dev/null)
+          (cd ../base/apps/web && exec npx vite preview --host 127.0.0.1 --port 4174 --strictPort >/dev/null 2>&1) &
+          export SPEED_BASE=http://127.0.0.1:4174/
+          npm run e2e -- speed.spec --project=galaxy-a16 --grep "what it costs to open"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: speed-${{ matrix.what }}
+          name: speed-open
           path: apps/web/shots/speed-*.json
           retention-days: 90
 
@@ -691,74 +310,8 @@ jobs:
           path: apps/android/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
-  # The build of the store, shrunk and signed, opens on a phone that runs inside this computer, and what isn't in the
-  # install comes when it is asked for. A debug build isn't shrunk, so it can't stand in for it.
-  android-later:
-    needs: plan
-    if: contains(fromJSON(needs.plan.outputs.run), 'android-later')
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        android: ["34", "36"]
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: .nvmrc, cache: npm }
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with: { distribution: temurin, java-version: "21", cache: gradle }
-      - run: npm ci
-      - run: npm run android:sync
-      - name: The build of the store, with a key made for this run and thrown away
-        env:
-          VERSION_CODE: "2"
-        run: |
-          KEY="$RUNNER_TEMP/throwaway"
-          echo "KEY=$KEY" >> "$GITHUB_ENV"
-          bash ci/setup/upload-key.sh --only-make "$KEY"
-          export KEYSTORE_B64="$(base64 -w0 "$KEY/upload.p12")" SIGNING_PROPS="$(cat "$KEY/signing.properties")"
-          bash ci/build-release.sh
-      - name: A phone inside this computer
-        env:
-          ANDROID: ${{ matrix.android }}
-        run: bash ci/start-phone.sh
-      - run: bash ci/try-later.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: android-later-${{ matrix.android }}
-          path: |
-            apps/web/shots/android*.png
-            ${{ runner.temp }}/phone.log
-          retention-days: 14
-
   release:
-    needs:
-      [
-        plan,
-        check,
-        play-through,
-        play-later,
-        play-street,
-        play-town,
-        play-free,
-        play-stage,
-        play-menu,
-        play-fields,
-        play-mosaic,
-        play-forge,
-        play-rain,
-        play-physics,
-        play-sea,
-        play-mirrors,
-        play-tablet,
-        play-streets,
-        play-fractions,
-        play-speed,
-        android,
-        android-later,
-      ]
+    needs: [plan, check, play-through, play, play-speed, android, android-later]
     # Jobs that the plan left out are skipped, and that alone doesn't stop this one. The first step goes over all of them.
     if: >-
       !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&

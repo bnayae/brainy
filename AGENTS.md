@@ -44,6 +44,7 @@ Every conversation or work session that decided or changed something ends with o
 
 1. `npm run check` passes: rules, lint, types, tests, build.
 2. A change that a player sees was played in a browser at Galaxy A16 size (360 x 780) and on desktop: `npm run e2e`, with a test for what's new. Before you send a link, open that exact link in both sizes.
+   A still or a film of the 3D world for an owner is taken with the phone's own pixels: `localStorage` `brainy.street.hold` = `3` before the page loads. Without it a computer with no graphics chip draws a quarter of them, and the picture is smeared.
 3. Go over the spec's definition of done line by line and tick only what you saw working.
 4. Report in Hebrew: the result first, then what wasn't checked and what waits for an owner.
 
@@ -64,7 +65,7 @@ The owners settled these on 2026-12-31. Everything in the list above still needs
 
 - **`main`:** updated once CI is green.
 - **Google Play, Internal testing only:** what is ready, approved and green on `main` goes up to the testers who are already there.
-- **A version for every significant piece of work** (2027-01-01): as soon as a piece is done and checked it goes up to Internal testing as a version of its own, and doesn't wait for others. Pieces that are ready at the same moment share one. Each version has one full round of checks (`docs/release.md`). When more than one version is complete before the upload to Play begins, only the last one goes up, and its notes cover them all (2027-01-02).
+- **A version for every significant piece of work** (2027-01-01): as soon as a piece is done and checked it goes up to Internal testing as a version of its own, and doesn't wait for others. Pieces that are ready at the same moment share one. Each version has one full round of checks (`docs/release.md`). When more than one version is complete before the upload to Play begins, only the last one goes up, and its notes cover them all (2027-01-02). While one is going up, what gets ready is collected. The moment it is live the next round starts, also for one thing that matters. A version is out only when the store and the site both have it and both were checked (2027-01-02).
 - **Packages:** installed when the work needs them, if their licence is permissive, such as MIT or Apache 2.0. Check the licence first, and use the exact name from the official registry.
 - **Whatever is free, allowed for our use and asks only for credit:** used without asking, such as a font, a sound, a voice or a map under CC BY 4.0. Its row goes into `apps/web/src/about/credits.ts` in the same change, so that the About page never misses it. Any other condition, such as share-alike or non-commercial, still needs a yes.
 
@@ -107,6 +108,7 @@ Stack: TypeScript, React, Vite, npm workspaces, Capacitor, Supabase, Vitest, Pla
 14. **A success happens inside the activity** (2027-01-02, a guideline). Its own characters do it and the child's own press makes it go on, with the numbers of the exercise where it can. It varies and is never the same twice in a row, sometimes only something small. No cut to a separate place (`docs/game-patterns.md`).
 15. **The goal first, then the steps** (2027-01-02). Every activity says what the player makes or finds out, and what it's good for, before it says what to do, like a flat-pack sheet that opens with the finished chair. Every real step says why it's done, in a few words. The end names what was made and why it worked. A goal never gives the answer away (`docs/game-patterns.md`).
 16. **Jumping, rolling and climbing are always one more way, never the only one** (2027-01-02), and only where the move belongs to what is learned or to the place. They come from `packages/world/src/moves/`, with the one button for running, `Run`.
+17. **Exercises are made while one plays** (2027-01-02), wherever that is possible, and not taken from a fixed list: in the pure logic, from the child's level, with wrong answers that come from real mistakes, and none of the last ones again. Where facts settle what is right, as with bronze, there are several true scripts and one comes by chance. A script is complete or it isn't in the draw: its words, formula, questions, wrong answers, hints, what is made of it and its recordings all change with it. The order is by chance too; only the level grows with the child. A test over many seeds proves that each exercise can be solved and drawn, and one walks every script and finds nothing of another (`docs/game-patterns.md`).
 
 ## Design
 
@@ -119,7 +121,17 @@ Whatever leads to another place opens from every side and is reached the same wa
 Everything in the 3D world is made once and used again: houses, bridges, trees, street things, vehicles and effects come from the shared parts in `packages/world/model/parts.py`. Something new is added there first, never built inside one scene.
 **A new character to play as, or work on one that exists: use the skill `add-character`** (`.agents/skills/add-character/SKILL.md`, with its tools in `tools/characters/`).
 
+**What runs in the game has the quality of the drawing that an owner approved** (2027-01-02), sharp and clear, and we get there before we show it, not in rounds of corrections. `docs/quality.md` says how: a drawing that is offered says how each thing in it is built; one corner is built in the game first; it passes `tools/quality/gate.py` beside the drawing; somebody who didn't build it compares the two; only then comes the rest, and only then an owner sees it, as a real picture of the game beside the drawing.
+
 Players see only what was designed and approved by an owner. Whatever isn't at that standard yet stays out of the app, and the app opens right inside the place that is ready, with no menu before it.
+
+## Words and languages
+
+The Hebrew stays in the code, where it is used, and the build turns it into the other languages (`docs/languages.md`). Three rules keep a sentence whole (2027-01-02):
+
+- One sentence is one text, with its values inside it (`נשארו ${n} תפוחים`), never glued from pieces. Another language has another order.
+- Words in a finished sentence are never cut or replaced (`replace`, `slice`, `includes`). Write both sentences.
+- A word that is painted into a picture has its line in `packages/world/model/signs-in.py`. A picture without words is better.
 
 ## Speed
 

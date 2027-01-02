@@ -1,16 +1,18 @@
 import { expect, test } from "vitest";
-import { jets } from "../logic";
+import { jets, made } from "../logic";
+import { chance } from "../logic/made/seeds";
 import { rowOf } from "./jets";
-import { squareJets } from "./jets-street";
 import { comes, reasonOf, shown, words } from "./jets-words";
 import { unread } from "./sums";
 import { teaches } from "./teaches";
 
-const tasks = squareJets.packs.flatMap((p) => p.items);
+const tasks = made.rows(chance(6));
+/** There are very many, so some from all of them. */
+const some = tasks.filter((_, i) => i % 6 === 0);
 
 test("whatever one did at the fountain, it says what is asked and what one does next, and fits a narrow phone", () => {
   const seen = new Set<string>();
-  for (const task of tasks)
+  for (const task of some)
     for (let seed = 1; seed < 6; seed++) {
       let n = seed * 7919;
       const random = () => {

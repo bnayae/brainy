@@ -53,6 +53,12 @@
     gap: 4px;
   }
 }
+/* Sideways a question of two lines reaches as low as the points of the left side, so there they begin under it. */
+@media (orientation: landscape) {
+  .ps[data-high] .tw-points[data-side="left"] {
+    inset-block-start: calc(env(safe-area-inset-top) + 104px);
+  }
+}
 /* Only for a screen reader. */
 .ps-heard {
   position: absolute;
@@ -286,5 +292,11 @@
   .ps-link,
   .ps-sum > span {
     animation: none;
+  }
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .ps-ask {
+    opacity: 0;
   }
 }

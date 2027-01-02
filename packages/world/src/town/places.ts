@@ -24,6 +24,8 @@ export interface Greets extends Arrives {
 export interface TownPlace {
   id: string;
   title: string;
+  /** The languages of the app that it is made for, such as a street where one learns another one. Without it, all. */
+  languages?: readonly string[];
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
@@ -250,6 +252,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     id: "languages",
     title: "רחוב המילים",
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    // Words of English, explained in Hebrew.
+    languages: ["he"],
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "languages",
@@ -257,7 +261,6 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
       goods: new URL("../../assets/town/languages/goods.avif", import.meta.url).href,
-      printed: new URL("../../assets/town/languages/printed.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.avif", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.avif", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.avif", import.meta.url).href,

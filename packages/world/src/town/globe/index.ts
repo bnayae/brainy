@@ -471,7 +471,7 @@ export class Globe {
       this.#o.onSound("tap");
       return;
     }
-    const way = (from: LonLat) => wanted && `כדי להגיע ל${wanted.name} ממשיכים ${wayTo(from, wanted.at)}.`;
+    const way = (from: LonLat) => wanted && `כדי להגיע ל${wanted.said} ממשיכים ${wayTo(from, wanted.at)}.`;
     if (!country) {
       this.#tell("כאן ים", way(at) ?? "");
       this.#o.onSound("tap");
@@ -952,7 +952,7 @@ export class Globe {
     // A small country is hardly seen from afar. That one has to come near says nothing about where it is.
     const tiny = wanted && sizeOf(wanted) < TINY && sizeOf(wanted) * this.#gaze.scale < CROWD.small;
     const says = this.#own ?? {
-      name: wanted ? `איפה ${wanted.name}?` : "לאיזו מדינה עכשיו?",
+      name: wanted ? `איפה ${wanted.said}?` : "לאיזו מדינה עכשיו?",
       text: [
         this.#hints ? `${this.#land(wanted)?.find[this.#hints - 1]}.` : "",
         tiny ? "היא קטנה, אז כדאי להתקרב." : "",

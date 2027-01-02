@@ -51,7 +51,30 @@ def gold(c, q, n):
     return o
 
 
-TINTS = dict(gold=gold, steel=steel, bluebird=bluebird)
+def teal(c, q, n):
+    """a drawing in black on white, as a cloth in one colour"""
+    g = c.mean(1, keepdims=True)
+    return hexc("#16323a") * (1 - g) + hexc("#3aa596") * g
+
+
+def blue(c, q, n):
+    """a cab that is nearly black, in a blue that one sees"""
+    o = c.copy()
+    o[c[:, 2] - c[:, 0] > 0.12] = hexc("#2f78cf")
+    o[c.min(1) > 0.97] = hexc("#a9d3e6")
+    return o
+
+
+def oak(c, q, n):
+    """grey wood made warm, and the white cloth as it was"""
+    g = c.mean(1)
+    o = c.copy()
+    k = g < 0.66
+    o[k] = np.clip(g[k][:, None] * 1.9 * hexc("#a8632c"), 0, 1)
+    return o
+
+
+TINTS = dict(gold=gold, steel=steel, bluebird=bluebird, teal=teal, blue=blue, oak=oak)
 
 
 def tabby(p, c):

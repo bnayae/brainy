@@ -228,6 +228,22 @@ describe("a jump that counts", () => {
         expect(now.x).toBeCloseTo(4.82);
       }
   });
+  it("ends on the mark itself, also where a picture takes long and the place only moves while it is led", () => {
+    for (const dt of [1 / 60, 0.05]) {
+      const moves = new Moves();
+      moves.aims = ({ x, z }) => [Math.floor(x + 0.2) + 1, z];
+      const now = { ...at };
+      for (let i = 1; i <= 4; i++) {
+        moves.step(dt, now);
+        moves.does();
+        for (let t = 0; t < 2; t += dt) {
+          const to = moves.step(dt, now);
+          if (to.leads) Object.assign(now, { x: to.x, z: to.z, turn: to.turn });
+        }
+        expect(now.x).toBeCloseTo(i, 5);
+      }
+    }
+  });
   it("goes on the way one walked, also after one has turned round to look at something", () => {
     const moves = new Moves();
     const ways: number[] = [];

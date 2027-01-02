@@ -91,3 +91,57 @@ test("the help goes round, and a change or a way out closes it", () => {
   expect(lab.state.hints).toBe(0);
   expect(lab.state.task?.id).toBe("hair");
 });
+
+test("one guesses first, once for one place, and then the letter comes", () => {
+  for (const id of ["eyes", "hair"] as const)
+    for (const thinks of [true, false]) {
+      const lab = new Lab(tasks);
+      lab.open(id);
+      const before = melanin(lab.state);
+      expect(lab.wonders(0)).toBe(true);
+      lab.ask(0);
+      // Nothing changes before one guessed.
+      expect(melanin(lab.state)).toBe(before);
+      expect(lab.state.asks?.from).toBe(lab.state.letters[0]);
+      lab.guess(thinks);
+      expect(lab.state.guessed).toBe(melanin(lab.state) > before === thinks);
+      expect(lab.state.asks).toBeNull();
+      expect(lab.wonders(0)).toBe(false);
+      lab.swap(0);
+      expect(lab.state.guessed).toBeNull();
+      // Whoever comes back to it in the same visit changes freely.
+      lab.back();
+      lab.open(id);
+      expect(lab.wonders(0)).toBe(false);
+    }
+});
+
+test("whoever doesn't want to guess goes back, and nothing happened", () => {
+  const lab = new Lab(tasks);
+  lab.open("eyes");
+  const { letters } = lab.state;
+  lab.ask(0);
+  lab.unask();
+  expect(lab.state).toMatchObject({ letters, asks: null, changes: 0, last: null });
+  expect(lab.wonders(0)).toBe(true);
+  lab.ask(0);
+  lab.back();
+  expect(lab.state).toMatchObject({ task: null, asks: null });
+});
+
+test("at the skin one guesses at two places, and the same letter can do more here and less there", () => {
+  // G does more on 15 and less on 5: with A and C there at first, both change to G.
+  const lab = new Lab(tasks, often(0.1, 0.1, 0.1, 0.1, 0.5));
+  lab.open("skin");
+  expect(lab.state.letters).toEqual(["A", "C", "A", "A"]);
+  lab.ask(0);
+  lab.guess(true);
+  expect(lab.state).toMatchObject({ guessed: true, both: false });
+  expect(lab.wonders(0)).toBe(false);
+  lab.ask(1);
+  lab.guess(true);
+  expect(lab.state).toMatchObject({ guessed: false, both: true });
+  expect(lab.wonders(2)).toBe(false);
+  lab.swap(3);
+  expect(lab.state).toMatchObject({ guessed: null, both: false });
+});

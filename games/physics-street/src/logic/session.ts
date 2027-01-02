@@ -308,7 +308,8 @@ export class Session {
     this.#set({ show: null });
     const { done, round } = this.#state;
     if (!done) return;
-    this.#o.onMoment(round.id);
+    // In the other worlds it is a whole discovery once they stand beside one another.
+    if (round.id !== "leap" || this.#state.been.length >= WORLDS) this.#o.onMoment(round.id);
     if (!this.last) return;
     const counts = COUNT.filter((id) => this.#rounds.some((r) => r.id === id));
     this.#o.onFinish({

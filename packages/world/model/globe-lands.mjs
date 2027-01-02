@@ -355,6 +355,304 @@ const LANDS = {
     size: 0.17,
     edge: { from: "ground", n: 5, dark: 0.95 },
   },
+  netherlands: {
+    id: "nl",
+    country: "Netherlands",
+    box: [3.2, 50.6, 4.2],
+    // Green meadows and fields nearly everywhere, flowers behind the dunes, sand along the sea, and woods in the middle.
+    what: (() => {
+      const dunes = from([
+        [3.9, 51.75],
+        [4.25, 52.1],
+        [4.55, 52.5],
+        [4.7, 53],
+      ]);
+      const flowers = oval(4.55, 52.27, 0.14, 0.2);
+      const woods = [oval(5.85, 52.2, 0.22, 0.3), oval(6, 51.3, 0.15, 0.2), oval(6.4, 52.95, 0.2, 0.12)];
+      return (a, b, r) =>
+        dunes(a, b) < 0.06
+          ? SAND
+          : flowers(a, b) < 1
+            ? ["#e4573d", "#f2b632", "#8bb05c", "#f0805a"]
+            : woods.some((w) => w(a, b) < 0.7 + r * 0.4)
+              ? FOREST
+              : r < 0.72
+                ? ["#8fbc5a", "#a4c96a", "#7cab50", "#b6d27a"]
+                : ["#d9d17c", "#c6cf7c", "#a9c46c", "#dcd38c"];
+    })(),
+    size: 0.065,
+    trees: (_a, _b, colours) => colours === FOREST,
+    rivers: { Waal: 7, Rhine: 7, Rhein: 7, Lek: 5, Nederrijn: 5 },
+    lakes: ["IJsselmeer"],
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
+  },
+  usa: {
+    id: "us",
+    country: "United States of America",
+    box: [-171, 17, 105],
+    // Woods in the east and along the Pacific, fields and grass in the middle, mountains and desert in the west, and ice in Alaska.
+    what: (() => {
+      const rockies = from([
+        [-114, 48.5],
+        [-110.5, 44],
+        [-106.5, 40],
+        [-105.8, 36],
+      ]);
+      const sierra = from([
+        [-121.6, 48.5],
+        [-121.8, 44],
+        [-120, 39],
+        [-118.3, 36.4],
+      ]);
+      const alaska = from([
+        [-152, 62.6],
+        [-148, 63.5],
+        [-142, 61.5],
+      ]);
+      const desert = oval(-112.5, 35.5, 6.5, 4.6);
+      return (a, b, r) =>
+        b > 50
+          ? alaska(a, b) < 1.1 + r
+            ? SNOW
+            : b > 67.5 || a < -160
+              ? MOSS
+              : FOREST
+          : rockies(a, b) < 0.5 + r * 0.9 && b > 38
+            ? r < 0.4
+              ? SNOW
+              : ROCK
+            : sierra(a, b) < 0.9 + r * 0.6
+              ? FOREST
+              : desert(a, b) < 0.8 + r * 0.3
+                ? r < 0.55
+                  ? ["#d98a54", "#c8703f", "#e3a468", "#b9623a"]
+                  : SAND
+                : a < -103
+                  ? GRASS
+                  : a < -94 + r * 4
+                    ? ["#d9c56e", "#c6cf7c", "#a9c46c", "#e3c67a"]
+                    : FOREST;
+    })(),
+    size: 1.1,
+    trees: (_a, _b, colours) => colours === FOREST,
+    rivers: { Mississippi: 6, Missouri: 5, Ohio: 4, Colorado: 4, Yukon: 4 },
+    lakes: ["Great Salt Lake"],
+    shadow: "crown",
+    edge: { from: "ground", n: 4, dark: 0.95 },
+  },
+  canada: {
+    id: "ca",
+    country: "Canada",
+    box: [-141.5, 41, 90],
+    // Forest from sea to sea, fields in the south of the middle, mountains in the west, and bare land and ice in the north.
+    what: (() => {
+      const west = from([
+        [-116, 50],
+        [-120, 54],
+        [-127, 58.5],
+        [-137, 61],
+      ]);
+      const fields = oval(-106, 51, 8, 2.4);
+      const ice = [oval(-80, 79.5, 9, 3), oval(-92, 79.5, 4, 2.4), oval(-72, 70, 4, 2), oval(-66, 67, 2, 1)];
+      return (a, b, r) =>
+        ice.some((i) => i(a, b) < 0.7 + r * 0.5)
+          ? SNOW
+          : b > 62 + (a + 141) * -0.03 + r * 2.5 || (a > -95 && b > 58 + r * 2)
+            ? r < 0.5
+              ? MOSS
+              : LAVA
+            : west(a, b) < 1 + r * 1.6
+              ? r < 0.3
+                ? SNOW
+                : r < 0.55
+                  ? ROCK
+                  : FOREST
+              : fields(a, b) < 0.8 + r * 0.3
+                ? ["#d9c56e", "#c6cf7c", "#a9c46c", "#e3c67a"]
+                : FOREST;
+    })(),
+    size: 1,
+    trees: (_a, _b, colours) => colours === FOREST,
+    rivers: { Mackenzie: 5, "St. Lawrence": 6, Nelson: 4 },
+    lakes: ["Lake Winnipeg", "Great Bear Lake", "Great Slave Lake", "Lake Athabasca", "Lake Winnipegosis"],
+    shadow: "crown",
+    edge: { from: "ground", n: 5, dark: 0.95 },
+  },
+  mexico: {
+    id: "mx",
+    country: "Mexico",
+    box: [-118, 13, 32],
+    // Desert in the north, woods on the two long mountain chains, and rain forest in the south and in Yucatan.
+    what: (() => {
+      const chains = [
+        from([
+          [-108.8, 30],
+          [-106.5, 25.5],
+          [-104, 21.5],
+        ]),
+        from([
+          [-100.5, 25],
+          [-99, 21.5],
+          [-97.3, 18.8],
+        ]),
+        from([
+          [-104, 19.6],
+          [-101, 19.4],
+          [-98.6, 19.2],
+        ]),
+      ];
+      const wet = [oval(-92, 17.3, 3.2, 1.6), oval(-88.8, 19.8, 2.2, 1.8), oval(-95.5, 18, 1.5, 0.8)];
+      return (a, b, r) =>
+        wet.some((w) => w(a, b) < 0.8 + r * 0.4)
+          ? FOREST
+          : chains.some((c) => c(a, b) < 0.35 + r * 0.5)
+            ? r < 0.5
+              ? GREEN
+              : FOREST
+            : b > 23.5 - r
+              ? r < 0.7
+                ? SAND
+                : ROCK
+              : r < 0.55
+                ? GRASS
+                : GREEN;
+    })(),
+    size: 0.55,
+    trees: (_a, _b, colours) => colours === FOREST,
+    lakes: ["Lago de Chapala"],
+    peaks: [[-97.27, 19.03, 1.1]],
+    shadow: "crown",
+    edge: { from: "ground", n: 4, dark: 0.97 },
+  },
+  madagascar: {
+    id: "mg",
+    country: "Madagascar",
+    box: [42.6, -26.2, 15],
+    // Rain forest along the east, high grassland in the middle, and dry woods in the west and south.
+    what: (() => {
+      const east = from([
+        [49.9, -14.5],
+        [49.3, -17],
+        [48.5, -19.5],
+        [47.5, -22.5],
+        [46.9, -24.6],
+      ]);
+      return (a, b, r) =>
+        east(a, b) < 0.45 + r * 0.35
+          ? FOREST
+          : b < -23.4 + r * 0.5
+            ? GRASS
+            : a < 45.6 + (b + 22) * 0.28 + r * 0.4
+              ? r < 0.5
+                ? GREEN
+                : GRASS
+              : r < 0.45
+                ? ["#d98a54", "#c8703f", "#e3a468", "#b9823a"]
+                : GRASS;
+    })(),
+    size: 0.25,
+    trees: (_a, _b, colours, r) => colours === FOREST || (colours === GREEN && r < 0.4),
+    shadow: "crown",
+    edge: { grass: true },
+  },
+  mongolia: {
+    id: "mn",
+    country: "Mongolia",
+    box: [87.5, 41.3, 33],
+    // The desert in the south, the steppe in the middle and the east, forest in the north, and the Altai mountains in the west.
+    what: (() => {
+      const altai = from([
+        [88, 49],
+        [91, 47.4],
+        [94.5, 46],
+        [98, 45],
+      ]);
+      const north = [oval(100, 50.8, 2.6, 1.2), oval(109, 48.8, 2.4, 0.9)];
+      return (a, b, r) =>
+        altai(a, b) < 0.4 + r * 0.6
+          ? r < 0.35
+            ? SNOW
+            : ROCK
+          : north.some((n) => n(a, b) < 0.7 + r * 0.4)
+            ? FOREST
+            : b < 44.6 + r * 0.9
+              ? SAND
+              : r < 0.6
+                ? ["#9bb85c", "#aec56a", "#8aab52", "#c2cf7a"]
+                : GRASS;
+    })(),
+    size: 0.42,
+    trees: (_a, _b, colours) => colours === FOREST,
+    rivers: { "Selenge (Selenga)": 6 },
+    lakes: ["Uvs Nuur", "Khyargas Nuur"],
+    shadow: "crown",
+  },
+  australia: {
+    id: "au",
+    country: "Australia",
+    box: [112.5, -44.5, 42],
+    // Red in the middle, woods along the east, in the far north and in the southwest, and grass between them.
+    what: (() => {
+      const east = from([
+        [145.4, -16],
+        [148.8, -21],
+        [152.6, -27],
+        [151.4, -33],
+        [149, -37],
+        [145.5, -38.2],
+      ]);
+      const others = [oval(133, -12.8, 5, 1.4), oval(116.5, -33.6, 1.6, 1.6), oval(146.5, -42, 2, 1.8)];
+      const red = oval(130, -25.5, 15, 8);
+      return (a, b, r) =>
+        east(a, b) < 0.9 + r * 1.1 || others.some((o) => o(a, b) < 0.8 + r * 0.4)
+          ? FOREST
+          : red(a, b) < 0.72 + r * 0.35
+            ? r < 0.8
+              ? ["#cf6a3c", "#bf5630", "#dd8450", "#a94a2c"]
+              : SAND
+            : r < 0.7
+              ? GRASS
+              : GREEN;
+    })(),
+    size: 0.7,
+    trees: (_a, _b, colours) => colours === FOREST,
+    rivers: { Murray: 5, Darling: 5 },
+    shadow: "crown",
+  },
+  newzealand: {
+    id: "nz",
+    country: "New Zealand",
+    box: [166, -47.6, 13.4],
+    // Green hills and fields, rain forest in the west, and the Southern Alps with their snow.
+    what: (() => {
+      const alps = from([
+        [168, -44.8],
+        [169.4, -44],
+        [170.6, -43.3],
+        [172, -42.7],
+      ]);
+      const wet = [oval(167.3, -45.4, 0.8, 0.9), oval(172.2, -41.4, 0.7, 0.6), oval(177.2, -38.5, 0.6, 0.6)];
+      const plains = oval(171.9, -43.8, 0.7, 0.5);
+      return (a, b, r) =>
+        alps(a, b) < 0.12 + r * 0.16
+          ? SNOW
+          : alps(a, b) < 0.5 && a < 170 + (b + 44) * 1.6
+            ? FOREST
+            : wet.some((w) => w(a, b) < 0.8 + r * 0.4)
+              ? FOREST
+              : plains(a, b) < 0.9
+                ? ["#d9d17c", "#c6cf7c", "#a9c46c", "#dcd38c"]
+                : r < 0.75
+                  ? ["#7fae52", "#8fbc5a", "#6c9c4a", "#a4c96a"]
+                  : GREEN;
+    })(),
+    size: 0.2,
+    trees: (_a, _b, colours) => colours === FOREST,
+    lakes: ["Lake Taupo"],
+    peaks: [[170.14, -43.6, 0.75]],
+    shadow: "crown",
+  },
 };
 
 const N = 1280;

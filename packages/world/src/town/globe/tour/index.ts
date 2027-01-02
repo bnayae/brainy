@@ -1,3 +1,4 @@
+import { dir } from "@brainy/language";
 import * as T from "three";
 import { place, R } from "../ball";
 import type { Country } from "../earth";
@@ -73,19 +74,21 @@ const PLACES = {
 /** How far behind the globe the things stand: just behind the wall, and for what hangs on it, before it. */
 const BEHIND = 6.9;
 const BEFORE = 6.1;
-/** The cords of a history, the oldest on the right, and two thin ones without a number between them. */
+/** From left to right, from 0 to 1: as it is in Hebrew, and the other way round where one reads from the left. */
+const read = (at: number) => (dir === "ltr" ? 1 - at : at);
+/** The cords of a history, the oldest where one begins to read, and two thin ones without a number between them. */
 const CORDS = [
-  { at: 0.845, long: 1, colour: "#cf4d3b", second: "#8a2a1d" },
+  { at: read(0.845), long: 1, colour: "#cf4d3b", second: "#8a2a1d" },
   { at: 0.5, long: 1, colour: "#55a09a", second: "#255a56" },
-  { at: 0.155, long: 1, colour: "#eeb246", second: "#a06b1f" },
+  { at: read(0.155), long: 1, colour: "#eeb246", second: "#a06b1f" },
 ] as const;
 const THIN = [
-  { at: 0.675, long: 0.62, colour: "#9a79bb", second: "#553d72" },
-  { at: 0.325, long: 0.54, colour: "#86ad5b", second: "#476a31" },
+  { at: read(0.675), long: 0.62, colour: "#9a79bb", second: "#553d72" },
+  { at: read(0.325), long: 0.54, colour: "#86ad5b", second: "#476a31" },
 ] as const;
 
-/** Where the sheets of a history hang, the oldest on the right. */
-const SHEETS = [0.855, 0.5, 0.145];
+/** Where the sheets of a history hang, the oldest where one begins to read. */
+const SHEETS = [0.855, 0.5, 0.145].map(read);
 
 /** Every value goes to where it should be in about so many seconds. */
 const GOES = 0.9;
@@ -275,9 +278,18 @@ export class Tour {
     const all = ways.flatMap((w): (Sign & { spot: T.Vector3 })[] => {
       const thing = proud.find((p) => p.id === w.id);
       if (thing) {
-        const [x, y, over] = this.#spot(thing);
+        const [x, y, low = 20, aside = 0] = this.#spot(thing);
+        const by = view.point(x + aside, y, 12)[0];
         const spot = view.point(x, y, 12)[0];
-        return [{ ...w, name: thing.name, spot, at: down(spot, over ? -18 : 20, 12), over }];
+        return [
+          {
+            ...w,
+            name: thing.name,
+            spot,
+            at: down(by, low, 12),
+            ...(low < 0 ? { over: true as const } : {}),
+          },
+        ];
       }
       const i = history.findIndex((m) => m.id === w.id);
       const moment = history[i];
@@ -374,7 +386,7 @@ export class Tour {
     const { here, home, near } = p.people;
     for (const [g, to] of [
       // A few of them stand further from those of Israel, so that both names have room.
-      [has.here, here - Math.max(0, 3 - has.here.first) * 0.4],
+      [has.here, here - Math.max(0, 3 - has.here.first) * 0.6],
       [has.home, home],
     ] as const) {
       g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);
