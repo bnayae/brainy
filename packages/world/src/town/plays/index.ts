@@ -18,11 +18,12 @@ export {
   lineIn,
   NUMBERS,
 } from "./cafe";
+export { AppleCart, type CartLook } from "./cart";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
 export { Craft, figures, hueOf, inCircle } from "./craft";
-export { Crate, type CrateLook, FRUIT, type FruitKind, type Place as CratePlace } from "./crate";
+export { APPLE_CART, Crate, type CrateLook, FRUIT, type FruitKind, type Place as CratePlace } from "./crate";
 export { DOORWAYS, type DoorShape, type DoorsLook, DoorsRow } from "./doors";
 export { FERRY_QUAY, Ferry, type FerryLook, ferryTakes } from "./ferry";
 export type { PlantsPicture } from "./flora/look";

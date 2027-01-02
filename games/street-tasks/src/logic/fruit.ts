@@ -104,7 +104,7 @@ const LATER = 5;
  * Whether one does something by hand with the fruit once this is solved. It comes now and then, and always when somebody
  * was wrong, tried another number and found it without a hint. `nth`: how many were solved before it.
  */
-export const treatOf = ({ did, hints }: State, nth: number): boolean =>
+export const treatOf = ({ did, hints }: Pick<State, "did" | "hints">, nth: number): boolean =>
   nth < FIRST || (nth - FIRST + 1) % LATER === 0 || (did.tried.length > 0 && !hints);
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);
 export class Fruit extends Picks<FruitTask, Offer, Reason> {
