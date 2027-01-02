@@ -64,6 +64,16 @@ body > .tw-canvas {
     0 0 30px var(--halo);
   pointer-events: none;
 }
+/* The same soft shade that the name of the place has: behind the words there may be windows and shutters. */
+.tw-told::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4px max(22px, calc(50cqw - 230px));
+  border-radius: 40px;
+  background: color-mix(in srgb, var(--shade) 75%, transparent);
+  filter: blur(20px);
+}
 .tw-told b {
   display: block;
   font-size: var(--text-l);
