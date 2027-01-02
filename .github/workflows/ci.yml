@@ -7,6 +7,7 @@
 name: CI
 
 on:
+  push:
   workflow_dispatch:
     inputs:
       upload:
@@ -418,7 +419,8 @@ jobs:
       - run: sh ci/browser.sh
       - name: Sail between the monsters, and by the wind, on ${{ matrix.size }}
         run: |
-          export VITE_WAITING_GAMES=1
+          # Sailing by the wind waits for an owner. The monsters are played in the build of the players.
+          if [ "${{ matrix.what }}" = sailing ]; then export VITE_WAITING_GAMES=1; fi
           npm run build
           if [ "${{ matrix.what }}" = sea ]; then
             npm run e2e -- sea.spec --project=${{ matrix.size }}
