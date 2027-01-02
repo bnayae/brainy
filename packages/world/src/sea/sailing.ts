@@ -345,9 +345,14 @@ export class Sailing {
     const { calm } = this.#o;
     if (!this.still) this.#live(dt, calm);
     this.#follow(dt, calm);
+    // It comes also while the boat waits: then it is what is explained.
+    const { much } = this.#never;
+    much.value += (Number(this.never) - much.value) * (dt ? Math.min(1, dt * 2.5) : 1);
     if (!drawn) return;
     const t = this.#air.time.value;
     for (const trace of this.#traces) trace.step(t, this.#camera.position);
+    const { x, z, wind } = this.stand;
+    this.#never.step(wind * RAD, x + FAR, z, t);
     const { y } = this.#camera.position;
     this.#water.back.value = y * 2.5 * Math.max(0, -this.#camera.getWorldDirection(v).y - 0.6);
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
@@ -416,9 +421,6 @@ export class Sailing {
 
     const wind = s.wind * RAD;
     this.#breeze.step(wind, x, z, high, calm ? 0 : dt);
-    const { much } = this.#never;
-    much.value += (Number(this.never) - much.value) * (dt ? Math.min(1, dt * 2.5) : 1);
-    this.#never.step(wind, x, z, t);
     for (const [i, o] of [this.#goal, this.#mark, ...this.#floats].entries()) {
       if (!o.visible) continue;
       o.position.y = swell(o.position.x, o.position.z, t) - 0.02;
