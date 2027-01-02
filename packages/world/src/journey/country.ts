@@ -99,10 +99,12 @@ export abstract class Country<F extends Painted = Painted> implements Room {
   }
   /** Solid things, in the light of this place. */
   protected get solids(): Solids {
-    this.#lit ??= new Solids(
-      new T.Vector3(...this.light.from).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), SIDE),
-    );
+    this.#lit ??= new Solids(this.sun);
     return this.#lit;
+  }
+  /** Where the light comes from, in the street. */
+  protected get sun(): T.Vector3 {
+    return new T.Vector3(...this.light.from).normalize().applyAxisAngle(new T.Vector3(0, 1, 0), SIDE);
   }
   // ---- The hands of whoever plays do the work, and not a tool that hangs in the air
 
@@ -171,9 +173,13 @@ export abstract class Country<F extends Painted = Painted> implements Room {
     this.#closer += Math.max(-k, Math.min(k, (key ? 1 : 0) - this.#closer));
     const c = ease(this.#closer);
     m.visible = c > 0.01;
-    m.position.set(0, (this.tall ? 2.02 : 1.74) - (1 - c) * 0.2, 0.1);
-    m.scale.setScalar(this.tall ? 2.36 : 2.1);
+    this.nearly(m, c);
     m.material.opacity = c;
+  }
+  /** Where a picture from near lies. `seen`: how much of it is there already, from 0 to 1. */
+  protected nearly(m: T.Object3D, seen: number) {
+    m.position.set(0, (this.tall ? 2.02 : 1.74) - (1 - seen) * 0.2, 0.1);
+    m.scale.setScalar(this.tall ? 2.36 : 2.1);
   }
 
   // ---- A board on two legs

@@ -273,7 +273,7 @@ def petals(near, size=192):
 
 
 def bird(painting, box):
-    """The condor of the painting by itself, and the sky behind it closed again, so that in the game it can fly."""
+    """Takes the condor out of the painting and closes the sky: in the game a real one flies there (src/birds)."""
     im = np.asarray(painting.crop(box)).astype(float)
     dark = nd.gaussian_filter(im.mean(axis=2), 0.7) < 158
     spots, many = nd.label(nd.binary_dilation(dark, iterations=2))
@@ -321,8 +321,7 @@ far = far.crop((0, top, far.width, low))
 keep("far-tall", far.resize((1400, round(1400 * far.height / far.width)), Image.LANCZOS), 52)
 wide = Image.open(WIDE).convert("RGB")
 if NAME == "canyon":
-    wide, condor = bird(wide, (1440, 70, 1930, 450))
-    keep("condor", condor, 62)
+    wide, _ = bird(wide, (1440, 70, 1930, 450))
 keep("far-wide", wide.resize((2200, round(2200 * wide.height / wide.width)), Image.LANCZOS), 50)
 near = cut(Image.open(NEAR), loose=True)
 for name in ("left", "right"):

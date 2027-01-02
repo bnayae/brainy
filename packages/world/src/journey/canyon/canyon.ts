@@ -1,4 +1,5 @@
 import * as T from "three";
+import { type Air, Bird } from "../../birds/bird";
 import { pieces } from "../../town/lab/elements";
 import {
   Country,
@@ -6,7 +7,6 @@ import {
   cropped,
   ease,
   framed,
-  GLIMPSE,
   ledgeOf,
   picture,
   type Sheet,
@@ -15,6 +15,7 @@ import {
 } from "../country";
 import type { Lit, Ways } from "../inside";
 import type { Look } from "../solid";
+import { Scope } from "./scope";
 import { type Band, bandOf, bands, bowl, HIGH, partOf, WALL } from "./wall";
 
 const files = {
@@ -24,7 +25,6 @@ const files = {
   left: picture("canyon/left"),
   right: picture("canyon/right"),
   who: picture("canyon/who"),
-  condor: picture("canyon/condor"),
   planks: picture("sea/floor"),
   wall: picture("canyon/wall"),
   shell: picture("canyon/shell"),
@@ -81,11 +81,13 @@ const BOARD: Ways<{ at: Spot; wide: number }> = {
   tall: { at: [0.2, 1.84, -1.05], wide: 1.74 },
   wide: { at: [0.25, 1.82, -1.05], wide: 1.7 },
 };
-/** Where the condor goes its rounds: the middle of them, how far to each side, and how high it is itself. */
-const ROUNDS: Ways<{ at: Spot; far: number; high: number }> = {
-  tall: { at: [0.1, 3.15, -11.5], far: 1.3, high: 1.35 },
-  wide: { at: [3.1, 2.75, -11.5], far: 1.1, high: 1.3 },
+/** Where the condor goes its rounds: the middle of them, and half of its open wings. */
+const ROUNDS: Ways<{ at: Spot; size: number }> = {
+  tall: { at: [0.1, 3.5, -8.3], size: 0.72 },
+  wide: { at: [2.9, 3.05, -8.3], size: 0.72 },
 };
+/** The evening over the canyon. */
+const AIR: Air = { sky: "#c3a5b4", ground: "#e9a06c", far: "#d99a72" };
 const LEANS = -0.1;
 /** There it stands behind her, as long as nobody reads it. */
 const ASIDE: Ways<Spot> = { tall: [-1.75, 1.84, -2.5], wide: [-3.3, 1.82, -2.1] };
@@ -113,7 +115,7 @@ const BRASS: Look = { color: "#e3ae4d", shade: "#8a5b53", shine: 0.5 };
 const GRIP: Look = { color: "#7c4630", shade: "#6d4a62", shine: 0.15 };
 /** What the telescope and the bench show: where it is in the paintings. */
 const CROPS = {
-  condor: { tall: { x: 0.34, y: 0.085, of: 0.6 }, wide: { x: 0.44, y: 0.01, of: 0.36 } },
+  condor: { tall: { x: 0.2, y: 0.15, of: 0.6 }, wide: { x: 0.44, y: 0.03, of: 0.36 } },
   cliffs: { tall: { x: 0, y: 0.32, of: 0.56 }, wide: { x: 0.07, y: 0.08, of: 0.36 } },
   bench: { x: 0.42, y: 0.585, of: 0.58 },
 } satisfies { condor: Ways<Crop>; cliffs: Ways<Crop>; bench: Crop };
@@ -133,16 +135,6 @@ function formula(c: CanvasRenderingContext2D, of: string, right: number, y: numb
     c.fillStyle = colour ?? "#fff8e6";
     c.fillText(text, x, y + (low ? 24 : 0));
   }
-}
-/** The condor as large as the telescope shows it. */
-function condors(c: CanvasRenderingContext2D, map: T.Texture) {
-  const im = map.image as HTMLImageElement;
-  const k = 1.45;
-  c.save();
-  c.translate(GLIMPSE.wide / 2, GLIMPSE.high / 2);
-  c.scale(k, map.flipY ? k : -k);
-  c.drawImage(im, -im.width / 2, -im.height / 2);
-  c.restore();
 }
 /** What was here before comes out of the middle, round and with a soft edge, and goes down into the ground. */
 const wasFragment = `uniform sampler2D map;uniform float k,shape;varying vec2 v;void main(){float d=length(vec2((v.x-.5)*shape,v.y-.3));float a=(1.-smoothstep(k-.16,k,d))*smoothstep(0.,.07,v.y);if(a<.004)discard;vec3 c=texture2D(map,v).rgb;c+=.5*smoothstep(k-.3,k-.1,d)*step(d,k)*(1.-step(1.6,k));gl_FragColor=vec4(c,a);
@@ -170,7 +162,8 @@ export class Canyon extends Country<typeof files> {
   readonly #layers: Sheet[] = [];
   readonly #lens = new T.Group();
   #glass: Sheet | null = null;
-  #condor: Sheet | null = null;
+  #condor: Bird | null = null;
+  #scope: Scope | null = null;
   #was: T.Mesh<T.PlaneGeometry, T.ShaderMaterial> | null = null;
   #sight: CanyonSight | null = null;
   /** How long one holds the lens, or looks at the layers, in seconds. */
@@ -221,10 +214,12 @@ export class Canyon extends Country<typeof files> {
   }
 
   protected furnish() {
-    const c = this.sheet(490 / 380, 1, -8.5);
-    c.material.map = this.tex.condor as T.Texture;
-    this.#condor = c;
-    this.group.add(c);
+    const sun = this.sun;
+    this.#condor = this.own(
+      new Bird("condor", { sun, air: AIR, size: ROUNDS.tall.size, order: -8.5, thick: 0.0075 }),
+    );
+    this.#scope = this.own(new Scope(sun, AIR));
+    this.group.add(this.#condor.group, this.#scope.group);
     this.#models();
     this.#lenses();
     this.#pasts();
@@ -299,21 +294,13 @@ export class Canyon extends Country<typeof files> {
     this.#was?.scale.set(high, high, 1);
   }
 
-  /** It glides in wide rounds, as condors do, and hardly ever moves its wings. */
+  /** It goes its wide rounds on the warm air over the canyon. */
   #glides(time: number) {
-    const m = this.#condor;
-    if (!m) return;
-    const { at, far, high } = ROUNDS[this.tall ? "tall" : "wide"];
-    const a = this.calm ? 0.6 : 0.6 + time * 0.16;
-    // At the far side of its round it is smaller, and it always looks to where it goes.
-    const near = Math.cos(a);
-    const turn = Math.sin(a + Math.PI / 2);
-    const size = high * (0.86 + near * 0.14);
-    m.position.set(at[0] + Math.sin(a) * far, at[1] + near * 0.16 + Math.sin(a * 3.1) * 0.05, at[2]);
-    const side = Math.tanh(turn * 5);
-    m.scale.set(-size * side, size, 1);
-    m.material.side = T.DoubleSide;
-    m.rotation.z = Math.sin(a * 1.7) * 0.07;
+    const c = this.#condor;
+    if (!c) return;
+    c.group.position.set(...ROUNDS[this.tall ? "tall" : "wide"].at);
+    const { at } = c.step(this.calm ? 3.2 : time);
+    c.haze = 0.09 - (at[2] / c.ride.deep) * 0.09;
   }
   protected goes(dt: number, time: number) {
     this.#glides(time);
@@ -321,7 +308,7 @@ export class Canyon extends Country<typeof files> {
     this.#falls(dt);
     this.#holds(dt);
     this.#before(dt);
-    this.#nears(dt);
+    this.#nears(dt, time);
   }
   /** The model stands in the middle as long as one reads it, and otherwise behind her. */
   #comes(dt: number) {
@@ -422,10 +409,16 @@ export class Canyon extends Country<typeof files> {
     m.visible = this.#past > 0;
     m.material.uniforms.k = { value: ease(this.#past) * 1.75 };
   }
-  #nears(dt: number) {
+  #nears(dt: number, time: number) {
     const s = this.#sight;
     const near = s?.near ?? (s?.lens && this.#gone > LENS.near ? s.lens : null);
-    this.glimpse(dt, near, () => this.#draws(near as Near));
+    const now = this.tall ? "tall" : "wide";
+    const bird = near === "condor";
+    this.glimpse(dt, bird ? null : near, () => this.#draws(near as Near));
+    const scope = this.#scope;
+    if (!scope) return;
+    const seen = scope.step(dt, time, this.calm, bird, this.tex[now] as T.Texture, CROPS.condor[now]);
+    this.nearly(scope.group, seen);
   }
   #draws(near: Near): HTMLCanvasElement {
     if (near.startsWith("bowl")) return bowl(Number(near.slice(-1)));
@@ -444,11 +437,10 @@ export class Canyon extends Country<typeof files> {
         c.fillRect(0, 0, wide, high);
         cropped(c, t.right, CROPS.bench);
       });
-    if (near === "condor" || near === "cliffs") {
+    if (near === "cliffs") {
       const now = this.tall ? "tall" : "wide";
       return framed((c, wide, high) => {
-        cropped(c, t[now], CROPS[near][now]);
-        if (near === "condor") condors(c, t.condor);
+        cropped(c, t[now], CROPS.cliffs[now]);
         // The round edge of what one looks through.
         const g = c.createRadialGradient(wide / 2, high / 2, high * 0.56, wide / 2, high / 2, high * 0.82);
         g.addColorStop(0, "rgba(24,12,24,0)");
