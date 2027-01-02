@@ -11,7 +11,7 @@ const shot = (page: Page, name: string) =>
 type Shown = HTMLCanvasElement & { picks(): ({ x: number; y: number } | null)[] };
 
 /** A press on the circles, one after the other, until the button shows this one: each time they lie in another order. */
-async function into(page: Page, name: string) {
+async function into(page: Page, name: string | RegExp) {
   const canvas = page.locator(".nb-canvas");
   const picks = () => canvas.evaluate((c) => (c as Shown).picks());
   await expect.poll(async () => (await picks()).length, slow).toBeGreaterThan(1);
@@ -26,7 +26,7 @@ async function into(page: Page, name: string) {
   }).toPass({ timeout: 180_000 });
 }
 
-test.describe("the window under the sea", () => {
+test.describe("from the yard in Mexico to the sea", () => {
   test.setTimeout(900_000);
   test.use({ actionTimeout: 90_000 });
   // CI draws without a graphics chip, so it is drawn light.
@@ -37,7 +37,7 @@ test.describe("the window under the sea", () => {
     }),
   );
 
-  test("one guesses who goes up to breathe, sees it, and can always walk away", async ({ page }) => {
+  test("one cuts paper, guesses who goes up to breathe, and can always walk away", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => /can't be shown|Shader Error/.test(m.text()) && errors.push(m.text()));
@@ -45,7 +45,46 @@ test.describe("the window under the sea", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await says(page, "קופצים לשכנים");
     await button(page, "הלאה").click();
-    await expect(page.locator(".nb[data-down]")).toBeVisible(slow);
+
+    // The yard in Mexico
+    await expect(page.locator('.nb[data-down="paper"]')).toBeVisible(slow);
+    await says(page, "מקסיקו: נייר גזור לחג");
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "mexico-1-guess");
+    await button(page, "האזמלים").click();
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "mexico-2-chisels");
+    await button(page, "ממשיכים").click();
+    await into(page, "קשת");
+    await button(page, "קשת").click();
+    await page.waitForTimeout(1200);
+    await shot(page, "mexico-3-cuts");
+    await says(page, "שתי קשתות, וזה עלה");
+    await fits(page);
+    await button(page, "הלאה").click();
+    // How many blows is another question each time, so one tries until it falls.
+    for (let i = 0; i < 3; i++) {
+      await says(page, "כמה מכות צריך?");
+      await into(page, /^(מכה אחת|\d מכות)$/);
+      await button(page, /^(מכה אחת|\d מכות)$/).click();
+      await button(page, "לדלג אל הסוף").click();
+      const right = await page.locator('.nb-ask[data-told="right"]').count();
+      await button(page, "הלאה").click();
+      if (right) break;
+    }
+    await says(page, "וכמה דפים נחתכו?");
+    await into(page, "50 דפים");
+    await button(page, "50 דפים").click();
+    await says(page, "כן, 50 דפים במכה אחת");
+    await fits(page);
+    await shot(page, "mexico-4-fifty");
+    await button(page, "הלאה").click();
+    await says(page, "הנייר תלוי לכבוד החג");
+    await button(page, "הלאה").click();
+
+    await expect(page.locator('.nb[data-down="sea"]')).toBeVisible(slow);
     await says(page, "חלון בתוך הים");
     await page.waitForTimeout(3000);
     await fits(page);

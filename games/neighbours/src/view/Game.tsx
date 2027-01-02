@@ -19,12 +19,12 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { type Journey, journeyFiles, seaFiles } from "@brainy/world/journey";
+import { type Journey, journeyFiles, seaFiles, yardFiles } from "@brainy/world/journey";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Route } from "../logic";
-import { type SeaPoint, Session, soFar } from "../logic";
+import { type Point, Session, soFar } from "../logic";
 import { Jelly } from "./Jelly";
 import { useKeys } from "./keys";
 import { useOver } from "./over";
@@ -37,7 +37,7 @@ import "./game.css";
 const SidePoints = lazy(() => import("@brainy/ui/points"));
 
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [...journeyFiles(), ...seaFiles()];
+export const files = () => [...journeyFiles(), ...yardFiles(), ...seaFiles()];
 
 /** How often time goes on while one looks after somebody, in seconds. */
 const TICK = 0.1;
@@ -81,16 +81,16 @@ export default function Game({
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [spot, setSpot] = useState<Pick | null>(null);
-  const [down, setDown] = useState(false);
+  const [where, setWhere] = useState<"paper" | "sea" | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [town, setTown] = useState<Town | null>(null);
   const [scene] = useState(
     () =>
       new Scene(session, sound, calm, {
         onSpot: setSpot,
-        onDown: setDown,
+        onDown: setWhere,
         onOff: (why) => {
-          console.warn("The sea can't be shown:", why);
+          console.warn("The place can't be shown:", why);
           setTown(null);
           setFlat(true);
         },
@@ -118,8 +118,9 @@ export default function Game({
     town?.rest(!!covered);
     sound.quiet(!!covered);
   }, [town, sound, covered]);
-  const { phase, sea } = state;
-  const follows = phase === "sea" && sea.phase === "follows";
+  const { phase } = state;
+  const now = phase === "paper" || phase === "sea" ? state[phase] : null;
+  const follows = session.looks;
   const still = menu || !!covered || !(town || flat);
   useEffect(() => {
     if (!follows || still) return;
@@ -137,10 +138,9 @@ export default function Game({
   const root = useRef<HTMLDivElement>(null);
   useOver(root, scene, town);
 
-  const step = session.sea.example.now;
-  const point = phase === "sea" ? sea.point : null;
-  const answers: readonly Pick[] = phase === "sea" ? session.sea.answers : phase === "over" ? ["again"] : [];
-  const picks = answers.filter((p) => p === "again" || !sea.tried.includes(p));
+  const { step, open: point } = session;
+  const answers: readonly Pick[] = phase === "over" ? ["again"] : session.answers;
+  const picks = answers.filter((p) => p === "again" || !session.tried.includes(p));
   const take = useCallback(
     (p: Pick) => {
       if (p === "again") session.restart();
@@ -148,13 +148,13 @@ export default function Game({
     },
     [session],
   );
-  const on = phase === "opens" || (phase === "sea" && ["saw", "right", "over"].includes(sea.phase));
+  const on = phase === "opens" || (!!now && ["saw", "right", "over"].includes(now.phase));
   const act = useCallback(() => {
-    const now = session.state;
-    if (session.sea.example.on) return session.shows("on");
-    if (now.phase === "sea" && now.sea.point) return session.point(null);
-    if (now.phase === "sea" && now.sea.phase === "follows") return session.sea.saw();
-    if (now.phase === "opens" || (now.phase === "sea" && now.sea.phase !== "guess")) return session.next();
+    const { here, state: s } = session;
+    if (session.step !== null) return session.shows("on");
+    if (session.open) return session.point(null);
+    if (session.looks) return session.saw();
+    if (s.phase === "opens" || (here && here.state.phase !== "guess")) return session.next();
     if (spot) return take(spot);
     town?.goIn();
   }, [session, spot, take, town]);
@@ -188,8 +188,11 @@ export default function Game({
           ? `לוחצים על הכפתור מימין: ${nameOf(spot)}.`
           : "נכנסים לאחד העיגולים שעל הרצפה."
         : "לוחצים על החץ כדי להמשיך.";
-  const mid = session.begun && { title: content.title, drawing: <Drawn of="window" /> };
-  const press = (id: SeaPoint) => {
+  const mid = session.begun && {
+    title: content.title,
+    drawing: <Drawn of={phase === "sea" ? "window" : "chisel"} />,
+  };
+  const press = (id: Point) => {
     sound.play("tap");
     session.point(id);
   };
@@ -210,10 +213,10 @@ export default function Game({
           <>
             <Help
               help={help}
-              about={`${phase} ${sea.round} ${sea.tried.length}`}
+              about={`${phase} ${now?.round} ${session.tried.length}`}
               missed={false}
               so={soFar(state)}
-              hint={session.hints && { more: sea.hints > 0, go: () => session.hint() }}
+              hint={session.hints && { more: (now?.hints ?? 0) > 0, go: () => session.hint() }}
               steps={session.asks && { name: "דוגמה אחרת, צעד אחר צעד", go: () => session.shows("open") }}
             />
             <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
@@ -223,8 +226,8 @@ export default function Game({
         <div
           className="nb"
           data-menu={menu || undefined}
-          data-down={down || undefined}
-          data-follows={(down && follows) || undefined}
+          data-down={where ?? undefined}
+          data-follows={(where === "sea" && follows) || undefined}
         >
           {flat ? (
             <div className="nb-flat" />
@@ -266,13 +269,13 @@ export default function Game({
                     id,
                     ...points[id],
                     open: point === id ? "last" : undefined,
-                    seen: sea.seen.includes(id),
+                    seen: (now?.seen as readonly Point[] | undefined)?.includes(id) ?? false,
                   }))}
-                onPress={(id) => press(id as SeaPoint)}
+                onPress={(id) => press(id as Point)}
               />
             </Suspense>
           )}
-          {shows && (down || flat) && session.points.includes("jelly") && (
+          {shows && (where || flat) && session.points.includes("jelly") && (
             <Jelly scene={flat ? null : scene} open={point === "jelly"} onPress={() => press("jelly")} />
           )}
           {walks && (
@@ -283,7 +286,7 @@ export default function Game({
               }}
             />
           )}
-          {shows && town && door && !down && (
+          {shows && town && door && !where && (
             <Door name="חזרה לרחוב הארצות" ready beside={on || !!spot} onPress={() => town.goIn()} />
           )}
           {shows && shown && (
@@ -362,6 +365,17 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
     words: ["ללמוד", "learn", "גיאוגרפיה", "שכנים", "מדינות"],
     items: [
       {
+        id: "paper",
+        name: "נייר גזור במקסיקו",
+        note: "איזה אזמל משאיר כל צורה, וכמה דפים נחתכים יחד",
+        words: ["מקסיקו", "נייר", "אזמל", "צורות", "חג"],
+        on: session.state.phase === "paper",
+        pick: () => {
+          close();
+          session.restart("paper");
+        },
+      },
+      {
         id: "sea",
         name: "חלון בתוך הים",
         note: "מי עולה לנשום, ואיך הזנב מספר את זה",
@@ -369,7 +383,7 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
         on: session.state.phase === "sea",
         pick: () => {
           close();
-          session.restart();
+          session.restart("sea");
         },
       },
     ],

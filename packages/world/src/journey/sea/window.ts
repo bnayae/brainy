@@ -464,10 +464,15 @@ export class SeaWindow implements Room {
         );
       else if (t < UP + STAYS)
         a.go(
-          { ...pose, at: [x, top, z + 0.9], turn: [-0.04, pose.turn[1], pose.turn[2] * 0.5] },
+          // While it is up there it goes further away, so that it comes down behind the other one.
+          {
+            ...pose,
+            at: [x, top, z + (t < UP + STAYS * 0.4 ? 0.9 : -1.5)],
+            turn: [-0.04, pose.turn[1], pose.turn[2] * 0.5],
+          },
           { much: 0.3, often: 0.4 },
         );
-      else a.go(pose, { much: 0.45, often: 0.5 });
+      else a.go({ ...pose, at: [x, y, z - 1.5] }, { much: 0.45, often: 0.5 });
       if (t > UP && !this.#puffed) {
         this.#puffed = true;
         const from = a.point(0.187, 0.088);

@@ -175,7 +175,7 @@
   translate: -50% -50%;
 }
 /* The animals swim one above the other, and the points stand between them. */
-.nb[data-down] .tw-points {
+.nb[data-down="sea"] .tw-points {
   inset-block-start: calc(32dvh - 24px);
 }
 /* Upright, whoever goes up does so where the words are otherwise. Meanwhile these stand on the floor, which is empty then. */

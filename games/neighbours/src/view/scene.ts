@@ -1,13 +1,24 @@
-import { floor, type Inside, type Journey, SeaWindow, type Sight, view } from "@brainy/world/journey";
+import {
+  blowsOf,
+  floor,
+  type Inside,
+  type Journey,
+  type Room,
+  SeaWindow,
+  type Sight,
+  view,
+  Yard,
+  type YardSight,
+} from "@brainy/world/journey";
 import type { Sound } from "@brainy/world/street";
 import type { Offer, Town, View } from "@brainy/world/town";
-import type { Answer, Session, State } from "../logic";
+import type { Choice, Session, State } from "../logic";
 import { drawings, isShape } from "./signs";
 import { answers } from "./words";
 
 /** What the circles on the ground are, when one chooses. */
-export type Pick = Answer | "again";
-export const nameOf = (p: Pick) => (p === "again" ? "שוב אל הים" : answers(p));
+export type Pick = Choice | "again";
+export const nameOf = (p: Pick) => (p === "again" ? "עוד פעם" : answers(p));
 
 /** Where the circles lie behind the window: so many of them, from left to right. In metres from the middle of the floor. */
 type Spot = readonly [x: number, z: number];
@@ -20,7 +31,10 @@ const circles: Record<2 | 3, { tall: readonly Spot[]; wide: readonly Spot[]; siz
   2: { tall: [[-0.62, 0.42], [0.62, 0.42]], wide: [[-0.9, 0.3], [0.9, 0.3]], size: 0.38 }, // biome-ignore format: from left to right
 };
 /** Behind the circles or between them, so that none of them is hidden. */
-const WAITS: { tall: Spot; wide: Spot } = { tall: [0, -0.17], wide: [-0.68, 0.05] };
+const WAITS: Record<"paper" | "sea", { tall: Spot; wide: Spot }> = {
+  paper: { tall: [0.46, -0.14], wide: [1.98, 0.1] },
+  sea: { tall: [0, -0.17], wide: [-0.68, 0.05] },
+};
 /** How far under the middle of a circle its name is, in metres of the floor and in pixels: the circles here are small. */
 const DOWN = [0.04, 20] as const;
 
@@ -53,8 +67,8 @@ const paint = (p: Pick) => (c: CanvasRenderingContext2D, wide: number) => {
 
 interface Told {
   onSpot(p: Pick | null): void;
-  /** One is behind the window now, or not. */
-  onDown(down: boolean): void;
+  /** One is in the yard now, or behind the window. Null: before the globe. */
+  onDown(where: "paper" | "sea" | null): void;
   /** What it is made of didn't come. */
   onOff(why: unknown): void;
 }
@@ -67,6 +81,9 @@ export class Scene {
   #town: Town | null = null;
   #world: Journey | null = null;
   #sea: SeaWindow | null = null;
+  #yard: Yard | null = null;
+  /** Where one is. */
+  #where: "paper" | "sea" | null = null;
   #inside: Inside | null = null;
   #view: View | null = null;
   #was: State;
@@ -94,8 +111,18 @@ export class Scene {
     town.look(view);
     this.#off = new AbortController();
     this.#sea = new SeaWindow(this.#off.signal, this.#calm);
-    // It comes quietly while one reads what it is about.
-    this.#sea.bring(world.tall).then(() => this.#follow(), this.#told.onOff);
+    this.#yard = new Yard(this.#off.signal, this.#calm);
+    // Each comes quietly while one reads what it is about, and the next one while one is busy in the first.
+    const [now, then] =
+      this.#session.state.phase === "sea" ? [this.#sea, this.#yard] : [this.#yard, this.#sea];
+    now
+      .bring(world.tall)
+      .then(() => {
+        this.#follow();
+        return then.bring(world.tall);
+      })
+      .then(() => this.#follow())
+      .catch(this.#told.onOff);
     this.#follow();
   }
   shut(boxes: Parameters<Journey["shut"]>[0]) {
@@ -108,7 +135,8 @@ export class Scene {
   #leaves() {
     this.#off?.abort();
     this.#sea?.dispose();
-    this.#sea = this.#inside = this.#view = this.#off = null;
+    this.#yard?.dispose();
+    this.#sea = this.#yard = this.#inside = this.#view = this.#off = this.#where = null;
   }
   /** The player came to a circle, or left it. */
   came(i: number) {
@@ -119,7 +147,7 @@ export class Scene {
   /** Where the jelly is on a page of this size, and how wide it is there. Null: one isn't behind the window. */
   jelly(wide: number, high: number): { x: number; y: number; r: number } | null {
     const [sea, inside] = [this.#sea, this.#inside];
-    if (!sea || !inside || !wide || !high) return null;
+    if (!sea || !inside || this.#where !== "sea" || !wide || !high) return null;
     const { at, size } = sea.jelly(wide < high);
     const [x, y] = inside.page(at, [wide, high]);
     const [side] = inside.page(at.clone().setX(at.x + size / 2), [wide, high]);
@@ -130,40 +158,78 @@ export class Scene {
     const now = this.#session.state;
     const was = this.#was;
     this.#was = now;
-    const [world, town, sea] = [this.#world, this.#town, this.#sea];
-    if (!world || !town || !sea) return;
-    if (now.phase === "sea") {
-      this.#shows(now);
-      if (!this.#inside) this.#dives();
-      if (!this.#inside) return;
-      if (now.sea.phase === "right" && was.sea.phase !== "right") {
+    const [world, town, sea, yard] = [this.#world, this.#town, this.#sea, this.#yard];
+    if (!world || !town || !sea || !yard) return;
+    const where = now.phase === "sea" || now.phase === "paper" ? now.phase : null;
+    if (where === "sea") this.#shows(now);
+    if (where === "paper") yard.show(this.#paper());
+    if (where !== this.#where) this.#goes(where, where === "sea" ? sea : where ? yard : null);
+    if (where && !this.#inside) return;
+    if (where) {
+      const [a, b] = [now[where].phase, was[where].phase];
+      if (a === "right" && b !== "right") {
         this.#sound.play("right");
         town.glad();
       }
-    } else if (this.#inside) this.#rises();
-    if (!this.#inside) world.show(globe());
+    } else world.show(globe());
     this.#circles();
     this.#names();
   }
-  /** Down to the window, as soon as it is here. */
-  #dives() {
-    const [world, town, sea] = [this.#world, this.#town, this.#sea];
-    if (!world || !town || !sea?.has(world.tall)) return;
-    this.#inside = world.enter(sea, town.at);
+  /** Into a room as soon as it is here, or out to the globe. */
+  #goes(where: "paper" | "sea" | null, room: Room | null) {
+    const [world, town] = [this.#world, this.#town];
+    if (!world || !town) return;
+    if (this.#inside) {
+      const at = world.lands();
+      this.#inside = this.#view = this.#where = null;
+      if (at) town.put(at.x, at.z);
+      if (!room) {
+        this.#sound.play("right");
+        town.look(view);
+        town.glad();
+        this.#told.onDown(null);
+      }
+    }
+    if (!room?.has(world.tall)) return;
+    this.#inside = world.enter(room, town.at);
     if (!this.#inside) return;
+    this.#where = where;
     this.#view = this.#inside.view;
     this.#sound.play("enter");
     town.look(this.#view);
-    this.#told.onDown(true);
+    this.#told.onDown(where);
   }
-  #rises() {
-    const at = this.#world?.lands();
-    this.#inside = this.#view = null;
-    if (at) this.#town?.put(at.x, at.z);
-    this.#sound.play("right");
-    this.#town?.look(view);
-    this.#town?.glad();
-    this.#told.onDown(false);
+  /** What one sees in the yard. */
+  #paper(): YardSight {
+    const { paper } = this.#session;
+    const { task, round, phase, point, chosen } = paper.state;
+    const colour = (task.colour + (round ? 1 : 0)) % 5;
+    const step = paper.example.now;
+    if (step !== null) {
+      const done = [0, 1, blowsOf("square")][step] ?? 0;
+      return { sheet: { colour: 1, cut: "square", spot: 1, done, open: step === 2 } };
+    }
+    const cut = paper.form;
+    // Once it is cut it stays so, and the next question is about what is there.
+    const made = round === 2 || phase === "right" || phase === "over";
+    const sheet = { colour, cut, spot: task.spot, done: 0, open: made };
+    if (round === 2) {
+      const hang = phase === "cuts" || phase === "saw" || phase === "right" || phase === "over";
+      return { sheet, hang, card: point === "side" ? { kind: "side" } : null };
+    }
+    const { blows } = paper;
+    const edges = round ? [paper.tool] : task.tools;
+    if (point === "chisels") return { sheet, card: { kind: "edges", edges, cut } };
+    if (!round && chosen && chosen !== paper.tool)
+      return {
+        sheet,
+        blows: blows && { edge: blows.tool, many: 1, tries: true },
+        card: { kind: "trace", edge: chosen as typeof paper.tool, cut, done: phase === "saw" },
+      };
+    if (blows) return { sheet, blows: { edge: blows.tool, many: blows.many, tries: false } };
+    // Too few blows: what they left is still there while one reads that.
+    const n = phase === "saw" ? Number(chosen?.split("-")[1]) : 0;
+    return { sheet: { ...sheet, done: n, open: made || n >= blowsOf(cut) } };
   }
   /** What one sees through the window. */
   #shows({ sea: s }: State) {
@@ -183,10 +249,9 @@ export class Scene {
     const town = this.#town;
     if (!town) return;
     const { phase } = this.#session.state;
-    const picks: readonly Pick[] =
-      phase === "sea" ? this.#session.sea.answers : phase === "over" ? ["again"] : [];
+    const picks: readonly Pick[] = phase === "over" ? ["again"] : this.#session.answers;
     const inside = this.#inside;
-    const key = `${!!inside} ${picks.join(" ")}`;
+    const key = `${this.#where} ${picks.join(" ")}`;
     if (key !== this.#key) {
       this.#key = key;
       this.#picks = picks;
@@ -194,7 +259,7 @@ export class Scene {
       this.#told.onSpot(null);
       town.choose(picks.length ? this.#offer(picks, inside) : null);
     }
-    for (const a of this.#session.state.sea.tried) {
+    for (const a of this.#session.tried) {
       const i = picks.indexOf(a);
       if (i >= 0) town.chose(i, false);
     }
@@ -210,7 +275,7 @@ export class Scene {
       size,
       draw,
       reach: 99,
-      start: inside.at(WAITS[tall ? "tall" : "wide"]),
+      start: inside.at(WAITS[this.#where ?? "sea"][tall ? "tall" : "wide"]),
     };
   }
   /** One circle before the globe, in the middle of the places for three. */
