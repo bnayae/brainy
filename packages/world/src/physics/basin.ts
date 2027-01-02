@@ -56,6 +56,8 @@ export const cleared = (o: Orchard): Orchard => ({
   trees: o.trees.map((t) =>
     Math.hypot((t[0] ?? 0) + 6.8, (t[2] ?? 0) + 3.2) < 0.1 ? [-8.1, ...t.slice(1)] : t,
   ),
+  // From under the branch two lamps stood right behind what falls there, so they are further to the side.
+  lamps: o.lamps.map(([x, y, z]) => (x < -2.7 ? (z > -15 ? [-4.3, 0.03, z] : [-6.4, 2.3, z]) : [x, y, z])),
   grass: o.grass.filter(
     ([x, , z]) =>
       (Math.abs(x - AT.x) > 0.85 || Math.abs(z - AT.z) > 1.75) &&
