@@ -8,6 +8,7 @@ import {
 } from "@brainy/world/town/plays";
 import { type HeightsTask, heights } from "../../logic";
 import { CHOOSE } from "../acts";
+import { MOUNTAIN } from "../drawings";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf, mapOf, sideOf } from "./heights-drawings";
 import { shown as example, NAMES, REASONS, words } from "./heights-words";
@@ -121,6 +122,7 @@ export const heightsStation =
     return {
       id,
       title: "קווי הגובה",
+      drawing: MOUNTAIN,
       game,
       around: table.around,
       door: craft.spot(0, ISLAND.line),

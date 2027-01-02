@@ -11,14 +11,16 @@ import {
   tableTask,
   whyOf,
 } from "./index";
+import * as made from "./made";
+import { chance } from "./made/seeds";
 
-const tasks = table.packs[0]?.items ?? [];
-const only = (task: TableTask, chance = 0.4) =>
+const tasks = [...(table.packs[0]?.items ?? []), ...made.experiments(chance(2))];
+const only = (task: TableTask, luck = 0.4) =>
   new Table({
     tasks: [task],
     kept: { ...tableNothing, at: task.level },
     keep() {},
-    random: () => chance,
+    random: () => luck,
   });
 /** Goes on until it is over, and always with the first thing that is still open. */
 const plays = (game: Table) => {
@@ -33,9 +35,9 @@ test("every level has experiments, and there is a way through each", () => {
   for (let level = 0; level <= TABLE_TOP; level++)
     expect(tasks.filter((t) => t.level === level).length, `${level}`).toBeGreaterThan(1);
   for (const task of tasks)
-    for (const chance of [0, 0.3, 0.7, 0.99]) {
+    for (const luck of [0, 0.3, 0.7, 0.99]) {
       // In the bowl one may always add the wrong one, and then the other one is the way on.
-      const game = only(task, chance);
+      const game = only(task, luck);
       if (task.ask === "drops")
         for (let i = 0; i < 9 && game.state.phase !== "why"; i++) game.choose(task.bowl > 0 ? 1 : 0);
       plays(game);

@@ -9,7 +9,8 @@ import { mosaicScene } from "./scene";
 /** The mosaic on the square of the geometry: a fox made of parts, and at the end it lives. */
 const place: Place<mosaic.Fox, mosaic.Ground> = {
   title: "הפסיפס",
-  begin: (options) => new mosaic.Session(options),
+  // The fox is built from its body on, so what was there lately says nothing here.
+  begin: ({ keep: _, ...options }) => new mosaic.Session(options),
   site,
   scene: mosaicScene,
   // The steps are made by the game itself, so they have no circle.

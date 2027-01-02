@@ -12,6 +12,7 @@ import {
   type Texture,
 } from "three";
 import { CowHome, cowFiles } from "../cow";
+import { keenOf } from "../street/keen";
 import { bytes } from "../street/load";
 import type { Sound } from "../street/sound";
 import { type FloorPlan, inRow, type Plan, type Tile, toRight, type YardState } from "../yard/ground";
@@ -316,9 +317,11 @@ void main() { vSeen = seen; gl_Position = projectionMatrix * modelViewMatrix * v
     fragmentShader: /* glsl */ `
 uniform sampler2D map;
 varying vec3 vSeen;
+${keenOf("false", 2)}
 void main() {
-  vec4 c = texture2D(map, vSeen.xy / vSeen.z);
+  vec4 c = texture2D(map, vSeen.xy / vSeen.z), k = keen(map, vSeen.xy / vSeen.z);
   if (c.a < 0.5) discard;
+  if (k.a > 0.5) c = k;
   gl_FragColor = vec4(c.rgb, 1.0);
 }`,
   });
@@ -337,8 +340,9 @@ void main() {
 uniform sampler2D map;
 uniform float inked;
 varying vec2 vAt;
+${keenOf("false", 2)}
 void main() {
-  vec3 c = texture2D(map, vec2(vAt.x + 8.12, 0.88 - vAt.y) / 5.4).rgb;
+  vec3 c = keen(map, vec2(vAt.x + 8.12, 0.88 - vAt.y) / 5.4).rgb;
   float edge = min(vAt.y - ${EDGE.toFixed(2)}, ${NEAR_EDGE.toFixed(2)} - vAt.y);
   // A line of ink and a little shade beside the grass.
   c *= inked > 0.5 ? 1.0 : mix(0.86, 1.0, smoothstep(0.0, 0.5, edge));

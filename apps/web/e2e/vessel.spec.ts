@@ -48,7 +48,7 @@ test.describe("the journey in the blood vessels", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 3 });
     }),
   );
@@ -56,6 +56,13 @@ test.describe("the journey in the blood vessels", () => {
   test("the whole way, also through a wrong turn, and out to the gang", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Of the four journeys these two were there lately, and both others turn right first.
+    await page.addInitScript(() =>
+      localStorage.setItem(
+        "brainy.keep.vessel-journey",
+        JSON.stringify({ lately: ["left-left", "left-right"] }),
+      ),
+    );
     await page.goto("/#/game/vessel-journey");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await says(page, "שוחים עם הדם");
@@ -63,7 +70,7 @@ test.describe("the journey in the blood vessels", () => {
     await shot(page, "1-begins");
     await says(page, "באיזה צד יש יותר ניצוצות?");
     await shot(page, "2-fork");
-    // The first journey turns right, and then left.
+    // This journey turns right first.
     await hold(page, "ArrowLeft", /^כאן הסימנים/);
     await shot(page, "3-wrong");
     await says(page, "באיזה צד יש יותר ניצוצות?");
@@ -71,7 +78,12 @@ test.describe("the journey in the blood vessels", () => {
     await shot(page, "4-right");
     await says(page, "שוב מזלג. איפה יש יותר ניצוצות?");
     await fits(page);
-    await hold(page, "ArrowLeft", /^כלי הדם נעשה צר/);
+    // The second fork may go either way.
+    await hold(page, "ArrowLeft", /^כלי הדם נעשה צר|^כאן הסימנים/);
+    if (/^כאן/.test((await title(page).textContent()) ?? "")) {
+      await says(page, "שוב מזלג. איפה יש יותר ניצוצות?");
+      await hold(page, "ArrowRight", /^כלי הדם נעשה צר/);
+    }
     await shot(page, "5-narrow");
     await says(page, "מגיעים אל הפצע");
     await button(page, "להיאחז בדופן").click();

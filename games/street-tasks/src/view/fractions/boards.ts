@@ -1,27 +1,32 @@
-import type { Act } from "@brainy/world/town";
 import { Boards as Planks, type PlayOptions } from "@brainy/world/town/plays";
-import { boards, type FractionsTask } from "../../logic";
+import { boards, type FractionsTask, type flow, rest } from "../../logic";
+import { BOARDS } from "../drawings";
 import { shown as example, words } from "./boards-words";
 import { circles } from "./circles";
+import { onward } from "./onward";
 import { holds, LINES } from "./reach";
+import { LAY, PADS, restStation } from "./rest";
 import type { Pads, Station } from "./station";
 
-const LAY: Act = {
-  name: "להניח קרשים",
-  drawing: "M3.500 14.500l9-9 8 3-9 9zM3.500 14.500v3l8 3v-3M11.500 20.500l9-9v-3M7.700 10.300l8 3",
-};
-const PADS = [-1.7, 0, 1.7];
 const LINE = LINES.boards;
 
-/** A ditch and boards: how many of them it takes. */
+/** A ditch and boards: how many of them it takes. Whoever knows it goes on to ditches where a part of a board is over. */
 export const boardsStation =
   (tasks: readonly FractionsTask[]) =>
-  (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<boards.Boards> => {
+  (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station => {
     const id = "boards";
+    const was = kept(id);
+    let one = boards.keptOf(was);
+    const further = (was as { further?: unknown } | null)?.further;
+    let two: flow.Kept | null = further ? rest.keptOf(further) : null;
+    const save = () => keep({ ...one, ...(two && { further: two }) });
     const game = new boards.Boards({
       tasks: tasks.filter((t) => t.at === "boards"),
-      kept: boards.keptOf(kept(id)),
-      keep,
+      kept: one,
+      keep(now) {
+        one = now;
+        save();
+      },
     });
     const planks = new Planks(o.stage);
     const { craft } = planks;
@@ -37,10 +42,11 @@ export const boardsStation =
       planks.show(way.n / way.of, board, game.picked, boards.wayOf(s.task), !game.open);
       pads = { at, all: offers.map((n, i) => ({ draw: drawOf(`${n}`), off: s.did.tried.includes(i) })) };
     };
-    show();
-    return {
+    if (!two) show();
+    const first: Station<boards.Boards> = {
       id,
       title: "כמה קרשים צריך?",
+      drawing: BOARDS,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 2.8, 0]),
@@ -66,4 +72,16 @@ export const boardsStation =
       },
       dispose: () => planks.dispose(),
     };
+    const second = restStation(tasks, planks, two ?? rest.keptOf(null), (now) => {
+      two = now;
+      save();
+    });
+    return onward(first, second, {
+      top: boards.LEVELS - 1,
+      passed: !!two,
+      pass() {
+        two ??= rest.keptOf(null);
+        save();
+      },
+    });
   };

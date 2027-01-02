@@ -46,13 +46,14 @@ export class Meadow {
   #upright = true;
   readonly #calm: boolean;
 
+  readonly #lines: readonly T.Object3D[];
   constructor(stage: Stage) {
     this.#calm = stage.calm;
     const craft = new Craft(stage, ...GROUNDS.butterfly);
     this.craft = craft;
     // The line of each fraction.
     const line = craft.brick({ wide: 1.7, high: 0.07, deep: 0.16, color: "#f6ecd4", seed: 3 });
-    for (const x of [-X, X]) craft.add(line.clone(), x, 0, (TOP + LOW) / 2);
+    this.#lines = [-X, X].map((x) => craft.add(line.clone(), x, 0, (TOP + LOW) / 2));
     const tie = (
       from: readonly [number, number],
       to: readonly [number, number],
@@ -169,6 +170,8 @@ export class Meadow {
       uniform(this.#lead, "time", this.#time);
     }
     this.#fly(dt);
+    // Without the numbers over and under them they are only two bars that lie in the street.
+    for (const line of this.#lines) line.visible = !!at;
     this.craft.step(dt, cam, !!at);
   }
   #fly(_dt: number) {

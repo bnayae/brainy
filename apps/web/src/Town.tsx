@@ -1,8 +1,8 @@
 import type { MenuTopic } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import {
   Action,
   Amount,
-  Button,
   Close,
   Door,
   Frame,
@@ -11,6 +11,7 @@ import {
   Loading,
   Menu,
   Next,
+  Run,
   SaysContext,
   SettingsButton,
   Signpost,
@@ -52,7 +53,7 @@ import {
 import { spots } from "@brainy/world/ways/spots";
 import { lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { type DialHandle, GlobeDial } from "./GlobeDial";
-import { inGames } from "./games";
+import { home, inGames } from "./games";
 import { useKeys } from "./keys";
 import { playIn } from "./plays";
 import type { Here } from "./WorldMap";
@@ -63,6 +64,7 @@ const Explained = lazy(() => import("./Explained"));
 const OnwardSign = lazy(() => import("./OnwardSign"));
 const TaskGuide = lazy(() => import("./TaskGuide"));
 const TaskPoints = lazy(() => import("@brainy/ui/points"));
+const ClimbSign = lazy(() => import("./ClimbSign"));
 const CountrySigns = lazy(() => import("./CountrySigns"));
 /** What the button does where something is asked. */
 const acts: Record<Exclude<Task["act"], Act>, Act> = {
@@ -158,6 +160,10 @@ const withName: Partial<Record<Exclude<Task["act"], Act>, string>> = { pick: "ל
 /** Which gate one comes out of: the one that leads to where one was, and for a game the one that leads into it. */
 const gateOf = (from?: string) => Object.entries(inGames).find(([, game]) => game === from)?.[0] ?? from;
 
+/** From the map one gets anywhere. It is said once each time the app is opened, in the square. */
+let offered = false;
+const OFFER = 10_000;
+
 /** Where that is on the map. Whoever is in a place that isn't on it is where its way in stands. */
 const where = (street: Street, id: string): Here => {
   const way = spots[outside(id) ?? ""]?.[id];
@@ -219,6 +225,8 @@ export default function Town({
   /** Where one learns isn't in the picture: a sign leads there. */
   const [guide, setGuide] = useState<Guide | null>(null);
   const [walked, setWalked] = useState(false);
+  /** The words under the map that offer to begin from it. */
+  const [offer, setOffer] = useState(() => !offered && id === home);
   /** The closed gate that one stands at. */
   const [waits, setWaits] = useState<string | null>(null);
   /** What was touched, and the words it says. */
@@ -227,6 +235,9 @@ export default function Town({
   const [globe, setGlobe] = useState<GlobeSays | null>(null);
   /** Someone is where one joins atoms or molecules: what is asked, and what the button does. */
   const [task, setTask] = useState<Task | null>(null);
+  /** What a touch on the button for running does here that isn't a jump, and what is before whoever climbs. */
+  const [can, setCan] = useState<"climbs" | "off" | null>(null);
+  const [climbs, setClimbs] = useState<{ symbol: string; name: string } | null>(null);
   const dial = useRef<DialHandle>(null);
   /** The explanation of what has come about is open. */
   const [more, setMore] = useState(false);
@@ -294,6 +305,8 @@ export default function Town({
         onSaid: setTold,
         onGlobe: setGlobe,
         onTask: setTask,
+        onCan: setCan,
+        onClimb: setClimbs,
         onGuide: setGuide,
         play: () => playIn(place.id),
         onDial: (at) => dial.current?.put(at),
@@ -332,8 +345,9 @@ export default function Town({
     return () => clearInterval(looks);
   }, [street]);
 
-  // The map covers all of it, so nothing is drawn behind it.
-  useEffect(() => street?.rest(paused), [street, paused]);
+  // The map covers all of it, and so does one's own place, so nothing is drawn behind them.
+  const hidden = paused || (menu && typeof signs.at.page === "string");
+  useEffect(() => street?.rest(hidden), [street, hidden]);
 
   // The light behind the closed gates gathers as the places come, and then they open.
   const next = waysFrom(place.id).find(closed);
@@ -366,9 +380,26 @@ export default function Town({
     }
   }, [street, character]);
 
-  useKeys(street, !menu && !paused, !!globe, () => setWalked(true));
+  useKeys(
+    street,
+    !menu && !paused,
+    !!globe,
+    () => setWalked(true),
+    climbs ? () => street?.take() : undefined,
+  );
 
   const words = asked ?? told;
+  const late = !!waits && closed(waits);
+  // The offer goes by itself, or when something else is pressed. Without 3D the map is the only way on, so there it stays.
+  const offers = offer && !!street;
+  const busy = menu || paused || late || !!words;
+  useEffect(() => {
+    if (!offers) return;
+    offered = true;
+    if (busy) return setOffer(false);
+    const ends = setTimeout(() => setOffer(false), OFFER);
+    return () => clearTimeout(ends);
+  }, [offers, busy]);
   const says = useContext(SaysContext);
   const near = !!asked;
   useEffect(() => void (near && says?.("near")), [near, says]);
@@ -392,7 +423,10 @@ export default function Town({
     <Frame
       title={place.title}
       full
-      onMap={() => onMap({ from: "near", here: street ? where(street, place.id) : undefined })}
+      onMap={() => {
+        setOffer(false);
+        onMap({ from: "near", here: street ? where(street, place.id) : undefined });
+      }}
       aside={
         <>
           {asked && !menu && (
@@ -431,20 +465,11 @@ export default function Town({
         <div className="tw-world" ref={holder}>
           {!flat && !covered && share < 1 && <Loading share={share}>{place.summary}</Loading>}
         </div>
-        {flat && (
-          <section className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }}>
-            <div className="b-panel">
-              <h2>לאן הולכים?</h2>
-              {waysFrom(place.id)
-                .filter((to) => !shut.includes(to))
-                .map((to) => (
-                  <Button key={to} look="quiet" disabled={closed(to)} onClick={() => go(to)}>
-                    {titles[to]}
-                  </Button>
-                ))}
-              <p className="b-note">העולם התלת-ממדי לא נפתח במכשיר הזה, אז עוברים מכאן.</p>
-            </div>
-          </section>
+        {flat && <div className="tw-flat" style={{ backgroundImage: `url(${views[place.id]})` }} />}
+        {(flat || offers) && !busy && (
+          <p className="tw-offer" data-fades={!flat || undefined}>
+            אפשר לבחור מכאן לאן ללכת
+          </p>
         )}
         {street && !menu && !paused && (
           <>
@@ -459,6 +484,22 @@ export default function Town({
                   street.steer(x, y);
                 }}
               />
+            )}
+            {/* At the globe and while an amount is set nobody runs. In an example its two buttons stand there. */}
+            {!amount && !globe && !shows && (
+              <Run can={can} onRun={(on) => street.run(on)} onDoes={(ask) => street.does(ask)} />
+            )}
+            {climbs && !told && (
+              <Suspense>
+                <ClimbSign street={street} {...climbs} />
+              </Suspense>
+            )}
+            {climbs && (
+              <Action name={`לבחור את ${climbs.name}`} ready onPress={() => street.take()}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
+                  <path d={acts.pick.drawing} />
+                </svg>
+              </Action>
             )}
             {place.globe && (
               <GlobeDial
@@ -490,7 +531,7 @@ export default function Town({
                 {/* A pin on the map, the way back, and a tick under a guess. */}
                 <svg viewBox="0 0 24 24" aria-hidden="true" strokeWidth="1.7">
                   {globe.act === "back" ? (
-                    <path d="M4 12h15M13 6l6 6-6 6" />
+                    <path data-turns d="M4 12h15M13 6l6 6-6 6" />
                   ) : guesses ? (
                     <path d="M5 12.500l4.700 4.700L19 7.500" />
                   ) : (
@@ -522,7 +563,7 @@ export default function Town({
                 />
               </Next>
             )}
-            {task && act && !shows && (
+            {task && act && !shows && !climbs && (
               <Action
                 name={
                   task.of
@@ -548,7 +589,7 @@ export default function Town({
                 <TaskPoints points={task.points} onPress={(id) => street.point(id)} />
               </Suspense>
             )}
-            {guide && !asked && (
+            {guide && !asked && !climbs && (
               <Signpost
                 side={guide.side}
                 title={`אל ${guide.name}`}
@@ -560,7 +601,7 @@ export default function Town({
                 </svg>
               </Signpost>
             )}
-            {door && !shows && (
+            {door && !shows && !climbs && (
               <Door
                 name={door.tool?.name ?? `להיכנס אל ${titles[door.to]}`}
                 ready={!closed(door.to)}
@@ -580,7 +621,7 @@ export default function Town({
                 onNext={door.more ? () => street.nextCrossing() : undefined}
               />
             )}
-            {waits && closed(waits) ? (
+            {late ? (
               <p className="tw-wait b-panel b-over">
                 {coming(waits).failed
                   ? `${titles[waits]}: צריך אינטרנט כדי להביא`
@@ -588,6 +629,11 @@ export default function Town({
               </p>
             ) : (
               tips && !words && !more && <Tip text={say} />
+            )}
+            {task?.paper && !more && (
+              <div className="tw-paper">
+                <img src={task.paper.src} alt={task.paper.says} lang="en" />
+              </div>
             )}
             {words && !more && (
               <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
@@ -597,8 +643,8 @@ export default function Town({
                     <small>דוגמה</small>
                   </>
                 )}
-                <b>{inLine(words.name)}</b>
-                {inLine(words.text)}
+                <b>{inLine(sentence(words.name))}</b>
+                {inLine(sentence(words.text))}
                 {steps && <Steps {...steps} />}
               </div>
             )}
@@ -621,7 +667,7 @@ export default function Town({
         <p className="tw-said" role="status">
           {shows && `דוגמה, צעד ${shows.step + 1} מתוך ${shows.of}. `}
           {words
-            ? `${words.name} ${words.text}`
+            ? sentence(`${words.name} ${words.text}`)
             : trip
               ? `רצים אל ${titles[trip]}`
               : gate

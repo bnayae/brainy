@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { Clues, cluesOf } from "./doors-clues";
+import { Clues } from "./clues";
+import { cluesOf } from "./doors-clues";
 import type { DoorsTask } from "./doors-item";
 
 const task: DoorsTask = { id: "a", level: 0, ask: "name", n: 6, doors: ["tent", "gem", "frame"] };
@@ -11,7 +12,7 @@ test("each kind of question has something to find out, on both sides", () => {
 });
 
 test("one is open at a time, another press closes it, and what belongs to another question does nothing", () => {
-  const clues = new Clues();
+  const clues = new Clues(cluesOf);
   clues.press(task, "name");
   expect(clues.open).toBe("name");
   clues.press(task, "side");
@@ -24,7 +25,7 @@ test("one is open at a time, another press closes it, and what belongs to anothe
 });
 
 test("only after a door that wasn't it one of them calls, and never while one is read", () => {
-  const clues = new Clues();
+  const clues = new Clues(cluesOf);
   const calls = (missed: boolean) =>
     clues
       .all(task, missed)
@@ -42,7 +43,7 @@ test("only after a door that wasn't it one of them calls, and never while one is
 });
 
 test("another exercise begins with all of them closed and new", () => {
-  const clues = new Clues();
+  const clues = new Clues(cluesOf);
   clues.begin("a 0");
   clues.press(task, "name");
   clues.begin("a 0");

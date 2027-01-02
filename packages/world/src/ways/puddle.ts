@@ -67,13 +67,14 @@ export const kind: WayKind = {
   light: "#9fe3f5",
   hole: [0, 1.7],
   stand: [-0.9, 2.15],
-  tall: { from: [-0.1, 3.3, 5.6], to: [0, 0.35, 0.2], fov: 60 },
+  tall: { from: [-0.42, 3.4, 5.9], to: [-0.34, 0.45, 0.2], fov: 60 },
   wide: { from: [-0.4, 2.8, 5], to: [0, 0.45, 0], fov: 46 },
   beyond: 0,
   least: 3.6,
   stops: [],
   round: 1.7,
   sign: [0, 0, -2.3],
+  leaps: true,
   // A jump into it, and down onto the ground of the other street.
   step(k, [x, z]): Step {
     const j = Math.min(1, k / IN);

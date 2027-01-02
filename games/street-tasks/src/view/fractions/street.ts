@@ -3,23 +3,17 @@ import {
   type Choice,
   Choices,
   type MakePlay,
-  Name,
+  Names,
   onGround,
-  type PlayCamera,
   type PlayOptions,
   Watch,
 } from "@brainy/world/town/plays";
-import { soFar } from "../../logic";
+import { named, soFar } from "../../logic";
 import { CHOOSE, NEXT } from "../acts";
 import type { AnyFlow, Button, Pads, Station } from "./station";
 
 /** One who only walks by isn't stopped: it begins when somebody stays in its circle for so long, in seconds. */
 const STAYS = 0.5;
-/** From how far the name of a station is read, in metres, and how far from the middle of the picture it may be. */
-const FAR = 24;
-/** From nearer than this it would stand over the whole picture, and one sees the thing itself. */
-const CLOSE = 6.5;
-const AHEAD = 0.72;
 const nowhere: Pads = { all: [], at: [] };
 /** How big the circles are, next to those of a game on its own. */
 const BIG = 1.08;
@@ -62,12 +56,10 @@ export const street =
     const doors = new Choices(all.length, o.color);
     /** The circle that calls one into a place of its own is there too, so it isn't one of the others. */
     const gates = all.map((s) => (s.around ? new Choices(1, o.color) : null));
-    const names = all.map((s) => new Name(s.title, s.name));
-    // It is read whole, also when a tree stands before it.
-    for (const { mesh } of names) for (const m of [mesh.material].flat()) m.depthTest = false;
+    const names = new Names(all.map(({ title, name }) => ({ title, at: name })));
     const watch = new Watch(calm);
     const rings = gates.flatMap((g) => (g ? [g.group] : []));
-    const made = [choices.group, doors.group, ...rings, ...names.map((n) => n.mesh)];
+    const made = [choices.group, doors.group, ...rings, ...[...names].map((n) => n.mesh)];
     scene.scene.add(...made);
     scene.glows.push(...made);
     // What lies on the ground is mirrored where it lies itself, so the mirror needn't draw it.
@@ -79,9 +71,13 @@ export const street =
     const gate = all.map((s) => [s.door]);
 
     /** Those that one is led to. What is seen of them from afar stands under their names. */
-    const goals = open.flatMap(({ id, title, drawing, door: [x, z], name: [a, , b] }) =>
-      drawing ? [{ id, name: title, drawing, at: [x, z] as const, sight: [a, 1.3, b] as const }] : [],
-    );
+    const goals = all.map(({ id, title, drawing, door: [x, z], name: [a, , b] }) => ({
+      id,
+      name: title,
+      drawing,
+      at: [x, z] as const,
+      sight: [a, 1.3, b] as const,
+    }));
 
     let now: Station<AnyFlow> | null = null;
     /** The one that the camera still looks at, on its way back. */
@@ -172,7 +168,7 @@ export const street =
             example: state.phase !== "done",
             easier: now.game.hard,
           }),
-          so: soFar(state),
+          so: { ...soFar(state), at: named(now.id, state.task.id) },
         },
       };
       const key = JSON.stringify(task);
@@ -183,30 +179,6 @@ export const street =
 
     const tapped = (to: [x: number, z: number]) =>
       doors.tap(to) ?? gates.map((g) => g?.tap(to)).find((p) => !!p) ?? null;
-    /** How much of each name is seen, and whose name it is now. */
-    const seen = all.map(() => 0);
-    let called = -1;
-    /** One name at a time: of the nearest one that the camera looks towards. The one before goes first. */
-    const named = (dt: number, [x, z]: readonly [number, number], cam: PlayCamera, much: number) => {
-      const [, , , , , , , , c = 0, , d = 0] = cam.matrixWorld.elements;
-      const far = all.map(({ name: [a, , b] }, i) => {
-        const [p, q] = [a - cam.position.x, b - cam.position.z];
-        const away = Math.hypot(p, q);
-        if (now || away > FAR || away < CLOSE || -(p * c + q * d) < away * AHEAD)
-          return Number.POSITIVE_INFINITY;
-        // Between two that are as near it doesn't jump from one to the other.
-        return Math.hypot(a - x, b - z) - (i === called ? 1 : 0);
-      });
-      const least = Math.min(...far);
-      called = Number.isFinite(least) ? far.indexOf(least) : -1;
-      const clear = seen.every((s, i) => i === called || s < 0.05);
-      names.forEach((n, i) => {
-        const to = i === called && clear ? 1 : 0;
-        seen[i] = (seen[i] ?? 0) + (to - (seen[i] ?? 0)) * (calm ? 1 : 1 - Math.exp(-dt * 7));
-        n.step(much * (1 - watch.look) * (seen[i] ?? 0), cam);
-      });
-    };
-
     return {
       get on() {
         return !!now;
@@ -214,11 +186,15 @@ export const street =
       get side() {
         return last.side;
       },
-      facing: () => now?.facing?.() ?? last.side + Math.PI,
-      goals: goals.length ? goals : undefined,
+      goals,
       calls(id) {
         doors.calls = open.findIndex((s) => s.id === id);
+        all.forEach((s, i) => {
+          const ring = gates[i];
+          if (ring) ring.calls = s.id === id ? 0 : -1;
+        });
       },
+      facing: () => now?.facing?.() ?? last.side + Math.PI,
       step(dt, player, cam, hint = 0) {
         const here = [player.x, player.z] as const;
         const stays = now?.holds(...here, true);
@@ -250,7 +226,7 @@ export const street =
         choices.step(dt, here, tilt, calm);
         doors.step(dt, here, tilt, calm);
         for (const g of gates) g?.step(dt, here, tilt, calm);
-        named(dt, here, cam, 1 - hint);
+        names.step(dt, here, cam, (1 - hint) * (1 - watch.look), calm, () => !now);
         // It may be over by a press of the button, and also by walking there.
         const over = now?.game.state.phase === "done" && !now.game.state.shows;
         if (over && !glad) o.glad();
@@ -271,6 +247,7 @@ export const street =
         now.more.press(id);
         o.onSound("tap");
       },
+      leaps: (at, turn, runs) => now?.leaps?.(at, turn, runs) ?? null,
       hold: (x, y, cam) => now?.hold?.(x, y, cam) ?? null,
       get whole() {
         return all.some((s) => s.around?.whole);
@@ -287,7 +264,7 @@ export const street =
         return (choices.shown ? choices.tap(to) : tapped(to)) ?? now?.tap?.(to) ?? null;
       },
       dispose() {
-        for (const d of [...all, choices, doors, ...gates, ...names]) d?.dispose();
+        for (const d of [...all, choices, doors, ...gates, names]) d?.dispose();
       },
     };
   };

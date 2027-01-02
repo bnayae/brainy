@@ -13,6 +13,14 @@ const walk = (dir) =>
     .filter((f) => f.isFile())
     .map((f) => join(f.parentPath, f.name));
 
+const later = JSON.parse(readFileSync(new URL("../apps/web/later.json", import.meta.url), "utf8"));
+/** The shelf of words, or the newspaper, that a file is of: each comes by itself, so nobody brings all of `words` at once. */
+const shelfOf = (folder, file) => {
+  if (folder !== "words") return false;
+  const of = file.split(".")[0].replace(/^voice-[a-z]+-/, "");
+  return Object.keys(later).find((p) => p === `shelf_${of}` || (p === "news" && /^news(-|$)/.test(of)));
+};
+
 /** The parts that the files of packages/world/assets belong to: [kind, name, kilobytes]. */
 export function partsOf(files) {
   const parts = [];
@@ -32,8 +40,8 @@ export function partsOf(files) {
       if (!name.endsWith(".json")) parts.push(["clip", name, kb(bytes)]);
     } else {
       // Everything else is an area. Nobody loads two looks of it at once.
-      const area = [folder, ...rest.slice(0, -1)].join("/");
       const file = rest.at(-1);
+      const area = shelfOf(folder, file) || [folder, ...rest.slice(0, -1)].join("/");
       const looks = file.startsWith("sketch")
         ? ["sketch"]
         : /^(city|glow)/.test(file)
@@ -131,6 +139,15 @@ function main() {
     if (size > budget.parts[part])
       problems.push(`The part ${part}: ${size} KB, and ${budget.parts[part]} KB is the most`);
     console.log(`part ${part}: ${size} of ${budget.parts[part]} KB`);
+  }
+  // A street whose shelves come one by one is still one place, and an owner said how much a place may bring.
+  for (const [street, most] of Object.entries(budget.streets)) {
+    const all = own.parts
+      .filter(([, p]) => p === street || p === "news" || p.startsWith("shelf_"))
+      .reduce((a, [, , kb]) => a + kb, 0);
+    if (all > most)
+      problems.push(`The street ${street} with its shelves: ${all} KB, and ${most} KB is the most`);
+    console.log(`street ${street} with its shelves: ${Math.round(all)} of ${most} KB`);
   }
   if (all > budget.all)
     problems.push(`Everything else together: ${all} KB, and ${budget.all} KB is the most`);

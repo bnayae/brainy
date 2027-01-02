@@ -20,6 +20,13 @@ const all = () => {
     for (const { id, places } of items) {
       lab.open(id);
       say();
+      for (const at of places.keys())
+        if (lab.wonders(at)) {
+          lab.ask(at);
+          say();
+          lab.guess(at > 0);
+          say();
+        }
       for (let k = 0; k < 3; k++)
         places.forEach((_, i) => {
           lab.swap(i);
@@ -57,4 +64,31 @@ test("what is said is what is seen", () => {
   lab.open("skin");
   lab.swap(1);
   expect(labWords(lab.state).name).toBe("G במקום C: פחות מלנין");
+});
+
+test("one is asked before the letter comes, and the help doesn't tell what it will do", () => {
+  const lab = new Lab(items, () => 0.1);
+  lab.open("eyes");
+  lab.ask(0);
+  for (let i = 0; i <= LAB_HINTS; i++) {
+    const { name, text } = labWords(lab.state);
+    expect(name).toBe("G במקום A: מה יקרה?");
+    expect(text).not.toMatch(/כחול|חום|חומות/);
+    lab.hint();
+  }
+  lab.guess(true);
+  expect(labWords(lab.state)).toEqual({
+    name: "G במקום A: עיניים כחולות",
+    text: "הפוך ממה שניחשת: פחות מלנין, ולא צבע כחול",
+  });
+  lab.back();
+  lab.open("skin");
+  for (const at of [0, 1]) {
+    lab.ask(at);
+    lab.guess(true);
+  }
+  expect(labWords(lab.state)).toEqual({
+    name: "G במקום C: פחות מלנין",
+    text: "במקום אחר G עשתה הפוך. גם המקום חשוב",
+  });
 });

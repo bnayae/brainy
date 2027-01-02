@@ -10,7 +10,7 @@ const app = {
   "index.js": chunk(["apps/web/src/main.tsx", "games/bronze-forge/src/sign.ts"]),
   "Town.js": chunk(["apps/web/src/Town.tsx"], "index.js", "town.js"),
   "town.js": chunk(["packages/world/src/town/town.ts"], "index.js"),
-  "Game.js": chunk(["games/bronze-forge/src/packs/orders.json"], "index.js", "schemas.js"),
+  "Game.js": chunk(["games/bronze-forge/src/packs/bronze.json"], "index.js", "schemas.js"),
   "schemas.js": chunk(["node_modules/zod/v4/core/schemas.js"]),
 };
 
@@ -26,7 +26,7 @@ test("the texts of a game and what checks them are found in the opening, also be
   expect(tooEarly(first)).toEqual(["games/rain/src/packs/rounds.json (index.js)"]);
   const street = { ...app, "town.js": chunk(["packages/world/src/town/town.ts"], "Game.js") };
   expect(tooEarly(street)).toEqual([
-    "games/bronze-forge/src/packs/orders.json (Game.js)",
+    "games/bronze-forge/src/packs/bronze.json (Game.js)",
     "node_modules/zod/v4/core/schemas.js (schemas.js)",
   ]);
 });

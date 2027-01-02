@@ -1,13 +1,14 @@
 import { COLUMNS, ROWS } from "@brainy/world/town/plays";
 import { expect, test } from "vitest";
-import { type Spot, trove } from "../../logic";
+import { made, type Spot, trove } from "../../logic";
+import { chance } from "../../logic/made/seeds";
 import { FIELD } from "../../logic/trove-item";
 import { unread } from "../sums";
 import { teaches } from "../teaches";
 import { geoTrove } from "./trove-street";
 import { shown, words } from "./trove-words";
 
-const tasks = geoTrove.packs.flatMap((p) => p.items);
+const tasks = [...geoTrove.packs.flatMap((p) => p.items), ...made.troves(chance(3))];
 
 test("the field that is seen is as large as the one that is asked about", () => {
   expect([COLUMNS, ROWS]).toEqual([FIELD.columns, FIELD.rows]);

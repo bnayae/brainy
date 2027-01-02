@@ -1,10 +1,14 @@
 import { type Blob3D, bytes, unpack } from "../../street/load";
+import called from "./called.json";
+import within from "./within.json";
 
 export type LonLat = [lon: number, lat: number];
 /** A country as it is on the map. */
 export interface Country {
   id: string;
   name: string;
+  /** The same inside a sentence: in some languages a few of them take a word before them there. */
+  said: string;
   /** The middle of its largest part. */
   at: LonLat;
   /** Where its name stands best: always inside it. */
@@ -14,6 +18,7 @@ export interface Country {
   /** From and to, in both directions. */
   box: [west: number, east: number, south: number, north: number];
 }
+type Names = Readonly<Record<string, string>>;
 const RAD = Math.PI / 180;
 /** How far a finger may be from a small country and still mean it, in degrees. */
 const CLOSE = 2.6;
@@ -130,7 +135,10 @@ export function readEarth(blob: Blob3D): Earth {
       if (ring.length > 2) rings.push(ring);
     }
     rings = together(rings, rest.at[0]).sort((a, b) => areaOf(b) - areaOf(a));
-    return { ...rest, rings, box: [...ends(rings, 0), ...ends(rings, 1)] as Country["box"] };
+    // Their names are in the code and not in the file, so that they are there in every language.
+    const name = (called as Names)[rest.id] ?? rest.name;
+    const said = (within as Names)[rest.id] ?? name;
+    return { ...rest, name, said, rings, box: [...ends(rings, 0), ...ends(rings, 1)] as Country["box"] };
   });
   return { countries, lines };
 }

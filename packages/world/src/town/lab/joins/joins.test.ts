@@ -13,7 +13,7 @@ import { Joins } from "./index";
 import { chain } from "./proteins";
 import { bonds, slab } from "./slab";
 
-const words = JSON.parse(readFileSync("packages/world/model/elements_he.json", "utf8")) as Record<
+const words = JSON.parse(readFileSync("packages/world/src/town/lab/table.json", "utf8")) as Record<
   string,
   [string, string]
 >;

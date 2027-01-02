@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Made, Task } from "../data";
 import { type Form, SIZE } from "../glass";
 import { type Atom, atoms, formOf, type Goal, goals, Ladder, type Rung } from "./goals";
-import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View } from "./stage";
+import { type Drawn, ease, mix, type Now, type Sounds, type Stage, Stone, V, type View, WALL } from "./stage";
 
 const LINE = -23.625;
 /** Where the three stones lie, and where the molecule hangs, in an upright picture and in one on its side. */
@@ -79,6 +79,11 @@ export class Build implements Stage {
     this.#ladder.next();
     if (this.#mine) this.#fresh();
   }
+  #clock = 0;
+  readonly goal = WALL;
+  get open() {
+    return this.#mine;
+  }
   get #mine() {
     return this.#ladder.now.from === "stones";
   }
@@ -150,7 +155,8 @@ export class Build implements Stage {
   }
   #lift: Record<Atom, number> = { H: 0, O: 0, C: 0 };
 
-  step({ dt, her, up, calm, on, here }: Now, { list, dots, tags }: Drawn) {
+  step({ dt, her, up, calm, on, here, near }: Now, { list, dots, tags }: Drawn) {
+    this.#clock += dt;
     const { stones, middle, size } = PLACES[up ? "up" : "wide"];
     if (up !== this.#up) this.#up = up;
     this.#made = [];
@@ -181,11 +187,12 @@ export class Build implements Stage {
     // ---- the stones, and the atom that waits over each
     KINDS.forEach((k, i) => {
       const mine = this.#on === k;
-      const calls = here && k === want && !mine;
-      const beat = calm ? 0.6 : 0.5 + 0.5 * Math.sin(time * 3.2);
+      // From afar all of them call, for it is only said where to go.
+      const calls = near || (here && k === want && !mine);
+      const beat = calm ? 0.6 : 0.5 + 0.5 * Math.sin(this.#clock * 3.2);
       this.#stones[k].set(
         mine ? 1 : calls ? 0.55 + 0.45 * beat : 0,
-        calls && !calm ? (time * 0.55) % 1 : -1,
+        calls && !calm ? (this.#clock * 0.55) % 1 : -1,
         // From far only a thin line, a part of the ground.
         this.#seen * mix(0.35, k === want || mine || !here ? 1 : 0.6, on),
       );

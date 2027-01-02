@@ -18,6 +18,19 @@ test("one look of an area is counted at a time, with what both of them share", (
   expect(tooHeavy(parts, most)).toEqual([]);
 });
 
+test("a shelf of words that comes by itself is an area of its own", () => {
+  const parts = partsOf([
+    file("words/home.bin", 160),
+    file("words/voice-en-home.mp3", 170),
+    file("words/food.bin", 200),
+    file("words/news-eat.avif", 120),
+    file("words/voice-en-news-more.mp3", 110),
+  ]);
+  expect(parts).toContainEqual(["area", "news, city", 230]);
+  expect(parts).toContainEqual(["area", "shelf_home, city", 330]);
+  expect(parts).toContainEqual(["area", "words, city", 200]);
+});
+
 test("what is too heavy is named, and the drawn street may stay as it was", () => {
   const heavy = (...files) => tooHeavy(partsOf(files), most);
   expect(heavy(file("characters/wizard.glb", 451))).toEqual([

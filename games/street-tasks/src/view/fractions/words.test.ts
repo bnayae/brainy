@@ -8,21 +8,34 @@ import {
   butterfly,
   type flow,
   fountain,
+  type LanternsTask,
+  type LightsTask,
+  lanterns,
+  lights,
+  type MixedTask,
+  made,
+  mixed,
   mosaic,
   pies,
+  type RestTask,
+  rest,
   towers,
   wall,
 } from "../../logic";
-import { fractions } from "../fractions-street";
-import { teaches } from "../teaches";
+import { chance } from "../../logic/made/seeds";
+import { readable, teaches } from "../teaches";
 import { words as ofBarrels, shown as showBarrels } from "./barrels-words";
 import { words as ofBoards, shown as showBoards } from "./boards-words";
 import { words as ofBoats, shown as showBoats } from "./boats-words";
 import { words as ofBridge, shown as showBridge } from "./bridge-words";
 import { words as ofButterfly, shown as showButterfly } from "./butterfly-words";
 import { words as ofFountain, shown as showFountain } from "./fountain-words";
+import { CLUES as HANGS, words as ofLanterns, shown as showLanterns } from "./lanterns-words";
+import { CLUES, words as ofLights, rightOf, shown as showLights } from "./lights-words";
+import { words as ofMixed, CLUES as SUMS, shown as showMixed } from "./mixed-words";
 import { words as ofMosaic, shown as showMosaic } from "./mosaic-words";
 import { words as ofPies, shown as showPies } from "./pies-words";
+import { CLUES as LEFT, words as ofRest, shown as showRest } from "./rest-words";
 import type { AnyFlow, Words } from "./station";
 import { words as ofTowers, shown as showTowers } from "./towers-words";
 import { words as ofWall, shown as showWall } from "./wall-words";
@@ -45,8 +58,8 @@ interface Lost {
   /** One shows it in another way than by choosing, so there is nothing to choose wrong. */
   sure?: true;
 }
-const at = <T extends { at: string }>(place: string) =>
-  fractions.packs.flatMap((p) => p.items).filter((t) => t.at === place) as unknown as T[];
+const all = made.fractions(chance(2));
+const at = <T extends { at: string }>(place: string) => all.filter((t) => t.at === place) as unknown as T[];
 
 const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> = {
   fountain(kept, random) {
@@ -122,6 +135,26 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       example: showBoards,
     };
   },
+  mixed(kept, random) {
+    const game = new mixed.Mixed({ tasks: at("mixed"), kept, keep() {}, random });
+    return {
+      game,
+      levels: mixed.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofMixed(game.state),
+      example: showMixed,
+    };
+  },
+  rest(kept, random) {
+    const game = new rest.Rest({ tasks: at("rest"), kept, keep() {}, random });
+    return {
+      game,
+      levels: rest.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofRest(game.state),
+      example: showRest,
+    };
+  },
   mosaic(kept, random) {
     const game = new mosaic.Mosaic({ tasks: at("mosaic"), kept, keep() {}, random });
     return {
@@ -133,6 +166,32 @@ const stations: Record<string, (kept: flow.Kept, random: () => number) => Lost> 
       },
       words: () => ofMosaic(game.state),
       example: showMosaic,
+    };
+  },
+  lanterns(kept, random) {
+    const game = new lanterns.Lanterns({ tasks: at("lanterns"), kept, keep() {}, random });
+    return {
+      game,
+      levels: lanterns.LEVELS,
+      play: (any) => game.choose(any(3)),
+      words: () => ofLanterns(game.state),
+      example: showLanterns,
+    };
+  },
+  lights(kept, random) {
+    const game = new lights.Lights({ tasks: at("lights"), kept, keep() {}, random });
+    return {
+      game,
+      levels: lights.LEVELS,
+      play(any) {
+        if (game.compares) return game.choose(any(3));
+        const want = (lights.wants(game.state.task)[0] ?? 1) - 1;
+        // Nobody finds one of a hundred by chance.
+        const n = any(3) ? any(100) : want;
+        game.light({ row: n % 10, column: Math.floor(n / 10) });
+      },
+      words: () => ofLights(game.state),
+      example: showLights,
     };
   },
   boats(kept, random) {
@@ -219,6 +278,47 @@ for (const [name, make] of Object.entries(stations))
     teaches(
       at<{ id: string; level: number; at: string }>(name),
       make,
-      name === "fountain" ? [fountain.PARTS] : [],
+      name === "fountain" ? [fountain.PARTS] : name === "lights" ? [10, 100] : [],
     );
   });
+
+test("the points beside the lights can be read, and none of them says what comes out", () => {
+  for (const task of at<LightsTask>("lights")) {
+    const clues = lights.cluesOf(task);
+    expect(clues.length).toBeGreaterThan(1);
+    for (const clue of clues) {
+      const line = CLUES[clue].says(task);
+      readable(line);
+      expect(`${line.name} ${line.text}`.split(/[ ,]/), task.id).not.toContain(
+        task.does === "light" ? rightOf(task).replace("/", "⁄") : task.asked[0],
+      );
+      if (task.does === "compare") expect(lights.wants(task)).not.toContain(CLUES[clue].lit?.(task));
+    }
+  }
+});
+
+test("the points beside the rope can be read, and tell of other numbers", () => {
+  for (const task of at<LanternsTask>("lanterns"))
+    for (const clue of lanterns.cluesOf(task)) {
+      const line = HANGS[clue].says(task);
+      readable(line);
+      expect(`${line.name} ${line.text}`, task.id).not.toContain(` ${task.mine} `);
+    }
+});
+
+test("the points beside the pies can be read", () => {
+  for (const task of at<MixedTask>("mixed"))
+    for (const clue of mixed.cluesOf(task)) readable(SUMS[clue].says(task));
+});
+
+test("the points beside the boards can be read", () => {
+  for (const task of at<RestTask>("rest"))
+    for (const clue of rest.cluesOf(task)) readable(LEFT[clue].says(task));
+});
+
+test("whatever is made can be read: what is asked, and every step of it as an example", () => {
+  const station = new Map(Object.entries(stations).map(([at, make]) => [at, make({ ...nobody }, () => 0)]));
+  for (const task of all)
+    for (const line of station.get(task.at)?.example(task as never) ?? [{ name: task.at, text: "" }])
+      readable(line);
+});

@@ -55,10 +55,12 @@ export const lights: Record<string, string> = {
   rain: "#8fd6ff",
   physics: "#ffe08a",
   sea: "#ffb35c",
+  winds: "#9fe7ff",
   body: "#ff8f78",
   vessel: "#ff8a4a",
   math: "#9fdcea",
   mirrors: "#ffbe7a",
+  race: "#5fe8ff",
 };
 
 /**

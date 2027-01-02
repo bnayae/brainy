@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { help } from "./menu";
 import { walk } from "./walk";
@@ -12,16 +13,26 @@ const says = (page: Page, title: string | RegExp) =>
 type Shown = HTMLCanvasElement & {
   down(): number;
   heads(): ({ x: number; y: number } | null)[];
+  moored(): { x: number; y: number } | null;
   clock(k: number): { x: number; y: number } | null;
   boat(): { x: number; z: number; hand: boolean; led: boolean };
 };
+
+/** As it is written in the pack. What is made up in a visit would be another order each time. */
+const pack = new URL("../../../games/monster-sea/src/packs/strait.json", import.meta.url);
+const made = (JSON.parse(readFileSync(pack, "utf8")) as { items: unknown[] }).items;
+const waits = (page: Page, round = "three-heads") =>
+  page.addInitScript(
+    ([key, value]) => localStorage.setItem(key ?? "", value ?? ""),
+    ["brainy.kept.monster-sea", JSON.stringify({ round, fed: [], made })],
+  );
 
 /** Nothing runs off the screen or lies on something else, and what is pressed is big enough for a small finger. */
 async function fits(page: Page) {
   const wrong = await page.evaluate(() => {
     const out: string[] = [];
     const seen =
-      "header .b-button, .ms-ask, .ms-points > div, .ms-link, .ms-helm, .ms-nudge, .b-next, .b-stick, .b-frame .b-action";
+      "header .b-button, .ms-ask, .ms-points > div, .ms-link, .ms-helm, .ms-nudge, .b-next, .b-stick, .b-door, .b-way-sign, .b-frame .b-action";
     const sheet = document.querySelector(".ms-sheet");
     const all = [...document.querySelectorAll(seen)]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -45,7 +56,7 @@ async function fits(page: Page) {
     }
     for (const e of document.querySelectorAll("button")) {
       const b = e.getBoundingClientRect();
-      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility())
+      if (b.width && Math.min(b.width, b.height) < 47.9 && e.checkVisibility({ visibilityProperty: true }))
         out.push(`${e.getAttribute("aria-label") ?? e.textContent} is small`);
     }
     return out;
@@ -123,7 +134,7 @@ test.describe("in the sea of monsters", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 3 });
     }),
   );
@@ -131,6 +142,7 @@ test.describe("in the sea of monsters", () => {
   test("the heads are fed by their order, and a point at the side stops the sea", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await waits(page);
     await page.goto("/#/game/monster-sea");
     await ready(page);
     await says(page, "סקילה רעבה");
@@ -163,17 +175,9 @@ test.describe("in the sea of monsters", () => {
   test("past the whirlpool: a guess, and then the clock that a finger turns", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    await waits(page, "first-way");
     await page.goto("/#/game/monster-sea");
     await ready(page);
-    await button(page, "הגדרות").click();
-    await page
-      .getByRole("region", { name: "הגדרות" })
-      .getByRole("button", { name: /^לימוד:/ })
-      .click();
-    await page
-      .getByRole("group")
-      .getByRole("button", { name: /^כריבדיס בולעת/ })
-      .click();
     await says(page, /^כריבדיס/);
     await page.waitForTimeout(2500);
     await fits(page);
@@ -242,6 +246,38 @@ test.describe("in the sea of monsters", () => {
     await expect(page.getByRole("dialog", { name: "מפה" })).toBeVisible();
     await page.goBack();
     await says(page, "סקילה רעבה");
+    expect(errors).toEqual([]);
+  });
+
+  test("the other boat leads to the sailing by the wind, and from there one comes back here", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/#/game/monster-sea");
+    await ready(page);
+    await page.waitForTimeout(1500);
+    await shot(page, "15-moored");
+    const at = await page.evaluate(() => document.querySelector<Shown>(".ms-canvas")?.moored());
+    await page.mouse.click(at?.x ?? 0, at?.y ?? 0);
+    const door = button(page, "אל השיט ברוח").and(page.locator(".b-door"));
+    await expect(door).toBeVisible(slow);
+    await expect(button(page, "שההגה יחזיר את הסירה")).toBeVisible(slow);
+    await page.waitForTimeout(4000);
+    await fits(page);
+    await shot(page, "16-beside");
+    await door.click();
+    await expect(page).toHaveURL(/#\/game\/wind-sailing$/, slow);
+    await expect(page.locator(".ws-ask h2")).toHaveText("הרוח מאחור", slow);
+    await button(page, "מפה").click();
+    const map = page.getByRole("dialog", { name: "מפה" });
+    await expect(map).toBeVisible();
+    await shot(page, "17-map");
+    await page.goBack();
+    await expect(map).toBeHidden();
+    await page.goBack();
+    await says(page, "סקילה רעבה");
+    await ready(page);
     expect(errors).toEqual([]);
   });
 

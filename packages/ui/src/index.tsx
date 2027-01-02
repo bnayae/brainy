@@ -10,6 +10,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 
 import { MenuPageContext } from "./menu/Menu";
@@ -18,9 +19,20 @@ export { Amount } from "./amount/Amount";
 export { Repeat, type Turn } from "./amount/turn";
 export { Door } from "./Door";
 export { Help, Steps, useHelp, Verdicts } from "./Help";
-export { type Deaf, type Listening, type Voice, VoiceContext, VoiceError } from "./menu/Heard";
+export { Drawing } from "./menu/drawings";
+export {
+  type Deaf,
+  type Listening,
+  listening,
+  reasons,
+  type Voice,
+  VoiceContext,
+  VoiceError,
+} from "./menu/Heard";
 export { Menu, type MenuPage, MenuPageContext, type MenuState, useMenu } from "./menu/Menu";
 export { signsOf, soundTopic } from "./menu/topics";
+export { Run } from "./run/Run";
+export type { Swipe } from "./run/swipe";
 export { type Says, SaysContext } from "./went";
 
 export function Button({ look, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { look?: "quiet" }) {
@@ -39,6 +51,8 @@ const goes = {
     "M8 10.500a2.700 2.700 0 1 0 0-.1M16 10.500a2.700 2.700 0 1 0 0-.1M3 19c.4-3.300 2.300-4.800 5-4.800s4.100 1.300 4 4.800c.4-3.300 1.300-4.800 4-4.800s4.600 1.500 5 4.800",
   start: "M16 5.500v13L6 12z",
 };
+/** Those that point along the way one reads. */
+const ways = new Set<keyof typeof goes>(["next", "back", "stage", "start"]);
 /** A small round button with a drawing and no words, for trying again and for going on. */
 export function Go({
   to,
@@ -55,7 +69,7 @@ export function Go({
 }) {
   return (
     <button type="button" {...rest} className="b-button b-go" data-look={look} aria-label={name}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-way={ways.has(to) || undefined}>
         <path d={goes[to]} />
       </svg>
     </button>
@@ -426,21 +440,27 @@ export function Zoom({ end, onZoom }: { end?: "near" | "far"; onZoom(way: 1 | -1
   );
 }
 
+const never = () => () => {};
+const nothing = () => undefined;
 /**
  * The one settings button of a game. Whatever isn't part of playing is inside the `Menu` that it opens, such as the sound,
  * the look of the world and the way to play, so that nothing else takes room on the screen.
  */
 export function SettingsButton({ open, onPress }: { open: boolean; onPress(): void }) {
   const page = useContext(MenuPageContext);
+  const glad = useSyncExternalStore(page?.glad?.on ?? never, page?.glad?.now ?? nothing);
+  const [seen, setSeen] = useState(glad);
   return (
     <button
       type="button"
       className="b-button b-settings"
+      data-glad={(!open && !!glad && glad !== seen) || undefined}
       data-look="quiet"
       aria-label="הגדרות"
       aria-expanded={open}
       onClick={() => {
         if (!open) page?.before?.();
+        setSeen(glad);
         onPress();
       }}
     >

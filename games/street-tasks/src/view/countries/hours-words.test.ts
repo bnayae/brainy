@@ -1,11 +1,12 @@
 import { expect, test } from "vitest";
-import { hours } from "../../logic";
+import { hours, made } from "../../logic";
+import { chance } from "../../logic/made/seeds";
 import { unread } from "../sums";
 import { teaches } from "../teaches";
 import { geoHours } from "./hours-street";
 import { degOf, lineOf, shown, words } from "./hours-words";
 
-const tasks = geoHours.packs.flatMap((p) => p.items);
+const tasks = [...geoHours.packs.flatMap((p) => p.items), ...made.hours(chance(3))];
 
 test("a line says to which side it is, also when the map goes on past its end", () => {
   expect([0, 90, -75, 180, 210, -165].map(lineOf)).toEqual([

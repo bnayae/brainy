@@ -1,0 +1,28 @@
+{
+  "packages/world/src/physics/cart.ts": {
+    "האוויר": "The air",
+    "העגלה": "The cart",
+    "דוחפים": "We push",
+    "הקיר": "The wall"
+  },
+  "packages/world/src/physics/physics.ts": {
+    "סימנת כאן": "Your mark"
+  },
+  "packages/world/src/physics/place.ts": {
+    "רחוב הפיזיקה": "Physics Street",
+    "מטע תפוחים על רגל הר. מכאן מתחילים לגלות למה הירח לא נופל": "An apple orchard at the foot of a mountain. Here we begin to find out why the Moon doesn't fall"
+  },
+  "packages/world/src/physics/slope.ts": {
+    "ריק": "Empty",
+    "מלא": "Full",
+    "המשיכה": "Pull",
+    "החיכוך": "Friction"
+  },
+  "packages/world/src/physics/water.ts": {
+    "150 גרם": "150 g",
+    "8 גרם": "8 g",
+    "200 גרם": "200 g",
+    "700 גרם": "700 g",
+    "תפוח": "Apple"
+  }
+}

@@ -1,11 +1,12 @@
 import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
+import { allHere, apart, bringOne, isHere } from "../../later";
 import type { Task } from "../lab/data";
 import { own, Solid } from "./goods";
 import { type Shelf as Models, Shelves } from "./models";
-import type { Language, Shelf, Word } from "./pack";
-import { type Asked, HARD, HINTS, Known, played, Round, STEPS, shelfOf } from "./rounds";
+import type { Language, Pack, Shelf, Word } from "./pack";
+import { type Asked, HARD, HINTS, Known, openOf, played, Round, STEPS, shelfOf } from "./rounds";
 import { SOUNDS } from "./sounds";
 import { Choice, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -39,6 +40,8 @@ export class Stall implements Stage {
   #then: Shelf | null = null;
   #more = false;
   #called = false;
+  /** The shelves that aren't on this device yet. */
+  readonly #far = new Set<string>();
   /** Somebody stepped out of the circles since the round was over. */
   #out = false;
   /** `wait`: the models are on their way. `none`: they can't come now. */
@@ -88,7 +91,32 @@ export class Stall implements Stage {
     this.#known = new Known(language.id);
     this.#round = null;
     this.#new = true;
-    this.#then = language.pack ? shelfOf(language.pack.shelves, this.#known) : null;
+    this.#far.clear();
+    if (!allHere())
+      for (const id of apart) {
+        this.#far.add(id);
+        void isHere(`shelf_${id}`).then((here) => here && this.#came(id));
+      }
+    this.#then = language.pack ? this.#choose(language.pack) : null;
+  }
+  /** One of the shelves that are here. */
+  #choose(pack: Pack): Shelf {
+    const here = pack.shelves.filter((s) => !this.#far.has(s.id));
+    return shelfOf(here, this.#known as Known);
+  }
+  #came(id: string) {
+    this.#far.delete(id);
+    // Nobody began yet, so it may be the first one too.
+    const pack = this.#language?.pack;
+    if (pack && this.#then && !this.#round && !this.#called) this.#then = this.#choose(pack);
+  }
+  /** The next shelf comes to this device quietly, while the one before it is played. */
+  #ahead() {
+    const all = this.#language?.pack?.shelves ?? [];
+    if (!this.#known || !this.#far.size) return;
+    const next = all.slice(0, openOf(all, this.#known) + 1).find((s) => this.#far.has(s.id))?.id;
+    const id = apart.find((a) => a === next);
+    if (id) void bringOne(`shelf_${id}`).then((here) => here && this.#came(id));
   }
   /** A new round, once the models of its shelf are here. */
   #open() {
@@ -108,6 +136,7 @@ export class Stall implements Stage {
       this.#models = models;
       if (models) this.#lay();
       else this.#phase = "none";
+      this.#ahead();
     });
   }
   /** What one may play after this round waits in the middle circle. */
@@ -115,7 +144,7 @@ export class Stall implements Stage {
     const pack = this.#language?.pack;
     const known = this.#known;
     if (!pack || !known) return;
-    const shelf = shelfOf(pack.shelves, known);
+    const shelf = this.#choose(pack);
     this.#then = shelf;
     this.#out = false;
     this.#hands.more(shelf.id);

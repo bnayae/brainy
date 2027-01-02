@@ -15,10 +15,23 @@ import {
   THREE,
   Watch,
 } from "@brainy/world/town/plays";
-import { fitOf, GONE, Helix, type HelixState, helixKeptOf, KINDS, otherSide, sideOf, soFar } from "../logic";
+import {
+  fitOf,
+  GONE,
+  Helix,
+  type HelixState,
+  helixKeptOf,
+  KINDS,
+  made,
+  otherSide,
+  sideOf,
+  soFar,
+} from "../logic";
 import { CHOOSE, NEXT } from "./acts";
+import { LADDER } from "./drawings";
 import { garden as street } from "./garden-street";
 import { helixWords } from "./garden-words";
+import { onePlace } from "./goal";
 import { reach } from "./reach";
 
 const LIFT: Act = { name: "לשלוח למעלה", drawing: "M12 20V5.500M6 11l6-6 6 6M5 20.500h14" };
@@ -32,7 +45,7 @@ export const takes = gardenTakes;
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
   const game = new Helix({
-    tasks: street.packs[0]?.items ?? [],
+    tasks: made.ladders(),
     kept: helixKeptOf(o.memory.read()),
     keep: (k) => o.memory.write(k),
   });
@@ -181,6 +194,12 @@ const make: MakePlay = (o) => {
     get on() {
       return on;
     },
+    ...onePlace(
+      { id: street.id, name: street.title, drawing: LADDER, at: [0, -11], sight: [0, 2, -15] },
+      (on) => {
+        choices.calls = on ? "all" : -1;
+      },
+    ),
     side: 0,
     facing: () => Math.PI,
     step(dt, at, cam, hint = 0) {

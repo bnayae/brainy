@@ -1,15 +1,19 @@
 import { expect, test } from "vitest";
 import barrelsPack from "../../packs/fractions-barrels.json";
 import boatsPack from "../../packs/fractions-boats.json";
+import { fractions } from "../made";
+import { chance } from "../made/seeds";
 import { answer, offers } from "./barrels";
 import { further, why } from "./boats";
-import { barrelsTask, boatsTask } from "./item";
+import { barrelsTask, boatsTask, type FractionsTask } from "./item";
+
+const mine = <At extends FractionsTask["at"]>(at: At) =>
+  fractions(chance(4)).filter((t): t is Extract<FractionsTask, { at: At }> => t.at === at);
 
 const text = ({ n, of }: { n: number; of: number }) => `${n}/${of}`;
 
 test("barrels: three different amounts are offered, and only one of them comes out", () => {
-  for (const raw of barrelsPack.items) {
-    const t = barrelsTask.parse(raw);
+  for (const t of barrelsPack.items.map((raw) => barrelsTask.parse(raw)).concat(mine("barrels"))) {
     const sum = answer(t);
     const all = offers(t);
     expect(new Set(all.map(text)).size, t.id).toBe(3);
@@ -24,8 +28,7 @@ test("boats: three different reasons, and each of them is true", () => {
     const [n = 0, of = 1] = s.split("/").map(Number);
     return n / of;
   };
-  for (const raw of boatsPack.items) {
-    const t = boatsTask.parse(raw);
+  for (const t of boatsPack.items.map((raw) => boatsTask.parse(raw)).concat(mine("boats"))) {
     const all = why(t);
     expect(new Set(all).size, `${t.id}: ${all.join(", ")}`).toBe(3);
     for (const line of all) {

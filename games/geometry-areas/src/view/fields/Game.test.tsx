@@ -11,6 +11,8 @@ import Game, { forget } from "./Game";
 type FieldItem = fields.FieldItem;
 const content = game.packs[0] as ContentPack<FieldItem>;
 const { area } = fields;
+/** What is asked here is made while one plays. */
+const pool = fields.made();
 beforeEach(() => {
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   vi.stubGlobal("matchMedia", () => ({ matches: false }));
@@ -43,7 +45,7 @@ const start = (more = {}, demo = false) => {
 
 test("half a field: one half lies on the other, all of it is too much, and then it is right", async () => {
   const { many } = start();
-  const first = pick(content.items, "half", new Set(), Math.random, true);
+  const first = pick(pool, "half", new Set(), Math.random, true);
   expect(many("ga-tree")).toBe(5);
   press("לסובב חצי על חצי");
   expect(await screen.findByText(/שני החצאים שווים בדיוק/)).toBeTruthy();
@@ -78,7 +80,7 @@ test("roads: the parts are pushed together, and a field like it is solved step a
   press(/^לימוד/);
   press(/^אימון/);
   press("שתי דרכים");
-  const first = pick(content.items, "cross", new Set(), Math.random, true);
+  const first = pick(pool, "cross", new Set(), Math.random, true);
   press("להצמיד את החלקים");
   await screen.findByText(`החלקים נצמדו למלבן אחד של ${first.w - 1} על ${first.h - 1}`);
   for (const [more, on] of [
@@ -89,7 +91,8 @@ test("roads: the parts are pushed together, and a field like it is solved step a
     await screen.findByRole("button", { name: on });
     press(on);
   }
-  const like = content.items.find((i) => i.use === "cross" && i !== first && area(i) < 40) as FieldItem;
+  const others = pool.filter((i) => i.use === "cross" && area(i) !== area(first) && area(i) < 40);
+  const like = others[Math.floor(others.length / 2)] as FieldItem;
   for (const step of together(like).steps) {
     expect(screen.getByRole("heading", { name: step.title })).toBeTruthy();
     press(`${step.answer}`);
@@ -101,7 +104,7 @@ test("roads: the parts are pushed together, and a field like it is solved step a
 
 test("a test of five fields without help, and then the score", async () => {
   const { onFinish } = start();
-  const items = pickTest(content.items, "trees", new Set(), Math.random);
+  const items = pickTest(pool, "trees", new Set(), Math.random);
   press("הגדרות");
   press(/^לימוד/);
   press(/^מבחן/);

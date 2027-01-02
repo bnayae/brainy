@@ -3,6 +3,7 @@ import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
+import type { Learned, PlayGoal } from "../plays/play";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
@@ -10,7 +11,7 @@ import { Lead } from "./lead";
 import { Library, STORIES, TELLS } from "./library";
 import { opened } from "./open";
 import { choose, chosen, type Language } from "./pack";
-import { Press } from "./press";
+import type { Press } from "./press";
 import { FRIEND } from "./shots";
 import { Sounds } from "./sounds";
 import { apart, Dusk, RADIUS, Words } from "./spots";
@@ -43,6 +44,14 @@ const CLOSE = 11;
 const SOON = 24;
 
 const seen = new T.Vector3();
+/** Where one chooses which language is learned here. */
+const LANGUAGES: PlayGoal = {
+  id: "language",
+  name: "איזו שפה לומדים?",
+  drawing: "M3 4h12v9H9.500l-3.500 3.500V13H3zM18 8h3v9h-2v3l-3-3h-5",
+  at: [-0.3, 16.2],
+  sight: [0, 2, 11],
+};
 
 /** Somebody who came: who it is, and whether a sentence says "he". */
 export interface Came {
@@ -53,12 +62,12 @@ export interface Came {
 export interface WordsOptions {
   /** The stations of the tenses, which are a file of their own. */
   Times: typeof Times;
+  /** The press and its newspaper, another one. */
+  Press: typeof Press;
   scene: PlaceScene;
   walk: Walk;
   /** The pictures of the words. */
   goods: T.Texture;
-  /** The figures that the press prints. */
-  people: T.Texture;
   /** A soft shadow for whoever stands at the stall. */
   shade: T.Mesh;
   signal: AbortSignal;
@@ -77,7 +86,7 @@ export interface WordsOptions {
  * What the street of words has and no other place: the line with a page for each language, the writing that comes once one
  * is chosen, and the stall where one learns its words. Its code comes only with that street.
  */
-export class WordStreet {
+export class WordStreet implements Learned {
   readonly group = new T.Group();
   readonly #o: WordsOptions;
   readonly #written: Written;
@@ -128,8 +137,7 @@ export class WordStreet {
     );
     this.#stall = new Stall(hands, o.shade, o.signal);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
-    this.#press = new Press(o.scene, hands, o.people, o.walk);
-    this.#press.hold();
+    this.#press = new o.Press(o.scene, hands, o.walk, o.signal);
     this.#library = new Library(o.scene, hands, o.goods, o.shade.clone());
     this.#library.hold();
     this.#times = new o.Times({
@@ -162,7 +170,7 @@ export class WordStreet {
       [
         ["מילים", 4.5, 3.75, 0.9],
         ["צלילים", 0, 0.75, 14.6],
-        ["משפטים", -2.85, 4.5, -1.6],
+        ["העיתון", -2.85, 4.5, -1.6],
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
@@ -215,6 +223,14 @@ export class WordStreet {
   get on() {
     return this.#here && this.#look > 0.3;
   }
+  /** One place at a time: what comes next, to where the arrows on the ground run as well. Before that, the line of the languages. */
+  get goals(): readonly PlayGoal[] {
+    if (!this.#language) return [LANGUAGES];
+    const { next } = this.#lead;
+    return next ? [{ ...next, sight: [next.at[0], 0.3, next.at[1]] }] : [];
+  }
+  /** Its circle calls all the time, until one is there. */
+  calls() {}
   /** From which side the camera looks there. */
   get side() {
     return 0;

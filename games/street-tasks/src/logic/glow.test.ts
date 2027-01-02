@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import pack from "../packs/garden-jelly.json";
 import { buildOf, threesOf } from "./code";
-import { CLUES, EXPLAINS, GLOW_HINTS, Glow, INTRO } from "./glow";
+import { CLUES, EXPLAINS, GLOW_HINTS, Glow, INTRO, rewritten } from "./glow";
 import { glowTask } from "./glow-item";
+import { chance } from "./made/seeds";
 
 const task = glowTask.parse(pack.items[0]);
 const begun = () => {
@@ -170,4 +171,41 @@ test("the help goes round, and whoever leaves keeps what was reached", () => {
   g.leave();
   expect(g.state).toMatchObject({ hints: 0, point: null, part: "lock" });
   expect(g.middle).toBe("TGT");
+});
+
+test("the letters and the order are others each time, and it is the same protein with the same lights", () => {
+  const [letters, goals] = [new Set<string>(), new Set<string>()];
+  for (let seed = 1; seed <= 600; seed++) {
+    const random = chance(seed);
+    const now = glowTask.parse(rewritten(task, random));
+    expect(now.links.map((l) => buildOf(l.letters)).join("")).toBe("SYG");
+    for (const { letters: three, others } of now.links) {
+      // The same three letters, and each order builds something else that isn't the end.
+      for (const o of others) expect([...o].sort()).toEqual([...three].sort());
+      expect(new Set([three, ...others, "TAA"].map(buildOf)).size, `${three} ${others}`).toBe(4);
+    }
+    expect(now.goals.map((g) => g.light).sort()).toEqual(["blue", "cyan", "green"]);
+    expect(now.goals[0]?.not).toBeUndefined();
+    expect(now.goals.find((g) => g.not)?.not).toBe(now.links[1]?.letters);
+    letters.add(now.links.map((l) => l.letters).join(" "));
+    goals.add(now.goals.map((g) => g.light).join(" "));
+    // One comes to the end of it, whatever it is.
+    const g = new Glow(now, random);
+    for (let i = 0; i < INTRO; i++) g.on();
+    while (g.next) g.build(g.state.choices.indexOf(g.next.letters));
+    g.on();
+    for (let i = 0; i < 3; i++) {
+      const three = threesOf(g.wanted).find((t) => t !== g.goal?.not) as string;
+      expect(tries(g, three), `${goals} ${three}`).toBe(true);
+      g.on();
+    }
+    expect(g.state.part).toBe("free");
+  }
+  expect(letters.size).toBeGreaterThan(25);
+  expect([...goals].sort()).toEqual([
+    "blue cyan green",
+    "blue green cyan",
+    "cyan blue green",
+    "cyan green blue",
+  ]);
 });

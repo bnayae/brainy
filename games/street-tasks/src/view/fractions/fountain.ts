@@ -10,6 +10,7 @@ import {
 } from "@brainy/world/town/plays";
 import type { FractionsTask } from "../../logic";
 import { fountain } from "../../logic";
+import { SLICES } from "../drawings";
 import { CHECK, tick } from "./acts";
 import { shown as example, words } from "./fountain-words";
 import { FRONT as DOOR, holds } from "./reach";
@@ -97,6 +98,7 @@ export const fountainStation =
     return {
       id,
       title: "מציפים חלק מהמזרקה",
+      drawing: SLICES,
       game,
       door: DOOR,
       name: [WHEEL.x, 3.6, WHEEL.z],

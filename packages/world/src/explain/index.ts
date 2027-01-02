@@ -1,3 +1,4 @@
+import { language, languages } from "@brainy/language";
 import type { Explanation } from "./explanation";
 
 export { pieces } from "../town/lab/elements";
@@ -14,10 +15,16 @@ const files = import.meta.glob<string>("../../assets/explain/*.mp3", {
 });
 const idOf = (path: string) => path.slice(path.lastIndexOf("/") + 1, path.lastIndexOf("."));
 
-/** By the name of what has come about: what is said about it, and where its sound is. */
-export const explanations: ReadonlyMap<string, { words(): Promise<Explanation>; file?: string }> = new Map(
-  Object.entries(said).map(([path, words]) => [
-    idOf(path),
-    { words, file: files[path.replace(/json$/, "mp3")] },
-  ]),
-);
+/**
+ * By the name of what has come about: what is said about it, and where its sound is. A recording is in one language. That of
+ * another one lies beside it, as air.en.json beside air.json, and until it is there nothing offers to explain.
+ */
+export const explainedIn = (now: string) =>
+  new Map(
+    Object.entries(said).flatMap(([path, words]) => {
+      const [id = "", of = languages[0].id] = idOf(path).split(".");
+      return of === now ? [[id, { words, file: files[path.replace(/json$/, "mp3")] }] as const] : [];
+    }),
+  );
+export const explanations: ReadonlyMap<string, { words(): Promise<Explanation>; file?: string }> =
+  explainedIn(language);

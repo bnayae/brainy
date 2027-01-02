@@ -100,7 +100,7 @@ test.describe("in the bay of the rain cycle", () => {
   // CI draws without a graphics chip, so it is drawn light.
   test.beforeEach(({ page }) =>
     page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       Object.assign(window, { brainySteps: 4 });
     }),
   );
@@ -205,6 +205,30 @@ test.describe("in the bay of the rain cycle", () => {
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await says(page, "הטיפה נפלה בשדה.");
     expect(errors).toEqual([]);
+  });
+
+  test("whoever presses the moment another question comes sees it to its end", async ({ page }) => {
+    await page.goto("/#/game/rain-cycle");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    const { width, height } = page.viewportSize() as { width: number; height: number };
+    await steer(page, width < height ? 1.12 : 2.1, 0);
+    await button(page, "הגדרות").click();
+    // As whoever presses twice: the wind is called while the field still dries.
+    await choose(page, "לימוד");
+    const pressed = await page.evaluate(async () => {
+      const press = (name: string) => {
+        const all = [...document.querySelectorAll<HTMLElement>("button")];
+        const one = all.find((b) => (b.getAttribute("aria-label") ?? b.textContent)?.trim().startsWith(name));
+        one?.click();
+        return !!one;
+      };
+      let twice = press("מה חסר?") ? 0 : 99;
+      do await new Promise(requestAnimationFrame);
+      while (!press("רוח") && ++twice < 20);
+      return twice < 20;
+    });
+    expect(pressed).toBe(true);
+    await says(page, "הרוח הביאה את הגשם");
   });
 
   test("one comes from the street of the countries, on foot or by the map, and gets back to it", async ({

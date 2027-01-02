@@ -44,24 +44,6 @@ export interface Change {
   /** What one hears in it, in Hebrew. */
   why: string;
 }
-/** When something happens, in the order of the circles. */
-export const times = ["every", "now", "before"] as const;
-export type Time = (typeof times)[number];
-/** Something that somebody does, and how it is said at each time. */
-export interface Deed {
-  id: string;
-  /** Where its figure is in `printed.webp`: the column and the row. */
-  at: [column: number, row: number];
-  forms: Record<Time, string>;
-}
-/** What the press asks: the picture shows when it happens, and one finds the sentence that says so. */
-export interface Scene {
-  id: string;
-  deed: string;
-  time: Time;
-  /** What happens now comes first, because one sees it happen. */
-  step: number;
-}
 /** A part of a story: what happens once one went to a thing. */
 export interface Part {
   /** What is said, in the language. The voice says the same. */
@@ -102,19 +84,12 @@ export interface Pack {
   /** What is asked for at the stall, shelf after shelf. The next one opens once one knows a little of the one before. */
   shelves: readonly Shelf[];
   changes: readonly Change[];
-  /** What the press prints. Its sentences are "she" with one of the forms. */
-  deeds: readonly Deed[];
-  scenes: readonly Scene[];
   /** When something happens: what one sees now, and what returns on the days of the week. */
   tenses: Tenses;
   /** What is told at the library. Everything one can go to there is one of the words or the things. */
   stories: readonly Story[];
   /** A thing as one would say where to go: "the tree". */
   the(word: string): string;
-  /** Around the form, to make a sentence of it. */
-  sentence: readonly [before: string, after: string];
-  /** How one sees the time in the form, in Hebrew. */
-  seen(form: string, time: Time, of: string): string;
   /** What is written in the street, by its place in `places.json`. */
   street: Partial<Record<PlaceId, string>>;
 }
@@ -137,18 +112,6 @@ const stones = ["CATPIN", "COTPIG", "DOTPEG", "DOGPEN"];
 const first = "רק הצליל הראשון השתנה.";
 const middle = "רק הצליל שבאמצע השתנה.";
 const magic = (vowel: string) => `ה-e בסוף שותקת, וה-${vowel} אומרת את השם שלה.`;
-const deeds: readonly Deed[] = [
-  { id: "run", at: [0, 0], forms: { every: "runs", now: "is running", before: "ran" } },
-  { id: "wave", at: [1, 0], forms: { every: "waves", now: "is waving", before: "waved" } },
-  { id: "eat", at: [0, 1], forms: { every: "eats", now: "is eating", before: "ate" } },
-  { id: "drink", at: [1, 1], forms: { every: "drinks", now: "is drinking", before: "drank" } },
-];
-const scene = (deed: string, time: Time): Scene => ({
-  id: `${deed}-${time}`,
-  deed,
-  time,
-  step: time === "now" ? 0 : 1,
-});
 /** Each part says where the story may go on, and whoever listens gets there sooner. Every way comes to the end. */
 const stories: readonly Story[] = [
   {
@@ -315,7 +278,14 @@ const asks = {
   where: (w: string) => `Where is the ${w}?`,
 };
 /** The words of a shelf, from `en.json`. */
-const from = (list: readonly (typeof shelves.food)[number][]): Word[] =>
+interface Row {
+  id: string;
+  word?: string;
+  means: string;
+  asks: string;
+  never?: string[];
+}
+const from = (list: readonly Row[]): Word[] =>
   list.map(({ id, means, asks: how, ...more }) => {
     const word = more.word ?? id;
     const ask = asks[how as keyof typeof asks](word, /^[aeiou]/.test(word) ? "an" : "a");
@@ -374,6 +344,13 @@ export const english: Pack = {
     { id: "first", name: "דברים מסביב", words: [...words, ...things, ...from(shelves.first)] },
     { id: "food", name: "אוכל", words: from(shelves.food) },
     { id: "animals", name: "חיות", words: from(shelves.animals) },
+    { id: "home", name: "בבית", words: from(shelves.home) },
+    { id: "clothes", name: "בגדים", words: from(shelves.clothes) },
+    { id: "school", name: "לימוד ומשחק", words: from(shelves.school) },
+    { id: "city", name: "בדרך", words: from(shelves.city) },
+    { id: "nature", name: "טבע", words: from(shelves.nature) },
+    { id: "tools", name: "כלים ומוזיקה", words: from(shelves.tools) },
+    { id: "adventure", name: "הרפתקה", words: from(shelves.adventure) },
   ],
   changes: [
     { id: "hat-bat", from: "hat", to: "bat", at: 0, step: 0, letters: ["b", "s", "f"], why: first },
@@ -384,20 +361,9 @@ export const english: Pack = {
     { id: "cap-cape", from: "cap", to: "cape", at: 3, step: 2, letters: ["e", "s", "t"], why: magic("a") },
     { id: "can-cane", from: "can", to: "cane", at: 3, step: 2, letters: ["e", "s", "t"], why: magic("a") },
   ],
-  deeds,
-  scenes: deeds.flatMap(({ id }) => times.map((time) => scene(id, time))),
   tenses,
   stories,
   the: (word) => (word === "milk" ? word : `the ${word}`),
-  sentence: ["She ", "."],
-  seen: (form, time, of) =>
-    time === "now"
-      ? "is ו-ing ביחד: זה קורה עכשיו."
-      : time === "every"
-        ? "ה-s בסוף: היא עושה את זה כל יום."
-        : form.endsWith("ed")
-          ? "ה-ed בסוף: זה כבר קרה."
-          : `${form} אומרת ש-${of} כבר קרה.`,
   street: {
     banner: "English",
     // One wall is read on the way in, and the other one on the way out.

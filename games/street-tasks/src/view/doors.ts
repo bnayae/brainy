@@ -1,9 +1,9 @@
-import type { Act } from "@brainy/world/town";
 import { type Choice, DOORWAYS, type DoorsLook, DoorsRow, type PlayOptions } from "@brainy/world/town/plays";
-import { Clues, type DoorsTask, doors, outlineOf } from "../logic";
+import { Clues, cluesOf, type DoorsTask, doors, outlineOf } from "../logic";
 import { CHOOSE } from "./acts";
 import { drawingOf, go } from "./doors-drawings";
 import { CLUES, shown as example, NAMES, REASONS, words } from "./doors-words";
+import { pointsOf } from "./fractions/points";
 import { SAYS } from "./fractions/say";
 import type { Pads, Point, Station } from "./fractions/station";
 import { reach } from "./reach";
@@ -11,8 +11,6 @@ import { reach } from "./reach";
 const BIG = 0.92;
 /** Whoever runs through a door on the way here didn't read yet what is asked, so that is no answer, in seconds. */
 const READS = 1.5;
-/** What one pressed at the sides is read, and one goes on. */
-const READ: Act = { name: "הבנתי, לשערים", drawing: "M4.500 12.500l5 5L19.500 7" };
 /** Three shapes, as they stand there. */
 const SHAPES = "M12 3l4.500 8h-9zM3 14.500l2-1.200h3l2 1.200v3.500l-2 2H5l-2-2zM14 13.500h7v7h-7z";
 
@@ -22,7 +20,7 @@ export const doorsStation =
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<doors.Doors> => {
     const id = "doors";
     const game = new doors.Doors({ tasks, kept: doors.keptOf(kept(id)), keep });
-    const clues = new Clues();
+    const clues = new Clues(cluesOf);
     const row = new DoorsRow(o.stage);
     const { craft } = row;
     const whys = row.reasons;
@@ -33,8 +31,7 @@ export const doorsStation =
     let here = 0;
 
     /** One looks for the door, and may find out more at the sides. */
-    const finds = () => game.open && !game.state.shows;
-    const reads = () => finds() && !!clues.open;
+    const points = pointsOf(game, clues, CLUES, () => pads);
     const look = (): DoorsLook => {
       const { task: t, did, phase, hints, solved } = game.state;
       const { pick } = did;
@@ -45,7 +42,7 @@ export const doorsStation =
       const n = door ? doors.sidesOf(door) : 0;
       const tiled =
         t.ask === "floor" && door ? { sides: n, angle: doors.angleOf(n), ...doors.around(n) } : null;
-      const clue = reads() ? clues.open : null;
+      const clue = points.open;
       return {
         name: `${t.id} ${solved}`,
         lit: clue === "corner" ? 2 : clue === "side" || clue === "straight" ? 1 : 0,
@@ -61,8 +58,7 @@ export const doorsStation =
     };
     const show = () => {
       const s = game.state;
-      if (!s.shows) clues.begin(`${s.task.id} ${s.solved}`);
-      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints, reads() && clues.open]);
+      const key = JSON.stringify([s.task.id, s.solved, s.did, s.phase, s.hints, points.open]);
       if (key === shown) return;
       shown = key;
       row.show(look());
@@ -99,43 +95,8 @@ export const doorsStation =
         },
       },
       button: (i) => ({ act: CHOOSE, ready: game.can(i), press: () => choose(i) }),
-      words: () => (clues.open && reads() ? CLUES[clues.open].says(game.state.task) : words(game.state)),
-      more: {
-        get open() {
-          return reads();
-        },
-        // The doors stay where they are, and one may go through them at once.
-        pads: () => pads,
-        button: () => ({
-          act: READ,
-          ready: true,
-          press() {
-            clues.close();
-            return "place";
-          },
-        }),
-        press: (what) => clues.press(game.state.task, what),
-        shows() {
-          if (!finds()) return {};
-          const { task, phase } = game.state;
-          return {
-            points: clues.all(task, phase === "off").map(({ id: clue, open, seen, next }, i) => ({
-              id: clue,
-              name: CLUES[clue].name,
-              drawing: CLUES[clue].drawing,
-              side: i % 2 ? ("right" as const) : ("left" as const),
-              ...(open && { open: "last" as const }),
-              seen,
-              next,
-            })),
-          };
-        },
-        asks: () => undefined,
-        hint() {
-          clues.close();
-          game.hint();
-        },
-      },
+      words: () => points.words() ?? words(game.state),
+      more: points.more,
       example,
       step(dt, me, cam, player) {
         // One may also simply walk through a door, from either side.
@@ -145,8 +106,7 @@ export const doorsStation =
           if (game.can(i)) o.onSound(choose(i));
         }
         was = me;
-        // Whoever goes away or looks at an example comes back to the question itself.
-        if (!me || game.state.shows) clues.close();
+        points.step(!!me);
         show();
         row.step(dt, cam, !!me, player);
       },

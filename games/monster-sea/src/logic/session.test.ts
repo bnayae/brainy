@@ -1,3 +1,4 @@
+import { type Keep, Lately } from "@brainy/game-sdk";
 import { describe, expect, test } from "vitest";
 import game from "../index";
 import guide from "../packs/guide.json";
@@ -7,6 +8,10 @@ import {
   caughtAt,
   downAt,
   type Feed,
+  gapsOf,
+  joined,
+  makes,
+  named,
   nextAfter,
   Session,
   soFar,
@@ -15,7 +20,17 @@ import {
 
 const rounds = game.packs[0]?.items ?? [];
 const DT = 0.05;
-const begin = (saved?: unknown) => {
+/** Chances that are the same every time. */
+const chance = (seed: number) => {
+  let n = seed * 7919 + 1;
+  return () => {
+    n = (n * 16807) % 2147483647;
+    return n / 2147483647;
+  };
+};
+/** As it is written in the pack, so that a test can count with it. */
+const written = { fed: [], made: rounds };
+const begin = (saved: unknown = { round: "three-heads", ...written }, random = chance(1), keep?: Keep) => {
   const seen = { moments: [] as string[], results: [] as { correct: number; total: number }[] };
   const s = new Session({
     rounds,
@@ -23,6 +38,8 @@ const begin = (saved?: unknown) => {
     onMoment: (m) => seen.moments.push(m),
     onFinish: (r) => seen.results.push(r),
     now: () => 0,
+    keep,
+    random,
   });
   const wait = (seconds: number) => {
     for (let t = 0; t < seconds - 1e-9; t += DT) s.tick(DT);
@@ -93,7 +110,7 @@ describe("her heads", () => {
     expect([...s.state.fed].sort()).toEqual([0, 1, 2, 3, 4, 5]);
   });
   test("one goes from one hungry head to the next, and never to one that has eaten", () => {
-    const { s } = begin({ round: "three-heads", fed: [1] });
+    const { s } = begin({ ...written, round: "three-heads", fed: [1] });
     expect(s.state.fed).toEqual([1]);
     s.mark(0);
     s.step(1);
@@ -115,7 +132,7 @@ describe("past the whirlpool", () => {
     expect(breathAt(beats, 12 + 6).does).toBe("rests");
   });
   test("the first time is a guess without a clock. Then one sees where the way touched, and turns it", () => {
-    const { s, wait } = begin({ round: "first-way", fed: [] });
+    const { s, wait } = begin({ ...written, round: "first-way" });
     expect(s.state.fed).toEqual([0, 1, 2, 3, 4, 5]);
     expect(s.state.clock).toBe(false);
     s.turn(0.3);
@@ -139,7 +156,7 @@ describe("past the whirlpool", () => {
     expect(s.state.done).toBe(true);
   });
   test("whoever steers by hand isn't led any more, and may be taken, or pass", () => {
-    const { s, wait } = begin({ round: "first-way" });
+    const { s, wait } = begin({ ...written, round: "first-way" });
     wait(5.5);
     s.go();
     s.hand();
@@ -175,7 +192,9 @@ test("all of it, from the first head to the open sea", () => {
   }
   expect(seen.moments).toEqual(rounds.map((r) => r.id));
   expect(seen.results).toEqual([{ correct: 5, total: 5, durationMs: 0 }]);
+  // From the beginning it is another sea.
   expect(s.state.at).toBe(0);
+  expect(named((s.state.round as Feed).order)).not.toBe(named((rounds[0] as Feed).order));
 });
 test("while something is explained everything waits", () => {
   const { s, wait } = begin();
@@ -193,9 +212,15 @@ test("what waits in the middle comes back, and what is old or strange does no ha
   const { s, feeds } = begin();
   expect(s.begun).toBe(null);
   feeds();
-  expect(s.begun).toEqual({ round: "other-order", fed: [] });
+  expect(s.begun).toMatchObject({ round: "other-order", fed: [] });
+  // Whatever was made up is the same when one comes back.
+  const back = begin(JSON.parse(JSON.stringify(s.begun)), chance(77)).s;
+  expect(back.rounds).toEqual(s.rounds);
   expect(begin({ round: "two-gulps", fed: "x" }).s.state.at).toBe(4);
-  for (const odd of [null, 7, { round: "gone" }, { fed: [1] }]) expect(begin(odd).s.state.at).toBe(0);
+  // Who ate before it was made up anew isn't known any more.
+  expect(begin({ round: "three-heads", fed: [0, 1, 2] }).s.state.fed).toEqual([]);
+  for (const odd of [null, 7, { round: "gone" }, { fed: [1] }, { made: [1, 2] }])
+    expect(begin(odd).s.state.at).toBe(0);
 });
 test("every line is there, and the guide has its signs", () => {
   for (const r of rounds) {
@@ -217,4 +242,83 @@ test("whoever listens hears how it goes: each head that has eaten, each miss, an
   feeds();
   expect(soFar(s.state)).toMatchObject({ over: true, at: s.state.round.id });
   expect(soFar(s.state).right).toBeGreaterThan(1);
+});
+
+describe("what is made up", () => {
+  const sea = (seed: number) => {
+    const random = chance(seed);
+    const all = joined(rounds, makes(rounds, new Lately(undefined, 8), random));
+    if (!all) throw new Error(`${seed} can't be played`);
+    return all;
+  };
+  test("in hundreds of seas each head eats once, and the second order has one that comes more often", () => {
+    const orders = new Set<string>();
+    for (let seed = 1; seed <= 600; seed++) {
+      const [one, two] = sea(seed) as [Feed, Feed];
+      expect(new Set([...one.order, ...two.order]).size).toBe(6);
+      expect([one.order.length, two.order.length, new Set(two.order).size]).toEqual([3, 4, 3]);
+      // It is said that a fish flies for nearly two seconds.
+      for (const { flight } of [one, two]) {
+        expect(flight).toBeGreaterThanOrEqual(1.5);
+        expect(flight).toBeLessThan(2);
+      }
+      orders.add(named(one.order));
+    }
+    // Three of six, and each three in two orders.
+    expect(orders.size).toBe(40);
+  });
+  test("there is always one quiet time that our way fits into, and it is seen on the clock", () => {
+    const where = new Set<number>();
+    for (let seed = 1; seed <= 600; seed++) {
+      const [first, longer, twice] = sea(seed).slice(2) as [Cross, Cross, Cross];
+      for (const r of [first, longer, twice]) {
+        const room = gapsOf(r.beats).filter((g) => g > r.crossing);
+        expect(room.length, `${seed} ${r.id}`).toBe(1);
+        expect(room[0]).toBeGreaterThanOrEqual(r.crossing + 0.9);
+        // Not every moment is right, or nobody would have to think.
+        expect(((room[0] ?? 0) - r.crossing) / wholeOf(r.beats), `${seed} ${r.id}`).toBeLessThan(0.4);
+      }
+      // What is said there is so: a longer way, a shorter round, and only both quiet times together are enough.
+      expect(longer.crossing).toBeGreaterThan(first.crossing);
+      expect(wholeOf(longer.beats)).toBeLessThan(wholeOf(first.beats));
+      expect(longer.beats[0]?.long).toBeLessThan(first.beats[0]?.long ?? 0);
+      for (const b of longer.beats) expect(b.long).toBeLessThan(longer.crossing);
+      expect(first.beats.map((b) => b.does)).toEqual(["swallows", "rests", "blows"]);
+      const gaps = gapsOf(twice.beats);
+      expect(gaps).toHaveLength(2);
+      where.add(gaps.indexOf(Math.max(...gaps)));
+    }
+    expect(where.size).toBe(2);
+  });
+  test("somebody who looks gets through any sea", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { s, feeds, passes, seen } = begin(null, chance(seed));
+      for (const r of s.rounds) {
+        if (r.kind === "feed") feeds();
+        else passes();
+        expect(s.state.done, `${seed} ${r.id}`).toBe(true);
+        s.next();
+      }
+      expect(seen.results).toHaveLength(1);
+    }
+  });
+  test("none of the last orders comes again, also in the next visit", () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let kept: unknown;
+      const keep = {
+        read: () => kept,
+        write: (v: unknown) => {
+          kept = JSON.parse(JSON.stringify(v));
+        },
+      };
+      const random = chance(seed);
+      const seen: string[] = [];
+      for (let visit = 0; visit < 12; visit++) {
+        const { s } = begin(null, random, keep);
+        const order = named((s.state.round as Feed).order);
+        expect(seen.slice(-8)).not.toContain(order);
+        seen.push(order);
+      }
+    }
+  });
 });

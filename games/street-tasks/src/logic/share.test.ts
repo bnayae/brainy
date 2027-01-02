@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { harbour } from "..";
+import { shares } from "./made";
 import { SHARE_TOP, Share, type ShareKept, sharedNothing, shareKeptOf, totalOf } from "./share";
 
-const tasks = harbour.packs[0]?.items ?? [];
+const tasks = [...(harbour.packs[0]?.items ?? []), ...shares()];
 const chance = (seed: number) => {
   let n = seed * 7919 + 1;
   return () => {

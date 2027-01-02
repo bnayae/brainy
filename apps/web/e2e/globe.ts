@@ -57,15 +57,21 @@ async function draws(page: Page, at: readonly [number, number]) {
     await page.mouse.up();
   }
 }
+/** What its buttons are called, in Hebrew and in English. */
+const SAYS = {
+  he: { help: "עזרה", hint: "רמז קטן", nearer: "להתקרב" },
+  en: { help: "Help", hint: "A small hint", nearer: "Zoom in" },
+};
 /** The first hint turns the globe to that side of the world. From there one draws the country to the mark and comes nearer. */
-export async function looksFor(page: Page, name: string) {
+export async function looksFor(page: Page, name: string, language: keyof typeof SAYS = "he") {
+  const says = SAYS[language];
   const at = places[name];
   if (!at) throw new Error(`where is ${name}?`);
   const button = (of: string) => page.getByRole("button", { name: of, exact: true });
-  await button("עזרה").click();
-  await button("רמז קטן").click();
+  await button(says.help).click();
+  await button(says.hint).click();
   await draws(page, at);
-  const nearer = button("להתקרב");
+  const nearer = button(says.nearer);
   for (let i = 0; i < 3 && (await nearer.getAttribute("aria-disabled")) !== "true"; i++) await nearer.click();
   await draws(page, at);
 }

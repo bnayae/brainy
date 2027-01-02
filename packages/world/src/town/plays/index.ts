@@ -32,12 +32,14 @@ export type { PlantsPicture } from "./flora/look";
 export { type Edge, Fountain, middleOf, partAt, WHEEL } from "./fountain";
 export { FOUR, Foot, gardenTakes, type Letter, picture, type Steps, THREE } from "./garden";
 export { fromGround, GROUNDS } from "./grounds";
+export { InHand } from "./hand";
 export { appleHand, FruitHands } from "./hands";
 export { type Freight, harbourTakes, type Load, Quay, ROUNDS } from "./harbour";
 export { HOURS, type HoursLook, HoursMap, hoursTakes } from "./hours";
 export { type Heights, ISLAND, type IslandLook, IslandTable } from "./island";
 export { Jelly, type JellyShown, oneOf, threeOf } from "./jelly";
 export { type Jet, type JetsLook, JetsRow } from "./jets";
+export { beingOnGround, type KinPicture, paintKin } from "./kin";
 export {
   Laboratory,
   type LabShown,
@@ -59,20 +61,25 @@ export {
   withered,
   zOf,
 } from "./lands";
+export { barsInCircle, type Hue as LanternHue, Lanterns, type RopeLook } from "./lanterns";
 export { type Lesson, Lessons, type Material } from "./lessons";
 export { Melanin, type MelaninShown } from "./melanin";
-export { Mosaic } from "./mosaic";
+export { MixedPies, type TableLook } from "./mixed";
+export { type Hundred, Mosaic } from "./mosaic";
+export { Names } from "./named";
 export { type Hue, hues, places } from "./paint";
 export { Pies, plateAt } from "./pies";
 export { drawNeed, drawPlant, type Plant } from "./plant";
 export { type Moves, PLATES, Plates, type PlatesLook } from "./plates";
 export {
   type Held,
+  type Learned,
   type MakePlay,
   nowhere,
   onGround,
   type Play,
   type PlayCamera,
+  type PlayGoal,
   type PlayOptions,
   Sent,
   type Takes,
@@ -82,6 +89,7 @@ export { comesNext, type Looks, type SitterName } from "./portrait";
 export { type PotLook, Pots, type PotsLook } from "./pots";
 export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
+export type { Shape } from "./shapes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export {
   APPLE_CART,

@@ -22,8 +22,8 @@ const get = (file) =>
   }, file);
 const here = (part) => page.evaluate((part) => Capacitor.Plugins.Later.here({ part }), part);
 
-// The app opens, and the player stands in the square.
-await page.getByRole("heading", { name: "כיכר המזרקה", exact: true }).waitFor();
+// The app opens, and the player stands in the square. The phone is in English, and so is the app.
+await page.getByRole("heading", { name: "Fountain Square", exact: true }).waitFor();
 await page.locator(".b-loading").waitFor({ state: "hidden" });
 mkdirSync("apps/web/shots", { recursive: true });
 await phone.screenshot({ path: "apps/web/shots/android-square.png" });
@@ -35,7 +35,7 @@ for (const [part, files] of Object.entries(parts)) {
   const before = await here(part);
   console.log(part, "at the start:", before);
   // The others are brought by the game itself, also those that come in the square, so they may arrive at any moment.
-  if (!["languages", "music", "physics", "places", "sea"].includes(part)) {
+  if (!["english", "languages", "music", "physics", "places", "sea"].includes(part)) {
     assert.deepEqual(before, { here: false });
     assert.equal((await get(files[0])).status, 404);
   }
@@ -58,7 +58,10 @@ for (const [part, files] of Object.entries(parts)) {
       return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
     }, file);
     // A word is short, and a song or an explanation never is.
-    assert(seconds > (part === "mouths" || part === "languages" ? 0.2 : 15), `${file}: ${seconds} seconds`);
+    assert(
+      seconds > (/^(mouths|languages|news|race|shelf_.*)$/.test(part) ? 0.2 : 15),
+      `${file}: ${seconds} seconds`,
+    );
   }
   if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
   const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));
@@ -95,7 +98,7 @@ await phone.close();
 // The new one has the address of the one before, so one has to look at the phone afresh to find it.
 const [again] = await _android.devices();
 const square = (await (await again.webView({ pkg: APP }, { timeout: 60_000 })).page()).getByRole("heading", {
-  name: "כיכר המזרקה",
+  name: "Fountain Square",
   exact: true,
 });
 await square.waitFor({ timeout: 120_000 });

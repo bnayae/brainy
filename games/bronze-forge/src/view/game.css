@@ -220,6 +220,18 @@
 .bf-bar[data-metal="gold"] {
   --metal: var(--metal-gold);
 }
+.bf-bar[data-metal="silver"] {
+  --metal: var(--metal-silver);
+}
+.bf-bar[data-metal="electrum"] {
+  --metal: var(--metal-electrum);
+}
+.bf-bar[data-metal="zinc"] {
+  --metal: var(--metal-zinc);
+}
+.bf-bar[data-metal="brass"] {
+  --metal: var(--metal-brass);
+}
 .bf-bar-front {
   fill: var(--metal);
 }
@@ -569,5 +581,11 @@ button.bf-part[aria-pressed="true"] {
 @media (prefers-reduced-motion: reduce) {
   .bf-link {
     animation: none;
+  }
+}
+/* On a phone the ways of the help open over these words, so they wait until one is chosen. */
+@media (max-width: 900px) {
+  .b-frame:has(.b-help[data-open]) .bf-ask {
+    opacity: 0;
   }
 }

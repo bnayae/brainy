@@ -1,11 +1,8 @@
-import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { answerOf, type Item } from "../../../games/geometry-triangles/src/logic/item";
 import { newRound } from "../../../games/geometry-triangles/src/logic/round";
+import { Lately } from "../../../packages/game-sdk/src/lately";
 import { choose, stand } from "./menu";
-
-const pack = new URL("../../../games/geometry-triangles/src/packs/triangles.json", import.meta.url);
-const roofs = (JSON.parse(readFileSync(pack, "utf8")) as { items: Item[] }).items;
 
 const slow = { timeout: 90_000 };
 const about = (page: Page) => page.getByRole("dialog", { name: "אודות" });
@@ -52,14 +49,18 @@ for (const [look, address, ask] of [
     const outside: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("request", (r) => {
+      // Except for the board of wishes, which is asked for with nothing of the player (wishes.spec.ts).
+      if (r.url().endsWith("/functions/v1/wishes")) return;
       if (!/^(https?:\/\/(127\.0\.0\.1|localhost)[:/]|data:|blob:)/.test(r.url())) outside.push(r.url());
     });
     await page.addInitScript((skin) => {
       localStorage.setItem("brainy.skin", skin);
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     }, look);
+    // The board of wishes isn't asked for here (wishes.spec.ts).
+    await page.route("**/functions/v1/wishes", (route) => route.abort());
     await page.goto(address);
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const task = await page.locator(ask).innerText();
@@ -124,7 +125,9 @@ for (const [look, address, ask] of [
     await expect(about(page)).toHaveCount(0);
     expect(await page.locator(ask).innerText()).toBe(task);
     await page.getByRole("button", { name: "הגדרות" }).click();
-    await expect(menu(page).locator(".b-sign")).toHaveCount(5);
+    await expect(menu(page).locator(".b-sign")).toHaveCount(
+      (process.env.VITE_LANGUAGES ?? "he,en").includes(",") ? 8 : 7,
+    );
     expect(errors).toEqual([]);
     expect(outside).toEqual([]);
   });
@@ -146,6 +149,8 @@ for (const look of ["city", "sketch"])
         },
       });
     }, look);
+    // The board of wishes isn't asked for here (wishes.spec.ts).
+    await page.route("**/functions/v1/wishes", (route) => route.abort());
     await page.goto("/#/game/geometry-triangles");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await page.getByRole("button", { name: "הגדרות" }).click();
@@ -176,7 +181,10 @@ test("how one played here: what really happened is counted on this device, nothi
   const errors: string[] = [];
   const sent: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // The page about the app asks what others wish for. It is asked with nothing of the player (wishes.spec.ts).
+  await page.route("**/functions/v1/wishes", (route) => route.abort());
   page.on("request", (r) => {
+    if (r.method() === "GET" && r.url().endsWith("/functions/v1/wishes")) return;
     if (r.method() !== "GET" || !/^(http:\/\/(127\.0\.0\.1|localhost):|data:|blob:)/.test(r.url()))
       sent.push(`${r.method()} ${r.url()}`);
   });
@@ -192,7 +200,7 @@ test("how one played here: what really happened is counted on this device, nothi
   });
   await page.getByRole("button", { name: "הגדרות" }).click();
   await choose(page, "לימוד", "אימון");
-  const first = newRound(roofs, "practice", new Set(), () => 0.5).items[0] as Item;
+  const first = newRound("practice", new Lately(undefined, 0), () => 0.5).items[0] as Item;
   const wrong = [0, 1, 2].filter((i) => i !== answerOf(first));
   // Two wrong ones in a row, and away: to the fields.
   for (const i of wrong) {

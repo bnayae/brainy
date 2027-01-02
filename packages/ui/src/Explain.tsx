@@ -33,7 +33,7 @@ export function WaySign({ to, at, onPress }: { to: string; at: Ref<HTMLButtonEle
     <button ref={at} type="button" className="b-way-sign b-over" onClick={onPress}>
       {`אל ${to}`}
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M19 12H5M11 6l-6 6 6 6" />
+        <path data-turns d="M19 12H5M11 6l-6 6 6 6" />
       </svg>
     </button>
   );

@@ -1,3 +1,4 @@
+import { runs } from "@brainy/world/moves/keys";
 import type { Town } from "@brainy/world/town";
 import { useEffect, useRef } from "react";
 
@@ -11,11 +12,23 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
 };
-/** Walking from the keyboard: arrows or WASD, and space or enter for the action. */
-export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk: () => void) {
+/** How far a thumb goes at a question until one walks. One that only rests there goes nowhere yet. */
+const RESTS = 0.3;
+/** Walking with the stick. `asks`: one chooses at the bench now. Whoever lets go stands still, in every state. */
+export const thumb =
+  (town: Pick<Town, "steer">, asks: () => boolean, onWalk: () => void) => (x: number, y: number) => {
+    if ((!x && !y) || (asks() && Math.hypot(x, y) < RESTS)) return town.steer(0, 0);
+    onWalk();
+    town.steer(x, y);
+  };
+/**
+ * Walking from the keyboard: arrows or WASD, and enter for the action. The space bar jumps (moves/keys.ts), and `works`: at
+ * the bench nobody jumps, and it is the action too.
+ */
+export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk: () => void, works = false) {
   // What the button does changes with every circle that one comes to. Whoever holds the stick walks on through it.
-  const now = useRef({ act, onWalk });
-  now.current = { act, onWalk };
+  const now = useRef({ act, onWalk, works });
+  now.current = { act, onWalk, works };
   useEffect(() => {
     if (!town || !on) return;
     const down = new Set<string>();
@@ -34,6 +47,8 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
         down.add(e.code);
         steer();
         e.preventDefault();
+      } else if (!now.current.works && runs(town, e)) {
+        return;
       } else if (e.code === "Space" || e.code === "Enter") {
         if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
         e.preventDefault();
@@ -41,10 +56,12 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
       }
     };
     const release = (e: KeyboardEvent) => {
+      runs(town, e);
       if (down.delete(e.code)) steer();
     };
     const blur = () => {
       down.clear();
+      town.run(false);
       steer();
     };
     addEventListener("keydown", press);
@@ -54,6 +71,7 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
       removeEventListener("keydown", press);
       removeEventListener("keyup", release);
       removeEventListener("blur", blur);
+      town.run(false);
       town.steer(0, 0);
     };
   }, [town, on]);

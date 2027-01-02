@@ -21,9 +21,9 @@ interface Open {
   find?: string;
   /** The menu listens, or asks about what it heard. */
   heard?: true;
-  /** The page at the foot of the menu. */
-  page?: true;
-  /** What is open inside that page. */
+  /** The page at the foot of the menu, or the one that the sign of this name leads to. */
+  page?: true | MenuTopic["id"];
+  /** What is open inside that page, and inside that: "wishes/3". */
   inside?: string;
 }
 /**
@@ -37,11 +37,20 @@ export interface MenuPage {
     inside?: string;
     onInside(what: string): void;
     onBack(): void;
+    /** Out of it, to the signs. */
+    onMenu(): void;
     /** Out of it all at once, to the game. */
     onClose(): void;
   }>;
+  /**
+   * The pages that signs lead to, by the name of the sign. A sign with one thing on it opens its page at once. From one with
+   * more its choices hang, and each opens the page with its own name as `inside`.
+   */
+  signs?: Partial<Record<MenuTopic["id"], MenuPage["Page"]>>;
   /** The menu is about to open, and the screen is still as it was. */
   before?(): void;
+  /** Something went well just now, and inside there is a way to show it. The button of the menu glows until it is opened. */
+  glad?: { now(): unknown; on(one: () => void): () => void };
 }
 export const MenuPageContext = createContext<MenuPage | undefined>(undefined);
 export interface MenuState {
@@ -69,7 +78,10 @@ export function useMenu(open: boolean, close: () => void): MenuState {
       document.querySelector<HTMLElement>(".b-settings")?.focus({ preventScroll: true });
   }, [open]);
   const deeper = at.find !== undefined || at.topic || at.heard || at.inside;
-  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item ? 1 : 0) : 0;
+  /** A page that was opened from one of the choices of a sign. */
+  const hung = !!(at.page && at.topic);
+  const deepest = at.inside?.lastIndexOf("/") ?? -1;
+  const steps = open ? 1 + (deeper ? 1 : 0) + (at.item || deepest > 0 ? 1 : 0) + (hung ? 1 : 0) : 0;
   return {
     at,
     go,
@@ -77,7 +89,9 @@ export function useMenu(open: boolean, close: () => void): MenuState {
     close,
     back() {
       if (at.item) go({ topic: at.topic });
-      else if (at.inside) go({ page: true });
+      else if (deepest > 0) go({ ...at, inside: at.inside?.slice(0, deepest) });
+      else if (hung) go({ topic: at.topic });
+      else if (at.inside) go({ page: at.page });
       else if (steps > 1) go({});
       else {
         left.current = true;
@@ -141,10 +155,13 @@ export function Menu({
 
   const pick = (item: MenuItem, from: MenuTopic) => {
     if (item.more) return go({ topic: from.id, item: item.id });
+    if (page?.signs?.[from.id]) return go({ topic: from.id, page: from.id, inside: item.id });
     item.pick?.();
   };
   const found = (hit: MenuHit) => {
     field.current?.blur();
+    if (page?.signs?.[hit.topic.id])
+      return onlyOf(hit.topic) ? go({ page: hit.topic.id }) : pick(hit.item, hit.topic);
     // If the menu stays open, one sees what was chosen in its own sign.
     go(hit.topic.hidden ? {} : { topic: hit.topic.id, item: hit.within?.id });
     hit.item.pick?.();
@@ -159,11 +176,13 @@ export function Menu({
     .slice(-3)
     .map((c) => c.item.name);
 
-  if (page && at.page)
+  const Page = at.page && (at.page === true ? page?.Page : page?.signs?.[at.page]);
+  if (Page)
     return (
-      <page.Page
+      <Page
         inside={at.inside}
-        onInside={(inside) => go({ page: true, inside })}
+        onInside={(inside) => go({ ...at, inside })}
+        onMenu={() => go({})}
         onBack={back}
         onClose={menu.close}
       />
@@ -246,11 +265,12 @@ export function Menu({
               type="button"
               className="b-sign"
               data-topic={t.id}
-              aria-label={onlyOf(t) ? t.name : `${t.name}: ${chosenIn(t)}`}
+              aria-label={onlyOf(t) || !chosenIn(t) ? t.name : `${t.name}: ${chosenIn(t)}`}
               aria-expanded={onlyOf(t) ? undefined : t === topic}
               onClick={() => {
                 const only = onlyOf(t);
-                if (only) only.pick?.();
+                if (only && page?.signs?.[t.id]) go({ page: t.id });
+                else if (only) only.pick?.();
                 else go(t === topic ? {} : { topic: t.id });
               }}
             >
@@ -274,7 +294,7 @@ export function Menu({
         >
           {(inside?.items ?? topic.items).map((i) => (
             <li key={i.id}>
-              <Slat item={i} onPress={() => pick(i, topic)} />
+              <Slat item={i} leads={!!page?.signs?.[topic.id]} onPress={() => pick(i, topic)} />
             </li>
           ))}
           {topic.note && !inside && <li className="b-hang-note">{topic.note}</li>}
@@ -326,14 +346,25 @@ export function Menu({
 }
 
 /** One choice. `from` says which topic it belongs to, when it isn't under its own sign. */
-function Slat({ item, from, onPress }: { item: MenuItem; from?: string; onPress(): void }) {
+function Slat({
+  item,
+  from,
+  leads = !!item.more,
+  onPress,
+}: {
+  item: MenuItem;
+  from?: string;
+  /** Something opens with it, and it isn't chosen by itself. */
+  leads?: boolean;
+  onPress(): void;
+}) {
   const note = from ?? item.note;
   return (
     <button
       type="button"
       className="b-slat"
-      aria-pressed={item.more ? undefined : !!item.on}
-      aria-expanded={item.more ? false : undefined}
+      aria-pressed={leads ? undefined : !!item.on}
+      aria-expanded={leads ? false : undefined}
       onClick={onPress}
     >
       {item.picture ? <img src={item.picture} alt="" /> : <i className="b-mark" aria-hidden="true" />}
@@ -341,7 +372,7 @@ function Slat({ item, from, onPress }: { item: MenuItem; from?: string; onPress(
         {item.name}
         {note && <small>{note}</small>}
       </span>
-      {item.more && <Drawing of="more" />}
+      {leads && <Drawing of="more" />}
     </button>
   );
 }

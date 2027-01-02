@@ -1,12 +1,18 @@
 import { fromGround, GROUNDS, WHEEL } from "@brainy/world/town/plays";
 
 type At = keyof typeof GROUNDS;
+/**
+ * To the right of the floor of light lies the circle that leads to the hundred lights. Whoever is at the floor itself leaves it
+ * on the way there, so one gets from one to the other.
+ */
+export const ASIDE = [4.4, 0.6] as const;
 /** How far in front of each thing the circles lie. The one in the middle calls whoever passes. */
 export const LINES: Readonly<Record<At, number>> = {
   barrels: 3.6,
   boards: 3.1,
   boats: 0,
   butterfly: 4.05,
+  lanterns: 2.9,
   mosaic: 3.5,
   pies: 2.45,
   towers: 3.1,
@@ -18,6 +24,7 @@ const STAYS: Readonly<Record<At, readonly [side: number, from: number, to: numbe
   boards: [4, 0.3, 6],
   boats: [4.9, -2, 2],
   butterfly: [4.2, -4, 6.2],
+  lanterns: [3.9, 0.5, 6.4],
   mosaic: [3.6, -3, 5.6],
   pies: [4, 0.8, 6],
   towers: [3.6, 0.9, 4.9],
@@ -47,6 +54,11 @@ export const holds = {
     if (!on) return far < WHEEL.r || Math.hypot(x - FRONT[0], z - FRONT[1]) < 1.2;
     return far < 7.6 || (Math.abs(x - WHEEL.x) < 5.2 && z > WHEEL.z && z < 12);
   },
+  lights(x, z, on) {
+    const [a, b] = fromGround(GROUNDS.mosaic, x, z);
+    return on ? a > -3.6 && a < 5.5 && b > -3 && b < 5.6 : Math.hypot(a - ASIDE[0], b - ASIDE[1]) < 0.95;
+  },
+  lanterns: before("lanterns"),
   mosaic: before("mosaic"),
   pies: before("pies"),
   towers: before("towers"),

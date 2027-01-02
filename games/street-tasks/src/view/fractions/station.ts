@@ -24,8 +24,8 @@ export interface Pads {
 /** Any of the stations, for whoever doesn't ask what it is about. */
 // biome-ignore lint/suspicious/noExplicitAny: each station has tasks of its own kind
 export type AnyFlow = flow.Flow<any, any, any, any>;
-// biome-ignore lint/suspicious/noExplicitAny: the same
 export type StateOf<G extends AnyFlow> =
+  // biome-ignore lint/suspicious/noExplicitAny: the same
   G extends flow.Flow<infer T, infer D, infer M, infer R> ? flow.State<T, D, M, R> : any;
 
 /**
@@ -40,11 +40,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   door: Point;
   /** Where its name hangs. */
   name: readonly [x: number, y: number, z: number];
-  /**
-   * A line of what one learns here, in a square of 24. With it nobody has to look for the station: a sign leads to it
-   * while it isn't in the picture, and it calls whoever doesn't get there (Arrive in the SDK).
-   */
-  drawing?: string;
+  /** A line of what one learns here, in a square of 24, for the sign that leads to it (drawings.ts). */
+  drawing: string;
   /** Somebody is at it. `on`: they were before. */
   holds(x: number, z: number, on: boolean): boolean;
   shot(
@@ -94,6 +91,8 @@ export interface Station<G extends AnyFlow = AnyFlow> {
   };
   /** A finger that begins on something that one moves, as a play has it. */
   hold?(x: number, y: number, cam: PlayCamera): Held | null;
+  /** Where a jump from here comes down, when one counts with it, as a play has it. */
+  leaps?(at: readonly [x: number, z: number], turn: number, runs: boolean): [x: number, z: number] | null;
   /** Where one can go, when a finger points there. */
   tap?(at: Point): [x: number, z: number] | null;
   dispose(): void;
