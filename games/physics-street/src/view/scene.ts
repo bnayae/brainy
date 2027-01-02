@@ -2,6 +2,8 @@ import {
   type Hangs,
   type Idea as InWater,
   type Physics,
+  type Push,
+  type Rails,
   type Scene as Seen,
   STANDS,
   type StageName,
@@ -12,7 +14,18 @@ import {
 } from "@brainy/world/physics";
 import type { Sound } from "@brainy/world/street";
 import type { Town } from "@brainy/world/town";
-import { type Act, type Id, type Layer, MARKS, type Session, type Show, type State, slips } from "../logic";
+import {
+  type Act,
+  type Cart,
+  type Id,
+  type Layer,
+  MARKS,
+  rolls,
+  type Session,
+  type Show,
+  type State,
+  slips,
+} from "../logic";
 import { layerNames } from "./signs";
 
 /** Metres from the middle of the circles: nearer than the first one chooses, and further than the second one went away. */
@@ -24,11 +37,18 @@ const REST = 6;
 const stages: Partial<Record<Id, StageName>> = {
   ...{ float: "water", same: "water", around: "earth" },
   ...{ layer: "slope", grain: "slope", tilt: "slope", start: "slope", load: "slope", dare: "slope" },
+  ...{ puff: "cart", wall: "cart", stones: "cart" },
 };
 const stageOf = (id: Id): StageName => stages[id] ?? "tree";
 const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
 /** From the camera for a round of each place. */
-const from = { tree: views.tree, water: views.water, slope: views.slope, earth: views.hill };
+const from = {
+  tree: views.tree,
+  water: views.water,
+  slope: views.slope,
+  cart: views.cart,
+  earth: views.hill,
+};
 /** From right to left. One alone is in the middle, and two have the middle between them. */
 const places = ({ choices: [a, b, c] }: State["round"]) =>
   (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
@@ -78,11 +98,31 @@ function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: Stat
     idea: point as Thought | null,
   };
 }
+/** How far the cart went each time, for whoever compares. */
+const flag = (name: string, cart: Cart = "empty") => ({ name, far: rolls(cart).far });
+/** What the cart shows when it stands still. */
+function railsOf({ round: { id }, done, point }: State): Rails {
+  const wall = id === "wall";
+  const full = id === "stones";
+  const more = { wall, stones: full, knows: id !== "puff", idea: point as Push | null };
+  if (!done)
+    return { ...more, far: 0, full: 1, flags: id === "puff" ? [] : [flag(full ? "ריקה" : "בלי קיר")] };
+  // After the first time one looks once more at the moment in which the two push one another.
+  if (id === "puff") return { ...more, ...moment(), knows: true, flags: [flag("עד כאן")] };
+  const flags = full ? [flag("ריקה"), flag("עמוסה", "full")] : [flag("בלי קיר"), flag("עם קיר")];
+  return { ...more, far: rolls(full ? "full" : "empty").far, full: 0, flags };
+}
+const moment = () => {
+  const { lasts, at } = rolls("empty");
+  return { far: at(lasts * 0.9), full: 0.72, blows: true };
+};
 /** What is seen when nothing moves. */
-const seen = (state: State): Seen =>
-  stageOf(state.round.id) === "slope"
-    ? { hour: "dusk", hangs: null, fell: 0, tilt: tiltOf(state) }
-    : orchardOf(state);
+const seen = (state: State): Seen => {
+  const stage = stageOf(state.round.id);
+  const still = { hour: "dusk", hangs: null, fell: 0 } as const;
+  if (stage === "slope") return { ...still, tilt: tiltOf(state) };
+  return stage === "cart" ? { ...still, rails: railsOf(state) } : orchardOf(state);
+};
 const orchardOf = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
   hour: id === "around" ? "night" : "noon",
   hangs: id === "story" && !done ? null : (hangs[id] ?? null),
@@ -131,8 +171,12 @@ export class Scene {
     this.#chooses = false;
     if (orchard) orchard.every = () => this.#near();
     if (orchard) town?.over(orchard.wonders);
-    if (now.opens) town?.look(views.way);
+    if (now.opens) this.#opens(now);
     this.#signs();
+  }
+  /** What is asked before the first step: of the whole street one sees all of it, and of the cart only the cart. */
+  #opens({ round }: State) {
+    this.#town?.look(stageOf(round.id) === "cart" ? views.cart : views.way);
   }
   dispose() {
     this.#gone = true;
@@ -182,7 +226,9 @@ export class Scene {
     if (!this.#gone && turn === this.#turn) this.#back();
   }
   #think({ round, point }: State) {
-    if (stageOf(round.id) === "slope") this.#orchard?.slope.think(point as Thought | null);
+    const stage = stageOf(round.id);
+    if (stage === "slope") this.#orchard?.slope.think(point as Thought | null);
+    else if (stage === "cart") this.#orchard?.cart.think(point as Push | null);
     else this.#orchard?.water.think(point as InWater | null);
   }
   /** One turns the board up by oneself, and meanwhile whoever plays stands aside. */
@@ -199,7 +245,7 @@ export class Scene {
   #begin(now: State, goes: boolean) {
     const turn = ++this.#turn;
     this.#chooses = false;
-    if (now.opens) this.#town?.look(views.way);
+    if (now.opens) this.#opens(now);
     else this.#back();
     if (goes && stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
     if (!this.#orchard) return;
@@ -238,7 +284,11 @@ export class Scene {
               ? views.drop
               : show.what === "raise" || show.what === "lower"
                 ? views.slides
-                : views.fall;
+                : show.what === "puff"
+                  ? show.wall
+                    ? views.apart
+                    : views.rolls
+                  : views.fall;
       town.look(view);
       // First one stands there and the camera too, so that nothing of it is missed.
       for (let i = 0; i < 40 && on() && !town.stands; i++) await wait(50);
@@ -291,6 +341,16 @@ export class Scene {
         await orchard.slope.raise(show.on, show.from);
         this.#slides();
         return orchard.slope.slide(show.to);
+      case "puff": {
+        const state = { ...this.#session.state, show: null };
+        this.#sound.play("throw");
+        await orchard.cart.puff(rolls(show.cart));
+        if (state.round.id !== "puff") return orchard.cart.pin(railsOf(state));
+        // So far it came. And then the same moment once more.
+        orchard.cart.pin(railsOf(state));
+        await wait(700);
+        return orchard.cart.go(railsOf(state));
+      }
       case "throw":
         this.#sound.play("throw");
         return orchard.throwAt(show.speed);
