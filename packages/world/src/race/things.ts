@@ -30,6 +30,13 @@ export class Things {
     map.needsUpdate = true;
     return new Things(shapesOf(s as ArrayBuffer), map);
   }
+  shape(name: string): T.BufferGeometry | undefined {
+    return this.#shapes.get(name);
+  }
+  /** Some small ones of a thing, as many as `n`, that are drawn in one go. */
+  some(n: number): Some {
+    return new Some(this.#shapes.values().next().value as T.BufferGeometry, this.#map, n);
+  }
   make(name: string): Thing {
     const shape = this.#shapes.get(name);
     if (!shape) throw new Error(`There is no "${name}"`);
@@ -38,6 +45,53 @@ export class Things {
   dispose() {
     for (const s of this.#shapes.values()) s.dispose();
     this.#map.dispose();
+  }
+}
+
+const put = new T.Matrix4();
+const foot = new T.Matrix4();
+const turned = new T.Quaternion();
+const axis = new T.Vector3(0.25, 1, 0.1).normalize();
+/** Some small ones of the same thing at once. */
+export class Some {
+  readonly mesh: T.InstancedMesh<T.BufferGeometry, T.ShaderMaterial>;
+  #fits = 1;
+  constructor(shape: T.BufferGeometry, map: T.Texture, n: number) {
+    this.mesh = new T.InstancedMesh(
+      shape,
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: {
+          map: { value: map },
+          pale: { value: 0 },
+          dark: { value: 0 },
+          light: { value: LIGHT },
+        },
+        vertexShader: solid.vertex,
+        fragmentShader: solid.fragment,
+      }),
+      n,
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    this.mesh.visible = false;
+  }
+  be(shape: T.BufferGeometry) {
+    this.mesh.geometry = shape;
+    const { min, max } = shape.boundingBox as T.Box3;
+    this.#fits = 1 / Math.max(max.x - min.x, max.y - min.y, max.z - min.z);
+    foot.makeTranslation(-(min.x + max.x) / 2, -(min.y + max.y) / 2, -(min.z + max.z) / 2);
+  }
+  /** Where the middle of one of them is, how big it is in metres, and how far it turned. */
+  put(i: number, at: T.Vector3, size: number, turn: number) {
+    const k = Math.max(1e-4, size * this.#fits);
+    put.compose(at, turned.setFromAxisAngle(axis, turn), new T.Vector3(k, k, k)).multiply(foot);
+    this.mesh.setMatrixAt(i, put);
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+  dispose() {
+    this.mesh.dispose();
+    this.mesh.material.dispose();
   }
 }
 
@@ -131,6 +185,14 @@ export const meetings: Readonly<Record<string, readonly [Put, Put]>> = {
     ["ball", 2.4, 0, 0.75, 0, 0.4],
     ["bowl", 3.9, 0, 0, 0],
   ],
+  "pen-pan": [
+    ["pen", 3.1, 0.25, 0.55, 0.1, 0.4, 0.1, -0.42],
+    ["pan", 4.6, 0, 0, 0, -0.5],
+  ],
+  "three-tree": [
+    ["three", 2.3, -0.1, 1.75, 1.75, 0.1, 0, 0.16],
+    ["tree", 4.6, 0, 0, 0],
+  ],
 };
 /** How big each thing is where it floats over its circle, next to the others. */
 export const floats: Readonly<Record<string, readonly [size: number, turn: number, tilt?: number]>> = {
@@ -142,4 +204,8 @@ export const floats: Readonly<Record<string, readonly [size: number, turn: numbe
   bug: [2.5, 0.6, 0.55],
   ball: [2.2, 0.3],
   bowl: [2.7, 0, 0.35],
+  pen: [2.7, 0.3, 0.1],
+  pan: [2.9, -0.5, 0.75],
+  three: [2.4, 0.15],
+  tree: [3, 0.4],
 };

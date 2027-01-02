@@ -2,7 +2,13 @@ import type { Sound } from "@brainy/world/street";
 import said from "../assets/voices.json" with { type: "json" };
 
 /** Who calls the words, each in a voice of its own. Made with Kokoro-82M: the spec says how they were chosen. */
-export const callers = said.who.map((w) => w.character);
+const callers = said.who.map((w) => w.character);
+/** Everybody but the one who runs. */
+export const callersFor = (runs: string) => callers.filter((c) => c !== runs);
+const clipsOf = (caller: string) =>
+  said.who.find((w) => w.character === caller)?.clips as unknown as Record<string, Clip> | undefined;
+/** Whether both words of the pair are clear in that voice. What isn't was left out of the recording. */
+export const clear = (caller: string, pair: string) => !!clipsOf(caller)?.[pair];
 const url = new URL("../assets/voices.mp3", import.meta.url).href;
 type Clip = [from: number, to: number];
 
@@ -14,7 +20,10 @@ export class Voices {
   #now: AudioBufferSourceNode | null = null;
   #last = 0;
 
-  constructor(sound: Sound, signal: AbortSignal) {
+  readonly #callers: readonly string[];
+
+  constructor(sound: Sound, signal: AbortSignal, callers: readonly string[]) {
+    this.#callers = callers;
     this.#sound = sound;
     this.#file = fetch(url, { signal })
       .then((r) => (r.ok ? r.arrayBuffer() : null))
@@ -29,8 +38,9 @@ export class Voices {
   }
   /** Says it, and tells how long that is, in seconds, also when there is no sound. */
   say(who: number, what: string): number {
-    const clips = said.who[who]?.clips as unknown as Record<string, Clip> | undefined;
-    const [from = 0, to = from + 0.8] = clips?.[what] ?? [];
+    const clips = clipsOf(this.#callers[who] ?? "");
+    // Where a voice isn't clear when it speaks slowly, it says the word as always.
+    const [from = 0, to = from + 0.8] = clips?.[what] ?? clips?.[what.replace("slow-", "")] ?? [];
     const mine = ++this.#last;
     this.hush();
     void this.ready().then((buffer) => {

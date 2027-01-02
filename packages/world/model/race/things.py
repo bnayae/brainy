@@ -1,8 +1,8 @@
-"""The ten things of the race by ear, out of the groups of word models, packed for one small download.
+"""The things of the race by ear, out of the groups of word models, packed for one small download.
 
     python3 packages/world/model/race/things.py <folder with the groups: city.bin, city.avif ...>
 
-Nine of them come from the groups that model/things made. The bowl is made here. It needs numpy and Pillow with AVIF.
+Most of them come from the groups that model/things made. The bowl and the three are made here. It needs numpy and Pillow with AVIF.
 """
 
 import gzip
@@ -18,7 +18,8 @@ OUT = Path(__file__).resolve().parents[2] / "assets/race"
 WANT = {
     "city": {"ship": "ship"},
     "animals": {"sheep": "sheep"},
-    "first": {"cap": "cap", "cup": "cup", "ball": "ball"},
+    "first": {"cap": "cap", "cup": "cup", "ball": "ball", "pan": "pan", "tree": "tree"},
+    "school": {"pen": "pen"},
     "clothes": {"bag": "bag"},
     "nature": {"ladybug": "bug"},
 }
@@ -101,9 +102,47 @@ def bowl() -> dict:
     return {"v": np.array(v), "n": np.array(n), "uv": np.array(uv), "f": np.array(f, np.uint16), "img": im}
 
 
+def three() -> dict:
+    """The number 3, as a fat toy of painted wood: a round bar that goes along two arcs."""
+    line = [(0.5 * 0.8 * np.cos(a), 0.68 + 0.4 * 0.8 * np.sin(a)) for a in np.radians(np.linspace(160, -80, 22))]
+    line += [(0.5 * 0.96 * np.cos(a), 0.16 + 0.4 * 0.96 * np.sin(a)) for a in np.radians(np.linspace(80, -160, 24))]
+    p = np.array(line)
+    # The two arcs meet in a soft corner.
+    for _ in range(2):
+        p[1:-1] = (p[:-2] + 2 * p[1:-1] + p[2:]) / 4
+    far = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    far /= far[-1]
+    d = np.gradient(p, axis=0)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    side = np.stack([d[:, 1], -d[:, 0]], 1)
+    N, R = 14, 0.145
+    # Round ends: the bar gets thin there, along half a ball.
+    caps = [(0, -np.sin(b), np.cos(b)) for b in np.radians([90, 65, 40, 18])]
+    rings = [(0, a, c) for _, a, c in caps] + [(i, 0.0, 1.0) for i in range(len(p))]
+    rings += [(len(p) - 1, -a, c) for _, a, c in reversed(caps)]
+    v, n, uv, f = [], [], [], []
+    for i, along, thick in rings:
+        for j in range(N + 1):
+            t = 2 * np.pi * j / N
+            out = np.r_[side[i] * np.cos(t), np.sin(t)] * thick + np.r_[d[i], 0] * along
+            v.append(np.r_[p[i], 0] + out * R)
+            n.append(out)
+            uv.append((0.04 + 0.92 * j / N, 0.04 + 0.92 * (far[i] if thick == 1 else (0 if along < 0 else 1))))
+    for i in range(len(rings) - 1):
+        for j in range(N):
+            a, b = i * (N + 1) + j, (i + 1) * (N + 1) + j
+            f += [(a, b, a + 1), (a + 1, b, b + 1)]
+    im = Image.new("RGB", (TILE, TILE), "#e8503a")
+    g = ImageDraw.Draw(im)
+    # Three stripes, so one can count them too.
+    for t in (0.2, 0.5, 0.8):
+        g.rectangle((0, (t - 0.045) * TILE, TILE, (t + 0.045) * TILE), fill="#ffd34d")
+    return {"v": np.array(v), "n": np.array(n), "uv": np.array(uv), "f": np.array(f, np.uint16), "img": im}
+
+
 def main(folder: Path) -> None:
-    things = {**groups(folder), "bowl": bowl()}
-    names = ["ship", "sheep", "cap", "cup", "bag", "bug", "ball", "bowl"]
+    things = {**groups(folder), "bowl": bowl(), "three": three()}
+    names = ["ship", "sheep", "cap", "cup", "bag", "bug", "ball", "bowl", "pen", "pan", "three", "tree"]
     rows = -(-len(names) // COLS)
     sheet = Image.new("RGB", (COLS * TILE, rows * TILE))
     head, blob = [], b""

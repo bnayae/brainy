@@ -14,6 +14,8 @@ export const pair = z
     words: z.tuple([word, word]),
     /** What the mouth does differently, in one short line. */
     differs: z.string().min(1),
+    /** Two hints that teach how to hear it: where to listen and for what, and what one's own mouth tells. */
+    hints: z.tuple([z.string().min(1), z.string().min(1)]),
   })
   .refine(({ words }) => words.every((w) => w.parts.join("") === w.word), "The parts aren't the word")
   .refine(({ id, words: [a, b] }) => id === `${a.word}-${b.word}`, "The id is the two words");

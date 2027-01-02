@@ -1,3 +1,4 @@
+import { alike } from "@brainy/game-sdk";
 import type { Pair, Word } from "./pair";
 
 /** One place where the way splits. */
@@ -21,9 +22,35 @@ const SAME = 2;
 /** So often the same side may come in a row, and the same word. */
 const ROW = 2;
 
-/** Which word comes next, on which side, and in whose voice. It knows nothing of how a race looks. */
+/** So many pairs are in one round, out of all there are. */
+export const ROUND = 4;
+
+export interface CourseOptions {
+  random?: () => number;
+  /** So many pairs at most. */
+  pairs?: number;
+  /** The pairs of the round before. The others come first. */
+  before?: readonly string[];
+  /** Whether that voice can say this pair clearly. */
+  can?(who: number, pair: string): boolean;
+}
+/** One step of an example: another pair, and which of its words is heard now. At the last one it is told what differs. */
+export interface ExampleStep {
+  pair: Pair;
+  /** In the order in which they hang, left and right. */
+  words: readonly [string, string];
+  says: 0 | 1 | null;
+}
+
+/**
+ * Which word comes next, on which side, and in whose voice. All of it is drawn anew for every round: the pairs, their
+ * order, the words, the sides and the voices. It knows nothing of how a race looks.
+ */
 export class Course {
+  readonly #all: readonly Pair[];
   readonly #pairs: readonly Pair[];
+  readonly #can: (who: number, pair: string) => boolean;
+  #examples = 0;
   readonly #voices: number;
   readonly #random: () => number;
   #at = 0;
@@ -36,11 +63,29 @@ export class Course {
   #sides: number[] = [];
   #said: number[] = [];
 
-  constructor(pairs: readonly Pair[], voices: number, random: () => number = Math.random) {
-    if (!pairs.length) throw new Error("No pairs");
-    this.#pairs = pairs;
+  constructor(all: readonly Pair[], voices: number, options: CourseOptions = {}) {
+    const { random = Math.random, pairs = ROUND, before = [], can = () => true } = options;
+    this.#all = all;
     this.#voices = voices;
     this.#random = random;
+    this.#can = can;
+    const voiced = Array.from({ length: voices }, (_, i) => i);
+    const mixed = this.#mixed(all.filter((p) => voiced.some((who) => can(who, p.id))));
+    const old = (p: Pair) => Number(before.includes(p.id));
+    this.#pairs = this.#mixed(mixed.sort((a, b) => old(a) - old(b)).slice(0, pairs));
+    if (!this.#pairs.length) throw new Error("No pairs");
+  }
+  #mixed<A>(list: readonly A[]): A[] {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.#random() * (i + 1));
+      [out[i], out[j]] = [out[j] as A, out[i] as A];
+    }
+    return out;
+  }
+  /** The pairs of this round, in their order. */
+  get pairs(): readonly Pair[] {
+    return this.#pairs;
   }
   /** How many pairs are behind, out of all of them. */
   get done() {
@@ -52,10 +97,10 @@ export class Course {
   /** It was asked for another one, and there was none. */
   over = false;
   wordOf(word: string): Word | undefined {
-    return this.#pairs.flatMap((p) => p.words).find((w) => w.word === word);
+    return this.#all.flatMap((p) => p.words).find((w) => w.word === word);
   }
   pairOf(id: string): Pair | undefined {
-    return this.#pairs.find((p) => p.id === id);
+    return this.#all.find((p) => p.id === id);
   }
 
   next(): Fork | null {
@@ -70,7 +115,7 @@ export class Course {
     const again = this.#missed && old?.pair === pair.id;
     const word = again ? pair.words.findIndex((w) => w.word === old.words[old.says]) : this.#pick(this.#said);
     const side = this.#pick(this.#sides);
-    const who = again || !old ? (old?.who ?? 0) : this.#voice(old.who);
+    const who = again ? old.who : this.#voice(pair.id, old?.who);
     const [a, b] = pair.words;
     const first = side === word ? a : b;
     const second = first === a ? b : a;
@@ -109,9 +154,32 @@ export class Course {
     if (last.length === ROW && last.every((v) => v === last[0])) return last[0] ? 0 : 1;
     return this.#random() < 0.5 ? 0 : 1;
   }
-  #voice(last: number): number {
-    if (this.#count < SAME || this.#voices < 2) return last;
-    const other = Math.floor(this.#random() * (this.#voices - 1));
-    return other >= last ? other + 1 : other;
+  /** Whoever can say this pair. At first always the same one, and after that always another. */
+  #voice(pair: string, last?: number): number {
+    const all = Array.from({ length: this.#voices }, (_, i) => i).filter((i) => this.#can(i, pair));
+    if (last !== undefined && this.#count < SAME && all.includes(last)) return last;
+    const others = all.filter((i) => i !== last);
+    return others[Math.floor(this.#random() * others.length)] ?? last ?? 0;
+  }
+  /**
+   * Another pair to look at, from both of its words to what differs: how to hear it is learned on that one, and the
+   * question waits as it is.
+   */
+  example(): ExampleStep[] {
+    const fork = this.#last;
+    const own = fork && this.pairOf(fork.pair);
+    if (!own) return [];
+    const said = (p: Pair) => p.words.map((w) => w.word);
+    const other = alike(
+      this.#mixed(this.#all.filter((p) => p === own || this.#can(fork.who, p.id))),
+      own,
+      // The word one has to choose by is never in it.
+      { kind: () => "pair", tells: said, answer: () => fork.words[fork.says], size: () => 0 },
+      this.#examples++,
+    );
+    if (!other) return [];
+    const [a, b] = said(other) as [string, string];
+    const words: readonly [string, string] = this.#random() < 0.5 ? [a, b] : [b, a];
+    return ([0, 1, null] as const).map((says) => ({ pair: other, words, says }));
   }
 }

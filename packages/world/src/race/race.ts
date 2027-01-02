@@ -3,16 +3,18 @@ import { bring, type Files } from "../ahead";
 import { characterById, type Player, summon } from "../characters";
 import { pacer } from "../pace";
 import { Circles } from "../street/circles";
-import { Meter, struggles } from "../street/meter";
+import { type Fine, fineOf } from "../street/fine";
+import { Meter } from "../street/meter";
 import { Pictures } from "../street/place/place";
-import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
+import { type Level, savedLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
 import { type PlaceData, readPlace } from "../town/data";
 import { placeById } from "../town/places";
 import { PlaceScene } from "../town/scene";
+import { another, GIANT, giant, type Joy, small, stands } from "./joys";
 import { Halo, Letters, Waves } from "./letters";
 import { drawnOf, floorOf, type House, LOOP, streetOf } from "./street";
-import { floats, meetings, type Thing, Things, thingFiles } from "./things";
+import { floats, meetings, type Some, type Thing, Things, thingFiles } from "./things";
 import { AT, aside, bend, braked, PIECE, pace, pieceOf, SIDE, type Side, sideOf } from "./track";
 
 /** One place where the way splits. */
@@ -30,7 +32,13 @@ export interface Fork {
   /** The pair is new: first one hears both. */
   meets: boolean;
 }
-export type Phase = "waits" | "runs" | "meets" | "asks" | "stands" | "right" | "wrong" | "told" | "ends";
+export type Phase =
+  "waits" | "runs" | "meets" | "asks" | "stands" | "shows" | "right" | "wrong" | "told" | "ends";
+/** One step of an example: two other words, and which of them is said now, or none. */
+export interface Shown {
+  words: readonly [string, string];
+  says: 0 | 1 | null;
+}
 /** What is there to be shown on the page. */
 export interface Says {
   phase: Phase;
@@ -57,6 +65,8 @@ export interface RaceOptions {
 const MINT = new T.Color("#4dffb0");
 const AMBER = new T.Color("#ffc46b");
 const PAINT = { inked: false, line: "#d8fbff", fill: ["#123a5c"], wear: 0.25 };
+/** So many small ones a thing bursts into. */
+const SMALL = 9;
 /** Seconds between two words that one compares. */
 const PAUSE = 0.55;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -134,8 +144,8 @@ export class Race {
   readonly #bin = new AbortController();
   readonly #pictures = new Pictures(this.#bin.signal);
   readonly #resize: ResizeObserver;
-  #level: Level = savedLevel();
-  #pixels = 1;
+  readonly #level: Level = savedLevel();
+  readonly #fine: Fine;
   #place!: PlaceScene;
   /** All that stands still: it comes along piece by piece, and whoever runs never jumps. */
   #still: T.Object3D[] = [];
@@ -149,6 +159,15 @@ export class Race {
   #floats!: [Float, Float];
   readonly #meeting = new T.Group();
   #both: [Thing, Thing] | null = null;
+  /** What the thing does when its way was found, and the small ones it may burst into. */
+  #joy: Joy | null = null;
+  #small!: Some;
+  #giant: { thing: Thing; holder: T.Group; shadow: T.Mesh; t: number; s: number; landed: boolean } | null =
+    null;
+  /** The example that is looked at now. */
+  #shown: Shown | null = null;
+  /** The list of help is open: she waits. */
+  #rests = false;
   #metShow = 0;
   #metWants = 0;
   readonly #waves = new Waves();
@@ -176,6 +195,8 @@ export class Race {
   #n = LOOP;
   #ready = -1;
   #picked = false;
+  /** The way round the house that she took the last time. She stays on it to its end. */
+  #came: Side | 0 = 0;
   #inRow = 0;
   #called = false;
   #time = 0;
@@ -191,6 +212,16 @@ export class Race {
     this.#canvas = canvas;
     this.#o = options;
     this.#gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.#fine = fineOf(canvas, this.#gl.getContext(), {
+      level: this.#level,
+      adapt: options.adapt,
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      spare: () => {
+        const more = !this.#place.sparing;
+        this.#place.sparing = true;
+        return more;
+      },
+    });
     canvas.addEventListener("webglcontextlost", this.#lost);
     document.addEventListener("visibilitychange", this.#hide);
     this.#resize = new ResizeObserver(() => this.#fit());
@@ -265,15 +296,15 @@ export class Race {
     const { scene } = this.#place;
     this.#rings = new Circles(PAINT, "#59e4ff", 2, false);
     this.#floats = [this.#float(), this.#float()];
+    this.#small = things.some(SMALL);
     const glows = [
       this.#rings.group,
       this.#waves.mesh,
       ...this.#floats.flatMap((f) => [f.letters.mesh, f.halo.mesh]),
     ];
     this.#place.glows.push(...glows);
-    scene.add(who.group, this.#shadow, this.#meeting, this.#waves.mesh, this.#rings.group);
+    scene.add(who.group, this.#shadow, this.#meeting, this.#waves.mesh, this.#rings.group, this.#small.mesh);
     for (const f of this.#floats) scene.add(f.holder, f.letters.mesh, f.halo.mesh);
-    this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
     this.#fit();
     this.#fork = this.#o.next();
     this.#lay();
@@ -396,6 +427,27 @@ export class Race {
       taken: 0,
     };
   }
+  /** What one of the two sides is: a thing, or only the letters of its sound. */
+  #hang(one: Float, f: Pick<Fork, "words" | "shows" | "letters">, i: number) {
+    for (const t of one.things.values()) t.group.visible = false;
+    const word = f.words[i] as string;
+    one.name = f.shows === "things" ? word : "";
+    if (f.shows === "sounds") return one.letters.write(f.letters[i] as string);
+    let thing = one.things.get(word);
+    if (!thing) {
+      thing = this.#things.make(word);
+      const [size = 2, , tilt = 0] = floats[word] ?? [];
+      thing.group.scale.setScalar(size);
+      thing.group.rotation.x = tilt;
+      // It turns around its middle.
+      thing.group.position.y = (-thing.size.y * size) / 2;
+      const spin = new T.Group().add(thing.group);
+      spin.name = word;
+      one.holder.add(spin);
+      one.things.set(word, thing);
+    }
+    thing.group.visible = true;
+  }
   /** Lays the next place where the way splits. It is still behind the round house. */
   #lay() {
     const f = this.#fork;
@@ -411,27 +463,7 @@ export class Race {
       one.taken = 0;
       one.wants = f ? 1 : 0;
       this.#rings.show(i, !!f, true);
-      if (!f) return;
-      const word = f.words[i] as string;
-      one.name = f.shows === "things" ? word : "";
-      if (f.shows === "sounds") {
-        one.letters.write(f.letters[i] as string);
-        return;
-      }
-      let thing = one.things.get(word);
-      if (!thing) {
-        thing = this.#things.make(word);
-        const [size = 2, , tilt = 0] = floats[word] ?? [];
-        thing.group.scale.setScalar(size);
-        thing.group.rotation.x = tilt;
-        // It turns around its middle.
-        thing.group.position.y = (-thing.size.y * size) / 2;
-        const spin = new T.Group().add(thing.group);
-        spin.name = word;
-        one.holder.add(spin);
-        one.things.set(word, thing);
-      }
-      thing.group.visible = true;
+      if (f) this.#hang(one, f, i);
     });
     const at = -(this.#n * PIECE + AT.rings);
     this.#rings.place(0, -SIDE, at);
@@ -441,6 +473,8 @@ export class Race {
       t.dispose();
     }
     this.#both = null;
+    this.#shown = null;
+    this.#small.mesh.visible = false;
     this.#metShow = this.#metWants = 0;
     if (!f) return;
     const put = meetings[f.pair];
@@ -518,41 +552,59 @@ export class Race {
   #heard: { who: number; what: string } | null = null;
   /**
    * Hears it again, at any moment: the word one has to choose by, both when both are told, and otherwise whatever was
-   * said last.
+   * said last. Slowly is only for the word one has to choose by.
    */
-  again() {
+  again(slowly = false) {
     if (!this.can.again) return;
     const f = this.#fork;
-    if (this.#phase === "asks" || this.#phase === "stands")
-      return void this.#speaks(f?.words[f.says] as string);
+    if (this.#phase === "asks" || this.#phase === "stands") {
+      const word = f?.words[f.says] as string;
+      return void this.#speaks(slowly ? `slow-${word}` : word);
+    }
+    if (this.#phase === "shows") return this.shows(this.#shown);
     if (this.#phase === "told" || this.#twice) {
       const twice = this.#twice;
-      this.#later = [];
-      for (const i of [0, 1] as const) {
-        this.#shines(i, false);
-        this.#meets(i, false);
-      }
+      this.#quiet();
       return twice ? twice() : this.#both_();
     }
     // Somebody who was passed already calls it once more.
     if (this.#heard) this.#o.say(this.#heard.who, this.#heard.what);
   }
-  /** A hint: both words, each with its thing. Then the question again. */
-  hint() {
-    if (this.#later.length || (this.#phase !== "asks" && this.#phase !== "stands")) return;
-    this.#held = true;
-    const f = this.#fork;
-    this.#compares(
-      0,
-      (i, on) => this.#shines(i, on),
-      "meets",
-      () => {
-        this.#held = false;
-        if (f === this.#fork) this.#call();
-      },
-    );
+  /** Nothing more comes by itself, and nothing is lit. */
+  #quiet() {
+    this.#later = [];
+    for (const i of [0, 1] as const) {
+      this.#shines(i, false);
+      this.#meets(i, false);
+    }
   }
-  #held = false;
+  /** She waits while one looks at what helps, and runs on from there. */
+  rest(on: boolean) {
+    this.#rests = on;
+    if (on && !this.#picked) this.#side = 0;
+  }
+  /**
+   * An example: two other words hang over the circles, and each is heard with its thing in the light. Without a step one's
+   * own question is back, and its word is said again.
+   */
+  shows(step: Shown | null) {
+    const f = this.#fork;
+    const now = this.#phase;
+    if (!f || (now !== "asks" && now !== "stands" && now !== "shows")) return;
+    this.#quiet();
+    this.#side = 0;
+    const words = (step ?? f).words;
+    if (words.join() !== (this.#shown ?? f).words.join())
+      this.#floats.forEach((one, i) => {
+        one.show = 0;
+        this.#hang(one, step ? { words, shows: "things", letters: f.letters } : f, i);
+      });
+    this.#shown = step;
+    if (!step) return this.#call();
+    const { says } = step;
+    this.#tell("shows", says === null ? undefined : words[says]);
+    if (says !== null) this.#speaks(words[says] as string, (on) => this.#shines(says, on));
+  }
   #shines(i: 0 | 1, on: boolean) {
     const f = this.#floats[i];
     if (f) f.lit = on ? 1 : 0;
@@ -609,7 +661,7 @@ export class Race {
   }
   /** A finger on a side of the picture means that side. */
   lean(side: Side) {
-    if (!this.#picked) this.#side = side;
+    if (!this.#picked && !this.#rests && this.#phase !== "shows") this.#side = side;
   }
 
   // ---- Every picture
@@ -621,16 +673,8 @@ export class Race {
     this.#last = now;
     this.meter.frame(now);
     this.#steps(gone, (dt, drawn) => this.#dead || this.#frame(dt, drawn));
-    if (this.#o.adapt && struggles(this.meter.times)) {
-      this.meter.reset();
-      if (this.#pixels > 0.7) {
-        this.#pixels = Math.max(0.7, this.#pixels * 0.82);
-        this.#fit();
-      } else if (this.#level > 0) {
-        saveLevel((this.#level - 1) as Level);
-        this.#o.adapt = false;
-      }
-    } else if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
+    if (this.#fine.frame(now)) this.#fit();
+    if (this.meter.times.length > 2000) this.meter.times.splice(0, 1000);
   };
 
   #frame(dt: number, drawn = true) {
@@ -648,6 +692,7 @@ export class Race {
     if (drawn && dt >= 0)
       this.#place.draw(this.#gl, this.#camera, [
         this.#shadow,
+        ...(this.#giant ? [this.#giant.shadow] : []),
         // Nobody sees the ink in a puddle.
         ...this.#lines,
         ...this.#callers.flatMap((c) => (c ? [c.shadow] : [])),
@@ -663,6 +708,7 @@ export class Race {
     if (
       push &&
       !this.#picked &&
+      !this.#rests &&
       f &&
       (phase === "asks" || phase === "stands" || phase === "meets" || phase === "runs")
     )
@@ -673,7 +719,7 @@ export class Race {
     if (phase === "right" && p < AT.back) want *= 1.35;
     if (!this.#picked && f) {
       if (p > 3 && f.meets && !this.#called) want = Math.min(want, 1.75);
-      if (this.#held) want = 0;
+      if (this.#rests || phase === "shows") want = 0;
       want = braked(want, this.#s, chosen && this.#side !== 0);
       // Before the word was said nobody has to choose.
       if (!this.#called && p > AT.stands - 7) want = Math.min(want, 1);
@@ -686,11 +732,14 @@ export class Race {
     const old = { s: this.#s, x: this.#x };
     this.#s += this.#speed * dt;
     const now = this.#s - this.#n * PIECE;
-    const to = this.#picked ? this.#side * aside(this.#s) : this.#side * (now < AT.rings - 21 ? 1.1 : SIDE);
+    const round = this.#picked ? this.#side : now < 0 ? this.#came : 0;
+    const to = round ? round * aside(this.#s) : this.#side * (now < AT.rings - 21 ? 1.1 : SIDE);
     // Sideways no faster than one runs.
     const most = Math.max(3.4, this.#speed * 0.75) * dt;
     this.#x +=
-      this.#picked && now > AT.rings + 1 ? (to - this.#x) * ease(dt, 14) : clamp(to - this.#x, -most, most);
+      round && (now < 0 || now > AT.rings + 1)
+        ? (to - this.#x) * ease(dt, 14)
+        : clamp(to - this.#x, -most, most);
     const [ds, dx] = [this.#s - old.s, this.#x - old.x];
     const gone = Math.hypot(ds, dx);
     const before = this.#turn;
@@ -754,12 +803,18 @@ export class Race {
   }
   #pick(f: Fork) {
     this.#picked = true;
+    this.#came = this.#side || 1;
     this.#later = [];
     const i = this.#side < 0 ? 0 : 1;
     const right = i === f.says;
     this.#floor.side.value = this.#side;
     (this.#floor.pick.value as T.Vector3).setFromColor(right ? MINT : AMBER);
     const [mine, other] = [this.#floats[i], this.#floats[i ? 0 : 1]];
+    // Where only letters hung, the thing itself comes out of them.
+    if (right && mine) this.#hang(mine, { ...f, shows: "things" }, i);
+    this.#joy = !right ? null : this.#o.calm ? "round" : another(this.#joy);
+    if (this.#joy === "giant") this.#grows(f.words[i] as string);
+    if (this.#joy === "many") this.#small.be(this.#things.shape(f.words[i] as string) as T.BufferGeometry);
     if (mine) mine.taken = 0.001;
     if (other) other.wants = 0;
     this.#o.onPicked(f, right);
@@ -786,25 +841,39 @@ export class Race {
     this.#floats.forEach((one, i) => {
       const side = i ? 1 : -1;
       if (one.taken) one.taken += dt;
-      const gone = one.taken ? clamp((one.taken - 1.1) / 0.35, 0, 1) : 0;
+      const joy = one.taken && !calm ? this.#joy : null;
+      const gone = one.taken && !joy ? clamp((one.taken - 1.1) / 0.35, 0, 1) : 0;
       one.show = clamp(one.show + (one.wants ? dt / 0.5 : -dt / 0.35), 0, 1);
       const size = (calm ? one.show : pop(one.show)) * (1 - gone);
-      const bob = calm ? 0 : 0.1 * Math.sin(this.#time * 2.1 + i * 2);
-      const up = 3.05 + bob;
-      // A taken one comes along over her head.
-      const k = one.taken ? ease(one.taken, 9) : 0;
-      const x = T.MathUtils.lerp(side * SIDE, this.#x, k);
-      const z = T.MathUtils.lerp(at, -this.#s - 0.6, k);
-      const y = T.MathUtils.lerp(up, 3.5, k);
       const word = one.name;
-      one.holder.visible = !!word && size > 0.01;
+      const from = {
+        x: side * SIDE,
+        y: 3.05 + (calm ? 0 : 0.1 * Math.sin(this.#time * 2.1 + i * 2)),
+        z: at,
+      };
+      // A taken one comes along over her head, or does something of its own.
+      const k = one.taken ? ease(one.taken, 9) : 0;
+      const over = {
+        x: T.MathUtils.lerp(from.x, this.#x, k),
+        y: T.MathUtils.lerp(from.y, 3.5, k),
+        z: T.MathUtils.lerp(from.z, -this.#s - 0.6, k),
+        size: 1 - 0.56 * k,
+        turn: k * one.taken * 5,
+      };
+      const high = ((floats[word]?.[0] ?? 2) * (one.things.get(word)?.size.y ?? 1)) / 2;
+      const { x, y, z, ...is } = joy
+        ? stands(joy, one.taken, from, { s: this.#s, x: this.#x, side: this.#side || 1 }, high)
+        : over;
+      one.holder.visible = !!word && size * is.size > 0.01;
       one.holder.position.set(x, y, z);
-      one.holder.scale.setScalar(Math.max(0.001, size * (1 + 0.14 * one.lit) * (1 - 0.56 * k)));
+      one.holder.scale.setScalar(Math.max(0.001, size * (1 + 0.14 * one.lit) * is.size));
+      if (joy === "many") this.#bursts(one.taken, from);
       const thing = one.things.get(word);
       const spin = one.holder.children.find((o) => o.name === word);
       const [, turn = 0] = floats[word] ?? [];
       if (spin)
-        spin.rotation.y = turn + (calm ? 0 : 0.4 * Math.sin(this.#time * 0.9 + i)) + k * one.taken * 5;
+        spin.rotation.y =
+          turn + (calm || joy ? 0 : 0.4 * Math.sin(this.#time * 0.9 + i)) + (calm ? 0 : is.turn);
       if (thing) thing.lit += (Math.max(one.lit, one.taken ? 0.7 : 0) - thing.lit) * ease(dt, 10);
       const { letters } = one;
       letters.show = word || !f ? 0 : size;
@@ -832,6 +901,7 @@ export class Race {
     });
     if (this.#meeting.visible && !calm) this.#meeting.position.y = 0.05 + 0.05 * Math.sin(this.#time * 1.7);
     this.#waves.step(dt, calm);
+    this.#stays(dt);
     const { picked, flow, voice } = this.#floor;
     picked.value += ((this.#picked ? 1 : 0) - picked.value) * ease(dt, this.#picked ? 9 : 3);
     if (!calm) flow.value += dt;
@@ -852,13 +922,69 @@ export class Race {
     }
   }
 
+  /** It comes down where the two ways are one again, on the side one comes from. */
+  #grows(word: string) {
+    this.#gone();
+    const thing = this.#things.make(word);
+    const [size = 2, turn = 0, tilt = 0] = floats[word] ?? [];
+    thing.group.scale.setScalar(size * GIANT.size);
+    thing.group.rotation.set(tilt * 0.4, turn, 0);
+    const holder = new T.Group().add(thing.group);
+    const shadow = disc();
+    const s = this.#n * PIECE + GIANT.s;
+    holder.position.set(this.#side * GIANT.x, 0, -s);
+    shadow.position.set(holder.position.x, 0.02, -s);
+    holder.visible = shadow.visible = false;
+    this.#place.scene.add(holder, shadow);
+    this.#giant = { thing, holder, shadow, t: 0, s, landed: false };
+  }
+  #gone() {
+    const g = this.#giant;
+    if (!g) return;
+    g.holder.removeFromParent();
+    g.shadow.removeFromParent();
+    g.thing.dispose();
+    g.shadow.geometry.dispose();
+    (g.shadow.material as T.Material).dispose();
+    this.#giant = null;
+  }
+  #stays(dt: number) {
+    const g = this.#giant;
+    if (!g) return;
+    g.t += dt;
+    if (this.#s > g.s + 7) return this.#gone();
+    const { here, y, flat, turn } = giant(g.t);
+    g.holder.visible = g.shadow.visible = here;
+    g.holder.position.y = y;
+    g.holder.scale.set(1 + (1 - flat) * 0.6, flat, 1 + (1 - flat) * 0.6);
+    g.holder.rotation.y = turn;
+    g.shadow.scale.setScalar(4.2 * clamp(1.2 - y / 12, 0.2, 1));
+    g.thing.lit = 0.35;
+    if (g.landed || g.t < GIANT.lands) return;
+    g.landed = true;
+    this.#o.sound.play("thud");
+  }
+  readonly #one = new T.Vector3();
+  /** The small ones fly up from where the thing was, and along with her. */
+  #bursts(t: number, from: { y: number }) {
+    const { mesh } = this.#small;
+    mesh.visible = t > 0.14 && t < 2;
+    if (!mesh.visible) return;
+    for (let i = 0; i < SMALL; i++) {
+      const { x, y, z, size, turn } = small(i, SMALL, t - 0.14);
+      this.#small.put(i, this.#one.set(this.#x + x, from.y + y, -this.#s - 2.4 + z), size, turn);
+    }
+  }
+
   #looks(dt: number) {
     const upright = this.#upright;
     const told = this.#phase === "wrong" || this.#phase === "told";
-    const ahead = this.#side * (this.#picked ? bend(this.#s + 3) : 0);
+    // Until the way is straight again the picture turns with it, also when the next question is there already.
+    const round = this.#picked ? this.#side : this.#s < this.#n * PIECE ? this.#came : 0;
+    const ahead = round * bend(this.#s + 3);
     const k = dt ? ease(dt, 3.4) : 1;
     this.#yaw += (-ahead * 0.72 - this.#yaw) * k;
-    this.#eyeX += (this.#x * (this.#picked ? 1 : 0.8) - this.#eyeX) * (dt ? ease(dt, 6) : 1);
+    this.#eyeX += (this.#x * (round ? 1 : 0.8) - this.#eyeX) * (dt ? ease(dt, 6) : 1);
     // Faster is wider.
     const wide = this.#o.calm ? 0 : clamp((this.#speed - 5.4) / 4.6, 0, 1) * 7;
     this.#wide += (wide - this.#wide) * k;
@@ -874,7 +1000,7 @@ export class Race {
   #fit() {
     const [w, h] = [this.#canvas.clientWidth, this.#canvas.clientHeight];
     if (!w || !h) return;
-    this.#gl.setPixelRatio(this.#pixels);
+    this.#gl.setPixelRatio(this.#fine.pixels);
     this.#gl.setSize(w, h, false);
     this.#camera.aspect = w / h;
     this.#camera.updateProjectionMatrix();
@@ -893,6 +1019,8 @@ export class Race {
     cancelAnimationFrame(this.#raf);
     if (document.hidden) return this.#o.sound.sleep();
     this.#last = 0;
+    this.meter.rest();
+    this.#fine.rest();
     this.#o.sound.wake();
     this.#raf = requestAnimationFrame(this.#tick);
   };
@@ -914,6 +1042,8 @@ export class Race {
     }
     for (const t of this.#both ?? []) t.dispose();
     this.#things?.dispose();
+    this.#gone();
+    this.#small?.dispose();
     this.#rings?.dispose();
     this.#waves.dispose();
     this.#place?.dispose();
