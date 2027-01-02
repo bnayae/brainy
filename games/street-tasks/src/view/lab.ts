@@ -85,6 +85,14 @@ const PERSON: Choice = {
 /** Drops of what gives colour: many, or few. */
 const drop = (x: number, y: number) =>
   `M${x} ${y}c2 2.800 3.200 4.400 3.200 6a3.200 3.200 0 0 1-6.400 0c0-1.600 1.200-3.200 3.200-6z`;
+/** Where the five lie in two rows, before the glass: to the right, and towards whoever looks. */
+const ROWS: readonly (readonly [number, number])[] = [
+  [-1.75, 2.1],
+  [0, 2.1],
+  [1.75, 2.1],
+  [-0.7, 4.3],
+  [1.2, 4.3],
+];
 const GUESSING = "guess";
 const GUESSES: readonly Choice[] = [
   { draw: lined(drop(12, 1.5), drop(6.5, 12), drop(17.5, 12)), under: "יותר" },
@@ -261,13 +269,11 @@ const make: MakePlay = (o) => {
     lies = all;
     const now = own?.sign.under ?? (s.asks ? GUESSING : s.task?.id) ?? (chose ? "person" : "");
     // The way back lies beside the circles that have words under them.
-    // The fifth lies before the four, where the way back lies as soon as one chose. On its side there is no room there,
-    // so all five lie closer together, as far as the bench.
+    // What there is to do at first is five things: in two rows upright, and on its side in one, as far as the bench.
     const five = all.length > 4;
-    const places =
-      five && low
-        ? all.map((_, i) => labAt(at, 1.25 * i - 2.13, 3.55))
-        : [...labRow(at, Math.min(4, all.length), aside(now) ? 0.4 : 0), labAt(at, 0, 5.8)];
+    const places = five
+      ? all.map((_, i) => labAt(at, ...(low ? ([1.25 * i - 2.13, 3.55] as const) : (ROWS[i] ?? [0, 0]))))
+      : labRow(at, all.length, aside(now) ? 0.4 : 0);
     const big = all.length > 3 ? 0.64 : 0.7;
     choices.show(all, places, big, at.turn, five && low ? 1.1 : choices.broad * big);
     if (now === open) return;
