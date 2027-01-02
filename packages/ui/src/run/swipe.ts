@@ -10,6 +10,8 @@ export const QUICK = 190;
 /** A touch is a tap until so long, and while it stays so near. */
 export const SHORT = 260;
 const STILL = 13;
+/** A thumb that moves tells of it all the time. After a silence this long it lay still until just now. */
+const SILENT = { from: 40, now: 16 };
 /** Here the thumb is on the button, and from wherever on it a swipe begins. */
 const BUTTON = 30;
 /** After a swipe the thumb has to slow down to this, over so long, before the next one counts. */
@@ -49,6 +51,7 @@ export class Thumb {
   move(x: number, y: number, t: number): Exclude<Swipe, "tap"> | null {
     const now = { x, y, t };
     const last = this.#trail.at(-1) ?? now;
+    if (t - last.t > SILENT.from) this.#trail.push({ ...last, t: t - SILENT.now });
     if (Math.hypot(x - this.#from.x, y - this.#from.y) > STILL) this.#moved = true;
     // On the way back to the button, up to its middle, nothing is meant.
     const nearer = Math.hypot(x, y) < Math.hypot(last.x, last.y) - 0.5;

@@ -487,6 +487,7 @@ button.b-card {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
     scale var(--quick),
     background-color var(--quick);

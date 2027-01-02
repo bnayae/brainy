@@ -84,7 +84,11 @@ export function Run({
     const at = thumb.current;
     if (at?.id !== e.pointerId) return;
     const [x, y] = [e.clientX - at.x, e.clientY - at.y];
-    does(lifts ? at.is.lift(x, y, e.timeStamp) : at.is.move(x, y, e.timeStamp), x);
+    if (lifts) return does(at.is.lift(x, y, e.timeStamp), x);
+    // On a slow phone one event stands for many, and a swipe is known by every point of it.
+    const all = e.nativeEvent.getCoalescedEvents?.() ?? [];
+    for (const p of all.length ? all : [e])
+      does(at.is.move(p.clientX - at.x, p.clientY - at.y, p.timeStamp), p.clientX - at.x);
   };
   const stop = (e: PointerEvent<HTMLButtonElement>) => {
     if (thumb.current?.id !== e.pointerId) return;

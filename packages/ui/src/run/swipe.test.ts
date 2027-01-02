@@ -89,6 +89,11 @@ describe("a thumb on the button", () => {
     const thumb = new Thumb(0, 0, 0);
     expect(thumb.lift(3, -44, 90)).toBe("up");
   });
+  it("counts a swipe out of a long hold, also when a slow phone tells of it only once", () => {
+    const thumb = new Thumb(0, 0, 0);
+    expect(thumb.move(2, 1, 400)).toBe(null);
+    expect(thumb.move(4, -58, 2600)).toBe("up");
+  });
   it("lets a thumb slide slowly while it runs", () => {
     expect(
       plays([

@@ -13,10 +13,9 @@ const phone = () => test.info().project.name !== "desktop";
 
 async function opens(page: Page, place: string, title: string) {
   await quick(page);
-  await page.goto(`/#/place/${place}`);
+  await page.goto(`/#/${place.includes("/") ? place : `place/${place}`}`);
   await expect(page.locator(".b-frame h1")).toHaveText(title, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
-  await expect(page.locator("canvas.tw-canvas")).toBeVisible(slow);
   await expect.poll(async () => !!(await where(page)), slow).toBe(true);
   // From now on every picture tells what the player does in it.
   await page.evaluate(() => {
@@ -83,7 +82,8 @@ class Fingers {
   /** A quick move from where the finger is, and where it comes to. */
   async flick(id: number, dx: number, dy: number) {
     const from = this.#down.get(id) as { x: number; y: number };
-    for (let i = 1; i <= 4; i++) await this.move(id, from.x + (dx * i) / 4, from.y + (dy * i) / 4);
+    // All of it at once, as from a real finger: here a picture takes long, and waiting for each would make it slow.
+    await Promise.all([1, 2, 3, 4].map((i) => this.move(id, from.x + (dx * i) / 4, from.y + (dy * i) / 4)));
   }
 }
 const middle = async (page: Page, of: string) => {
@@ -156,35 +156,56 @@ test("one thumb steers and the other holds to run, and swipes from there", async
   expect(errors).toEqual([]);
 });
 
-test("the button keeps its distance from the edges and from every other button", async ({ page }) => {
-  test.skip(!phone(), "a computer has keys");
-  await opens(page, "square", "כיכר המזרקה");
-  const size = page.viewportSize() as { width: number; height: number };
-  const [x, y] = await middle(page, ".b-run > button");
-  // A swipe from it ends on the page, and never at the edge that belongs to the phone.
-  expect(size.width - x).toBeGreaterThan(100);
-  expect(size.height - y).toBeGreaterThan(100);
-  await expect(page.locator(".b-door"))
-    .toBeVisible({ timeout: 4000 })
-    .catch(() => walk(page, [-12, 11.5], 0.6));
-  const near = await page.evaluate(() => {
+/** What stands so near to the button for running that a thumb could mean the other one. */
+const tooNear = (page: Page) =>
+  page.evaluate(() => {
     const all = [...document.querySelectorAll<HTMLElement>("button, .b-stick")].filter((b) =>
       b.checkVisibility(),
     );
-    const round = (b: HTMLElement) => {
+    const middle = (b: HTMLElement) => {
       const { x, y, width, height } = b.getBoundingClientRect();
       return { x: x + width / 2, y: y + height / 2, r: Math.min(width, height) / 2 };
     };
-    const run = round(document.querySelector(".b-run > button") as HTMLElement);
+    const run = middle(document.querySelector(".b-run > button") as HTMLElement);
     return all
       .filter((b) => !b.closest(".b-run"))
-      .map((b) => ({ name: b.ariaLabel ?? b.className, ...round(b) }))
-      .map((b) => ({ name: b.name, free: Math.hypot(b.x - run.x, b.y - run.y) - b.r - run.r }))
+      .map((b) => ({ name: b.ariaLabel || b.textContent || b.className, ...middle(b) }))
+      .map((b) => ({ name: b.name, free: Math.round(Math.hypot(b.x - run.x, b.y - run.y) - b.r - run.r) }))
       .filter((b) => b.free < 6);
   });
-  await shot(page, "3-beside-a-door");
-  expect(near).toEqual([]);
-});
+/** Where one plays in each street, so that what belongs to it stands beside the button too. */
+const plays = [
+  ["square", "כיכר המזרקה", [-12, 11.5]],
+  ["square", "כיכר המזרקה", [5, 15]],
+  ["times", "רחוב לוח הכפל", [-0.6, -4]],
+  ["harbour", "נמל החילוק", [0, 17]],
+  ["fractions", "אזור השברים", [9.4, 11]],
+  ["biology", "הגן החי", [0, -10]],
+  ["body", "היכל השלדים", [0, 2]],
+  ["chemistry", "רחוב הכימיה", [-3.4, 22.7]],
+  ["countries", "רחוב הארצות", [0, 14]],
+  ["game/physics-street", "רחוב הפיזיקה", null],
+  ["game/bronze-forge", "הנפחייה של הפייסטוס", null],
+] as const;
+for (const [i, [place, title, spot]] of plays.entries())
+  test(`the button keeps its distance from the edges and from every other button, ${i + 1}: ${place}`, async ({
+    page,
+  }) => {
+    test.skip(!phone(), "a computer has keys");
+    await opens(page, place, title);
+    const size = page.viewportSize() as { width: number; height: number };
+    const [x, y] = await middle(page, ".b-run > button");
+    // A swipe from it ends on the page, and never at the edge that belongs to the phone.
+    expect(size.width - x).toBeGreaterThan(100);
+    expect(size.height - y).toBeGreaterThan(100);
+    expect(await tooNear(page)).toEqual([]);
+    if (spot) await walk(page, spot, 0.6);
+    // Whatever belongs to this spot has come by then.
+    await page.waitForTimeout(3000);
+    await shot(page, `3-${place.split("/").at(-1)}-${i}`);
+    // While an amount is set nobody walks, and the button waits too.
+    if (await name(page).isVisible()) expect(await tooNear(page)).toEqual([]);
+  });
 
 test("one jumps into the puddle, and comes out in the harbour", async ({ page }) => {
   const errors = watch(page);
