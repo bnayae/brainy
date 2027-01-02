@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { experiments } from "../../../games/street-tasks/src/logic/made/table";
 import { pace, quick } from "./pace";
 import {
   does,
@@ -1025,7 +1026,7 @@ test.describe("the laboratory of the living garden", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the jellyfish explains its light, and with two clues one makes it blue", async ({ page }) => {
+  test("the jellyfish explains its light, and with two clues one gives it another", async ({ page }) => {
     const errors = watch(page);
     await page.goto("/#/place/biology");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
@@ -1051,12 +1052,15 @@ test.describe("the laboratory of the living garden", () => {
     await press(page, "הלאה");
     await expect(told(page)).toContainText("הרבה חרוזים יחד הם חלבון", slow);
     await press(page, "הלאה");
+    // The same links are written in other letters each time, and the lights come in another order.
+    let middle = "";
     for (const [link, next] of [
       ["סרין", "טירוזין"],
       ["טירוזין", "גליצין"],
       ["גליצין", "אור ירוק"],
     ] as const) {
       await expect(told(page)).toContainText(`החרוז הבא: ${link}`, slow);
+      if (link === "טירוזין") middle = /: ([TCAG]{3})/.exec(await says(page))?.[1] ?? "";
       for (let i = 0; i < 3 && !(await says(page)).includes(next); i++) {
         const was = await says(page);
         await walk(page, row(i, 3), 0.3);
@@ -1071,7 +1075,24 @@ test.describe("the laboratory of the living garden", () => {
     await shot(page, "jelly-1-green");
     await walk(page, row(0, 1), 0.3);
     await press(page, "הלאה");
-    await expect(told(page)).toContainText("האתגר: אור כחול", slow);
+    await expect(told(page)).toContainText(/האתגר: אור (כחול|תכלת)/, slow);
+    const lights = [
+      ["כחול", "היסטידין", "CAT"],
+      ["תכלת", "טריפטופן", "TGG"],
+    ] as const;
+    const blue = (await says(page)).includes("כחול");
+    const [light, bead, three] = lights[blue ? 0 : 1];
+    /** Each press brings the next letter, and after the last one the first. */
+    const turn = async (to: string) => {
+      for (const i of [0, 1, 2]) {
+        const many = ("TCAG".indexOf(to[i] ?? "") - "TCAG".indexOf(middle[i] ?? "") + 4) % 4;
+        if (many) await walk(page, row(i, 4), 0.25);
+        for (let k = 0; k < many; k++) await press(page, "להחליף את האות");
+      }
+      middle = to;
+      await walk(page, row(3, 4), 0.25);
+      await press(page, "להאיר");
+    };
     // The points at the sides: each opens on the glass, and closes.
     const point = (name: string) => page.locator(".tw-points").getByRole("button", { name, exact: true });
     await expect(page.locator(".tw-points button")).toHaveCount(6);
@@ -1084,10 +1105,10 @@ test.describe("the laboratory of the living garden", () => {
     await page.waitForTimeout(1200);
     await shot(page, "jelly-2-clue");
     await point("אותיות").click();
-    await expect(told(page)).toContainText("היסטידין", slow);
+    await expect(told(page)).toContainText(bead, slow);
     await expect(point("אותיות")).toHaveAttribute("aria-expanded", "true");
     await point("אותיות").click();
-    await expect(told(page)).toContainText("האתגר: אור כחול", slow);
+    await expect(told(page)).toContainText(`האתגר: אור ${light}`, slow);
     // No point and no word of the task lies over another thing that one presses.
     const boxes = await page
       .locator(".tw-points button, .b-action, .b-stick, header button")
@@ -1102,24 +1123,17 @@ test.describe("the laboratory of the living garden", () => {
         expect(
           a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height,
         ).toBe(false);
-    // First TTT, which hardly gives any light, and from there on to CAT.
-    await walk(page, row(1, 4), 0.25);
-    for (let i = 0; i < 2; i++) await press(page, "להחליף את האות");
-    await walk(page, row(3, 4), 0.25);
-    await press(page, "להאיר");
+    // First TTT, which hardly gives any light, and from there on to what is asked for.
+    await turn("TTT");
     await expect(told(page)).toContainText("TTT מביאה פנילאלנין", slow);
     await shot(page, "jelly-3-weak");
-    await walk(page, row(1, 4), 0.25);
-    for (let i = 0; i < 2; i++) await press(page, "להחליף את האות");
-    await walk(page, row(0, 4), 0.25);
-    await press(page, "להחליף את האות");
-    await walk(page, row(3, 4), 0.25);
-    await press(page, "להאיר");
-    await expect(told(page)).toContainText("יש אור כחול!", slow);
+    await turn(three);
+    await expect(told(page)).toContainText(`יש אור ${light}!`, slow);
     await page.waitForTimeout(2500);
     await shot(page, "jelly-4-blue");
     await press(page, "הלאה");
-    await expect(told(page)).toContainText("האתגר: אור תכלת", slow);
+    await expect(told(page)).toContainText(/האתגר: (אור|ירוק)/, slow);
+    await expect(told(page)).not.toContainText(`אור ${light}`);
     await walk(page, before(0, 5.4), 0.3);
     await press(page, "לבחור משהו אחר");
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
@@ -1127,7 +1141,7 @@ test.describe("the laboratory of the living garden", () => {
     // What was reached is still there.
     await walk(page, row(2, 4), 0.25);
     await press(page, "לבחור בזה");
-    await expect(told(page)).toContainText("האתגר: אור תכלת", slow);
+    await expect(told(page)).toContainText(/האתגר: (אור|ירוק)/, slow);
     await walk(page, before(-6, 8));
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -1217,6 +1231,9 @@ test.describe("the table of experiments", () => {
       (_, i) => [up ? -7.5 : -8.75, 22.75 - (i - (many - 1) / 2) * apart] as const,
     );
   };
+  const more = experiments(() => 0.5)
+    .filter((t) => t.level === 3 && t.ask === "metals" && t.metals.length > 3)
+    .map((t) => t.id);
   const open = async (page: Page) => {
     await page.goto("/#/place/chemistry");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
@@ -1269,13 +1286,8 @@ test.describe("the table of experiments", () => {
   ] as const)
     test(`the experiment "${id}": one guesses, sees it, and finds the way to its end`, async ({ page }) => {
       const errors = watch(page);
-      // Of the metals, those where three are there.
-      await remembers(
-        page,
-        "experiment-table",
-        level,
-        id === "metals" ? ["metals-20", "metals-22", "metals-23"] : [],
-      );
+      // Of the metals, those where three are there: the others were there lately.
+      await remembers(page, "experiment-table", level, id === "metals" ? more : []);
       await open(page);
       await expect(told(page)).toContainText(asks, slow);
       await page.waitForTimeout(1500);

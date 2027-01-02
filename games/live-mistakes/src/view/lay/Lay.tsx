@@ -183,7 +183,7 @@ export default function Lay({
     end: ["הנחתם לשון על לשון", "ועכשיו אתם רואים מה הפה עושה בכל מילה."],
   }[step];
   const shows = held && !!over;
-  const at = session.sets.slice(0, state.at).reduce((n, s) => n + s.lays.length, set.lays.indexOf(state.lay));
+  const at = session.sets.slice(0, state.at).reduce((n, s) => n + s.lays.length, state.which);
   const all = session.sets.reduce((n, s) => n + s.lays.length, 0);
 
   return (

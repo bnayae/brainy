@@ -35,7 +35,8 @@ export type LayStep = "hear" | "lay" | "where" | "told" | "end";
 export interface LayState {
   set: LaySet;
   at: number;
-  /** Which of the two words that are compared now, in the order of the set. */
+  /** Which comparison of the set, and the two words of it: the one that the mouth says, and the one that is laid over. */
+  which: number;
   lay: LayOf;
   step: LayStep;
   /** The word that the mouth says now. */
@@ -50,6 +51,8 @@ export interface LayState {
 }
 /** What waits for the next time. */
 export interface LayBegun {
+  /** The sets in the order that they come this time. */
+  order: string[];
   set: string;
   lay: number;
 }
@@ -91,30 +94,54 @@ export function meant(p: Point, one: readonly Point[], other: readonly Point[]):
 
 /** Touch the words, hear them, lay one tongue over the other and find what moved. Without anything that is seen or heard. */
 export class Lay {
-  readonly #sets: readonly LaySet[];
+  #sets: readonly LaySet[];
+  readonly #random: () => number;
   readonly #words: ReadonlyMap<string, Word>;
   readonly #listeners = new Set<() => void>();
   #state: LayState;
 
-  constructor(sets: readonly LaySet[], words: readonly Word[], saved?: unknown) {
-    this.#sets = sets;
+  constructor(
+    sets: readonly LaySet[],
+    words: readonly Word[],
+    saved?: unknown,
+    random: () => number = Math.random,
+  ) {
+    this.#random = random;
     this.#words = new Map(words.map((w) => [w.id, w]));
     for (const w of sets.flatMap((s) => s.words)) if (!this.#words.has(w)) throw new Error(`No word ${w}`);
     const old = (typeof saved === "object" && saved ? saved : {}) as Partial<LayBegun>;
-    const at = sets.findIndex((s) => s.id === old.set);
-    this.#state = this.#start(Math.max(0, at), at >= 0 && sets[at]?.lays[old.lay ?? 0] ? (old.lay ?? 0) : 0);
+    const order = Array.isArray(old.order) ? old.order.map((id) => sets.find((s) => s.id === id)) : [];
+    const whole = new Set(order).size === sets.length && order.every((s) => !!s);
+    this.#sets = whole ? (order as LaySet[]) : this.#mix(sets);
+    const at = whole ? this.#sets.findIndex((s) => s.id === old.set) : -1;
+    this.#state = this.#start(Math.max(0, at), this.#sets[at]?.lays[old.lay ?? 0] ? (old.lay ?? 0) : 0);
+  }
+  /** Another order every time. What was last isn't first. */
+  #mix(sets: readonly LaySet[], last?: LaySet): LaySet[] {
+    const left = [...sets];
+    const order: LaySet[] = [];
+    while (left.length) {
+      const from = !order.length && left.length > 1 ? left.filter((s) => s !== last) : left;
+      const one = from[Math.floor(this.#random() * from.length)] as LaySet;
+      order.push(one);
+      left.splice(left.indexOf(one), 1);
+    }
+    return order;
   }
   #word(id: string) {
     return this.#words.get(id) as Word;
   }
   #start(at: number, which = 0): LayState {
     const set = this.#sets[at] as LaySet;
-    const lay = set.lays[which] as LayOf;
+    const is = set.lays[which] as LayOf;
+    // What moved is the same whichever of the two is laid over the other.
+    const lay = this.#random() < 0.5 ? is : { ...is, on: is.over, over: is.on };
     // Whoever comes to the second comparison has heard all but the new word.
     const heard = which ? set.lays.slice(0, which).flatMap((l) => [l.on, l.over]) : [];
     return {
       set,
       at,
+      which,
       lay,
       step: "hear",
       word: this.#word(lay.on),
@@ -138,9 +165,10 @@ export class Lay {
     return this.#state.set.words.map((w) => this.#word(w));
   }
   get begun(): LayBegun | null {
-    const { set, lay, at, step } = this.#state;
-    const which = set.lays.indexOf(lay);
-    return step === "end" || (!at && !which && step === "hear") ? null : { set: set.id, lay: which };
+    const { set, which, at, step } = this.#state;
+    return step === "end" || (!at && !which && step === "hear")
+      ? null
+      : { order: this.#sets.map((s) => s.id), set: set.id, lay: which };
   }
   #set(s: Partial<LayState>) {
     this.#state = { ...this.#state, hint: false, ...s };
@@ -180,12 +208,14 @@ export class Lay {
   }
   /** On to what comes next. Whoever doesn't want to look for the place is told what moved. */
   go() {
-    const { step, at, set, lay } = this.#state;
+    const { step, at, set, which } = this.#state;
     if (step === "where") return this.#set({ step: "told" });
-    if (step === "end") return this.#set(this.#start(0));
+    if (step === "end") {
+      this.#sets = this.#mix(this.#sets, set);
+      return this.#set(this.#start(0));
+    }
     if (step !== "told") return;
-    const which = set.lays.indexOf(lay) + 1;
-    if (which < set.lays.length) return this.#set(this.#start(at, which));
+    if (which + 1 < set.lays.length) return this.#set(this.#start(at, which + 1));
     if (at + 1 < this.#sets.length) return this.#set(this.#start(at + 1));
     this.#set({ step: "end", over: null });
   }

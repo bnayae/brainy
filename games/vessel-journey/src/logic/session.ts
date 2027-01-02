@@ -1,3 +1,4 @@
+import { type Keep, Lately } from "@brainy/game-sdk";
 import { type Journey, type Moment, type Part, type Start, starts } from "./journey";
 
 export interface Result {
@@ -6,7 +7,7 @@ export interface Result {
   durationMs: number;
 }
 export interface State {
-  /** At which of the journeys. */
+  /** The how manieth journey it is, since one came, from 0. */
   at: number;
   journey: Journey;
   part: Part;
@@ -20,7 +21,7 @@ export interface State {
 }
 /** What waits for the next time. */
 export interface Begun {
-  at: number;
+  journey: string;
   from: Start;
 }
 /** What happens in the vessels, as whoever shows them tells it. */
@@ -37,8 +38,14 @@ export interface Options {
   onFinish(result: Result): void;
   onMoment(name: string): void;
   saved?: unknown;
+  /** Remembers which ones were there lately. */
+  keep?: Keep;
   now?(): number;
+  random?(): number;
 }
+
+/** So many of the last ones don't come again. There are only four, so there is still something to find out. */
+const LATELY = 2;
 
 const came: Record<Part, Moment> = {
   trunk: "swim",
@@ -56,22 +63,29 @@ export class Session {
   #state: State;
   #now: () => number;
   #since: number;
+  readonly #random: () => number;
+  readonly #lately: Lately;
 
   constructor(o: Options) {
     this.#o = o;
+    this.#random = o.random ?? Math.random;
+    this.#lately = new Lately(o.keep, LATELY);
     this.#now = o.now ?? Date.now;
     this.#since = this.#now();
     if (!o.journeys.length) throw new Error("No journeys");
-    const { at, from } = (typeof o.saved === "object" && o.saved ? o.saved : {}) as Partial<Begun>;
-    const known = Number.isInteger(at) && !!o.journeys[at as number];
-    this.#state = this.#begin(known ? (at as number) : 0);
+    const { journey, from } = (typeof o.saved === "object" && o.saved ? o.saved : {}) as Partial<Begun>;
+    const known = o.journeys.find((j) => j.id === journey);
+    this.#state = this.#begin(0, known);
     if (known && starts.includes(from as Start))
       this.#state = { ...this.#state, ...this.#from(from as Start) };
   }
-  #begin(at: number): State {
+  /** The one that waited, or by chance one that wasn't there lately. */
+  #begin(at: number, waited?: Journey): State {
+    const journey = waited ?? this.#lately.other(this.#o.journeys, (j) => j.id, this.#random);
+    if (!waited) this.#lately.add(journey.id);
     return {
       at,
-      journey: this.#o.journeys[at] as Journey,
+      journey,
       part: "trunk",
       moment: "swim",
       missed: [],
@@ -145,17 +159,18 @@ export class Session {
   }
   /** What is worth coming back to, or null. */
   get begun(): Begun | null {
-    const { at, part, moment } = this.#state;
-    if (moment === "out") return { at: (at + 1) % this.#o.journeys.length, from: "trunk" };
+    const { journey, part, moment } = this.#state;
+    // The next one is another one, and nobody knows yet which.
+    if (moment === "out") return null;
     const from: Start =
       part === "venule" ? "venule" : part === "trunk" || part === "nearNot" ? "trunk" : "near";
-    return at || from !== "trunk" ? { at, from } : null;
+    return from === "trunk" ? null : { journey: journey.id, from };
   }
   /** Another journey, with other turns. */
   next() {
     if (!this.done) return;
     this.#since = this.#now();
-    this.#set(this.#begin((this.#state.at + 1) % this.#o.journeys.length));
+    this.#set(this.#begin(this.#state.at + 1));
   }
   /** From the beginning of one of its parts. */
   from(part: Start) {

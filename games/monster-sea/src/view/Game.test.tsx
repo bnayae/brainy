@@ -22,7 +22,10 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => fireEvent.click(button(name));
 const goes = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
 const title = (name: string | RegExp) => screen.queryByRole("heading", { name });
-const start = (more = {}) => render(<Game content={content} look="city" onFinish={vi.fn()} {...more} />);
+/** As it is written in the pack: what is made up would be another thing every time (logic/session.test.ts). */
+const saved = { round: "three-heads", fed: [], made: content.items };
+const start = (more = {}) =>
+  render(<Game content={content} look="city" onFinish={vi.fn()} saved={saved} {...more} />);
 const heads = ["הראש הנמוך", "הראש הגדול", "הראש הרחוק", "הראש השמאלי", "הראש הגבוה", "הראש העליון"];
 const down = () => heads.findIndex((h) => screen.queryByRole("button", { name: new RegExp(`^${h}.*למטה$`) }));
 /** Learns the order by looking at it, and then throws to whoever comes next, as soon as the one before is down. */
@@ -80,7 +83,7 @@ test("from hungry heads to the other side of the whirlpool, and only then it is 
 
 test("the first try is a guess, and then there is a clock to plan with", async () => {
   const onFinish = vi.fn();
-  start({ onFinish, saved: { round: "first-way", fed: [] } });
+  start({ onFinish, saved: { ...saved, round: "first-way" } });
   await goes(0.1);
   expect(screen.queryByRole("button", { name: "לצאת קצת אחר כך" })).toBeNull();
   press("יוצאים");
@@ -125,7 +128,7 @@ test("what was reached is kept, and one may begin from any round", async () => {
   start({ onSave });
   await goes(0.1);
   await feed([0, 1, 2]);
-  expect(onSave).toHaveBeenLastCalledWith({ round: "other-order", fed: [] });
+  expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ round: "other-order", fed: [] }));
   press("הגדרות");
   press(/^לימוד/);
   press(/^היא בולעת פעמיים/);
@@ -134,10 +137,10 @@ test("what was reached is kept, and one may begin from any round", async () => {
 
 test("from the other side one sails on to the forge, or begins again", async () => {
   const go = vi.fn();
-  start({ ways: [{ id: "bronze-forge", title: "הנפחייה", go }] });
-  press("הגדרות");
-  press(/^לימוד/);
-  press(/^היא בולעת פעמיים/);
+  start({
+    ways: [{ id: "bronze-forge", title: "הנפחייה", go }],
+    saved: { ...saved, round: "two-gulps" },
+  });
   await goes(0.1);
   await cross(15);
   expect(button("מהתחלה")).toBeTruthy();
