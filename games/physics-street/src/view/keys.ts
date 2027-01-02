@@ -11,11 +11,18 @@ const steps: Record<string, [x: number, y: number]> = {
   KeyW: [0, 1],
   KeyS: [0, -1],
 };
-/** Walking from the keyboard: arrows or WASD, and space or enter for the action. */
-export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk: () => void) {
+/** Walking from the keyboard: arrows or WASD, and space or enter for the action. `turn`: as long as
+ * something is turned by hand the same keys turn it, and up and right are more. */
+export function useKeys(
+  town: Town | null,
+  on: boolean,
+  act: () => void,
+  onWalk: () => void,
+  turn: ((by: number) => void) | null = null,
+) {
   // What the button does changes with every circle that one comes to. Whoever holds the stick walks on through it.
-  const now = useRef({ act, onWalk });
-  now.current = { act, onWalk };
+  const now = useRef({ act, onWalk, turn });
+  now.current = { act, onWalk, turn };
   useEffect(() => {
     if (!town || !on) return;
     const down = new Set<string>();
@@ -30,7 +37,11 @@ export function useKeys(town: Town | null, on: boolean, act: () => void, onWalk:
     };
     const press = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (steps[e.code]) {
+      const way = steps[e.code];
+      if (way && now.current.turn) {
+        now.current.turn(way[0] + way[1]);
+        e.preventDefault();
+      } else if (way) {
         down.add(e.code);
         steer();
         e.preventDefault();
