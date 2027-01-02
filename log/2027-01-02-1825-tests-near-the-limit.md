@@ -1,3 +1,9 @@
+---
+date: 2027-01-02 18:25
+asked-by: owner
+tool: claude-duet
+specs: 2027-01-02-1203-faster-release
+---
 # בדיקות שהיו קרובות לגבול הזמן
 
 ## מה קרה
