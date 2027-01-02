@@ -52,6 +52,9 @@ export class CellTopic implements Topic {
   get hints() {
     return this.#way.state.hints;
   }
+  get over() {
+    return this.#way.state.read.length === FOUR.length;
+  }
   open() {
     this.on = true;
     this.#way.open();

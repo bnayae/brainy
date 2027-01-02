@@ -220,6 +220,9 @@
 .b-menu [data-topic="learn"] {
   --paint: var(--sign-learn);
 }
+.b-menu [data-topic="share"] {
+  --paint: var(--sign-share);
+}
 .b-menu [data-topic="mine"] {
   --paint: var(--sign-mine);
 }

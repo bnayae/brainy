@@ -25,9 +25,11 @@ import {
 } from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
+import { glad } from "./path/hear";
+import { rememberWorld } from "./share/before";
 import { Whole } from "./Stuck";
 import { useSkin } from "./skin";
-import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { characterTopic, lookTopic, mineTopic, onItsWay, placeTopic, shareTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 
@@ -46,6 +48,7 @@ function useRoute(): [string[], (path: string) => void] {
 
 const WHO = "brainy.character";
 const MinePage = lazy(() => import("./mine/Mine"));
+const SharePage = lazy(() => import("./share/Share"));
 /** Every menu leads here, whatever the game. */
 const about: MenuPage = {
   name: he.title,
@@ -58,7 +61,15 @@ const about: MenuPage = {
         <MinePage {...page} />
       </Suspense>
     ),
+    share: (page) => (
+      <Suspense>
+        <SharePage {...page} />
+      </Suspense>
+    ),
   },
+  // A picture of the world is ready for whoever wants to share it, and the door to it glows after something went well.
+  before: rememberWorld,
+  glad,
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
 const Town = lazy(() => import("./Town"));
@@ -165,6 +176,7 @@ function Screens() {
     };
     return [
       mineTopic(heldCards().length),
+      shareTopic(gateTo(here) ?? here, () => !!glad.now()),
       placeTopic(here, [
         ...places.map((p) => (closed(p.id) ? late(p) : { ...p, go: () => go(`place/${p.id}`) })),
         ...games.map((g) => (closed(g.id) ? late(g) : { ...g, go: toGame(g) })),

@@ -744,6 +744,21 @@ button.b-card {
   stroke-width: 1.9;
   stroke-linejoin: round;
 }
+/* Something went well, and inside there is a way to show it. It breathes softly and asks for nothing. */
+.b-settings[data-glad] {
+  box-shadow: 0 0 0 2px var(--sun), 0 0 20px 5px var(--card-glow);
+  animation: b-glad 2.6s ease-in-out infinite;
+}
+@keyframes b-glad {
+  50% {
+    box-shadow: 0 0 0 2px var(--sun), 0 0 8px 1px var(--card-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .b-settings[data-glad] {
+    animation: none;
+  }
+}
 .b-signpost {
   position: absolute;
   z-index: 1;

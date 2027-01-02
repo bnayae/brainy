@@ -111,6 +111,7 @@
   /* The signs of the menu: their paint, what hangs from them, and the post. */
   --sign-learn: #2b67a8;
   --sign-mine: #2f3a8c;
+  --sign-share: #a8501f;
   --sign-bag: #3d6b2e;
   --sign-place: #a63d2c;
   --sign-character: #8a3a72;
@@ -180,6 +181,7 @@
 
   --sign-learn: #ffffff;
   --sign-mine: #ffffff;
+  --sign-share: #ffffff;
   --sign-bag: #ffffff;
   --sign-place: #ffffff;
   --sign-character: #ffffff;

@@ -202,6 +202,8 @@ export function Sky({
   none,
   ways,
   foot,
+  count,
+  bare,
 }: {
   sets: readonly CardSet[];
   held: readonly string[];
@@ -216,6 +218,10 @@ export function Sky({
   ways?(card: Card): readonly Onward[];
   /** What else stands at the foot of the sky. */
   foot?: ReactNode;
+  /** What is counted under the name, in place of the lines between the cards. */
+  count?: string;
+  /** The lines have no words on them, where there is little room. They stand on the back of the cards. */
+  bare?: boolean;
 }) {
   const [now, setNow] = useState(sets[0]?.id);
   const low = useLow();
@@ -257,11 +263,11 @@ export function Sky({
         <h2>{title ?? set.title}</h2>
         <p>
           {counted(mine.length, "קלף אחד", "קלפים")}
-          {ties.length > 0 && `, ${counted(ties.length, "קשר אחד", "קשרים")}`}
+          {count ? `, ${count}` : ties.length > 0 && `, ${counted(ties.length, "קשר אחד", "קשרים")}`}
         </p>
       </div>
       <div className="b-sky">
-        <Ties lines={ties.map((t) => t.between.map(place) as [Card, Card])} />
+        <Ties bare={bare} lines={ties.map((t) => t.between.map(place) as [Card, Card])} />
         {mine.map((c) => (
           <button
             type="button"
@@ -290,7 +296,7 @@ export function Sky({
             {c.title}
           </button>
         ))}
-        {ties.map((t) => {
+        {(bare ? [] : ties).map((t) => {
           const [a, b] = t.between.map(place) as [Card, Card];
           const half = (way: "tall" | "wide"): [number, number] => [
             middle(a[way][0], b[way][0]),
@@ -327,7 +333,7 @@ export function Sky({
 /** How far a line stays away from a star, from the name under it, and from the words in its middle. */
 const [STAR, NAME, WORDS] = [52, 78, { wide: 62, high: 34 }];
 /** The lines of the sky, from star to star. The words in the middle of each stand free of it. */
-function Ties({ lines }: { lines: [Card, Card][] }) {
+function Ties({ lines, bare }: { lines: [Card, Card][]; bare?: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
   const [[wide, high], setSize] = useState<[number, number]>([0, 0]);
   useLayoutEffect(() => {
@@ -350,7 +356,7 @@ function Ties({ lines }: { lines: [Card, Card][] }) {
           ];
           const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
           const [x, y] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-          const gap = 1 / Math.hypot(x / WORDS.wide, y / WORDS.high);
+          const gap = bare ? 0 : 1 / Math.hypot(x / WORDS.wide, y / WORDS.high);
           const off = (down: number) => (down > 0.35 ? NAME : STAR);
           const on = (d: number) => `${a[0] + x * d} ${a[1] + y * d}`;
           // Both halves grow out of their star, towards the words. A stub of a line says nothing.
@@ -361,7 +367,7 @@ function Ties({ lines }: { lines: [Card, Card][] }) {
           return halves.map(
             ([from, to], i) =>
               (i ? from - to : to - from) > 8 && (
-                <path key={`${ends[0].id}-${ends[1].id}-${to}`} pathLength={1} d={`M${on(from)}L${on(to)}`} />
+                <path key={`${ends[0].id}-${ends[1].id}-${i}`} pathLength={1} d={`M${on(from)}L${on(to)}`} />
               ),
           );
         })}

@@ -1,0 +1,231 @@
+/* The mountain of what was understood, over the whole page. Words over it have no box, as everywhere in the world. */
+.mt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  color: var(--over-ink);
+  font-family: var(--font-text);
+}
+[data-look="sketch"] .mn-hill :is(img, .mn-grass) {
+  filter: grayscale(1) contrast(0.7) brightness(1.6);
+}
+.pw {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--over-ink);
+}
+.pw-tools {
+  position: absolute;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + 8px);
+  inset-inline-end: calc(env(safe-area-inset-left) + 12px);
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.pw > header {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 68px);
+  inset-inline: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.pw > header > * {
+  pointer-events: auto;
+}
+.pw h2 {
+  font-size: var(--text-l);
+}
+.pw nav {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+.pw nav button {
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: 500 var(--text-m) / 1 var(--font-text);
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.pw nav button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline 2px var(--sky-tie);
+  text-underline-offset: 10px;
+}
+.pw-help {
+  position: absolute;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + 190px);
+  inset-inline: 24px;
+  display: grid;
+  gap: 8px;
+  text-align: center;
+  text-wrap: balance;
+}
+.pw footer {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  inset-inline: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pw-window {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  text-align: start;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.pw-window img {
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 24px 4px var(--card-glow);
+}
+.pw-window span {
+  display: grid;
+  gap: 2px;
+}
+.pw-window b {
+  font: 600 var(--text-m) / 1.25 var(--font-title);
+  text-wrap: balance;
+}
+.pw small {
+  color: var(--sky-tie);
+  font: 500 var(--text-s) / 1.2 var(--font-text);
+}
+.pw-count {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: 500 var(--text-s) / 1.2 var(--font-text);
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.pw-count b {
+  color: var(--sky-tie);
+  font: 700 2.25rem / 1 var(--font-title);
+}
+/* The lantern that is told about: a ring round it, and a line down to its words. */
+.pw-ring {
+  visibility: hidden;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 0 26px 6px var(--card-glow);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.pw-ring[data-on] {
+  visibility: visible;
+}
+.pw-ring::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  height: calc(62vh - var(--y) - 44px);
+  border-left: 1.5px solid var(--line);
+}
+.pw article {
+  position: absolute;
+  top: 62%;
+  inset-inline: 24px;
+  display: grid;
+  gap: 4px;
+  text-wrap: balance;
+  pointer-events: none;
+}
+.pw article h3 {
+  font: 700 var(--text-l) / 1.2 var(--font-title);
+}
+.pw-turn {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 8px;
+}
+.pw-turn button,
+.pw-tools button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.pw-turn svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .pw article {
+    top: auto;
+    bottom: 120px;
+    inset-inline: auto 24px;
+    left: 24px;
+    width: min(38%, 420px);
+  }
+  .pw-ring::after {
+    display: none;
+  }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .pw > header {
+    top: calc(env(safe-area-inset-top) + 8px);
+    inset-inline: 132px;
+  }
+  .pw h2 {
+    font-size: var(--text-m);
+  }
+  .pw nav {
+    margin-top: 0;
+  }
+  .pw-help {
+    top: 110px;
+    inset-inline: 20%;
+  }
+  .pw-window img {
+    width: 56px;
+    height: 56px;
+  }
+  .pw article {
+    bottom: 84px;
+  }
+  .pw-count b {
+    font-size: 1.75rem;
+  }
+}

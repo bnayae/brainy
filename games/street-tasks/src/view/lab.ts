@@ -94,6 +94,9 @@ function looksOf(s: LabState): Looks {
   };
 }
 
+/** So many letters changed on somebody show that each of them moves it a little. */
+const CHANGED = 3;
+
 const make: MakePlay = (o) => {
   const { calm, scene } = o.stage;
   const at = GARDEN_LAB;
@@ -114,6 +117,13 @@ const make: MakePlay = (o) => {
   const sun = new SunTopic(calm);
   const opening = new Opening(calm);
   const deep: readonly Topic[] = [cell, jelly, copy, sun, opening];
+  /** What each of them is called in the content. The opening is only a word before the rest. */
+  const named = new Map<Topic, string>([
+    [cell, "cell"],
+    [jelly, "jelly"],
+    [copy, "copy"],
+    [sun, "melanin"],
+  ]);
   lab.group.add(opening.thing.group);
   const own = [
     lab.group,
@@ -176,6 +186,12 @@ const make: MakePlay = (o) => {
     if (s.task.places.length > 1) return { act: SWAP, ready: here >= 0 };
     return { act: SWAP, ready: here >= 0 && s.task.places[0]?.letters[here] !== s.letters[0] };
   };
+  /** How it goes, for whoever listens around the game. Nothing is wrong here, so only the end of a thing is told. */
+  const soFar = (s: LabState) => {
+    const now = topic();
+    const at = now ? named.get(now) : s.task?.id;
+    return at ? { wrong: 0, right: 0, over: now ? now.over : s.changes >= CHANGED, at } : undefined;
+  };
   const tell = () => {
     if (!on || (!said && watch.look < WORDS_COME)) {
       if (said) o.onTask(null);
@@ -199,6 +215,7 @@ const make: MakePlay = (o) => {
         id: `${open}-${s.visits}`,
         missed: false,
         hints: now?.hints ?? s.hints,
+        so: soFar(s),
       },
     };
     const key = JSON.stringify(task);

@@ -44,6 +44,8 @@ export class SunTopic implements Topic {
   /** Where one stood when this was opened: there one hasn't chosen anything yet. */
   #stood: number | null = null;
   on = false;
+  /** One found an amount in the sun that is enough for both needs, and let go of the dial there. */
+  over = false;
 
   constructor(calm: boolean) {
     const task = street.packs[0]?.items[0];
@@ -70,6 +72,7 @@ export class SunTopic implements Topic {
   open() {
     this.on = true;
     this.#shade.open();
+    this.over = false;
     this.#stood = null;
   }
   back() {
@@ -88,6 +91,8 @@ export class SunTopic implements Topic {
   press(_: number, __: Sent, sound: (name: "place") => void) {
     sound("place");
     this.#shade.press();
+    const { view, sets } = this.#shade.state;
+    this.over ||= !sets && view !== "eye" && this.#shade.says === "both";
     return null;
   }
   hint() {
