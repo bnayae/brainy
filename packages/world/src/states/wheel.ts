@@ -1,0 +1,161 @@
+import * as T from "three";
+import { FINGERS, Hands, newHold, type Side } from "../characters/hands";
+import type { Bend } from "../characters/motion";
+import type { Doer, Doing } from "../characters/strike";
+import { WHEEL } from "./place";
+import { HOUR, type Now } from "./valley";
+
+/** How far the wheel goes round for one mark of heat. */
+const STEP = Math.PI / 6;
+/** Half of what the painting of the wheel shows, when its rim is 1. */
+const SHOWN = 1.3;
+
+/** What the wheel is now. Whoever turns it writes here, and the hands follow. */
+export interface Turned {
+  /** How many marks it was turned to, with what lies between them. */
+  marks: number;
+  /** How many marks there are in the lantern in its middle, and how brightly they burn. */
+  heat: number;
+  lit: number;
+  /** From 0, nobody holds it, to 1. */
+  held: number;
+}
+
+/** The big wheel that brings up the sun, with the lantern of the heat in its middle. */
+export class Wheel {
+  readonly group = new T.Group();
+  readonly #disc: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly #hub: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly #o: Turned;
+
+  constructor(map: T.Texture | undefined, now: Now, o: Turned) {
+    this.#o = o;
+    const { high, night, time } = now;
+    const vertexShader =
+      "varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+    const wide = 2 * SHOWN * WHEEL.r;
+    this.#disc = new T.Mesh(
+      new T.PlaneGeometry(wide, wide),
+      new T.ShaderMaterial({
+        side: T.DoubleSide,
+        transparent: true,
+        uniforms: { map: { value: map }, high, night },
+        vertexShader,
+        fragmentShader: `varying vec2 q;uniform sampler2D map;${HOUR}void main(){vec4 c=texture2D(map,q);if(c.a<.04)discard;gl_FragColor=vec4(mix(hour(c.rgb),c.rgb*vec3(1.12,1.05,.95),.45*(1.-night)),c.a);}`,
+      }),
+    );
+    // Twelve marks stand around the light. They don't go round with the wheel, so that one can count them.
+    this.#hub = new T.Mesh(
+      new T.PlaneGeometry(0.86, 0.86),
+      new T.ShaderMaterial({
+        transparent: true,
+        uniforms: { heat: { value: 0 }, lit: { value: 1 }, high, night, time },
+        vertexShader,
+        fragmentShader: `varying vec2 q;uniform float heat,lit,time;${HOUR}
+void main(){vec2 p=(q-.5)*2.;float r=length(p),a=atan(p.x,p.y)/6.2831853;a=fract(a+1./24.)*12.;float k=floor(a),w=(fract(a)-.5)*6.2831853/12.*r;
+float on=smoothstep(k,k+.35,heat),mark=smoothstep(.052,.040,length(vec2(w,max(0.,abs(r-.475)-.050))));
+float ink=smoothstep(.086,.070,length(vec2(w,max(0.,abs(r-.475)-.050))));
+float rim=smoothstep(.030,.020,abs(r-.655)),rink=smoothstep(.055,.045,abs(r-.655)),glass=smoothstep(.66,.645,r);
+float warm=clamp(heat/12.,0.,1.)*lit;vec3 c=hour(mix(vec3(.13,.11,.17),vec3(.34,.24,.20),smoothstep(.6,.1,r)));
+c=mix(c,vec3(1.,.72,.30),warm*(.35+.65*smoothstep(.40,.05,r)));float ball=smoothstep(.255,.240,r);
+c=mix(c,hour(vec3(.10,.07,.12)),smoothstep(.285,.270,r)*(1.-ball));c=mix(c,mix(hour(vec3(.55,.52,.56)),mix(vec3(1.,.70,.26),vec3(1.,.97,.80),smoothstep(.22,.02,r)),min(1.,warm*3.)),ball);
+c=mix(c,vec3(.07,.05,.10),ink*(1.-mark));c=mix(c,mix(hour(vec3(.42,.38,.42)),mix(vec3(1.,.78,.32),vec3(1.,.96,.74),smoothstep(.04,.0,abs(w))),on),mark);
+c=mix(c,vec3(.06,.04,.09),rink);c=mix(c,hour(mix(vec3(.55,.32,.12),vec3(1.,.80,.42),smoothstep(-.5,.7,p.y-p.x*.3))),rim);
+float body=max(glass,rink),glow=exp(-max(0.,r-.62)*9.)*warm*.55*smoothstep(1.,.8,r);gl_FragColor=vec4(mix(vec3(1.,.74,.36),c,body),max(body,glow));}`,
+      }),
+    );
+    this.group.position.set(WHEEL.x, WHEEL.y, WHEEL.z);
+    this.#hub.position.z = 0.03;
+    this.#disc.renderOrder = 1;
+    this.#hub.renderOrder = 2;
+    this.group.add(this.#disc, this.#hub);
+  }
+  step() {
+    const { marks, heat, lit } = this.#o;
+    this.#disc.rotation.z = -marks * STEP;
+    const u = this.#hub.material.uniforms;
+    if (u.heat) u.heat.value = heat;
+    if (u.lit) u.lit.value = lit;
+  }
+  dispose() {
+    for (const m of [this.#disc, this.#hub]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  }
+}
+
+/** On which ring of the wheel the hands are, where they are when it stands, and how far they go along before they let go. */
+const RING = 0.8 * WHEEL.r;
+const HANDS: Record<Side, { at: number; off: number }> = {
+  Left: { at: 3.3, off: 0.5 },
+  Right: { at: 2.05, off: 0 },
+};
+const GOES = 0.95;
+const THICK = 0.016;
+/** Both hands turn the wheel: each goes along with it, lets go, and takes it again further back. */
+export class Turns implements Doing {
+  readonly look: [number, number] = [0, 0];
+  readonly #o: Doer;
+  readonly #t: Turned;
+  readonly #hands: Hands;
+  readonly #holds = { Left: newHold(), Right: newHold() };
+
+  constructor(o: Doer, t: Turned) {
+    this.#o = o;
+    this.#t = t;
+    this.#hands = new Hands(o.body, o.tall);
+    o.motion.over = this;
+  }
+  get ease() {
+    return 1 - this.#t.held;
+  }
+  pose(bend: Bend) {
+    const { held, marks } = this.#t;
+    const lean = Math.sin(marks * STEP * 1.6) * 4;
+    bend("Hips", 7, lean * 0.4, 0, held);
+    bend("LeftUpLeg", -16, 4, 3, held);
+    bend("LeftLeg", 16, 0, 0, held);
+    bend("RightUpLeg", 10, -5, -4, held);
+    bend("RightLeg", 12, 0, 0, held);
+    bend("Spine", 6, lean, 0, held);
+    bend("Spine1", 4, lean, 0, held);
+    this.look[1] = -6 * held;
+  }
+  hold() {
+    const { held, marks } = this.#t;
+    if (held <= 0) return;
+    const { counted } = this.#o;
+    for (const side of ["Left", "Right"] as const) {
+      const w = side === "Left" ? 1 : -1;
+      const h = this.#holds[side];
+      const k = (((marks * STEP) / GOES + (HANDS[side].off as number)) % 1) + 0;
+      // It goes along with the wheel for most of the time, and comes back through the air.
+      const back = Math.max(0, (k - 0.78) / 0.22);
+      const along = k < 0.78 ? k / 0.78 : 1 - back;
+      const a = (HANDS[side].at as number) + GOES * 0.39 * (1 - 2 * along);
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      const off = 0.09 * Math.sin(Math.PI * back);
+      // Seen from before the wheel, where the body looks away from us: its left is where x is less.
+      h.at.set(WHEEL.x + c * RING, WHEEL.y + s * RING, WHEEL.z + off);
+      counted?.in(h.at);
+      const rod = new T.Vector3(-s, c, 0);
+      if (rod.y < 0) rod.negate();
+      h.palm.set(c * 0.25, s * 0.25, -1).normalize();
+      // The knuckles look up and a little in, across the ring.
+      h.along
+        .set(w * 0.35, 0.75, -0.55)
+        .addScaledVector(rod, -0.55 * rod.y)
+        .normalize();
+      h.elbow.set(-w * 0.95, -0.5, 0.2).normalize();
+      h.from = [0.078, 0.004, 0.026];
+      this.#hands.hold(side, h, held);
+      const shut = held * (1 - 0.55 * Math.sin(Math.PI * back));
+      for (const f of FINGERS) this.#hands.wrap(side, f, h.at, rod, THICK, shut);
+      this.#hands.lay(side, [0.62, 0.36, 0.7], [0.7, -0.35, 0.62], shut);
+    }
+  }
+  dispose() {
+    if (this.#o.motion.over === this) this.#o.motion.over = null;
+  }
+}
