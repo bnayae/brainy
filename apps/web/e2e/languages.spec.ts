@@ -26,7 +26,10 @@ const cut = (page: Page) =>
   page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("h1, h2, p, b, small, button, .tw-told, .b-over")].flatMap(
       (e) => {
-        if (!e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || !e.innerText.trim())
+        if (
+          !e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) ||
+          ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
+        )
           return [];
         const r = e.getBoundingClientRect();
         const off = r.width > 2 && (r.left < -1 || r.right > innerWidth + 1);

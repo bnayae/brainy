@@ -248,6 +248,9 @@ body:has(.ab) .b-frame > header {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+[dir="ltr"] .ab-more svg {
+  scale: -1 1;
+}
 .ab-texts article + article {
   margin-top: 28px;
   padding-top: 24px;
