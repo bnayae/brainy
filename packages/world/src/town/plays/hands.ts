@@ -7,7 +7,7 @@ import { applesOf } from "./cutouts";
 import { Dip } from "./dip";
 import type { Friend, Fruit, Troupe } from "./feat";
 import { Five } from "./five";
-import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
+import { apple, berry, blush, seeded } from "./fruits";
 import { Lately, Medley } from "./medley";
 import { Spin } from "./spin";
 import { Squeeze } from "./squeeze";
@@ -67,10 +67,7 @@ export class FruitHands {
     this.#calm = stage.calm;
     this.#troupe = troupe;
     const craft = new Craft(stage, ...FRUIT.ground);
-    this.corner = new Corner(craft, stage.calm, [
-      { shape: orange(10), skin: { shine: 1 }, wide: 0.185 },
-      { shape: melon(14), skin: { shine: 0.7, map: stripes(craft) }, wide: 0.32 },
-    ]);
+    this.corner = new Corner(craft, stage.calm);
   }
   of(kind: "orange" | "melon", craft: Craft): ByHand {
     const all = [craft, this.#calm, this.#troupe, this.corner] as const;

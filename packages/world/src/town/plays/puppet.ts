@@ -1,5 +1,4 @@
 import * as T from "three";
-import type { Face } from "./capuchin";
 import type { Craft } from "./craft";
 import { CUTS, type Cut, Limbs } from "./cutouts";
 import { POINT as FINE_POINT, POSE, SPOTS, TAIL } from "./pose-map";
@@ -15,8 +14,12 @@ const POINT = 0.000883 / SIZE;
 const v = (p: readonly [number, number, number] | readonly number[] = [0, 0, 0]) =>
   new T.Vector3(p[0], p[1], p[2]);
 
+/** What its face does: it smiles, its mouth is open, it is happy with its eyes shut, or it thinks. */
+export type Face = "smile" | "open" | "happy" | "thinks";
 /** Where its joints are now, as the monkey itself sees them. */
 export interface Joints {
+  /** So much higher it is than it sits: it jumps a little. */
+  up: number;
   /** How far its head looks to a side, down, and how far it leans over. */
   head: { side: number; nod: number; tilt: number };
   arms: {
@@ -83,7 +86,11 @@ export class Puppet {
   draw(j: Joints, own: T.Matrix4) {
     const l = this.#limbs;
     const size = own.getMaxScaleOnAxis();
-    const at = (p: T.Vector3) => p.clone().applyMatrix4(own);
+    const at = (p: T.Vector3) =>
+      p
+        .clone()
+        .setY(p.y + j.up)
+        .applyMatrix4(own);
     const unit = POINT * size;
     /** A part of the painting, turned by so much around its first point. */
     const part = (cut: Cut, of: keyof typeof POSE, near: number, turn = 0, off = v()) => {

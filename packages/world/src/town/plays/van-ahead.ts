@@ -1,5 +1,7 @@
-import { capuchins } from "./capuchin";
+import { bringCuts } from "./cutouts";
+import { bringStall } from "./stall";
 import { vans } from "./van";
 
-/** The vans and the monkeys of the fruit, before somebody builds them: a street that is ready has them from its first picture. */
-export const fruitAhead = () => Promise.all([vans.bring(), capuchins.bring()]);
+/** The three vans and what lives in them, before somebody builds them: a street that is ready has them from its first picture. */
+export const fruitAhead = () =>
+  Promise.all([bringCuts(), bringStall("apples"), bringStall("berries"), vans.bring()]);

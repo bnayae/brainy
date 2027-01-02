@@ -1,5 +1,5 @@
 import * as T from "three";
-import { sheet } from "./capuchin";
+import { picture } from "../../yard/picture";
 import type { Craft } from "./craft";
 import { CUTS, type Cut } from "./cut-map";
 import { chance } from "./inked";
@@ -9,6 +9,13 @@ import { Shared } from "./shared";
 // of them always turns to whoever looks, so it is as sharp as it was painted, from near and from far.
 
 export { CUTS, type Cut } from "./cut-map";
+/** A painting that is laid on something, as it was painted. */
+export async function sheet(url: string) {
+  const t = await picture(url, 2048, () => {}, new AbortController().signal);
+  t.colorSpace = T.NoColorSpace;
+  t.minFilter = T.LinearMipmapLinearFilter;
+  return t;
+}
 export const cutFiles = {
   things: new URL("../../../assets/town/times/things-painted.avif", import.meta.url).href,
 };

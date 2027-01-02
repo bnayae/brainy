@@ -1,9 +1,8 @@
 import * as T from "three";
 import { bytes, unpack } from "../../street/load";
 import { unmirrored } from "../reflected";
-import { sheet } from "./capuchin";
 import type { Craft } from "./craft";
-import { applesOf } from "./cutouts";
+import { applesOf, sheet } from "./cutouts";
 import { Shared } from "./shared";
 import { upto1 } from "./steps";
 import { shell, trays } from "./van";

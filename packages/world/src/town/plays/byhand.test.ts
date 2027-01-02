@@ -7,6 +7,7 @@ import { Friend, type Troupe } from "./feat";
 import { appleHand, berryHand, FruitHands } from "./hands";
 import { Lately, Medley } from "./medley";
 import { Monkey } from "./monkey";
+import { Puppet } from "./puppet";
 import type { ByHand, Does } from "./steps";
 
 // What happens at a stand once it is solved, without a picture of it: what each press does, and that it is another one
@@ -37,7 +38,7 @@ function stand(kind: Kind) {
   const craft = new Craft(s, 0, 0, 0);
   if (kind === "orange" || kind === "melon") return { me, hand: new FruitHands(s, me).of(kind, craft) };
   const friend = new Friend();
-  friend.monkey = new Monkey(craft, false);
+  friend.monkey = new Monkey(craft, false, new Puppet(craft));
   return { me, hand: (kind === "apple" ? appleHand : berryHand)(craft, false, me, friend) };
 }
 const wait = (hand: ByHand, me: Somebody | null, seconds: number) => {

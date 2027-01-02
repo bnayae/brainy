@@ -4,7 +4,8 @@ import { STAND } from "./crate";
 import { joined, thing } from "./inked";
 import { made, metals } from "./metal";
 import { Monkey } from "./monkey";
-import { type Goods, Van } from "./van";
+import { Puppet } from "./puppet";
+import { Stall } from "./stall";
 
 // The van with the oranges and the watermelons, and beside its box: a barrel with a round board on it, and a small monkey that sits on two old boxes and
 // waits for something. What whoever plays cuts or squeezes lies here.
@@ -18,8 +19,6 @@ export const TO = Math.atan2(BARREL[0] - SPOT[0], BARREL[1] - SPOT[1]);
 const SEAT = [2.66, 0.86, 3.4] as const;
 const TURN = -0.5;
 const BOARD = 0.47;
-/** The oranges shine on it. */
-const BLUE = "#28566e";
 /** Its box is higher than the others, so it stands further behind it. */
 const BACK = 0.75;
 
@@ -70,11 +69,11 @@ const boxes = () => {
 export class Corner {
   readonly monkey: Monkey;
   readonly #craft: Craft;
-  readonly #van: Van;
-  constructor(craft: Craft, calm: boolean, goods: readonly Goods[]) {
+  readonly #van: Stall;
+  constructor(craft: Craft, calm: boolean) {
     this.#craft = craft;
     craft.bounds = STAND;
-    this.#van = new Van(craft, calm, BLUE, goods, { back: BACK });
+    this.#van = new Stall(craft, calm, "berries", BACK);
     const map = metals(craft);
     craft.add(thing(craft, barrel(), { map, line: 0.0013 }), BARREL[0], 0, BARREL[1]);
     const seat = thing(craft, boxes(), { map, line: 0.0012 });
@@ -82,9 +81,7 @@ export class Corner {
     craft.add(seat, SEAT[0], 0, SEAT[2]);
     craft.solid(...BARREL, 0.6, 0.6);
     craft.solid(SEAT[0], SEAT[2], 0.6, 0.6);
-    this.monkey = new Monkey(craft, calm);
-    // Under the board of the barrel a foot that hangs down looks as if it were nobody's.
-    this.monkey.hangs = false;
+    this.monkey = new Monkey(craft, calm, new Puppet(craft, false));
     const { group } = this.monkey;
     craft.add(group, SEAT[0] - 0.1, SEAT[1], SEAT[2] + 0.17);
     group.rotation.y = TURN;
