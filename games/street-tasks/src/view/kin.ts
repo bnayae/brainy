@@ -1,3 +1,4 @@
+import { sentence } from "@brainy/language";
 import type { Act, Task } from "@brainy/world/town";
 import {
   beingOnGround,
@@ -149,7 +150,7 @@ export class KinTopic implements Topic {
     if (this.#circles.of !== `${two}`)
       this.#circles = {
         of: `${two}`,
-        all: two.map((id) => ({ draw: beingOnGround(id as Shape), under: nameOf(id) })),
+        all: two.map((id) => ({ draw: beingOnGround(id as Shape), under: sentence(nameOf(id)) })),
       };
     return this.#circles.all;
   }
