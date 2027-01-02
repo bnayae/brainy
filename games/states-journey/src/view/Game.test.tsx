@@ -33,10 +33,10 @@ test("first what it is for, and then from a guess to the flood", async () => {
   await title("עושים שיטפון שיפרוץ את החומה");
   expect(screen.getByText(/איך שלג נעשה נחל/)).toBeTruthy();
   await press("הלאה");
+  // What it is all for stays over the question, until there is something to say about the answer.
+  await screen.findByText("עושים שיטפון שיפרוץ את החומה");
   await press("שיטפון");
   await screen.findByText(/למטה יבש לגמרי/);
-  // What it is all for stays over every step.
-  expect(screen.getByText("עושים שיטפון שיפרוץ את החומה")).toBeTruthy();
   await press("כלום");
   await title("למטה לא קרה כלום");
   await press("הלאה");
@@ -102,7 +102,7 @@ test("the numbers are others each time, and what is right follows them", async (
     await press("בין הגרגרים");
     await press("הלאה");
     await title(/כדי לפרוץ את החומה/);
-    const keep = Number(screen.getByText(/שומרים בו/).textContent?.match(/\d+/)?.[0]);
+    const keep = Number(screen.getByText(/שומרים/).textContent?.match(/\d+/)?.[0]);
     for (let i = 0; i < 12 - keep; i++) fireEvent.click(button(/^עוד אחד|^עוד$/));
     await press(new RegExp(`לתת לשלג ${12 - keep}`));
     await title("השלג נמס, והחומה נפרצה");

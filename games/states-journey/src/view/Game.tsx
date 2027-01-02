@@ -186,8 +186,9 @@ export default function Game({
   const point = round.points.find((p) => p.id === reads);
   const title = point?.title ?? told.title;
   const more = point?.text ?? told.more;
-  // What it is all for stays over every step, small. Where it is being told it isn't said twice.
-  const aim = opens || point ? null : done && !show ? told.made : session.aim?.make;
+  // Over the question stands what it is all for, and under it a line only if there is one. Never both, so that the
+  // mountain is seen. At the end stands what was made.
+  const aim = opens || point ? null : done && !show ? told.made : more ? null : session.aim?.make;
   const wrong = !!state.last && state.last !== "right" && !show;
   const mood = show || opens || point ? "ask" : done ? "right" : wrong ? "wrong" : "ask";
   const say = on
@@ -243,7 +244,7 @@ export default function Game({
             <div className="b-panel b-over sj-ask" data-told={mood} aria-live="polite">
               {aim && <p className="sj-aim">{aim}</p>}
               <h2>{title}</h2>
-              <p>{more}</p>
+              {more && <p>{more}</p>}
             </div>
           )}
           {flat && !over && (

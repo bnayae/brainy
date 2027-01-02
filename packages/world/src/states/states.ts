@@ -4,11 +4,13 @@ import { Moves } from "../physics/moves";
 import { type Word, Words } from "../physics/words";
 import type { Sound } from "../street/sound";
 import type { Live, Stage } from "../town/live";
+import { Gauge } from "./gauge";
 import { Lens } from "./lens";
+import { laid } from "./place";
 import { Circles } from "./rings";
-import { gauge, spray } from "./spray";
-import { stands } from "./stand";
-import { began, type Now, type Valley, valley } from "./valley";
+import { spray } from "./spray";
+import { type Stands, stands } from "./stand";
+import { began, CRACKS, type Now, type Valley, valley } from "./valley";
 import { Voice } from "./voice";
 import { type Turned, Turns, Wheel } from "./wheel";
 
@@ -31,6 +33,10 @@ const ease = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** On which tower of the dam the glass with the marks is, along its crest. */
+const GAUGE = -3.55;
+/** How wide the circle is that the dam is a part of. */
+const ROUND = 15.5;
 /** How much of the sun's way one mark is. */
 const DAY = 9;
 
@@ -45,8 +51,11 @@ export class States implements Live {
   readonly #land: Valley;
   readonly #turned: Turned = { marks: 0, heat: 12, lit: 1, held: 0 };
   readonly #wheel: Wheel;
+  readonly #stands: Stands;
+  #turns?: Turns;
   readonly #spray: T.Group;
   readonly #lens: Lens;
+  readonly #gauge: Gauge;
   readonly #words = new Words();
   readonly #moves = new Moves();
   /** Where the wheel goes to, and whether it is held. */
@@ -60,14 +69,16 @@ export class States implements Live {
   constructor(o: Stage) {
     this.#o = o;
     this.#land = valley(o, this.#now);
-    this.#wheel = new Wheel(o.tex.wheel, this.#now, this.#turned);
-    const { gap, lake } = this.#land;
+    this.#stands = stands(this.#now);
+    this.#wheel = new Wheel(this.#stands, this.#now, this.#turned);
+    const { gap, lake, along } = this.#land;
     this.#spray = spray(gap, this.#now);
     this.#lens = new Lens(this.#now);
+    this.#gauge = new Gauge(along(GAUGE, 1.62), -GAUGE / ROUND, lake(0) + 0.45, lake(1), this.#now);
     this.glows.push(
       this.#land.group,
-      stands(this.#now),
-      gauge(gap, lake(0), lake(1), this.#now),
+      this.#stands.group,
+      this.#gauge.group,
       this.#wheel.group,
       this.#spray,
       this.#lens.group,
@@ -76,7 +87,10 @@ export class States implements Live {
     o.scene.scene.add(...this.glows);
   }
   /** What the player does with its body here. */
-  readonly turns = (o: Doer): Doing => new Turns(o, this.#turned);
+  readonly turns = (o: Doer): Doing => {
+    this.#turns = new Turns(o, this.#turned);
+    return this.#turns;
+  };
 
   /** At once, without any motion. */
   set({ heat, blocks, holds, top, turned, left, held }: Scene) {
@@ -132,13 +146,17 @@ export class States implements Live {
       const now = heat * k;
       this.#sun(now, scene);
       this.#turned.heat = mix(was, left, k);
-      say(now - holds >= top ? "breaks" : now > holds ? "runs" : "drinks");
+      say(now > holds ? "runs" : "drinks");
       if (now - holds >= top && !this.#flood) {
         this.#flood = true;
-        this.#now.broke.value = 0;
+        this.#now.broke.value = CRACKS;
       }
     });
-    await this.#moves.add(this.#flood ? 3.2 : 1.2, () => {});
+    // First the cracks run, and then it breaks.
+    const rest = this.#flood ? 3.9 : 1.2;
+    await this.#moves.add(rest, (k) => {
+      if (this.#flood && k * rest >= -CRACKS) say("breaks");
+    });
   }
   /** Night comes, and all of it freezes again. */
   async freeze(to: Scene) {
@@ -166,33 +184,36 @@ export class States implements Live {
 
   step(dt: number, _eye: T.Vector3, camera: T.PerspectiveCamera, [, h]: readonly [number, number, number]) {
     const { calm } = this.#o;
-    const { time, broke, level, sun } = this.#now;
+    const { time, broke, level, feet } = this.#now;
     if (!calm) time.value += dt;
     this.#moves.step(dt, calm);
-    if (broke.value >= 0) broke.value = calm ? 30 : broke.value + dt;
+    if (broke.value >= CRACKS) broke.value = calm ? 30 : broke.value + dt;
     this.#spray.visible = broke.value >= 0;
     this.#voice?.step(level.value, calm && broke.value >= 0 ? 30 : broke.value);
-    const [stones, ink] = this.#land.flying;
-    ink.visible = broke.value >= 0 && broke.value < 4;
-    stones.visible = broke.value < 4;
-    // In a wide picture less of the sky is seen, so it stands over the saddle beside the peak.
-    if (camera.aspect < 1) sun.value.set(0.398, 0.87, 0.463, 0.938);
-    else sun.value.set(0.366, 0.845, 0.37, 0.9);
+    this.#land.snowy.visible = this.#now.melt.value < 0.6;
+    for (const m of this.#land.flying) m.visible = broke.value >= 0 && broke.value < 4;
+    for (const m of this.#land.after) m.visible = broke.value >= 0;
+    if (this.#turns) feet.value.set(this.#turns.feet.x, this.#turns.feet.z, 1);
     const t = this.#turned;
     t.marks += (this.#to - t.marks) * (calm ? 1 : 1 - Math.exp(-dt * 7));
     t.held += clamp(Number(this.#holds) - t.held, -dt * 4, dt * 4);
     this.#wheel.step();
+    this.#gauge.step();
     this.#lens.step(dt, calm);
-    const { gap, lake } = this.#land;
+    const { along, lake } = this.#land;
+    const [gx, gz] = along(GAUGE, 1.62);
     const words: Word[] = [];
     const at = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
     const wall = Number(broke.value < 0);
+    // Lying down the words of the exercise are over its top, so it stands beside it.
+    const beside = along(GAUGE - 1.6, 1.62);
     words.push({
       key: "top",
-      text: String(this.#now.marks.value),
+      text: `${this.#now.marks.value} סימנים`,
       size: 15,
-      at: at(gap.x - 2.75, lake(1) + 0.62, gap.z + 0.7),
-      show: 1,
+      at: laid.tall ? at(gx, lake(1) + 0.52, gz) : at(beside[0], lake(1) - 0.45, beside[1]),
+      // And when it is told how it came out, there are more words.
+      show: laid.tall ? 1 : wall,
     });
     words.push({
       key: "h2o",
@@ -203,7 +224,7 @@ export class States implements Live {
       show: 1 - this.#lens.shown,
     });
     if (level.value > 0.02)
-      words.push({ key: "low", text: "H₂O", size: 15, colour: "#bfe9ff", at: at(gap.x - 3.6, lake(level.value), gap.z + 0.7), show: wall }); // biome-ignore format: in a line
+      words.push({ key: "low", text: "H₂O", size: 15, colour: "#bfe9ff", at: at(gx + 0.62, lake(level.value), gz), show: wall }); // biome-ignore format: in a line
     if (this.#lens.shown)
       words.push({ key: "near", text: "H₂O", size: 16, colour: "#bfe9ff", at: this.#lens.label, show: this.#lens.shown }); // biome-ignore format: in a line
     this.#words.step(words, camera, h);
@@ -215,7 +236,9 @@ export class States implements Live {
     this.#voice?.dispose();
     this.#land.dispose();
     this.#wheel.dispose();
+    this.#stands.dispose();
     this.#lens.dispose();
+    this.#gauge.dispose();
     this.#words.dispose();
     this.rings.dispose();
   }

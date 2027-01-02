@@ -14,12 +14,13 @@ export const states: TownPlace = {
     "snow-core": new URL("../../assets/town/states/snow-core.avif", import.meta.url).href,
     "bare-core": new URL("../../assets/town/states/bare-core.avif", import.meta.url).href,
     melt: new URL("../../assets/town/states/melt.avif", import.meta.url).href,
-    flood: new URL("../../assets/town/states/flood.avif", import.meta.url).href,
-    wall: new URL("../../assets/town/states/wall.avif", import.meta.url).href,
+    // Where the dam is, which of its stones are gone once it broke, and where snow lies on it. And what is behind it.
+    dam: new URL("../../assets/town/states/dam.avif", import.meta.url).href,
+    "back-snow": new URL("../../assets/town/states/back-snow.avif", import.meta.url).href,
+    "back-bare": new URL("../../assets/town/states/back-bare.avif", import.meta.url).href,
     ledge: new URL("../../assets/town/states/ledge.avif", import.meta.url).href,
-    wheel: new URL("../../assets/town/states/wheel.avif", import.meta.url).href,
   },
-  size: 2_600_000,
+  size: 1_755_000,
   people: { sun: "#fff0d2", shade: "#a3aed8", edge: "#ffe9b8", bright: 1.08, from: [-0.58, 0.5, 0.5] },
 };
 
@@ -39,6 +40,13 @@ const turn = Math.PI;
 export const views = {
   /** One walks on the ledge and chooses. */
   ledge: { ...over, free: true, circles: true },
+  /** Before one chooses one stands behind the circles, so that all that is written in them is seen. */
+  choices: {
+    ...over,
+    free: true,
+    circles: true,
+    stand: { wide: [0.7, -2.27, turn], tall: [0.7, -2.27, turn] },
+  },
   /** One holds the wheel, or looks at what comes of it. */
   wheel: {
     ...over,
@@ -64,8 +72,11 @@ const WHEEL_RING = 0.42;
 /** How wide each of them is when it is there. */
 export const sizes = [0, 0, 0, WHEEL_RING];
 let there = [false, false, false, false];
+/** How the screen is held. */
+export const laid = { tall: false };
 /** In a tall picture they stand closer, so that all of them are seen. */
 export function arrange(tall: boolean) {
+  laid.tall = tall;
   const way = tall ? "tall" : "wide";
   for (const [i, s] of spots.entries())
     if (i < 3) [s.x, sizes[i]] = [MIDDLE[way] + (1 - i) * APART[way], RING[way]];

@@ -178,8 +178,29 @@ describe("other numbers each time", () => {
     expect(seen("wall-heat", answer).size).toBe(4);
     expect(seen("wall-heat", (r) => r.asks).size).toBe(8);
     expect(seen("ship-litres", answer).size).toBe(4);
-    for (const r of written.filter((r) => r.choices.length === 3))
+    for (const r of written.filter((r) => r.choices.length === 3 && r.asks.what !== "way"))
       expect(seen(r.id, (r) => r.choices.map((c) => c.act)).size, r.id).toBe(6);
+  });
+  test("mostly the clear ice carries though it is thinner, and sometimes the white one that is thick enough", () => {
+    const ways = made.map((all) => all.find((r) => r.id === "lake-way") as (typeof written)[number]);
+    const was = of("lake-way");
+    expect(new Set(ways.map(answer))).toEqual(new Set(["clear", "white"]));
+    for (const r of ways) {
+      if (r.asks.what !== "way") throw new Error("not the way");
+      const marks = Object.fromEntries(r.asks.ways.map((w) => [w.ice, w.marks])) as Record<string, number>;
+      const { clear = 0, white = 0, slush = 0 } = marks;
+      // The thickest never carries, whichever it is.
+      expect(clear < white && white < slush).toBe(true);
+      // They lie where they lie, and each says how thick it is.
+      expect(r.choices.map((c) => c.act)).toEqual(was.choices.map((c) => c.act));
+      for (const c of r.choices) expect(c.word).toContain(String(marks[c.act]));
+      // A script is whole: what is told fits the one that carries.
+      const right = answer(r) as string;
+      expect(Object.keys(r.tells).sort()).toEqual(["clear", "slush", "white"].filter((a) => a !== right));
+      expect([r.done, r.why]).toEqual(
+        right === "clear" ? [was.done, was.why] : [was.scripts?.[right]?.done, was.scripts?.[right]?.why],
+      );
+    }
   });
   test("a station keeps its numbers to its end and for whoever comes back, and has others the next time", () => {
     let n = 7;

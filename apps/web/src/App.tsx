@@ -243,8 +243,9 @@ function Screens() {
     const by = part && comesIn[part];
     if (by && closed(by)) return farIs(by);
     return (
-      { body, languages: words, mine: deep, mouths, physics: orchard, potions, race, sea, states: mountain }[part as string] ??
-      far
+      { body, languages: words, mine: deep, mouths, physics: orchard, potions, race, sea, states: mountain }[
+        part as string
+      ] ?? far
     );
   };
   /** A place that isn't on this device yet. Its gate waits closed. */
