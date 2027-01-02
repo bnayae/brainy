@@ -47,6 +47,68 @@ export class Song {
     }
     voice.onended = () => setTimeout(() => back.disconnect(), 900);
   }
+  /** A note that she can't hold: it starts, trembles, breaks off and slides down, with hardly any breath after it. */
+  crack(much = 1) {
+    const m = this.#mixer();
+    if (!m) return;
+    const { context: c, out } = m;
+    const t = c.currentTime + 0.01;
+    for (const [at, f, long, loud] of [
+      [0, 3050, 0.13, 0.085],
+      [0.17, 2350, 0.07, 0.05],
+      [0.27, 1900, 0.16, 0.03],
+    ] as const) {
+      const voice = new OscillatorNode(c, { type: "triangle", frequency: f });
+      voice.frequency.setValueAtTime(f, t + at);
+      voice.frequency.exponentialRampToValueAtTime(f * 0.72, t + at + long);
+      const shake = new OscillatorNode(c, { type: "square", frequency: 46 });
+      const wide = new GainNode(c, { gain: f * 0.06 });
+      shake.connect(wide).connect(voice.frequency);
+      const gain = new GainNode(c, { gain: 0 });
+      gain.gain.setValueAtTime(0, t + at);
+      gain.gain.linearRampToValueAtTime(loud * much, t + at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0004, t + at + long);
+      voice.connect(gain).connect(out);
+      for (const o of [voice, shake]) {
+        o.start(t + at);
+        o.stop(t + at + long + 0.02);
+      }
+    }
+  }
+  /** Whoever carries her hums to her, much lower than she sings. */
+  hum() {
+    const m = this.#mixer();
+    if (!m) return;
+    const { context: c, out } = m;
+    const t = c.currentTime + 0.01;
+    const f = [392, 440, 523][this.#hums++ % 3] as number;
+    const voice = new OscillatorNode(c, { type: "triangle", frequency: f });
+    const gain = new GainNode(c, { gain: 0 });
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.09, t + 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.46);
+    voice.connect(gain).connect(out);
+    voice.start(t);
+    voice.stop(t + 0.5);
+  }
+  #hums = 0;
+  /** Something light and soft comes down on wood. */
+  thud() {
+    const m = this.#mixer();
+    if (!m) return;
+    const { context: c, out } = m;
+    const t = c.currentTime + 0.01;
+    const low = new OscillatorNode(c, { type: "sine", frequency: 190 });
+    low.frequency.setValueAtTime(190, t);
+    low.frequency.exponentialRampToValueAtTime(85, t + 0.12);
+    const gain = new GainNode(c, { gain: 0 });
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.16, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.2);
+    low.connect(gain).connect(out);
+    low.start(t);
+    low.stop(t + 0.22);
+  }
   /** Air that goes by, for so many seconds. */
   rush(long = 2.4, much = 1) {
     const m = this.#mixer();

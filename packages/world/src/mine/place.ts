@@ -30,8 +30,10 @@ export const mine: TownPlace = {
     stone: new URL("../../assets/town/mine/stone.avif", import.meta.url).href,
     floor: new URL("../../assets/town/mine/floor.avif", import.meta.url).href,
     moving: new URL("../../assets/town/mine/moving.avif", import.meta.url).href,
+    dig: new URL("../../assets/town/mine/dig.avif", import.meta.url).href,
     "moving-way": new URL("../../assets/town/mine/moving-way.avif", import.meta.url).href,
     bird: new URL("../../assets/town/mine/bird.avif", import.meta.url).href,
+    "bird-tired": new URL("../../assets/town/mine/bird-tired.avif", import.meta.url).href,
   },
   size: 4_500_000,
   back: { wide: 4.4, tall: 4.3 },
@@ -103,7 +105,7 @@ export const CREWS = 4;
 /** Where the 3 of each crew stands in the wind above those who dig, of `many` of them. All of them are seen at once (mine.test.ts). */
 export function threes(tall: boolean, many: number) {
   const all = Math.min(many, CREWS);
-  const [mid, high, apart, far] = tall ? [3.59, 2.03, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
+  const [mid, high, apart, far] = tall ? [3.44, 2.03, 0.28, -11.6] : [3.75, 1.84, 0.5, -12.2];
   return Array.from(
     { length: all },
     (_, i) =>

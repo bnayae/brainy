@@ -7,6 +7,8 @@ const FLIES = 0.7;
 /** Every note that she sang stays over her as a small golden sign, so that one can count the song also without hearing it. */
 export class Notes {
   readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  /** How one note looks. */
+  readonly map: T.Texture;
   readonly #born = Array.from({ length: MOST }, () => -1);
   readonly #show = { value: new Float32Array(MOST) };
   readonly #way = { value: new Float32Array(MOST) };
@@ -36,6 +38,7 @@ export class Notes {
     draw("#ffb53a", 20);
     draw("#fff1c4", 0);
     const map = new T.CanvasTexture(c);
+    this.map = map;
     map.colorSpace = T.NoColorSpace;
     const k: number[] = [];
     const index: number[] = [];
@@ -107,6 +110,58 @@ void main(){int i=int(position.z+.5);float n=position.z,w=way[i];q=position.xy;a
   }
   dispose() {
     (this.mesh.material.uniforms.map as T.IUniform<T.Texture>).value.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
+/** How long a broken note is seen, in seconds. */
+const BREAKS = 1.7;
+/**
+ * A note that didn't come out: it rises a little, loses its gold, breaks in two and falls. It is smaller than those one
+ * counts and never stays, so nobody counts it.
+ */
+export class Broken {
+  readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  readonly #t = { value: 9 };
+  readonly #from = { value: new T.Vector3() };
+  readonly #size = { value: 0.1 };
+  constructor(map: T.Texture) {
+    const g = new T.BufferGeometry();
+    const k: number[] = [];
+    for (const half of [0, 1]) for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) k.push(u as number, v as number, half); // biome-ignore format: in a line
+    g.setAttribute("position", new T.Float32BufferAttribute(k, 3));
+    g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    this.mesh = new T.Mesh(
+      g,
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        depthTest: false,
+        uniforms: { map: { value: map }, t: this.#t, from: this.#from, size: this.#size },
+        vertexShader: `uniform vec3 from;uniform float t,size;varying vec2 q;varying float half_;
+void main(){q=position.xy;half_=position.z;float side=half_*2.-1.,up=1.-exp(-t*5.),apart=smoothstep(.34,.60,t),falls=max(t-.42,0.);
+ vec2 p=(position.xy-.5)*size*.82;float a=side*(.5*apart+1.5*falls);p=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a));
+ vec4 v=viewMatrix*vec4(from,1.);v.xy+=p+vec2(side*size*(.10*apart+.34*falls)+.012*sin(t*40.)*(1.-apart),size*1.5*up-1.15*size*falls*falls*1.9);v.z+=.26;gl_Position=projectionMatrix*v;}`,
+        fragmentShader: `precision highp float;varying vec2 q;varying float half_;uniform sampler2D map;uniform float t;
+void main(){vec4 c=texture2D(map,q);float cut=.50+.07*sin(q.x*26.)+.16*(q.x-.5);if((q.y>cut)!=(half_>.5))discard;
+ float g=dot(c.rgb,vec3(.33)),pale=smoothstep(.15,.50,t);vec3 k=mix(c.rgb,vec3(.66,.62,.86)*(.45+.65*g),pale);gl_FragColor=vec4(k,c.a*smoothstep(0.,.08,t)*smoothstep(${BREAKS.toFixed(2)},${(BREAKS - 0.5).toFixed(2)},t));}`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 11;
+    this.mesh.visible = false;
+  }
+  burst() {
+    this.#t.value = 0;
+  }
+  step(dt: number, from: T.Vector3, near = 1) {
+    if (this.#t.value === 0) this.#from.value.copy(from);
+    this.#t.value += dt;
+    this.#size.value = 0.1 * near;
+    this.mesh.visible = this.#t.value < BREAKS;
+  }
+  dispose() {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
   }

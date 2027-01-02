@@ -5,6 +5,7 @@ import {
   STANDS,
   STILL,
   spots,
+  type View,
   type ViewName,
   views,
 } from "@brainy/world/mine";
@@ -70,8 +71,9 @@ function seen({ round: { id }, floor, done, show, point, opens }: State): Seen {
     if (id === "down" && over) return { hall: "song", blows: STILL, cage: "table" };
     return { ...air, feather: id === "enters" ? !over : id === "feather" && over };
   }
-  // She is carried from where one took her on, and once she was tired one sees where the gas is.
-  const hand = id !== "cage" || over;
+  // She is carried from where one took her on. While it is hard for her she stands before one on the stone, so that nobody
+  // misses it, and once she was tired one sees where the gas is.
+  const hand = (id !== "cage" && id !== "tired") || over;
   return {
     hall: "song",
     blows: STILL,
@@ -159,7 +161,7 @@ export class Scene {
   #back() {
     const { round, opens, done } = this.#session.state;
     this.#chooses = this.#close();
-    if (this.#chooses) this.#town?.look(views[from[stageOf(round.id)]]);
+    if (this.#chooses) this.#town?.look(round.id === "tired" ? views.poor : views[from[stageOf(round.id)]]);
     // What was solved is looked at as long as one wants to.
     else if (!done && !opens) this.#town?.look(null);
   }
@@ -211,10 +213,18 @@ export class Scene {
     const on = () => !this.#gone && turn === this.#turn;
     const [town, mine] = [this.#town, this.#mine];
     if (town && mine) {
-      town.look(this.#viewOf(show, mine));
       // First one stands there and the camera too, so that nothing of it is missed.
-      for (let i = 0; i < 70 && on() && !town.stands; i++) await wait(50);
-      if (on()) await wait(350);
+      const goes = async (view: View) => {
+        town.look(view);
+        for (let i = 0; i < 70 && on() && !town.stands; i++) await wait(50);
+        if (on()) await wait(350);
+      };
+      if (show.what === "away") {
+        // One takes her up, and carries her out of the gas.
+        await goes(views.take);
+        if (on()) await mine.lifts();
+      }
+      if (on()) await goes(this.#viewOf(show, mine));
       if (on()) await this.#shows(mine, show);
     } else await wait(300);
     if (!on()) return;
@@ -257,6 +267,9 @@ export class Scene {
         return views.liftAir;
       case "take":
         return views.take;
+      case "seeds":
+      case "sing":
+        return views.helps;
       case "listen":
         return [views.first, views.second, views.third][show.at] ?? views.third;
       case "wash":

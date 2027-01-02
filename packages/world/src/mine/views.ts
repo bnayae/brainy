@@ -52,8 +52,8 @@ export const views = {
   door: both(shot([3.3, 2.0, -3.7], [0.3, 1.3, -7.2], 50), shot([2.9, 2.05, -2.9], [0.55, 1.5, -7.2], 58)),
   /** Through the long arch, to those who dig. */
   crew: both(
-    shot([3.05, 1.8, -9.2], [4.05, 1.42, -13.2], 46),
-    shot([2.9, 1.85, -8.5], [3.95, 1.6, -13.2], 56),
+    shot([3.05, 1.8, -9.2], [3.8, 1.42, -13.2], 46),
+    shot([3.0, 1.8, -8.5], [3.68, 1.5, -13.2], 56),
     {
       stand: { wide: [1.9, -5.7, Math.PI - 0.5], tall: [1.9, -5.7, Math.PI - 0.5] },
     },
@@ -96,6 +96,19 @@ export const views = {
     free: true,
     circles: true,
   }),
+  /** She on the stone, in the middle, and the circles before her. */
+  poor: both(shot([0.05, 2.2, 5.4], [0, 1.15, -1.5], 50), shot([0.03, 2.15, 7.25], [0, 1.78, -3], 58), {
+    free: true,
+    circles: true,
+  }),
+  /** Close to her on the stone, while one tries to help her. */
+  helps: both(
+    shot([0.7, 1.35, 1.9], [-0.15, 1.15, -0.9], 42),
+    shot([0.42, 1.34, 2.0], [-0.1, 1.22, -0.9], 50),
+    {
+      stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
+    },
+  ),
   take: both(shot([1.1, 1.5, 1.7], [-0.35, 1.15, -0.3], 44), shot([0.75, 1.5, 2.1], [-0.3, 1.24, -0.3], 50), {
     stand: { wide: [-0.85, 0.05, Math.PI - 0.95], tall: [-0.72, 0.12, Math.PI - 0.85] },
   }),

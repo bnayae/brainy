@@ -15,6 +15,8 @@ import numpy as np
 from PIL import Image
 from painted import even, inked, wall
 from scipy import ndimage as nd
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components as components
 
 A = np.asarray
 #: Which light is where: the first picture is the finer one.
@@ -74,6 +76,26 @@ def eased(v):
     return np.stack([x + k * (.5 + dent), y, z], 1)
 
 
+def thins(v, f):
+    """Which triangles of the cage belong to an upright bar, and which of them stay. Fewer bars behind her and at her sides,
+    so that one sees her from across the hall."""
+    _, key = np.unique(np.round(v, 5), axis=0, return_inverse=True)
+    key = key.ravel()
+    g, n = key[f], key.max() + 1
+    _, piece = components(coo_matrix((np.ones(2 * len(g)), (np.r_[g[:, 0], g[:, 1]], np.r_[g[:, 1], g[:, 2]])), (n, n)), directed=False)
+    mine = piece[key]
+    bar, stays = np.zeros(piece.max() + 1, bool), np.ones(piece.max() + 1, bool)
+    for i in range(len(bar)):
+        q = v[mine == i]
+        d = q.max(0) - q.min(0)
+        bar[i] = len(q) and d[1] > .3 and min(d[0], d[2]) < .01
+        if bar[i]:
+            x, _, z = np.abs((q.max(0) + q.min(0)) / 2)
+            stays[i] = not (min(abs(x - .128), abs(x - .026)) < .006 and z > .1 or abs(z - .057) < .006 and x > .2)
+    k = mine[f[:, 0]]
+    return bar[k] & stays[k], bar[k]
+
+
 def main():
     parts = []
     for name, (first, second) in LIGHTS.items():
@@ -87,13 +109,13 @@ def main():
         parts += part(f'{low}-things', things['v'], things['n'], things['f'], things['uv'], things['m'])
         for k, sizes in (('rock', (2048, 1024, 256)), ('things', (1024, 1024, 2048))):
             paint = np.load(f'{OUT}/{name}-{k}-paint.npz')['im'].astype('f4')
-            for lights, tail, size, q in ((first, 'a', sizes[0], 53), (second, 'b', sizes[1], 52)):
+            for lights, tail, size, q in ((first, 'a', sizes[0], 49), (second, 'b', sizes[1], 49)):
                 im = np.stack([squeezed(np.load(f'{OUT}/{name}-{k}-{g}.npy').astype('f4')) if os.path.exists(f'{OUT}/{name}-{k}-{g}.npy') else np.zeros(paint.shape[:2]) for g in lights], -1)
                 picture(im, f'{low}-{k}-{tail}', size, q, '4:4:4')
             # Of the rock only its layers are taken from here. Its stones are painted in the app, from `stone`.
             if k == 'things':
                 paint = inked(paint, things['v'], things['f'], things['uv'])
-            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 51 if k == 'things' else 60)
+            picture(np.clip(paint, 0, 1)**(1 / 2.2), f'{low}-{k}', sizes[2], 46 if k == 'things' else 60)
     # The stone and the floor are those of the forge, so that one walks in the same world.
     forge = f'{os.path.dirname(os.path.abspath(__file__))}/../../assets/town/forge'
     picture(wall(f'{forge}/cave.avif'), 'stone', 1024, 50)
@@ -106,9 +128,14 @@ def main():
             on = m['who'] == i
             im = inked(im, m['v'][on], (np.cumsum(on) - 1)[m['f'][on[m['f']].all(1)]], m['uv'][on], *PENS[str(name)])
     picture(np.clip(im, 0, 1)**(1 / 2.2), 'moving', 1024, 62, '4:4:4')
-    picture(d['way'] * .5 + .5, 'moving-way', 1024, 56, '4:4:4')
-    # The canary's sheet is her drawing, with its own lines.
-    picture(np.clip(np.load(f'{MOVE}/bird-sheet.npz')['im'], 0, 1)**(1 / 2.2), 'bird', 1024, 62, '4:4:4')
+    picture(d['way'] * .5 + .5, 'moving-way', 1024, 48, '4:4:4')
+    # Where they dig has a sheet of its own.
+    d, g = np.load(f'{MOVE}/dig-sheet.npz'), np.load(f'{MOVE}/dig.npz')
+    im = (np.clip(d['im'], 0, 1) * (.25 + .75 * np.clip(d['open'], 0, 1))).astype('f4')
+    picture(np.clip(inked(im, g['v'], g['f'], g['uv']), 0, 1)**(1 / 2.2), 'dig', 768, 46, '4:4:4')
+    # The canary's sheets are her two drawings, with their own lines: well, and tired.
+    for k in ('bird', 'bird-tired'):
+        picture(np.clip(np.load(f'{MOVE}/{k}-sheet.npz')['im'], 0, 1)**(1 / 2.2), k, 1024, 62, '4:4:4')
     for i, name in enumerate(m['names']):
         on = m['who'] == i
         new = np.cumsum(on) - 1
@@ -121,11 +148,16 @@ def main():
         if name == 'cage':
             # Her perch is a little lower, so that the ring of the door is never before her face.
             v = v - np.outer((np.abs(v[:, 1] - .1335) < .012) & (np.abs(v[:, 2]) < .01), (0, .035, 0))
+            # Its thin bars are a part of their own, since from afar they get no line of ink, which would hide her.
+            thin, bars = thins(v, new[f])
+            parts += part('bars', v, m['n'][on], new[f][thin], m['uv'][on], m['m'][on])
+            f = f[~bars]
         parts += part(str(name), v, m['n'][on], new[f], m['uv'][on], m['m'][on])
-    b = np.load(f'{MOVE}/bird.npz')
-    # Her shade says which part of her moves with a point.
-    parts += part('bird', b['v'], b['n'], b['f'], b['uv'], b['tag'] * 20 / 255)
-    parts += part('bird-gloss', b['v'][:3], b['n'][:3], A([0, 1, 2]), b['uv'][:3], b['gloss'][:3])[:1]
+    parts += part('dig', g['v'], g['n'], g['f'], g['uv'], g['m'])
+    for k in ('bird', 'bird-tired'):
+        b = np.load(f'{MOVE}/{k}.npz')
+        # Her shade says which part of her moves with a point.
+        parts += part(k, b['v'], b['n'], b['f'], b['uv'], b['tag'] * 20 / 255)
     from places import Air, Song
     r = lambda v: [round(float(q), 3) for q in v]
     air, song = Air(), Song()

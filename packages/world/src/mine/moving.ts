@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Part } from "../town/data";
+import { CASTS, type Casts } from "./casts";
 import { shaped } from "./hall";
 import { FILM, type Lights, MIST } from "./light";
 
@@ -44,8 +45,13 @@ void main(){vec3 n=normalize(R*(texture2D(way,q).xyz*2.-1.)),V=cameraPosition-P;
  else d+=gleam(P,n,V,14.)*.05;
  gl_FragColor=vec4(film(misty(d,far)),show);}`;
 
+/** What has no map of its bumps: its own shape is enough. Somebody's shadow may fall on it. */
+const rough = fragment
+  .replace(FILM, `${CASTS}${FILM}`)
+  .replace("R*(texture2D(way,q).xyz*2.-1.)", "R[0]")
+  .replace("vec3 d=c*l;", "l*=cast_(P);vec3 d=c*l;");
 /** The ink around what is thin: all of it once more, a little larger and seen only from behind. */
-const around = /* glsl */ `uniform float line;void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);w.xyz+=n*line*clamp(distance(cameraPosition,w.xyz)*.4,.5,1.6);gl_Position=projectionMatrix*viewMatrix*w;}`;
+const around = /* glsl */ `uniform float line,fades;void main(){vec4 w=modelMatrix*vec4(position,1.);float away=distance(cameraPosition,w.xyz);vec3 n=normalize(mat3(modelMatrix)*normal);w.xyz+=n*line*clamp(away*.4,.5,1.6)*mix(1.,smoothstep(4.6,2.6,away),fades);gl_Position=projectionMatrix*viewMatrix*w;}`;
 export const INK = new T.Color(0.114, 0.063, 0.102);
 
 /** Something that moves, and is lit where it is. */
@@ -59,19 +65,29 @@ export class Thing {
     parts: readonly Part[],
     names: readonly string[],
     tex: Record<string, T.Texture>,
-    { soft = 0.12, clear = false, middle = [0, 0, 0] as readonly [number, number, number], line = 0 } = {},
+    {
+      soft = 0.12,
+      clear = false,
+      middle = [0, 0, 0] as readonly [number, number, number],
+      line = 0,
+      fades = false,
+      paint = "moving",
+      casts = undefined as Casts | undefined,
+    } = {},
   ) {
     this.material = new T.ShaderMaterial({
-      vertexShader: vertex,
-      fragmentShader: fragment,
+      vertexShader:
+        paint === "moving" ? vertex : vertex.replace("mat3(modelMatrix)", "mat3(normal,normal,normal)"),
+      fragmentShader: paint === "moving" ? fragment : rough,
       side: T.DoubleSide,
       transparent: clear,
       uniforms: {
-        paint: { value: tex.moving },
+        paint: { value: tex[paint] },
         way: { value: tex["moving-way"] },
         show: { value: 1 },
         soft: { value: soft },
         ...this.shone.uniforms,
+        ...casts?.uniforms,
       },
     });
     this.middle = new T.Vector3(...middle);
@@ -80,7 +96,7 @@ export class Thing {
         vertexShader: around,
         fragmentShader: `void main(){gl_FragColor=vec4(${INK.toArray().join()},1.);}`,
         side: T.BackSide,
-        uniforms: { line: { value: line } },
+        uniforms: { line: { value: line }, fades: { value: fades ? 1 : 0 } },
       });
     for (const n of names) {
       const mesh = new T.Mesh(shaped(parts, n), this.material);

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Part } from "../town/data";
+import { CASTS, type Casts } from "./casts";
 import { BRUSH, FILM, type Lights, MIST } from "./light";
 import type { HallName } from "./place";
 
@@ -100,7 +101,7 @@ function masses() {
   return cut;
 }
 
-const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}${MASSES}
+const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D stone,ground;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${BRUSH}${WATER}${MASSES}${CASTS}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
  // The stone is painted, as all of the world is: every side of it has the painting that looks at it.
  float flat_=smoothstep(.62,.80,w.y);bool side=w.x>w.z;vec2 e=vec2(side?P.z:P.x,-P.y)*vec2(.16,.18),t=P.xz*(P.y<1.?.22:.16);
@@ -118,7 +119,7 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  // to it. Towards the roof it gets dark.
  float wall=1.-flat_*step(P.y,1.5);
  if(wall>.01)c*=mix(vec3(1.),massive(vec2(side?P.z:P.x,-P.y),side,n,gl)*mix(1.,.55,smoothstep(3.6,7.4,P.y)),wall);
- c*=l;
+ c*=l*cast_(P);
  vec3 mid=normalize(vec3(0.,4.,-1.)-P),r=reflect(-V,n),to=normalize(shaft-P);
  c+=pow(max(dot(r,to),0.),18.)*a_.r*lights[0]*.05*gl;
  // Here and there water stands between the stones, and in it one sees the shaft and the lamps once more.
@@ -126,9 +127,9 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  if(pool>.001){vec3 m=mirror(P,V);c=mix(c,c*.42+m,pool);}
  gl_FragColor=vec4(film(misty(c,far)),1.);}`;
 
-const things = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform vec3 shaft;${LIT}${FILM}${MIST}${BRUSH}
+const things = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform vec3 shaft;${LIT}${FILM}${MIST}${BRUSH}${CASTS}
 void main(){vec3 n=normalize(N),V=cameraPosition-P;float far=length(V);V/=far;
- vec3 c=texture2D(paint,q).rgb;c*=c;vec3 l=brush(lit(),dot(c,vec3(.6)));
+ vec3 c=texture2D(paint,q).rgb;c*=c;vec3 l=brush(lit(),dot(c,vec3(.6)))*cast_(P);
  vec3 d=c*l;
  if(M>.1){
   // Iron and bronze: a dark body, and the lamps of the hall on it as soft streaks.
@@ -155,6 +156,7 @@ export class Hall {
     tex: Record<string, T.Texture>,
     lights: Lights,
     lift: { x: number; z: number },
+    casts: Casts,
   ) {
     const { stone: painted, floor } = tex;
     for (const t of [painted, floor]) if (t) t.wrapS = t.wrapT = T.RepeatWrapping;
@@ -178,6 +180,7 @@ export class Hall {
           shaft: { value: shaft },
           time: lights.time,
           lamps: { value: lights.mirrored(name) },
+          ...casts.uniforms,
         },
       });
     const [stone, wood] = [wears("rock"), wears("things")];

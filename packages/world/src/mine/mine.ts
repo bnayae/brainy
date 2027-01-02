@@ -8,10 +8,12 @@ import { type Word, Words } from "../physics/words";
 import type { Live, Stage, View } from "../town/live";
 import { Bird } from "./bird";
 import { atRest, LitOne, Weary, type Work, Works } from "./body";
+import { Casts, Chips } from "./casts";
 import { Hall } from "./hall";
+import { BACK } from "./hard";
 import { type Kind, type Lanterns, Lights } from "./light";
 import { Gate, Thing } from "./moving";
-import { Notes } from "./notes";
+import { Broken, Notes } from "./notes";
 import { arrange, CREWS, type HallName, mine, PLAN, ROOMS, STANDS, spots, threes } from "./place";
 import { Passing } from "./ride";
 import { Dust, Gas, Glows, Hearth, Shaft } from "./shine";
@@ -57,6 +59,29 @@ const BIG = 1.3;
 /** From the floor of the cage to the top of its handle, and to where she sits. */
 const HANDLE = 0.655;
 const PERCH = 0.1075;
+/** Where they dig (model/mine/dig.py), and where the pick strikes the rock there. */
+const DIG = new T.Vector3(3.9, 0, -13.2);
+const STRIKES = new T.Vector3(2.9, 0.64, -12.32);
+/** The dark at the back of her cage, so that she stands out from across the hall, whatever is behind it. */
+function behind() {
+  const m = new T.Mesh(
+    new T.PlaneGeometry(0.5, 0.4),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      vertexShader:
+        "varying vec2 q;void main(){q=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "varying vec2 q;void main(){vec2 a=abs(q);gl_FragColor=vec4(.055,.035,.10,.74*smoothstep(1.,.72,a.x)*smoothstep(1.,.70,a.y));}",
+    }),
+  );
+  m.position.set(0, 0.245, -0.186);
+  m.renderOrder = 1;
+  return m;
+}
+/** In the other hall nobody works. */
+const NOBODY = new Casts(DIG, 0, [0, 0, 0]);
 /** From how far one sees those who dig, in metres. */
 const SEES = 8.6;
 /** Where the feather comes to lie beside the ring of stones, flat on the floor. */
@@ -92,8 +117,15 @@ export class Mine implements Live {
   readonly #doors: Gate[];
   readonly #feather: Thing;
   readonly #cage: Thing;
+  /** Where they dig: the rock, the cart and the lantern, the shadows of whoever works there, and what flies at a blow. */
+  readonly #dig: Thing;
+  readonly #casts = new Casts(DIG, 3.6, [4.95, 1.25, -12.6]);
+  readonly #chips = new Chips(STRIKES);
+  /** The thin bars of the cage. */
+  readonly #bars: Thing;
   readonly bird: Bird;
   readonly #notes = new Notes();
+  readonly #broken = new Broken(this.#notes.map);
   readonly #gas: Gas;
   readonly #passing: Passing;
   readonly #words = new Words();
@@ -133,8 +165,8 @@ export class Mine implements Live {
     const { time } = this.lights;
     const { near, far, lift, tunnels } = PLAN;
     this.#halls = {
-      air: new Hall("air", parts, tex, this.lights, lift.air),
-      song: new Hall("song", parts, tex, this.lights, lift.song),
+      air: new Hall("air", parts, tex, this.lights, lift.air, this.#casts),
+      song: new Hall("song", parts, tex, this.lights, lift.song, NOBODY),
     };
     this.#glows = {
       air: new Glows([...lanterns.air, ...lanterns.crew], 1.5, time),
@@ -156,14 +188,28 @@ export class Mine implements Live {
     this.#doors = tunnels.map((t) => new Gate(parts, tex, t.x, t.z + 0.36, 0.84, 0.905));
     this.#feather = new Thing(parts, ["feather"], tex, { soft: 0.5 });
     this.#feather.group.scale.setScalar(2.1);
+    this.#dig = new Thing(parts, ["dig"], tex, {
+      paint: "dig",
+      casts: this.#casts,
+      middle: [0, 1, 0.3],
+      soft: 0.3,
+    });
+    this.#dig.group.position.copy(DIG);
     this.#cage = new Thing(parts, ["cage", "valve", "gate"], tex, { middle: [0, 0.25, 0.05], line: 0.0032 });
+    this.#bars = new Thing(parts, ["bars"], tex, { middle: [0, 0.25, 0.05], line: 0.0026, fades: true });
+    this.#cage.group.add(this.#bars.group);
     this.#cage.part("valve").position.set(0.222, 0.525, 0);
     this.#cage.part("gate").position.set(-0.146, 0.222, 0.172);
     this.#cage.group.scale.setScalar(BIG);
     this.bird = new Bird(parts, tex, calm);
     this.bird.group.position.y = PERCH;
-    this.bird.group.scale.setScalar(1.5);
-    this.#cage.group.add(this.bird.group);
+    this.bird.group.scale.setScalar(1.65);
+    this.#cage.group.add(this.bird.group, behind());
+    this.bird.happens = (what) => {
+      if (what === "lands") this.song.thud();
+      else this.song.crack(what === "cracks" ? 1 : what === "fails" ? 0.35 : 0.5);
+      if (what === "cracks" || what === "asks") this.#broken.burst();
+    };
     const third = tunnels[2];
     this.#gas = new Gas(third.x, third.z, third.bend, time);
     this.#passing = new Passing(tex.stone);
@@ -196,7 +242,10 @@ export class Mine implements Live {
       this.#halls.song.lift,
       this.#wind.group,
       this.#cage.group,
+      this.#dig.group,
+      this.#chips.mesh,
       this.#notes.mesh,
+      this.#broken.mesh,
       this.#passing.mesh,
       this.#words.group,
     );
@@ -225,8 +274,8 @@ export class Mine implements Live {
     const { from, ...colours } = mine.people;
     const paint = { inked: false, light: new T.Vector3(...from), shadow: 0, ...colours };
     const at = [
-      { x: 3.45, z: -12.6, turn: -1.15, kind: "digs" as const },
-      { x: 4.75, z: -13.4, turn: -0.75, kind: "rests" as const },
+      { x: 3.62, z: -12.84, turn: -0.95, kind: "digs" as const },
+      { x: 4.66, z: -13.3, turn: -0.62, kind: "rests" as const },
     ];
     const [, second, , first] = cast(me);
     for (const [i, id] of [first, second].entries()) {
@@ -247,7 +296,7 @@ export class Mine implements Live {
           if ((o as T.Mesh).renderOrder === 2) o.layers.disableAll();
           // All of them is drawn in full, and only the ink around them has fewer triangles.
           else if (o instanceof T.SkinnedMesh && (o.material as T.ShaderMaterial).uniforms?.out_)
-            o.geometry = thinner(o.geometry, 0.022);
+            o.geometry = thinner(o.geometry, 0.042);
         });
         const blow: Blow = { at: new T.Vector3(), there: 0, swing: 0, up: 0, flash: 0 };
         const pick = new Thing(this.#o.parts, ["pick"], this.#o.tex);
@@ -324,7 +373,8 @@ export class Mine implements Live {
     this.#gate.open = s.blows.shut ? 0 : 1;
     this.#lay(!!s.feather);
     this.#hold(s.cage ?? "table");
-    this.bird.tired = s.tired ? 1 : 0;
+    this.bird.tired = !!s.tired;
+    this.bird.skip();
     this.#notes.clear();
     this.#doors.forEach((d, i) => {
       d.open = s.doors?.includes(i) ? 0 : 1;
@@ -347,7 +397,7 @@ export class Mine implements Live {
     this.#wind.count(null);
     this.#blow(s.blows, true);
     this.#hold(s.cage ?? "table");
-    this.bird.tired = s.tired ? 1 : 0;
+    this.bird.tired = !!s.tired;
     this.#idea = s.idea ?? null;
     if (s.hall === "song") this.#into(s.blowsIn ?? [], true);
     const was = { gate: this.#gate.open, doors: this.#doors.map((d) => d.open), gas: this.#gas.much.value };
@@ -555,6 +605,10 @@ export class Mine implements Live {
     await this.#up();
     await this.sings(notes, 1);
   }
+  /** Only into the hand. */
+  async lifts() {
+    if (this.#cageAt === "table") await this.#up();
+  }
   async #up() {
     const from = this.#cage.group.position.clone();
     const to = new T.Vector3();
@@ -591,19 +645,24 @@ export class Mine implements Live {
     });
     await this.sings(notes, [1, 0.62, 0.32][at] ?? 1);
     if (at === 2) {
-      this.bird.tired = 1;
+      // What happens to her goes on by itself from here, and one may act at any moment.
+      this.bird.tired = true;
       await this.#move(1.9, () => {});
     }
   }
   async seeds() {
-    await this.#move(1.9, () => {});
+    await this.#move(0.5, () => {});
+    this.bird.refuses();
+    await this.#move(1.5, () => {});
   }
   async sing() {
     for (let i = 0; i < 3; i++) {
-      this.song.note(0.25);
+      this.song.hum();
       await this.#move(0.5, () => {});
     }
-    await this.#move(0.8, () => {});
+    // She wants to answer, and has no breath for it.
+    this.bird.tries();
+    await this.#move(1.3, () => {});
   }
   /** Back in good air the bottle is opened, and she comes to herself. */
   async away(notes: number) {
@@ -616,8 +675,8 @@ export class Mine implements Live {
       this.#valve = ease(k) * 4.4;
       this.#oxygen = ease(k);
     });
-    this.bird.tired = 0;
-    await this.#move(1.7, () => {});
+    this.bird.tired = false;
+    await this.#move(BACK + 0.15, () => {});
     this.bird.hop();
     await this.sings(notes, 1);
     this.#oxygen = 0;
@@ -751,6 +810,7 @@ export class Mine implements Live {
     this.#dust[hall].step(calm ? 0 : dt, high);
     this.#hearths.near.step(high);
     this.#hearths.far.step(high);
+    this.#wind.high.value = high;
     if (!this.#passing.mesh.visible) this.#wind.step(dt, calm);
     const at = this.where?.();
     if (at) this.#me.step(this.lights, at, eye);
@@ -803,15 +863,21 @@ export class Mine implements Live {
     this.#cage.part("valve").rotation.x = this.#valve;
     this.#cage.part("gate").rotation.y = -2.25 * this.#gap;
     this.#cage.light(this.lights);
+    this.#bars.light(this.lights);
     this.bird.sees = eye;
     this.bird.step(dt, this.lights);
     const from = this.bird.beak(v1);
     const far = eye.distanceTo(from);
-    this.#notes.step(dt, from, Math.min(2.4, (far / 2.6) * (camera.aspect < 1 ? 1 : 1.1)));
+    const large = Math.min(2.4, (far / 2.6) * (camera.aspect < 1 ? 1 : 1.1));
+    this.#notes.step(dt, from, large);
+    this.#broken.step(dt, from, large);
   }
   /** Those who dig: with fresh air they swing their picks, and without it they have no strength. */
   #digs(dt: number, camera: T.PerspectiveCamera, high: number) {
     const weary = this.#weary.value;
+    this.#casts.clear();
+    this.#dig.group.visible = this.#hall === "air";
+    this.#dig.light(this.lights);
     for (const [i, c] of this.#crew.entries()) {
       this.#wind.who.value[i]?.set(c.x, c.who.group.visible ? 1 : 0, c.z);
       c.time += dt * (1.15 - 0.75 * weary);
@@ -829,8 +895,10 @@ export class Mine implements Live {
       b.there += ((wants ? 1 : 0) - b.there) * (1 - Math.exp(-dt * 5));
       b.swing = b.there;
       // Up slowly, and down fast.
+      const was = b.up;
       b.up = t < 0.55 ? ease(t / 0.55) : t < 0.66 ? 1 : t < 0.78 ? 1 - ((t - 0.66) / 0.12) ** 2 : 0;
-      b.at.set(c.x + Math.sin(c.turn) * 0.9, 0.66, c.z + Math.cos(c.turn) * 0.9);
+      b.at.copy(STRIKES);
+      if (work && was > 0 && b.up === 0 && b.there > 0.6) this.#chips.burst();
       c.who.move(dt, { x: c.x, y: 0.02, z: c.z, facing: c.turn, speed: 0, turn: 0 }, { upright: false });
       c.who.spare(camera, high);
       // They are seen from their own chamber. From the hall one sees only their lamps.
@@ -849,7 +917,18 @@ export class Mine implements Live {
         p.rotation.set(0.15, 0.5, Math.PI / 2 - 0.16);
       }
       c.pick.light(this.lights);
+      if (!near) continue;
+      this.#casts.body(c.who.group);
+      if (c.strike instanceof Strike) {
+        const end = v1.set(-0.8, 0, 0).applyQuaternion(p.quaternion).add(p.position);
+        this.#casts.limb(p.position, end, 0.03);
+        const [a, z] = [v2.set(0, 0, 0.3), v3.set(0, 0, -0.3)].map((v) =>
+          v.applyQuaternion(p.quaternion).add(p.position),
+        );
+        if (a && z) this.#casts.limb(a, z, 0.035);
+      }
     }
+    this.#chips.step(dt, high, this.#hall === "air");
   }
   /** What is written in the world: how deep one is, what the air is made of, and how the wind is shared. */
   #tells(words: Word[], camera: T.PerspectiveCamera) {
@@ -873,7 +952,7 @@ export class Mine implements Live {
       for (const [i, at] of where.slice(0, n).entries())
         say("3", at, { key: `crew-${i}`, gold: true, size: tall ? 26 : 23 });
       if (many < CREWS && n === many)
-        say(`נשארו ${12 - 3 * many}`, tall ? [3.59, 2.29, -11.6] : [5.5, 1.84, -12.2], { size: 18 });
+        say(`נשארו ${12 - 3 * many}`, tall ? [3.44, 2.29, -11.6] : [5.25, 1.84, -12.2], { size: 18 });
     }
     const idea = this.#idea;
     if (idea === "warm" || idea === "flame") {
@@ -910,11 +989,11 @@ export class Mine implements Live {
       ...Object.values(this.#dust),
       ...Object.values(this.#hearths),
       ...this.#doors,
-      ...[this.#gate, this.#feather, this.#cage, this.#shaft, this.#hatch, this.#wind],
-      ...[this.bird, this.#notes, this.#gas, this.#passing, this.#words],
+      ...[this.#gate, this.#feather, this.#dig, this.#cage, this.#bars, this.#shaft, this.#hatch, this.#wind],
+      ...[this.bird, this.#notes, this.#broken, this.#chips, this.#gas, this.#passing, this.#words],
     ])
       x.dispose();
   }
 }
-const [v1, v2] = [new T.Vector3(), new T.Vector3()];
+const [v1, v2, v3] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
 const [sight, space, round] = [new T.Frustum(), new T.Matrix4(), new T.Sphere()];

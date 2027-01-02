@@ -170,13 +170,13 @@ def _bar(h, c, side, w, y, b, paint, metal):
     h.put(np.concatenate(V), np.concatenate(F), paint, metal, 2, swell=.4)
 
 
-def wheel(h, r=.17, w=.06):
+def wheel(h, r=.17, w=.06, seg=18):
     """It turns around x."""
     with h.at(0, 0, 0, turn(z=-math.pi / 2)):
-        h.turned([(r * 1.16, -w / 2), (r * 1.16, -w / 2 + .016), (r, -w / 2 + .02), (r * .98, w / 2), (r * .80, w / 2), (r * .76, w / 4), (r * .32, w / 5), (r * .30, w * .7), (.0005, w * .72)], IRON, .8, 18, caps=True)
+        h.turned([(r * 1.16, -w / 2), (r * 1.16, -w / 2 + .016), (r, -w / 2 + .02), (r * .98, w / 2), (r * .80, w / 2), (r * .76, w / 4), (r * .32, w / 5), (r * .30, w * .7), (.0005, w * .72)], IRON, .8, seg, caps=True)
 
 
-def cart(h, full=True, seed=3):
+def cart(h, full=True, seed=3, seg=18):
     """It stands on rails that go along z."""
     L, top, W = 1.35, .62, .78
     for s in (-1, 1):
@@ -199,7 +199,7 @@ def cart(h, full=True, seed=3):
             h.block((.09, .12, L * 1.08), DARK, .014, .0)
         for z in (-.38, .38):
             with h.at(s * .33, .19 + .17, z):
-                wheel(h)
+                wheel(h, seg=seg)
     for z in (-.38, .38):
         h.pipe([(-.36, .36, z), (.36, .36, z)], .026, IRON, .8, 6)
     rim = [(-W * .5 - .02, .985, -L * .52), (W * .5 + .02, .985, -L * .52), (W * .5 + .02, .985, L * .52), (-W * .5 - .02, .985, L * .52)]

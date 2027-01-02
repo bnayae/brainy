@@ -280,7 +280,7 @@ class Heap:
 
     def lump(self, r, paint, seed=0, metal=0., rough=.28):
         """A broken stone."""
-        m = 26 if self.fine else 4
+        m = 26 if self.fine else 4 if max(r) < .3 else 6
         u, w = np.meshgrid(np.linspace(0, math.pi, m), np.linspace(0, TAU, 2 * m - 1), indexing='ij')
         V = np.stack([np.sin(u) * np.cos(w), np.cos(u), np.sin(u) * np.sin(w)], -1).reshape(-1, 3)
         rng = np.random.default_rng(seed)
