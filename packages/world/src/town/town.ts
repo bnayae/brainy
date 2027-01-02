@@ -656,7 +656,7 @@ export class Town {
     Street: typeof WordStreet,
     Tenses: typeof Times,
     walk: PlaceData["walk"],
-    { goods, printed }: { [name: string]: Texture | undefined },
+    { goods }: { [name: string]: Texture | undefined },
   ) {
     // What is written on its pages is drawn once, and in the letters of the app.
     await document.fonts?.load('700 40px "Rubik Variable"', "Aaא").catch(() => []);
@@ -665,7 +665,6 @@ export class Town {
       scene: this.#place,
       walk,
       goods: goods as Texture,
-      people: printed as Texture,
       shade: this.#shadow.clone(),
       signal: this.#bin.signal,
       onTask: (task) => {

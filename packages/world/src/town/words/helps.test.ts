@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { another, answerOf, ending, type Helps, helps, NONE, otherOf, over, pressed } from "./helps";
 import type { Amid } from "./midst";
-import { english, times } from "./pack";
+import { another as otherPage, forms, issue, line, told, verb } from "./news";
+import { english } from "./pack";
 import { Known, Round, Turns } from "./rounds";
 import { seen, turns } from "./seen";
 import { soundsOf } from "./sounds";
@@ -141,7 +142,7 @@ describe("the help in the street of words teaches, and never says what is right"
       }
   });
   test("at the letter stones and at the press", () => {
-    const { words, things, changes, scenes, deeds } = english;
+    const { words, things, changes } = english;
     for (const now of changes) {
       const from = [...words, ...things].find((w) => w.id === now.from)?.word as string;
       const [, hint] = soundsOf(now, from);
@@ -149,14 +150,18 @@ describe("the help in the street of words teaches, and never says what is right"
       silent({ hints: [hint, hint], shown: NONE }, [right], others);
       for (let i = 0; i < 4; i++) expect(otherOf.sounds(changes, now, i)?.letters[0]).not.toBe(right);
     }
-    for (const now of scenes) {
-      for (let i = 0; i < 4; i++) {
-        const other = otherOf.press(scenes, now, i);
-        expect(other?.time).not.toBe(now.time);
-        expect(other?.deed).not.toBe(now.deed);
-      }
-      const { forms } = deeds.find((d) => d.id === now.deed) as (typeof deeds)[number];
-      for (const hint of pressed.hints) for (const t of times) expect(says(hint, forms[t])).toBe(false);
+    for (let n = 0; n < 60; n++) {
+      const all = issue(forms, { count: () => 0 });
+      all.forEach((now, on) => {
+        const other = otherPage(all, on, forms, n);
+        expect(other.form).not.toBe(now.form);
+        // Nor does it say how one of the next pictures is told.
+        expect(all.map((s) => s.id)).not.toContain(other.id);
+        for (const hint of pressed.hints)
+          for (const form of forms.filter((f) => told(now.turn, f)))
+            for (const text of [verb({ ...now, form }), line({ ...now, form }).text])
+              expect(says(hint, text)).toBe(false);
+      });
     }
   });
   test("at the library and in the talk", () => {

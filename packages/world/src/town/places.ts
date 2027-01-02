@@ -254,7 +254,6 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
       goods: new URL("../../assets/town/languages/goods.avif", import.meta.url).href,
-      printed: new URL("../../assets/town/languages/printed.webp", import.meta.url).href,
       ladder: new URL("../../assets/town/languages/ladder.avif", import.meta.url).href,
       lanes: new URL("../../assets/town/languages/lanes.avif", import.meta.url).href,
       library: new URL("../../assets/town/languages/library.avif", import.meta.url).href,

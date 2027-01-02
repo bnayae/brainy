@@ -2,6 +2,7 @@ import * as T from "three";
 import { BELL } from "./bell";
 import { STORIES } from "./library";
 import { MOMENT } from "./moment";
+import { PAGES } from "./news";
 import { opened } from "./open";
 import { PRESS } from "./press";
 import { Known, LONG } from "./rounds";
@@ -17,12 +18,13 @@ import { WEEK } from "./week";
 const ORDER = [
   ["words", "מילים", [4.4, 6.5]],
   ["sounds", "צלילים", SOUNDS],
-  ["press", "משפטים", PRESS],
   ["now", "עכשיו", MOMENT],
   ["days", "כל יום", WEEK],
   ["thrice", "שלושה זמנים", THRICE],
   ["bell", "הפעמון", BELL],
   ["done", "כבר", DONE],
+  // There one mixes all of them, and its round is a newspaper.
+  ["press", "העיתון", PRESS],
 ] as const;
 /** From how far its circle and the arrows to it are seen, in metres. */
 const SEES = 34;
@@ -32,7 +34,7 @@ const CONTROLS = { high: 172, stick: 152, button: 132 };
 
 /** The place that comes next for whoever plays: the first one where a round wasn't found yet. In the end there are the stories. */
 export function onward(language: string) {
-  const next = ORDER.find(([of], i) => (i < 3 || opened(of)) && new Known(language, of).many < LONG);
+  const next = ORDER.find(([of], i) => (i < 2 || of === "press" || opened(of)) && new Known(language, of).many < (of === "press" ? PAGES : LONG));
   return next
     ? { name: next[1], at: next[2], first: next === ORDER[0] }
     : { name: "סיפורים", at: STORIES, first: false };

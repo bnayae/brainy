@@ -589,6 +589,11 @@ export default function Town({
             ) : (
               tips && !words && !more && <Tip text={say} />
             )}
+            {task?.paper && !more && (
+              <div className="tw-paper">
+                <img src={task.paper.src} alt={task.paper.says} lang="en" />
+              </div>
+            )}
             {words && !more && (
               <div className="tw-told b-over" data-aside={task?.aside} data-example={!!shows || undefined}>
                 {shows && (

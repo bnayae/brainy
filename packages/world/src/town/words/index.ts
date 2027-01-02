@@ -57,8 +57,6 @@ export interface WordsOptions {
   walk: Walk;
   /** The pictures of the words. */
   goods: T.Texture;
-  /** The figures that the press prints. */
-  people: T.Texture;
   /** A soft shadow for whoever stands at the stall. */
   shade: T.Mesh;
   signal: AbortSignal;
@@ -128,8 +126,7 @@ export class WordStreet {
     );
     this.#stall = new Stall(hands, o.shade, o.signal);
     this.#sounds = new Sounds(o.scene, hands, o.goods);
-    this.#press = new Press(o.scene, hands, o.people, o.walk);
-    this.#press.hold();
+    this.#press = new Press(o.scene, hands, o.walk, o.signal);
     this.#library = new Library(o.scene, hands, o.goods, o.shade.clone());
     this.#library.hold();
     this.#times = new o.Times({
@@ -162,7 +159,7 @@ export class WordStreet {
       [
         ["מילים", 4.5, 3.75, 0.9],
         ["צלילים", 0, 0.75, 14.6],
-        ["משפטים", -2.85, 4.5, -1.6],
+        ["העיתון", -2.85, 4.5, -1.6],
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
