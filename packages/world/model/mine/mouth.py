@@ -14,7 +14,7 @@ import pack
 import things as th
 from bake import Sheet, plain_ply, shape, unwrap
 import calm
-from shapes import A, TAU, Heap, dressed, ore, turn, wood
+from shapes import A, TAU, Heap, dressed, ore, smooth, turn, wood
 from stone import cells, fbm, noise
 
 SIZE = 2048
@@ -40,9 +40,15 @@ def patina(p, n, long):
     red, green, pale = A([.58, .185, .105]), A([.085, .345, .245]), A([.24, .52, .41])
     y = p[:, 1]
     bare = np.clip(.5 + 1.9 * fbm(p, .09, 81, 4) + 1.2 * np.clip((y - .20) / .06, 0, 1) - .9 * np.clip((.13 - y) / .13, 0, 1), 0, 1)
-    bare = np.clip((bare - .48) / .16, 0, 1)[:, None]
-    k = np.clip(.45 + .9 * fbm(p, .05, 82, 3), 0, 1)[:, None]
-    return (green * (1 - k) + pale * k) * (1 - bare) + red * bare, .0008 * cells(p, .03, 83)[0]
+    # Where the green ends it has a dark edge of its own, as from a pen, and in it stand darker and lighter spots.
+    edge = np.exp(-((bare - .52) / .030)**2)[:, None]
+    bare = np.clip((bare - .50) / .05, 0, 1)[:, None]
+    k = np.clip(.45 + 1.5 * fbm(p, .045, 82, 4), 0, 1)[:, None]
+    spot = np.clip((.20 - cells(p, .016, 84)[0]) / .07, 0, 1)[:, None] * (cells(p, .016, 84)[2] > .55)[:, None]
+    drip = np.clip(1.6 * noise(p * (1, .12, 1), .012, 85), 0, 1)[:, None]
+    g = (green * (1 - k) + pale * k) * (1 - .45 * drip) * (1 - .55 * spot)
+    r = red * (1 + .35 * fbm(p * (1, 2.5, 1), .03, 86, 3))[:, None]
+    return (g * (1 - bare) + r * bare) * (1 - .78 * edge), .0008 * cells(p, .03, 83)[0] + .0010 * (1 - bare[:, 0])
 
 
 def tinstone(p, n, long):
@@ -96,8 +102,8 @@ def crystals(h):
 
 def jug(h):
     line = [(.0005, 0), (.060, 0), (.066, .008), (.088, .045), (.100, .085), (.096, .125), (.072, .165), (.052, .195), (.050, .225), (.062, .250), (.070, .256), (.066, .262), (.056, .250), (.044, .225), (.0005, .200)]
-    h.turned(line, patina, .30, 18, caps=False, step=.003, round=200)
-    h.pipe([(.060, .240, 0), (.105, .235, 0), (.128, .190, 0), (.118, .130, 0), (.092, .105, 0)], .0095, patina, .30, 7)
+    h.turned(smooth(A(line), False, .016 if not h.fine else .003), patina, .30, 34, caps=False, step=.003, round=200)
+    h.pipe(smooth(A([(.060, .240, 0), (.105, .235, 0), (.128, .190, 0), (.118, .130, 0), (.092, .105, 0)], float), False, .012), .0095, patina, .30, 9)
 
 
 def inside(h):

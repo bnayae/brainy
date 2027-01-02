@@ -332,10 +332,11 @@ export class Town {
     this.#fine = fineOf(canvas, this.#gl.getContext(), {
       level: this.#level,
       adapt: options.adapt,
-      // The wet ground shows the whole street once more. In every second picture it may be the one from before.
+      // The wet ground shows the whole street once more. In every second picture it may be the one from before, and there are fewer strokes.
       spare: () => {
         const more = !this.#place.sparing;
         this.#place.sparing = true;
+        this.#place.plain.value = 1;
         return more;
       },
     });

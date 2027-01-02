@@ -1,6 +1,8 @@
+import type * as T from "three";
 import { type Object3D, type PerspectiveCamera, Quaternion, Vector3 } from "three";
 import type { Host } from "../characters/host";
 import { type Blow, HEAD, type Strike } from "../characters/strike";
+import { pen } from "../electric/pen";
 import type { Part } from "../town/data";
 import { type Letters, NameSet } from "../town/lab/names";
 import type { Live, Stage } from "../town/live";
@@ -12,6 +14,7 @@ import { Pair } from "./pair";
 import {
   ANVIL,
   ahead,
+  BENCH,
   BLOWS,
   CASTS,
   type Cast,
@@ -88,6 +91,16 @@ interface Move {
 }
 
 /**
+ * The top of the bench from a hand's breadth: what a painter would put there, and no painting holds. Fine cracks with a light edge, as
+ * ink, short strokes of a brush, and grains. From where one stands it isn't there.
+ */
+const SLATE = `{float by=smoothstep(1.9,1.0,distance(cameraPosition,vP))*step(${(BENCH.y - 0.05).toFixed(2)},vP.y)*step(vP.y,${(BENCH.y + 0.03).toFixed(2)})*(1.-step(.5,plain));
+if(by>.01){float cold=smoothstep(.02,-.02,max(t.r,t.b)-min(t.r,min(t.g,t.b))-.11);vec2 u=vP.xz*6.,w=u+.55*(vec2(vn(u*1.7),vn(u*1.7+9.))-.5)+.16*(vec2(vn(u*7.),vn(u*7.+5.))-.5);
+float aa=length(fwidth(u)),r=vn(w*.62+3.)-.5,line=aa*.9+.012,crack=(1.-smoothstep(line*.35,line,abs(r)*1.6))*smoothstep(.42,.60,vn(u*.8+21.)),lip=(1.-smoothstep(line*.5,line*1.3,abs(r*1.6+line*1.5)))*smoothstep(.42,.60,vn(u*.8+21.));
+vec2 h=mat2(.94,.34,-.34,.94)*u+.5*vec2(vn(u*1.1+4.),vn(u*1.1+8.));float stroke=vn(vec2(h.x*1.1,h.y*2.3))*.6+vn(vec2(h.x*2.7+7.,h.y*6.1))*.4;
+float grain=smoothstep(.83,.88,vn(u*17.))*smoothstep(.45,.7,vn(u*1.9+12.));
+t.rgb*=mix(vec3(1.),(vec3(.91,.90,.94)+.10*vec3(1.,.96,1.04)*smoothstep(.42,.47,stroke)+.09*vec3(1.,.97,1.03)*smoothstep(.56,.60,stroke))*(1.-.24*grain)*(1.-.62*crack)*(1.+.20*lip),by*cold);}}`;
+/**
  * What moves in the forge: the fire and the bellows, the bars on the bench and the scales, the molten metal, the plate
  * that is cast and tried with a hammer, and the giant. It knows nothing about right and wrong. The game says what to show.
  */
@@ -136,11 +149,17 @@ export class Forge implements Live {
   constructor(o: Stage) {
     this.#o = o;
     const { scene, parts, tex } = o;
+    // One bends over the bench here, so near that its paintings would smear. Their edges are pulled together again, as ink.
+    const drawn = (m: T.ShaderMaterial) => {
+      m.fragmentShader = pen(m.fragmentShader).replace("vec3 n=normalize", `${SLATE}vec3 n=normalize`);
+      return m;
+    };
     const paint = (sheet: string, holes = false) =>
-      scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" });
+      drawn(scene.painted(tex[sheet], { holes, tint: holes ? "1.7" : "" }));
+    for (const all of scene.houses.values()) for (const m of new Set(all.map((h) => h.material))) drawn(m);
     // In the light of a fire what is cold gets dark, and tin has to stay the bright one: whatever is bluish gets more light.
     const tint = "(1.+vec3(1.25,1.15,1.05)*smoothstep(.0,.05,t.b-t.r)*smoothstep(.35,.6,t.b))";
-    this.#shop = new Heap(parts, scene.painted(tex.shop, { tint }));
+    this.#shop = new Heap(parts, drawn(scene.painted(tex.shop, { tint })));
     this.#hearth = new Heap(parts, paint("hearth"));
     this.#giant = new Heap(parts, paint("talos"));
     this.#frames = new Heap(parts, paint("frames", true));
