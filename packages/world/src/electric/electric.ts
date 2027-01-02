@@ -381,6 +381,8 @@ export class Electric implements Live {
   press(closed: boolean) {
     if (closed === this.closed && this.#hand < 0) return;
     this.#to = closed ? 1 : 0;
+    // Its lamp is told again, also when somebody changed their mind before the lever moved.
+    if (closed) this.#told.lamps = Math.min(this.#told.lamps, this.#kept);
     this.#reach();
   }
   /** Somebody changes the circuit: the hand goes to the wall, and then it is this one, and the current may go. */
@@ -519,7 +521,8 @@ export class Electric implements Live {
     const c = Math.max(on, ease(now.pairs / 0.2));
     scene.lamp(5, 0.01 * c, 0.15 * c, 0.2 * c);
     this.#throw(on, ease(now.pairs / 0.2));
-    const many = now.lamps.filter((v) => v > 0).length;
+    // What only fades out doesn't light up.
+    const many = this.closed && this.#time < 0 ? 0 : now.lamps.filter((v) => v > 0).length;
     for (; this.#told.lamps < many; this.#told.lamps++) this.#hears.onLamp?.(this.#told.lamps);
     if (!this.#told.done && now.power >= ALL) {
       this.#told.done = true;
