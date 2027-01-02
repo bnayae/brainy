@@ -16,6 +16,7 @@ export { garden } from "./view/garden-street";
 export { harbour } from "./view/harbour-street";
 export { jelly } from "./view/jelly-street";
 export { squareJets } from "./view/jets-street";
+export { kin } from "./view/kin-street";
 export { laboratory } from "./view/lab-street";
 export { lands } from "./view/lands-street";
 export { gardenNights } from "./view/nights-street";

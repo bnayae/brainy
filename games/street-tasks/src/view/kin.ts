@@ -122,7 +122,7 @@ export class KinTopic implements Topic {
       // The number of the one that one asked about, so that the ring there says nothing new of who is close.
       const other = two[shown ?? -1];
       if (page && other) return count(other);
-      return { see: "protein", who, of: kin.being(who)?.beads ?? kin.places, says: "חרוזים בשרשרת" };
+      return { see: "protein", who, of: kin.places, says: "חרוזים שמשווים" };
     }
     if (point) return { see: point };
     if (part === "ask") return { see: "ask", who, two: two as readonly [Shape, Shape] };

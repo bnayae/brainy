@@ -6,83 +6,70 @@
   "credit": "Byebored",
   "items": [
     {
-      "id": "cytochrome-c",
+      "id": "kin",
+      "places": 104,
       "beings": [
         {
           "id": "whale",
           "branch": ["animal", "back", "land", "warm", "womb", "hoof"],
-          "looks": "swims",
-          "beads": 104
+          "looks": "swims"
         },
         {
           "id": "cow",
-          "branch": ["animal", "back", "land", "warm", "womb", "hoof"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "warm", "womb", "hoof"]
         },
         {
           "id": "dog",
-          "branch": ["animal", "back", "land", "warm", "womb"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "warm", "womb"]
         },
         {
           "id": "rabbit",
-          "branch": ["animal", "back", "land", "warm", "womb"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "warm", "womb"]
         },
         {
           "id": "kangaroo",
-          "branch": ["animal", "back", "land", "warm"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "warm"]
         },
         {
           "id": "chicken",
-          "branch": ["animal", "back", "land", "shell", "bird"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "shell", "bird"]
         },
         {
           "id": "duck",
           "branch": ["animal", "back", "land", "shell", "bird"],
-          "looks": "flies",
-          "beads": 104
+          "looks": "flies"
         },
         {
           "id": "penguin",
           "branch": ["animal", "back", "land", "shell", "bird"],
-          "looks": "swims",
-          "beads": 104
+          "looks": "swims"
         },
         {
           "id": "turtle",
-          "branch": ["animal", "back", "land", "shell"],
-          "beads": 104
+          "branch": ["animal", "back", "land", "shell"]
         },
         {
           "id": "frog",
-          "branch": ["animal", "back", "land"],
-          "beads": 104
+          "branch": ["animal", "back", "land"]
         },
         {
           "id": "tuna",
           "branch": ["animal", "back"],
-          "looks": "swims",
-          "beads": 103
+          "looks": "swims"
         },
         {
           "id": "fly",
           "branch": ["animal", "six"],
-          "looks": "flies",
-          "beads": 104
+          "looks": "flies"
         },
         {
           "id": "moth",
           "branch": ["animal", "six"],
-          "looks": "flies",
-          "beads": 104
+          "looks": "flies"
         },
         {
           "id": "wheat",
-          "branch": [],
-          "beads": 104
+          "branch": []
         }
       ],
       "differ": [

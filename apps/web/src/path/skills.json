@@ -525,6 +525,20 @@
     "subject": "math"
   },
   {
+    "id": "dna-compares",
+    "name": "אצל יצורים קרובים יש פחות הבדלים",
+    "needs": ["dna-new"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
+    "id": "dna-branches",
+    "name": "מעט הבדלים אומרים שנפרדו מאוחר",
+    "needs": ["dna-compares"],
+    "place": "biology",
+    "subject": "science"
+  },
+  {
     "id": "dna-says",
     "name": "אות ב-DNA משנה כמה חומר הגוף עושה",
     "needs": ["dna-pairs"],
