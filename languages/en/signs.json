@@ -12,5 +12,13 @@
   "fractions": "Fractions",
   "times": "Times table",
   "chemistry": "Chemistry",
-  "mosaic": "TIMES TABLE"
+  "mosaic": "TIMES TABLE",
+  "rain": "Water Cycle",
+  "body": "Hall of Skeletons",
+  "garden": "Living Garden",
+  "lines": ["Equator", "Tropic of Cancer", "Arctic Circle", "North Pole"],
+  "sums": ["23 ÷ 4", "17 ÷ 5"],
+  "shapes": "GEOMETRY",
+  "broken": ["FRACTIONS", "EQUAL PARTS"],
+  "sprayed": "think"
 }

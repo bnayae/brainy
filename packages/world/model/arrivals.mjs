@@ -9,17 +9,31 @@
 //
 // `view:NAME` is the street as it is seen through a gate, assets/town/views/NAME.webp, and `map:NAME` is the one from high
 // up, assets/town/maps/NAME.webp. Where things stand on that one is in maps.json, and it stays as it is.
+//
+// VITE_LANGUAGES=he,en LANGUAGE=en takes them with the signs in English, and they stand beside the others as NAME.en.webp.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import { createServer } from "vite";
+import { createServer, runnerImport } from "vite";
 
 /** How far away the houses of a street are, about, in metres. */
 const DEEP = { fractions: 16, countries: 18 };
 const root = new URL("..", import.meta.url).pathname;
-const server = await createServer({ root, configFile: false, logLevel: "error", server: { port: 4177 } });
+const language = process.env.LANGUAGE;
+const plugins = [];
+if (language) {
+  const { module } = await runnerImport(join(root, "../../apps/web/texts.ts"));
+  plugins.push(module.textsPlugin());
+}
+const server = await createServer({
+  root,
+  configFile: false,
+  logLevel: "error",
+  server: { port: 4177 },
+  plugins,
+});
 await server.listen();
 const args = [
   "--use-gl=angle",
@@ -35,6 +49,7 @@ for (const word of process.argv.slice(2)) {
   const [id, kind] = word.split(":").reverse();
   const page = await browser.newPage({ viewport: { width: 180, height: 390 } });
   page.on("pageerror", (e) => console.error(e.message));
+  await page.addInitScript((l) => localStorage.setItem("brainy.language-of-app", l), language ?? "he");
   await page.goto(
     `http://localhost:4177/model/arrivals.html?place=${id === "mirror" ? "square&mirror=geometry" : id}${kind ? `&kind=${kind}` : ""}`,
   );
@@ -42,22 +57,20 @@ for (const word of process.argv.slice(2)) {
   const { picture, seen } = await page.evaluate(() => window.arrival());
   const png = join(mkdtempSync(join(tmpdir(), "arrival-")), `${id}.png`);
   writeFileSync(png, Buffer.from(picture.split(",")[1], "base64"));
+  const file = join(
+    root,
+    kind ? `assets/town/${kind}s/${id}` : id === "mirror" ? "assets/ways/mirror" : `assets/ways/to/${id}`,
+  );
+  const as = language && existsSync(`${file}.avif`) ? "avif" : "webp";
   execFileSync("python3", [
     "-c",
     "import sys; from PIL import Image, ImageOps as O; p = Image.open(sys.argv[1]).convert('RGB'); p = O.scale(p, .5) if sys.argv[4] else p; (O.mirror(p) if sys.argv[3] == 'mirror' else p).save(sys.argv[2], quality=76, method=6)",
     png,
-    join(
-      root,
-      kind
-        ? `assets/town/${kind}s/${id}.webp`
-        : id === "mirror"
-          ? "assets/ways/mirror.webp"
-          : `assets/ways/to/${id}.webp`,
-    ),
+    `${file}${language ? `.${language}` : ""}.${as}`,
     id,
     kind ?? "",
   ]);
-  if (id === "mirror" || kind) {
+  if (id === "mirror" || kind || language) {
     await page.close();
     continue;
   }

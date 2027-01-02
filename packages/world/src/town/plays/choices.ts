@@ -1,3 +1,4 @@
+import { asking } from "@brainy/language";
 import * as T from "three";
 import { Circles, RADIUS } from "../../street/circles";
 import { inside } from "../../street/inside";
@@ -272,13 +273,17 @@ class Words {
     const size = this.#high * Math.min(2.4, Math.max(0.5, far / 14));
     mesh.scale.setScalar(size);
     mesh.position.copy(at);
-    if (!stays) return;
+    if (!stays && !asking.down) return;
     seen.copy(at).applyMatrix4(cam.matrixWorldInverse);
     const half = -seen.z * Math.tan((cam.fov * Math.PI) / 360);
     const room = half * cam.aspect - (this.#wide / 2 + 0.25) * size;
     // The top belongs to the map, the name of the place and the settings.
-    const above = half * UNDER - size / 2;
-    if (stays === "whole") {
+    const wide = (this.#wide / 2) * size;
+    const on = (share: number) => (2 * share - 1) * half * cam.aspect;
+    const asked = asking.down && seen.x + wide > on(asking.from) && seen.x - wide < on(asking.to);
+    const above = half * (asked ? Math.min(UNDER, 1 - 2 * asking.down) : UNDER) - size / 2;
+    if (!stays && !asked) return;
+    if (stays !== "in") {
       mesh.visible = seen.y <= above;
       return;
     }

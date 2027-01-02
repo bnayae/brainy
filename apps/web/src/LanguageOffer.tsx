@@ -1,5 +1,5 @@
-import { choose, type Language, language } from "@brainy/language";
-import { useEffect, useState } from "react";
+import { asking, choose, type Language, language } from "@brainy/language";
+import { useEffect, useRef, useState } from "react";
 import "./language-offer.css";
 
 /** Long enough to see it after the world is there. Whoever left it alone is fine with what there is. */
@@ -12,6 +12,22 @@ const STAYS = 40_000;
  */
 export default function LanguageOffer({ of }: { of: readonly Language[] }) {
   const [open, setOpen] = useState(true);
+  const on = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const boxes = [...(on.current?.children ?? [])].map((it) => it.getBoundingClientRect());
+      asking.down = Math.max(0, ...boxes.map((b) => b.bottom)) / innerHeight;
+      asking.from = Math.min(...boxes.map((b) => b.left)) / innerWidth;
+      asking.to = Math.max(...boxes.map((b) => b.right)) / innerWidth;
+    };
+    measure();
+    addEventListener("resize", measure);
+    return () => {
+      removeEventListener("resize", measure);
+      asking.down = 0;
+    };
+  }, [open]);
   useEffect(() => {
     const leave = () => {
       choose(language);
@@ -27,7 +43,7 @@ export default function LanguageOffer({ of }: { of: readonly Language[] }) {
   }, []);
   if (!open) return null;
   return (
-    <section className="lo b-over" aria-label={of.map((l) => l.name).join(", ")}>
+    <section ref={on} className="lo b-over" aria-label={of.map((l) => l.name).join(", ")}>
       {of.map((l) => (
         <div key={l.id} lang={l.id} dir={l.dir}>
           <p>{l.ask}</p>

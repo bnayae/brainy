@@ -1,9 +1,11 @@
+import { language, languages } from "@brainy/language";
 import * as T from "three";
 import type { Doer, Doing } from "../../characters/strike";
 import type { Cloud, LabData, LabUniforms, Made, Task, Three, Told } from "./data";
 import { glassware } from "./glassware";
 import { Joins } from "./joins";
 import { neon } from "./neon";
+import { neonIn } from "./neon-in";
 import { table, tilesOf } from "./table";
 import { trail } from "./trail";
 import { wakes } from "./wakes";
@@ -60,7 +62,8 @@ export class Lab {
     this.#behind.minFilter = this.#behind.magFilter = T.LinearFilter;
     const { inside, clear } = glassware({ list: data.glass, time, low, mist, round: light ? 20 : 32 });
     if (inside) scene.add(inside);
-    scene.add(clear, ...neon({ ...data.neon, time, low }), trail({ ...data.trail, low }));
+    const sign = language === languages[0].id ? data.neon : neonIn(data.neon, "כימיה");
+    scene.add(clear, ...neon({ ...sign, time, low }), trail({ ...data.trail, low }));
     const rust = { value: new T.Vector4() };
     this.#wakes = wakes({ ...own, spots: data.wakes, behind: this.#behind, rust });
     this.joins = new Joins({

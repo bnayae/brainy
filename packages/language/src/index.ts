@@ -111,6 +111,12 @@ export const offer = chosen
   ? undefined
   : found.offer?.map((id) => offered.find((l) => l.id === id) as Language);
 
+/**
+ * Where on the screen the question is while it is up: how far down it goes, and from where to where across, all from 0
+ * to 1. The words of the world stay under it, because nobody reads two texts that lie on each other.
+ */
+export const asking = { down: 0, from: 0, to: 0 };
+
 /** Keeps the answer, so that it isn't asked again. Another language than now opens the same place in it. */
 export function choose(id: string) {
   localStorage.setItem(KEPT, id);

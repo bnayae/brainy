@@ -190,7 +190,7 @@ export const textsPlugin = (ids = (process.env.VITE_LANGUAGES ?? "he").split(","
     configureServer({ middlewares }) {
       // While one works on it everything comes at once.
       middlewares.use((req, res, next) => {
-        const [, language] = /^\/texts\/(\w+)\/opening\.json/.exec(req.url ?? "") ?? [];
+        const [, language] = /\/texts\/(\w+)\/opening\.json/.exec(req.url ?? "") ?? [];
         if (!serves || !language || !all[language]) return next();
         res.setHeader("content-type", "application/json");
         const keys = Object.entries(all[language]).flatMap(([path, rows]) =>

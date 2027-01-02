@@ -568,6 +568,9 @@
     "איי ווליס ופוטונה": "Wallis and Futuna",
     "איי אולנד": "the Åland Islands"
   },
+  "packages/world/src/town/lab/index.ts": {
+    "כימיה": "Chemistry"
+  },
   "packages/world/src/town/lab/joins/build.ts": {
     "לוחצים על הכפתור, וה{0} יוצא לדרך.": "Tap the button, and the {0} goes on its way.",
     "נעמדים על האבן שמאירה.": "Stand on the glowing stone.",

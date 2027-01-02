@@ -1,9 +1,9 @@
-"""python packages/world/model/signs-in.py en   The painted signs of the town in another language: the same wood, tiles and stone, with other words.
+"""python packages/world/model/signs-in.py en [square/boards …]   The painted signs of the town in another language: the same wood, tiles and stone, with other words.
 
 The Hebrew word goes, what is under it is drawn on from beside it, and the new word is painted in the same way. Each picture is
 written beside the one it is made from, as boards.en.avif beside boards.avif, and the build takes it for that language by its name
 (apps/web/texts.ts). What is missing here stays in Hebrew, so a new sign with a word in it needs a line here."""
-import json, os, subprocess, sys, tempfile
+import json, os, shutil, subprocess, sys, tempfile
 
 import cv2
 import numpy as np
@@ -142,6 +142,94 @@ def boards(im):
     countries(im)
 
 
+def rain(im):
+    """The gate to the cycle of the water, on the boards of the countries."""
+    box = (657, 544, 1019, 630)
+    # Its word is nearly as long as it is, so it gets the wood of the other blue one.
+    bare = Image.open(f"{TOWN}square/boards.avif").convert("RGB")
+    plank(bare, (9, 754, 503, 868), (140, 352))
+    im.paste(bare.crop((14, 758, 500, 866)).resize((362, 86), Image.LANCZOS), box[:2])
+    paint(im, WORDS["rain"], (box[0] + 24, box[1], box[2] - 24, box[3] - 2), 46, CREAM, (44, 66, 112), (2, 2))
+
+
+def hall(im):
+    """The gates of the hall of skeletons and of the garden, each on the planks of the other."""
+    for name, box, shade in (("body", (8, 6, 504, 122), (110, 34, 24)), ("garden", (8, 134, 504, 250), (30, 62, 30))):
+        inner = (box[0] + 50, box[1] + 30, box[2] - 50, box[3] - 24)
+        clear(im, inner, lambda a: (a.min(-1) > 165) | (a.max(-1) < 125), 9, 9, 3)
+        paint(im, WORDS[name], (box[0] + 36, box[1], box[2] - 36, box[3] - 2), 56, CREAM, shade, (3, 3))
+
+
+def lines(im):
+    """Four lines of latitude, each on a plank at the side of the way."""
+    for word, x in zip(WORDS["lines"], (145, 418, 691, 963)):
+        clear(im, (x - 92, 54, x + 92, 86), lambda a: a.min(-1) > 150, 5, 4, 2)
+        paint(im, word, (x - 104, 52, x + 104, 88), 23, CREAM, (40, 44, 50), (1, 2))
+
+
+def divided(im):
+    """The sign of division, on the two boards of the harbour."""
+    for box, word, high, ink in (((1206, 440, 1318, 475), WORDS["sums"][0], 28, (224, 212, 184)), ((1112, 672, 1246, 728), WORDS["sums"][1], 52, (236, 236, 226))):
+        clear(im, box, lambda a: a.min(-1) > 118, 7, 5, 2)
+        paint(im, word, box, high, ink)
+
+
+def crates(im):
+    """Five crates that hang over the quay, a letter on each."""
+    for letter, x in zip(WORDS["tags"], (1237, 1303, 1369, 1435, 1502)):
+        box = (x - 22, 701, x + 22, 741)
+        clear(im, box, lambda a: (a.min(-1) > 165) | (a.max(-1) < 75), 5, 5, 2)
+        m = mask_of(im.size, letter, box, 33)
+        im.paste((46, 38, 44), (0, 0), m.filter(ImageFilter.MaxFilter(5)))
+        im.paste((240, 236, 240), (0, 0), m)
+
+
+def shapes(im):
+    """Eight signs of the road, each another shape and with a letter of its own."""
+    for letter, (x, y) in zip(WORDS["shapes"], ((98, 337), (210, 346), (322, 372), (433, 381), (545, 367), (656, 343), (767, 340), (878, 374))):
+        box = (x - 21, y - 20, x + 21, y + 21)
+        clear(im, box, lambda a: a.min(-1) > 178, 7, 5, 2)
+        paint(im, letter, box, 32, (250, 250, 246))
+    # And one word among the sums that somebody sprayed on the wall.
+    wall = (714, 678, 782, 708)
+    clear(im, wall, lambda a: (a[..., 0] > 170) & (a[..., 2] < 110), 7, 5, 2)
+    paint(im, WORDS["sprayed"], wall, 20, (240, 140, 62))
+
+
+def broken(im, pieces):
+    """One word over a sign that broke in two, so each half has it as it hangs now."""
+    solid = np.asarray(pieces.filter(ImageFilter.MinFilter(9))) > 0
+    # The half that hangs lower has its frame where the other one has its letters.
+    for left, right, mid, tops in ((12, 440, 231, (114, 90)), (452, 882, 665, (90, 114))):
+        blue = (mid - 104, 172, mid + 98, 226)
+        here = lambda box: solid[box[1] : box[3], box[0] : box[2]]
+        for red in ((mid - 126, tops[0], mid, 172), (mid, tops[1], mid + 118, 172)):
+            clear(im, red, lambda a, red=red: (a[..., 0] - a[..., 2] > 60) & (a[..., 1] < 165) & here(red), 9, 6, 2)
+        clear(im, blue, lambda a: (a[..., 2] - a[..., 0] > 18) & (a[..., 0] < 175) & here(blue), 7, 6, 2)
+        for turn, a, b in ((-6, left, mid), (5, mid, right)):
+            side = Image.new("L", im.size, 0)
+            side.paste(255, (a, 0, b, im.height))
+            only = ImageChops.multiply(side, pieces.filter(ImageFilter.MinFilter(3)))
+            for word, y, high, ink in (
+                (WORDS["broken"][0], 133, 50, (222, 84, 70)),
+                (WORDS["broken"][1], 196, 24, (52, 92, 140)),
+            ):
+                wide = (mid - 150, y - 32, mid + 150, y + 32)
+                m = mask_of(im.size, word, wide, high).rotate(turn, Image.BICUBIC, center=(mid, y))
+                im.paste(ink, (0, 0), ImageChops.multiply(m, only))
+
+
+def grown(im):
+    """The sign of the garden was cut along its letters too. What hangs on its fence now is a plank (src/town/whole.ts)."""
+    bare = Image.open(f"{TOWN}square/boards.avif").convert("RGB")
+    plank(bare, (9, 888, 503, 1002), (128, 364))
+    box = (1106, 72, 1466, 164)
+    im.paste(bare.crop((12, 890, 500, 1000)).resize((box[2] - box[0], box[3] - box[1]), Image.LANCZOS), box[:2])
+    m = mask_of(im.size, WORDS["biology"], box, 50)
+    im.paste((28, 62, 30), (0, 0), m.filter(ImageFilter.MaxFilter(5)))
+    im.paste((190, 250, 110), (0, 0), m)
+
+
 def signs(im, pieces):
     """The signpost of the square: a ruler, tags, something broken, and tiles."""
     # The ruler.
@@ -266,23 +354,31 @@ def save(im, path):
 
 def main():
     look = lambda path: Image.open(f"{TOWN}{path}.avif").convert("RGB")
-    im = look("square/boards")
-    boards(im)
-    myths(im)
-    biology(im)
-    save(im, "square/boards")
-    im = look("square/signs")
-    signs(im, pieces_of("square", "signs", im.size))
-    save(im, "square/signs")
-    im = look("square/neon")
-    neon(im)
-    save(im, "square/neon")
-    im = look("times/boards")
-    boards(im)
-    save(im, "times/boards")
-    im = look("times/things")
-    mosaic(im)
-    save(im, "times/things")
+
+    def make(path, *ways):
+        if len(sys.argv) > 2 and not any(path.startswith(only) for only in sys.argv[2:]):
+            return
+        im = look(path)
+        for way in ways:
+            way(im)
+        save(im, path)
+
+    make("square/boards", boards, myths, biology)
+    make("square/signs", lambda im: signs(im, pieces_of("square", "signs", im.size)))
+    make("square/neon", neon)
+    make("times/boards", boards)
+    make("times/things", mosaic)
+    # The same boards stand in six streets, and a build keeps one of them.
+    for street in ("fractions", "harbour", "geometry", "biology", "chemistry", "forge"):
+        shutil.copy(f"{TOWN}times/boards.{LANGUAGE}.avif", f"{TOWN}{street}/boards.{LANGUAGE}.avif")
+    make("countries/boards", boards, rain)
+    make("countries/travel", lines)
+    make("body/boards", hall)
+    make("biology/cells", grown)
+    make("harbour/dock", divided)
+    make("harbour/stores-tall", crates)
+    make("fractions/walls", lambda im: broken(im, pieces_of("fractions", "walls", im.size)))
+    make("../geometry/marks", shapes)
 
 
 main()

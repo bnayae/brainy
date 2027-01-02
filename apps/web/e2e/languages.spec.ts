@@ -1,7 +1,7 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { quick } from "./pace";
 import { probe } from "./probe";
-import { does, press, shooter, slow, told, walk, watch } from "./walk";
+import { does, press, shooter, slow, told, walk, watch, where } from "./walk";
 
 // The app in another language. Only a build that has one is tested: VITE_LANGUAGES=he,en (docs/languages.md).
 test.skip(!process.env.VITE_LANGUAGES?.includes("en"), "this build is in Hebrew alone");
@@ -21,6 +21,23 @@ const hebrew = (page: Page) =>
           out.add(e.getAttribute(a) ?? "");
     return [...out].filter((t) => t.trim() !== "עברית");
   });
+/** And every Hebrew word that was drawn into the world: on a board, over a thing, in the air. */
+const draws = (page: Page) =>
+  page.addInitScript(() => {
+    const drawn = new Set<string>();
+    Object.assign(window, { drawn });
+    for (const C of [CanvasRenderingContext2D, OffscreenCanvasRenderingContext2D])
+      for (const way of ["fillText", "strokeText"] as const) {
+        const real = C.prototype[way];
+        C.prototype[way] = function (this: CanvasRenderingContext2D, text: string, ...at: number[]) {
+          if (/[א-ת]/.test(text)) drawn.add(text);
+          return (real as (...all: unknown[]) => void).call(this, text, ...at);
+        } as never;
+      }
+  });
+const drawn = (page: Page) =>
+  page.evaluate(() => [...((window as unknown as { drawn?: Set<string> }).drawn ?? [])]);
+
 /** What is cut, or runs off the side of the screen. English is a third longer than Hebrew. */
 const cut = (page: Page) =>
   page.evaluate(() =>
@@ -198,6 +215,361 @@ test.describe("somebody who reads English", () => {
     await fits(page, "the apple stand");
     expect(errors).toEqual([]);
   });
+});
+
+/**
+ * Every place and every activity in English, played like somebody who doesn't know: one goes from circle to circle and
+ * presses what there is to press. Each new thing that is said is looked at, and a picture of it is taken.
+ */
+test.describe("all of it in English", () => {
+  test.use({ locale: "en-US", timezoneId: "America/New_York", actionTimeout: 30_000 });
+  test.setTimeout(1_500_000);
+  type Spot = readonly [x: number, z: number];
+  /** Before a thing that stands there, turned so far: to its right, and towards whoever looks at it. */
+  const before =
+    (x: number, z: number, turn: number) =>
+    (right: number, near: number): Spot => {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      return [x + right * c + near * s, z - right * s + near * c];
+    };
+  const quarter = Math.PI / 2;
+  const three = (at: (right: number, near: number) => Spot, side: number, near: number) =>
+    [0, -side, side].map((x) => at(x, near));
+  const stone = (floors: number, columns: number): Spot => [
+    (0.073 + 0.095 * (columns - 1) - 0.5) * 12.324,
+    -3.2 + (0.073 + 0.095 * (floors - 1) - 0.5) * 12.324,
+  ];
+  const fruit = (side: number, near: number): Spot => [
+    9.4 + side * 0.814 - near * 0.581,
+    1.2 + side * 0.581 + near * 0.814,
+  ];
+  const wheel = (i: number): Spot => {
+    const a = ((((i + 6) % 8) + 0.5) * Math.PI) / 4;
+    return [14.2 + Math.sin(a) * 3.5, 1.6 - Math.cos(a) * 3.5];
+  };
+  const over: Spot[] = [
+    [7.6, 5],
+    [-6.4, 5],
+  ];
+  const north: Spot[] = [...over, [-6.6, -13]];
+  const east: Spot[] = [
+    [9, 2],
+    [10.6, -3],
+    [11.4, -11],
+  ];
+  const lab = before(15.23, 11.01, -0.55);
+  const row = (i: number, many: number) => lab((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54), 3.55);
+  const hour = before(-5.8, 9.8, 0.32);
+  const line = (x: number, z: number, side: number): Spot[] => [0, -side, side].map((a) => [x + a, z]);
+  const down = (x: number, z: number, side: number): Spot[] => [0, -side, side].map((a) => [x, z + a]);
+  const way = (lat: number): Spot => [0, 21 - (lat / 90) * 42];
+  /** Where it is, the way there, and where one stands and presses. */
+  const all: Record<string, readonly [place: string, way: readonly Spot[], spots: readonly Spot[]]> = {
+    jets: ["square", [[0, 8.9]], line(0, 6.25, 1.68)],
+    cookie: ["square", [[5, 15]], three(before(9.4, 9.6, -0.45), 1.85, 2.75)],
+    house: ["times", [[-0.6, -4]], [stone(9, 4), stone(9, 9), stone(8, 9), stone(6, 7)]],
+    fruit: ["times", [[0, 6], fruit(0, 7.6)], three(fruit, 1.68, 5.2)],
+    apples: [
+      "times",
+      [
+        [0, 9],
+        [-9.6 + 7.6 * 0.932, 15.8 + 7.6 * 0.362],
+      ],
+      three((r, n) => [-9.6 - r * 0.362 + n * 0.932, 15.8 + r * 0.932 + n * 0.362], 1.68, 5.2),
+    ],
+    carts: ["harbour", [[0, 17]], line(0, 16.3, 2.15)],
+    quays: ["harbour", [[-13, 16.9]], line(-13, 15.05, 1.68)],
+    fountain: [
+      "fractions",
+      [[14.2, 9.45]],
+      [wheel(0), wheel(1), wheel(2), [14.2, 9.45], [12.5, 9.45], [15.9, 9.45]],
+    ],
+    wall: ["fractions", [...north, [-8, -16.6]], three(before(-22.9, -21, quarter), 1.55, 5.9)],
+    boats: ["fractions", [...east, [6.6, -13.1]], three(before(0, -13.1, Math.PI), 2.35, 0.1)],
+    barrels: ["fractions", [[9, 0]], three(before(6.9, -8.2, 0), 1.5, 3.6)],
+    towers: [
+      "fractions",
+      [
+        [7, 2],
+        [7, -5.4],
+      ],
+      three(before(16.4, -8.9, 0), 1.65, 3.1),
+    ],
+    boards: ["fractions", [...east, [6.6, -17]], three(before(11.6, -23.5, -quarter), 1.7, 3.1)],
+    bridge: [
+      "fractions",
+      over,
+      [
+        [-2.4, 5],
+        [0, 5],
+        [2.4, 5],
+        [4.6, 5],
+      ],
+    ],
+    pies: ["fractions", [...over, [-6.6, 8.2]], three(before(-10.2, 4.6, 0), 1.75, 2.45)],
+    butterfly: [
+      "fractions",
+      [...over, [-6.6, 8.2], before(-17.2, 12.2, 0)(0, 4.05)],
+      (
+        [
+          [-1.55, -1.15],
+          [1.55, 1.3],
+          [1.55, -1.15],
+          [-1.55, 1.3],
+          [-1.55, 1.3],
+          [1.55, 1.3],
+          [0, 4.05],
+          [-1.75, 4.05],
+          [1.75, 4.05],
+        ] as const
+      ).map(([r, n]) => before(-17.2, 12.2, 0)(r, n)),
+    ],
+    columns: [
+      "fractions",
+      [...north, before(-12.6, -21.6, quarter)(0, 3.5)],
+      [-1.6, -0.5, 0.6, 1.7].map((r) => before(-12.6, -21.6, quarter)(r, 0.2)),
+    ],
+    nights: ["biology", [[-1.6, 11.3]], line(-1.6, 9.1, 1.68)],
+    coil: ["biology", [[0, -10.6]], [-2.18, -0.73, 0.73, 2.18].map((x): Spot => [x, -11.9])],
+    genes: ["biology", [lab(-1, 7)], [row(1, 4), row(0, 1), row(1, 2), row(0, 2), row(2, 4), row(0, 1)]],
+    jellyfish: ["biology", [lab(1, 7)], [row(2, 4), row(0, 1), row(1, 2), row(0, 1), row(0, 2), row(1, 3)]],
+    skin: ["biology", [lab(-1, 7)], [row(0, 4), row(0, 1), row(2, 3), row(0, 1), row(3, 4)]],
+    copies: ["biology", [lab(1, 7)], [row(3, 4), row(0, 4), row(1, 4), row(2, 4), row(3, 4)]],
+    bones: [
+      "body",
+      [[0, -4.6]],
+      [
+        [1.03, -6.6],
+        [0.85, -7.8],
+        [1.78, -11.9],
+        [0.67, -11.5],
+        [0, -14.4],
+        [3.55, -10.1],
+      ],
+    ],
+    lands: ["countries", [way(0), way(30), way(60)], [way(0), way(30), way(45), way(60), way(75)]],
+    hours: ["countries", [hour(0, 0.2)], [hour(-1.2, 0), hour(0, 0), hour(1.2, 0)]],
+    size: ["countries", [[8.2, 13.3]], down(8.2, 13.3, 1.6)],
+    island: [
+      "countries",
+      [
+        [0, 1],
+        [-6, 1.1],
+      ],
+      down(-6.2, 1.1, 1.85),
+    ],
+    plates: [
+      "countries",
+      [
+        [0, -9.9],
+        [6, -9.9],
+      ],
+      down(6.1, -9.9, 1.85),
+    ],
+    treasure: [
+      "countries",
+      [
+        [0, -12.5],
+        [5.95, -13.4],
+      ],
+      [
+        [7.09, -17.1],
+        [5.95, -16.1],
+        [4.81, -18.1],
+        [5.95, -13.4],
+        [4.2, -13.4],
+        [7.7, -13.4],
+      ],
+    ],
+    freezing: [
+      "chemistry",
+      [[-0.93, 3.4]],
+      [
+        [0.93, 4.83],
+        [-0.93, 5.91],
+        [0, 4.4],
+      ],
+    ],
+    molecules: [
+      "chemistry",
+      [[-1.86, -20.4]],
+      [
+        [-3.72, -23.625],
+        [-0.93, -26.31],
+        [0.4, -21],
+      ],
+    ],
+    rust: [
+      "chemistry",
+      [[6, 23.4]],
+      [
+        [9.3, 18.26],
+        [10.5, 19.2],
+      ],
+    ],
+    acids: [
+      "chemistry",
+      [[-6.6, 22.75]],
+      [
+        [-7.5, 22.06],
+        [-7.5, 23.44],
+        [-7.5, 22.75],
+        [-7.5, 21.69],
+        [-7.5, 23.81],
+      ],
+    ],
+    doors: [
+      "geometry",
+      [[0, 6.1]],
+      [
+        [-2.72, 3.4],
+        [-2.72, 0.9],
+        [-4.9, 1.2],
+        [-4.9, 3.6],
+        [0, 2.95],
+        [2.72, 2.95],
+        [0, 7.25],
+        [-1.9, 7.25],
+        [1.9, 7.25],
+      ],
+    ],
+    yard: [
+      "math",
+      [[0, -2.6]],
+      [
+        [-1.6, -4.45],
+        [1.7, -4.45],
+        [-1.3, -9.7],
+        [1.5, -9.7],
+      ],
+    ],
+  };
+  const only = process.env.ACTIVITIES?.split(",");
+
+  const look = (page: Page, name: string) => {
+    const seen = new Set<string>();
+    return async (also = "") => {
+      const words = [
+        also,
+        ...(await page.locator(".tw-told, .tw-said, main h1, .b-ask, [role=status]").allInnerTexts()),
+      ]
+        .join(" | ")
+        .replace(/\s+/g, " ");
+      if (seen.has(words)) return;
+      seen.add(words);
+      console.log(`${name} ${seen.size}: ${words}`);
+      await shot(page, `${name}-${String(seen.size).padStart(2, "0")}`);
+      await fits(page, `${name} ${seen.size}`);
+    };
+  };
+  const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+  const helps = async (page: Page, now: (also?: string) => Promise<void>) => {
+    const help = button(page, "Help");
+    if (!(await help.count())) return;
+    await help.click();
+    await page.waitForTimeout(900);
+    await now("help");
+    const another = button(page, "See a similar example");
+    if (!(await another.count())) return void (await help.click());
+    await another.click();
+    for (let i = 0; i < 9; i++) {
+      await page.waitForTimeout(2500);
+      await now(`example ${i}`);
+      const on = button(page, "Next");
+      if (!(await on.count())) break;
+      await on.dispatchEvent("click");
+    }
+    const mine = button(page, "My turn now");
+    if (await mine.count()) await mine.dispatchEvent("click");
+    await page.waitForTimeout(1200);
+  };
+  for (const [name, [place, there, spots]] of Object.entries(all))
+    test(`${name}, in ${place}`, async ({ page }) => {
+      test.skip(!!only && !only.includes(name));
+      await quick(page);
+      await draws(page);
+      const errors = watch(page);
+      await page.goto(`/#/place/${place}`);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      const now = look(page, name);
+      await now("arrives");
+      for (const to of there) {
+        await walk(page, to, 0.5, true);
+        await now();
+      }
+      await helps(page, now);
+      for (let round = 0; round < 2; round++)
+        for (const spot of spots) {
+          await walk(page, spot, 0.3, true);
+          await now();
+          const does = page.locator(".b-action:not([aria-disabled=true]):not([disabled])").first();
+          if (!(await does.count())) continue;
+          const way = await does.getAttribute("aria-label");
+          await does.dispatchEvent("click");
+          await page.waitForTimeout(3500);
+          await now(`after "${way}"`);
+        }
+      expect.soft(await drawn(page), `Hebrew drawn in ${name}`).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
+  const games = [
+    "geometry-triangles",
+    "geometry-areas",
+    "geometry-mosaic",
+    "bronze-forge",
+    "rain-cycle",
+    "monster-sea",
+    "wind-sailing",
+    "vessel-journey",
+    "physics-street",
+    "live-mistakes",
+  ];
+  for (const game of games)
+    test(`the game ${game}`, async ({ page }) => {
+      test.skip(!!only && !only.includes(game));
+      await quick(page);
+      await draws(page);
+      const errors = watch(page);
+      await page.goto(`/#/game/${game}`);
+      await expect(page.locator(".b-loading")).toBeHidden(slow);
+      await page.waitForTimeout(3000);
+      const now = look(page, game);
+      await now("arrives");
+      await helps(page, now);
+      const pressed = new Map<string, number>();
+      for (let i = 0; i < 24; i++) {
+        // What is there to press, the least pressed first, and nothing that leads away.
+        const names = await page.evaluate(() =>
+          [...document.querySelectorAll<HTMLButtonElement>("button")]
+            .filter((b) => b.checkVisibility() && !b.disabled && b.ariaDisabled !== "true")
+            .map((b) => b.ariaLabel ?? b.innerText.trim())
+            .filter((n) => n && !/^(Map|Settings|Help|Back|Close|Go back|Leave|Enter|To )/i.test(n)),
+        );
+        const next = names.sort((a, b) => (pressed.get(a) ?? 0) - (pressed.get(b) ?? 0))[0];
+        if (!next) {
+          const at = await where(page).catch(() => undefined);
+          if (at)
+            await walk(
+              page,
+              [at.x + [1.5, 0, -1.5, 0][i % 4]!, at.z - [0, 2, 0, 1][i % 4]!],
+              0.4,
+              true,
+            ).catch(() => {});
+          await now();
+          continue;
+        }
+        pressed.set(next, (pressed.get(next) ?? 0) + 1);
+        await button(page, next)
+          .first()
+          .dispatchEvent("click")
+          .catch(() => {});
+        await page.waitForTimeout(3000);
+        await now(`after "${next}"`);
+      }
+      expect.soft(await drawn(page), `Hebrew drawn in ${game}`).toEqual([]);
+      expect(errors).toEqual([]);
+    });
 });
 
 /** How long it takes until one can play, and what came until then, in a browser that has nothing of it yet. */
