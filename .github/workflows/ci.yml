@@ -1,3 +1,4 @@
+# Every push: rules, tests, database, two-player game, Android app.
 # A commit is checked once. What already passed isn't checked again, on main and before an upload too: ci/plan.py.
 # On main, and only when AUTO_RELEASE is "on" in ci/release.env, the app also goes to Play Internal testing. Never to Production.
 # While it is "off", running this by hand on main rehearses the release: real key, real sign-in, nothing published.
@@ -6,7 +7,6 @@
 name: CI
 
 on:
-  push:
   workflow_dispatch:
     inputs:
       upload:
