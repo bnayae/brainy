@@ -80,7 +80,7 @@
       "means": "מפתח",
       "sounds": "kˈi",
       "alone": "ɐ kˈi",
-      "speed": 0.8,
+      "speed": 1.0,
       "cut": 0.19,
       "asks": "where"
     },
@@ -93,8 +93,8 @@
       "id": "dress",
       "means": "שמלה",
       "sounds": "dɹˈɛs",
-      "speed": 1.0,
-      "cut": 0.06,
+      "speed": 0.8,
+      "cut": 0.1,
       "asks": "look",
       "never": ["skirt"]
     },
