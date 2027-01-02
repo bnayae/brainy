@@ -4,11 +4,11 @@ import { BLOWS, type Cast } from "./site";
 
 const WIDE = 1.5;
 const DEEP = 1.0;
-/** The colour of what was cast, from red copper to pale bronze with much tin. */
+/** The colour of what was cast and is cold, from red copper to pale bronze with much tin. */
 const tones: Record<Cast, [number, number, number]> = {
-  soft: [1.08, 0.74, 0.62],
-  good: [1.06, 1, 0.92],
-  brittle: [0.98, 1.06, 1.18],
+  soft: [0.92, 0.6, 0.55],
+  good: [0.88, 0.8, 0.78],
+  brittle: [0.84, 0.88, 1.04],
 };
 
 /** The plate that comes out of the mould. It can glow, ring under the hammer, bend, or crack. */
@@ -40,7 +40,7 @@ export class Plate {
       crack: { value: 0 },
       ring: { value: 0 },
       hot: { value: 0 },
-      // Where the hammer struck, and how fresh that is: 1 when it lands, and down to a half when it has cooled.
+      // Where the hammer struck, and how fresh that is: 1 when it lands, and down to a half a moment later.
       flat_: { value: 0 },
       dents: { value: BLOWS.map(([x, z]) => new T.Vector3(x, z, 0)) },
     };
@@ -65,7 +65,7 @@ export class Plate {
  // A raised rim, and a rivet in each corner.
  gl_FragColor.rgb*=1.-.55*smoothstep(.018,.006,abs(rim-.105))-.6*smoothstep(.022,.0,rim);gl_FragColor.rgb*=1.+.35*smoothstep(.03,.0,abs(rim-.06));
  float r=length(e-.19);gl_FragColor.rgb*=1.-.6*smoothstep(.052,.044,r)+.95*smoothstep(.04,.032,r);float l=dot(gl_FragColor.rgb,vec3(.3,.59,.11));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(vec3(1.,.3,.05),vec3(1.,.8,.4),hot)*mix(.24+1.15*l,1.,hot*hot),min(1.,hot*1.5));
- // The mark of a blow: eight sides, like the hammer, bright and hot where it is new.
+ // The mark of a blow: eight sides, like the hammer, bright where it is new.
  for(int i=0;i<${BLOWS.length};i++){vec3 d=dents[i];vec2 e=abs(at-d.xy);float r=max(max(e.x,e.y),(e.x+e.y)*.7071)-.105,on=min(1.,d.z*2.),new=max(0.,d.z*2.-1.);
  gl_FragColor.rgb*=1.-on*.5*smoothstep(.014,.002,abs(r));gl_FragColor.rgb*=1.+on*.3*smoothstep(.0,-.03,r)*(.6+.8*smoothstep(-.1,.1,at.x-d.x-at.y+d.y));
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.86,.5),new*smoothstep(.09,-.05,r));}}`,
@@ -73,7 +73,7 @@ export class Plate {
     this.mesh = new T.Mesh(g, m);
     this.mesh.visible = false;
   }
-  /** A new one, still glowing. */
+  /** A new one, out of the mould. */
   fresh(cast: Cast) {
     const { tone, bend, crack, ring, hot, flat_, dents } = this.#u;
     (tone.value as T.Vector3).set(...tones[cast]);
@@ -81,7 +81,7 @@ export class Plate {
     for (const d of dents.value as T.Vector3[]) d.z = 0;
     hot.value = 1;
   }
-  /** The mark of blow number `n`: `much` is 1 when it lands, and 0.5 once it has cooled. */
+  /** The mark of blow number `n`: `much` is 1 when it lands, and 0.5 a moment later. */
   dent(n: number, much: number) {
     const d = (this.#u.dents.value as T.Vector3[])[n];
     if (d) d.z = much;

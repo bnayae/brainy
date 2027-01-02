@@ -68,6 +68,6 @@ export function walkLine(waits: Waits, session: Session): [said: string, next: s
     case "whole":
       return ["טאלוס שלם!", "בשולחן אפשר לצקת עוד"];
     case "fresh":
-      return ["", "בואו לשולחן, יוצקים לענק לוח"];
+      return ["", "בונים ענק מברונזה. בואו לשולחן, יוצקים לו לוח"];
   }
 }

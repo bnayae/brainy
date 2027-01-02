@@ -830,7 +830,7 @@ test.describe("the ladder of the living garden", () => {
     await page.goto("/#/place/biology");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await walk(page, [0, -10.6]);
-    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await expect(told(page)).toContainText("להשלים סליל של DNA", slow);
     await shot(page, "garden-3-on");
     await looksAtAnother(page, (i) => shot(page, `garden-${i}`));
     const halves = [-2.18, -0.73, 0.73, 2.18].map((x) => [x, -11.9] as const);
@@ -855,7 +855,7 @@ test.describe("the ladder of the living garden", () => {
     );
     await shot(page, "garden-5-done");
     await press(page, "הבא");
-    await expect(told(page)).toContainText("להשלים את הסליל", slow);
+    await expect(told(page)).toContainText("להשלים סליל של DNA", slow);
     await walk(page, [0, -4]);
     await expect(told(page)).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -892,7 +892,7 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
     await opened(page);
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(0, 4), 0.25);
     await shot(page, "lab-1-topics");
     await press(page, "לבחור בזה");
@@ -908,7 +908,7 @@ test.describe("the laboratory of the living garden", () => {
     // Nothing holds anybody there: one walks back, and chooses something else.
     await walk(page, before(0, 5.4), 0.3);
     await press(page, "לבחור משהו אחר");
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(1, 4), 0.25);
     await press(page, "לבחור בזה");
     await expect(told(page)).toContainText("4 אותיות", slow);
@@ -1071,7 +1071,7 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(3, 4), 0.25);
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
-    await expect(told(page)).toContainText("הסליל נפתח", slow);
+    await expect(told(page)).toContainText("כדי שהתא יתחלק לשניים", slow);
     const fits = { A: 1, T: 0, G: 3, C: 2 } as const;
     for (let i = 0; i < 12 && !/נהיה שניים/.test(await says(page)); i++) {
       const letter = /מול ([ATGC])\?/.exec(await says(page))?.[1] as keyof typeof fits;
@@ -1109,7 +1109,7 @@ test.describe("the laboratory of the living garden", () => {
     await expect(told(page)).toContainText("מה עושים במעבדה?", slow);
     await press(page, "לבחור בזה");
     await opened(page);
-    await expect(told(page)).toContainText("מה משנים היום?", slow);
+    await expect(told(page)).toContainText("מה משנים היום ב-DNA?", slow);
     await walk(page, row(3, 4), 0.25);
     await press(page, "לבחור בזה");
     await expect(told(page)).toContainText("מלנין", slow);

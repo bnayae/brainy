@@ -63,13 +63,14 @@ export function words(s: butterfly.State, wants: butterfly.Tie | null): Words {
     name,
     text:
       hint ??
-      next(
+      (next(
         !did.tied.length
-          ? "עולים על מספר למעלה ולוקחים סרט"
+          ? "מוצאים חלקים באותו גודל. לוקחים סרט ממספר למעלה"
           : wants === "body"
-            ? "נשאר הגוף: שני המספרים שלמטה"
-            : "ועכשיו הכנף השנייה",
-      ),
+            ? "הגוף הוא הגודל המשותף: שני המספרים שלמטה"
+            : "הכנף סופרת חלקים כאלה. ועכשיו השנייה",
+      ) ||
+        "מוצאים חלקים באותו גודל"),
   };
 }
 /** Another butterfly, tied step by step. */
@@ -80,7 +81,7 @@ export function shown(task: ButterflyTask): readonly Words[] {
   const [p, q, body] = butterfly.ALL.map((t) => butterfly.product(task, t));
   const line = `${over(a)} ${sign} ${over(b)}`;
   return [
-    { name: `${line} = ?`, text: "כל כנף עוברת באלכסון, אל השבר השני" },
+    { name: `${line} = ?`, text: "החלקים בגדלים שונים. הפרפר נותן להם גודל אחד" },
     { name: `כנף ראשונה: ${a.n} × ${b.of} = ${p}`, text: `מ-${a.n} למעלה אל ${b.of} למטה, בצד השני` },
     { name: `כנף שנייה: ${b.n} × ${a.of} = ${q}`, text: "אותו דבר, מהצד השני" },
     { name: `הגוף: ${a.of} × ${b.of} = ${body}`, text: "שני המספרים שלמטה. זה המכנה המשותף" },

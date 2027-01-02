@@ -23,19 +23,22 @@ export function helixWords(s: HelixState): { name: string; text: string } {
     hints - 1
   ];
   if (phase === "fill")
-    return { name: "להשלים את הסליל", text: help || (known ? "" : "עומדים על החצי שמתאים לשלב שמאיר") };
+    return {
+      name: "להשלים סליל של DNA",
+      text: help || `הוראות הבנייה של הגוף.${known ? "" : " עומדים על החצי שמתאים"}`,
+    };
   if (task.ask === "changed") {
     if (phase === "done") {
       const i = [...task.strand].findIndex((half, k) => half !== task.now[k]);
       return {
         name: `✓ זוג ${i + 1} התחלף`,
-        text: "שינוי כזה לא תמיד רואים מבחוץ",
+        text: "לכן הצבע השתנה. לא כל שינוי ב-DNA רואים מבחוץ",
       };
     }
     const look = ["משווים שלב שלב, מלמעלה למטה", "בכל שלב מסתכלים על הצבע ועל האורך"][hints - 1];
     if (phase === "unsure")
       return { name: `זוג ${(chosen ?? 0) + 1} לא השתנה`, text: look || (known ? "" : "עומדים על מספר אחר") };
-    return { name: "הפטריות שינו צבע", text: look || "איזה זוג התחלף?" };
+    return { name: "הפטריות שינו צבע", text: look || "הצבע כתוב ב-DNA. איזה זוג בו התחלף?" };
   }
   if (phase === "done") return { name: "✓ הסליל שלם", text: "מצד אחד בונים שני. כך DNA מועתק" };
   const gone = left.slice(-GONE);
@@ -50,7 +53,10 @@ export function helixWords(s: HelixState): { name: string; text: string } {
       text: look || (known ? "" : "עומדים על צד אחר"),
     };
   }
-  return { name: "הצד השני נעלם. מה היה בו?", text: look || (known ? "" : "עומדים על הצד שמתאים") };
+  return {
+    name: "הצד השני נעלם. מה היה בו?",
+    text: look || `צד אחד מספיק כדי לדעת.${known ? "" : " עומדים על הצד שמתאים"}`,
+  };
 }
 /** What is said at each step of an example. */
 function shownOf({ task, left, at, chosen }: HelixState, step: number): { name: string; text: string } {
