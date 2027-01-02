@@ -108,6 +108,9 @@ export class Trip {
       s[k].out = boomOf(trying ? trying.rope : ropes[k]);
       s[k].shakes = trying ? at.shakes : phase === "sails" && push ? push[k].shakes : 0.25;
     }
+    const { mark } = state;
+    // Whoever is there sees only the water, or the boat would sail through its float.
+    sea.mark(mark && (phase !== "sails" || Math.hypot(mark.x - at.x, mark.z - at.z) > 3.5) ? mark : null);
     // Close to the wind it leans the most, and with the wind from behind it stands upright.
     const off = Math.abs(offOf(at.turn, s.wind));
     s.leans = Math.min(1, at.speed / 2.2) * Math.sin((Math.min(180, off) * Math.PI) / 180) * (1 - at.shakes);
@@ -126,6 +129,7 @@ export class Trip {
       (phase === "sails" && !done && round.signs && turns && (missed === "stuck" || round.id === "close"));
     sea.mark(mark);
     const { start, goal } = round;
+    if (point) return sea.ways([]);
     if (phase === "plans" && mark)
       sea.ways([
         { way: [start, mark], good: !!legs[0] },
@@ -137,8 +141,9 @@ export class Trip {
   }
   /** On the water it is seen where one meant to go, or to where the way leads now. In a storm nobody shows it. */
   #leads() {
-    const { phase, round, mark, done, auto } = this.#session.state;
-    if (phase !== "sails" || done || !round.signs || !("turn" in (round.guess.choices[0] as object))) return;
+    const { phase, round, mark, done, auto, point } = this.#session.state;
+    if (phase !== "sails" || point || done || !round.signs || !("turn" in (round.guess.choices[0] as object)))
+      return;
     if (mark) {
       const way = [round.start, mark, round.goal];
       return this.#sea?.ways([{ way, good: true }]);

@@ -46,6 +46,8 @@ export class Water {
   readonly rings = { value: [new T.Vector4(), new T.Vector4()] };
   /** The boat: where it is, which way it looks, and how much of a wake it has. Less than 0: it is in the air. */
   readonly boat = { value: new T.Vector4() };
+  /** How much further back the net begins, in metres, for whoever looks down from above. */
+  readonly back = { value: 0 };
   /** What is seen in the water, and where. */
   readonly target = new T.WebGLRenderTarget(256, 256);
   readonly #mirror = { value: new T.Matrix4() };
@@ -65,6 +67,7 @@ export class Water {
       spun: this.spun,
       rings: this.rings,
       boat: this.boat,
+      back: this.back,
       mir: { value: this.target.texture },
       mv: this.#mirror,
       at: this.#at,
@@ -74,8 +77,8 @@ export class Water {
       new T.ShaderMaterial({
         uniforms,
         // The net goes with the camera: fine where one stands, and wide far away.
-        vertexShader: `uniform vec4 at;varying vec3 vP,vN;varying float vH;${SURFACE}
-void main(){vec2 f=at.zw,u=at.xy+f*(position.z-2.-cameraPosition.y*.55)+vec2(-f.y,f.x)*position.x;float D=length(cameraPosition.xz-u),k=clamp(1.2-D/120.,.12,1.),e=.06+D*.012,y=top(u);vH=wv(u);vN=normalize(vec3(y-top(u+vec2(e,0.)),e,y-top(u+vec2(0.,e))));vP=vec3(u.x,y*k,u.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+        vertexShader: `uniform vec4 at;uniform float back;varying vec3 vP,vN;varying float vH;${SURFACE}
+void main(){vec2 f=at.zw,u=at.xy+f*(position.z-2.-cameraPosition.y*.55-back)+vec2(-f.y,f.x)*position.x;float D=length(cameraPosition.xz-u),k=clamp(1.2-D/120.,.12,1.),e=.06+D*.012,y=top(u);vH=wv(u);vN=normalize(vec3(y-top(u+vec2(e,0.)),e,y-top(u+vec2(0.,e))));vP=vec3(u.x,y*k,u.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
         fragmentShader: `uniform sampler2D mir;uniform mat4 mv;uniform vec4 rings[2],boat;varying vec3 vP,vN;varying float vH;${SURFACE}${LIGHT}${DRY}
 float pen(float v,float w){return smoothstep(w,0.,abs(v));}
 void main(){vec2 u=vP.xz;vec2 b=u-boat.xy;float ca=cos(boat.z),sa=sin(boat.z);b=vec2(b.x*ca-b.y*sa,b.x*sa+b.y*ca);if(boat.w>=0.&&dry(b))discard;

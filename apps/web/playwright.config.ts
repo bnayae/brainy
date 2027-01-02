@@ -44,6 +44,7 @@ export default defineConfig({
         "forge.spec.ts",
         "rain.spec.ts",
         "sea.spec.ts",
+        "sailing.spec.ts",
         "bag.spec.ts",
         "streets.spec.ts",
         "fractions.spec.ts",

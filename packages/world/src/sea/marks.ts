@@ -1,4 +1,5 @@
 import * as T from "three";
+import { DRY } from "./boat";
 import { type Air, NOISE } from "./paint";
 import { swell } from "./water";
 
@@ -10,7 +11,10 @@ const over = {
   side: T.DoubleSide,
 } as const;
 /** It lies on the waves, and a wave in front of it doesn't cut it. */
-const ON = "vec4 on(vec3 p){vec4 c=projectionMatrix*viewMatrix*vec4(p,1.);c.z-=.012*c.w;return c;}";
+const ON = "vec4 on(vec3 p){vec4 c=projectionMatrix*viewMatrix*vec4(p,1.);c.z-=.0011*c.w;return c;}";
+
+/** And nothing of it is inside the boat. `boat` is what the water knows of it (water.ts). */
+const OUT = `uniform vec4 boat;${DRY}bool inside(vec2 u){vec2 b=u-boat.xy;float c=cos(boat.z),s=sin(boat.z);return dry(vec2(b.x*c-b.y*s,b.x*s+b.y*c));}`;
 
 /** The wind, as one sees it: long thin lines with a head, which go where it goes. */
 export class Breeze {
@@ -76,6 +80,7 @@ export class Trace {
 
   constructor(
     air: Air,
+    boat: T.IUniform<T.Vector4>,
     readonly most = 90,
   ) {
     const g = new T.BufferGeometry();
@@ -90,10 +95,9 @@ export class Trace {
       g,
       new T.ShaderMaterial({
         ...over,
-        uniforms: this.#u,
-        vertexShader: `attribute vec2 along;varying vec2 vL;${ON}void main(){vL=along;gl_Position=on(position);}`,
-        fragmentShader:
-          "uniform vec3 ink;uniform float broken,time,much;varying vec2 vL;void main(){float e=smoothstep(1.,.55,abs(vL.y)),d=mix(.72+.28*smoothstep(.0,.25,abs(fract(vL.x*.35-time*.5)-.5)),step(.5,fract(vL.x*.8)),broken);gl_FragColor=vec4(ink,e*d*much);}",
+        uniforms: { ...this.#u, boat },
+        vertexShader: `attribute vec2 along;varying vec2 vL,vP;${ON}void main(){vL=along;vP=position.xz;gl_Position=on(position);}`,
+        fragmentShader: `uniform vec3 ink;uniform float broken,time,much;varying vec2 vL,vP;${OUT}void main(){if(inside(vP))discard;float e=smoothstep(1.,.55,abs(vL.y)),d=mix(.72+.28*smoothstep(.0,.25,abs(fract(vL.x*.35-time*.5)-.5)),step(.5,fract(vL.x*.8)),broken);gl_FragColor=vec4(ink,e*d*much);}`,
       }),
     );
     this.mesh.frustumCulled = false;
@@ -132,7 +136,7 @@ export class Trace {
     for (const [i, p] of way.entries()) {
       const [a, b] = [way[Math.max(0, i - 1)], way[Math.min(way.length - 1, i + 1)]] as [typeof p, typeof p];
       const d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      const wide = 0.1 + 0.0045 * Math.hypot(p.x - eye.x, p.z - eye.z, eye.y);
+      const wide = 0.05 + 0.0042 * Math.hypot(p.x - eye.x, p.z - eye.z, eye.y);
       const [sx, sz] = [(-(b.z - a.z) / d) * wide, ((b.x - a.x) / d) * wide];
       const y = swell(p.x, p.z, t) + OVER;
       this.#pos.setXYZ(i * 2, p.x + sx, y, p.z + sz);
@@ -151,6 +155,7 @@ export class Never {
 
   constructor(
     air: Air,
+    boat: T.IUniform<T.Vector4>,
     readonly half: number,
     readonly long = 13,
   ) {
@@ -172,10 +177,10 @@ export class Never {
       g,
       new T.ShaderMaterial({
         ...over,
-        uniforms: { much: this.much, nz: air.nz },
+        uniforms: { much: this.much, nz: air.nz, boat },
         vertexShader: `attribute vec2 spot;varying vec2 vS;varying vec3 vP;${ON}void main(){vS=spot;vP=position;gl_Position=on(position);}`,
-        fragmentShader: `uniform float much;varying vec2 vS;varying vec3 vP;${NOISE}
-void main(){float e=(1.-abs(vS.x))*vS.y*${(this.long * this.half).toFixed(2)},end=smoothstep(1.,.55,vS.y)*smoothstep(.06,.2,vS.y),h=step(.62,fract((vP.x+vP.z)*.55+.2*vn(vP.xz*.8))),l=smoothstep(.16,.07,e);gl_FragColor=vec4(1.,.44,.38,max(l*.95,.13+.3*h)*end*much);}`,
+        fragmentShader: `uniform float much;varying vec2 vS;varying vec3 vP;${NOISE}${OUT}
+void main(){if(inside(vP.xz))discard;float e=(1.-abs(vS.x))*vS.y*${(this.long * this.half).toFixed(2)},end=smoothstep(1.,.55,vS.y)*smoothstep(.06,.2,vS.y),h=step(.62,fract((vP.x+vP.z)*.55+.2*vn(vP.xz*.8))),l=smoothstep(.16,.07,e);gl_FragColor=vec4(1.,.44,.38,max(l*.95,.13+.3*h)*end*much);}`,
       }),
     );
     this.mesh.frustumCulled = false;

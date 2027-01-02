@@ -91,8 +91,8 @@ export class Sailing {
   #crew = new Crew(SEAT);
   readonly #halo = new Halo("#ffad4d", 1.25, 0.62);
   readonly #breeze = new Breeze();
-  readonly #traces = [new Trace(this.#air), new Trace(this.#air)];
-  readonly #never = new Never(this.#air, 42 * RAD);
+  #traces: Trace[] = [];
+  #never!: Never;
   #goal!: T.Group;
   #mark!: T.Group;
   readonly #shines = [new Halo("#ffbf59", 2.6, 0.9), new Halo("#9fe7ff", 2.2, 0.8)];
@@ -185,6 +185,9 @@ export class Sailing {
     const { nz, lamp, time } = this.#air;
     this.#water = new Water(this.#air, []);
     this.#water.pull.value = 0;
+    const { boat } = this.#water;
+    this.#traces = [new Trace(this.#air, boat), new Trace(this.#air, boat)];
+    this.#never = new Never(this.#air, boat, 42 * RAD);
     this.#boat = new Boat(hull, skin, { head: `${NOISE}${LIGHT}`, uniforms: { nz, lamp } }, time, true);
     const light = lantern(this.#air).group;
     light.position.set(...LAMP);
@@ -345,6 +348,8 @@ export class Sailing {
     if (!drawn) return;
     const t = this.#air.time.value;
     for (const trace of this.#traces) trace.step(t, this.#camera.position);
+    const { y } = this.#camera.position;
+    this.#water.back.value = y * 2.5 * Math.max(0, -this.#camera.getWorldDirection(v).y - 0.6);
     this.#water.mirror(this.#gl, this.#scene, this.#camera, this.#hidden);
     this.#gl.render(this.#scene, this.#camera);
     this.#o.onDrawn?.();
