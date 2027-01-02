@@ -48,9 +48,6 @@ const open = async (page: Page) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => /can't be shown|Shader Error/.test(m.text()) && errors.push(m.text()));
-  page.on("console", (m) => console.log(`CONSOLE ${m.type()} ${m.text().slice(0, 300)}`));
-  page.on("pageerror", (e) => console.log(`PAGEERROR ${e.stack?.slice(0, 900)}`));
-  page.on("response", (r) => r.status() >= 400 && console.log(`RESPONSE ${r.status()} ${r.url()}`));
   await page.goto("/#/game/world-journey");
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await says(page, "מסביב לעולם ב-80 יום");
