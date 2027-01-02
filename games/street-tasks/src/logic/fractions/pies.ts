@@ -36,7 +36,8 @@ const rules: Rules<PiesTask, Plates, Miss, Reason> = {
         ? [
             `${w} ${rest}/${of}`,
             `${of} ${w}/${n}`,
-            rest * 2 === of ? `${w} ${of}/${n}` : `${w} ${of - rest}/${of}`,
+            // What is missing in the place of what is there, or the plate that isn't full as if it were.
+            rest * 2 === of ? `${w + 1} ${rest}/${of}` : `${w} ${of - rest}/${of}`,
           ]
         : [`${n}/${of}`, `${w + rest}/${of}`, w + rest === w * of ? `${n}/${of * 2}` : `${w * of}/${of}`];
     const all = shuffled([right as string, ...others], random);

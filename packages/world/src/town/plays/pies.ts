@@ -8,7 +8,10 @@ const R = 0.86;
 const HIGH = 0.8;
 export const plateAt = (i: number, many: number) => (i - (many - 1) / 2) * 1.95;
 const PLATES = 3;
-const MOST = 16;
+/** Three plates of six, and those that wait. */
+const MOST = 24;
+/** So many wait in one row. */
+const ROW = 8;
 
 /** Plates, each of them one whole, and slices that go onto them. */
 export class Pies {
@@ -137,8 +140,7 @@ export class Pies {
       return [x + Math.sin(a) * 0.07, HIGH + 0.07, 0.25 - Math.cos(a) * 0.07, turn];
     }
     // They wait in a row at the back, two high when there are many.
-    const row = Math.min(MOST / 2, 8);
-    return [-2.75 + (n % row) * 0.72, HIGH + 0.02 + Math.floor(n / row) * 0.3, -1.25, 0.35];
+    return [-2.75 + (n % ROW) * 0.72, HIGH + 0.02 + Math.floor(n / ROW) * 0.3, -1.25, 0.35];
   }
   step(dt: number, cam: T.Camera, on: boolean) {
     this.craft.step(dt, cam, on);

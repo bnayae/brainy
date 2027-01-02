@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { fractionsTask } from "../fractions/item";
 import { pick } from "../index";
 import * as made from "./index";
 import { chance } from "./seeds";
@@ -12,6 +13,23 @@ const all: Readonly<
   windows: [() => made.windows(), [8, 11, 11, 14, 30]],
   rows: [made.rows, [70, 400, 12, 200, 50]],
   experiments: [made.experiments, [6, 8, 11, 20, 3, 6, 2, 50]],
+  ...Object.fromEntries(
+    Object.entries({
+      fountain: [30, 20, 50],
+      wall: [12, 14, 20, 20],
+      boats: [100, 100, 200, 70],
+      barrels: [50, 100, 40, 50, 400],
+      towers: [50, 14, 60, 120, 60, 100],
+      butterfly: [24, 100, 140, 90],
+      bridge: [16, 14, 10, 28],
+      pies: [10, 20, 15, 20],
+      mosaic: [20, 35, 60, 30],
+      boards: [18, 17, 40, 25],
+    }).map(([at, least]) => [
+      at,
+      [(random: () => number) => made.fractions(random).filter((t) => t.at === at), least] as const,
+    ]),
+  ),
   ladders: [() => made.ladders(), [60, 180, 180, 200, 200]],
 };
 
@@ -27,8 +45,8 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
   });
 
   test("the right answer is one of three, and as often in each place", () => {
+    const places = [0, 0, 0];
     for (let seed = 1; seed <= 100; seed++) {
-      const places = [0, 0, 0];
       for (const { id, offers } of make(chance(seed))) {
         if (!offers) return;
         expect(new Set(offers).size, id).toBe(3);
@@ -38,9 +56,9 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
         expect(at, `${id}: ${offers}`).toBeGreaterThanOrEqual(0);
         places[at] = (places[at] ?? 0) + 1;
       }
-      const sum = places.reduce((a, b) => a + b, 0);
-      for (const n of places) expect(n / sum, `${places}`).toBeGreaterThan(0.25);
     }
+    const sum = places.reduce((a, b) => a + b, 0);
+    for (const n of sum ? places : []) expect(n / sum, `${places}`).toBeGreaterThan(0.28);
   });
 
   test("whoever goes on and on meets none of the last ones again, and not the same answer at once", () => {
@@ -64,6 +82,12 @@ describe.each(Object.entries(all))("%s", (_, [make, least]) => {
       }
     }
   });
+});
+
+test("whatever is made for the street of the fractions fits what is asked there", () => {
+  for (let seed = 1; seed <= 5; seed++)
+    for (const task of made.fractions(chance(seed)))
+      expect(fractionsTask.safeParse(task).error, task.id).toBeUndefined();
 });
 
 test("every kind has its turn, however many there are of another", () => {
