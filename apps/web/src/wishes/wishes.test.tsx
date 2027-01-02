@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heart } from "../../../../supabase/functions/wishes/heart";
 import { About } from "../about/About";
@@ -14,6 +14,7 @@ import {
   type Wish,
   wishesIn,
 } from "./board";
+import Found from "./Found";
 import { findStone, markOf, stones } from "./stones";
 import { he, lines } from "./words";
 
@@ -177,4 +178,16 @@ describe("the stones", () => {
   it("every drawing is one that the database would take", () => {
     for (const line of Object.values(lines)) expect(line).toMatch(/^[MmLlHhVvCcSsAaZz0-9 .,-]{5,400}$/);
   });
+});
+
+it("leaves the stone when its words have gone, so that a child can get to it", () => {
+  vi.useFakeTimers();
+  const take = vi.fn();
+  render(<Found stone={{ id: "first", name: "", tone: "sand", drawing: lines.bulb }} onTake={take} />);
+  expect(screen.getByRole("status")).toBeTruthy();
+  act(() => void vi.advanceTimersByTime(9000));
+  expect(screen.queryByRole("status")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: he.stones.take }));
+  expect(take).toHaveBeenCalledOnce();
+  vi.useRealTimers();
 });
