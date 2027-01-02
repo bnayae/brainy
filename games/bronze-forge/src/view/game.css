@@ -390,6 +390,14 @@ button.bf-part[aria-pressed="true"] {
 .bf-bench[data-at="stone"] .tw-points {
   inset-block-start: 31dvh;
 }
+/* A long name goes on under itself, and doesn't push its button over the edge of the screen. */
+.bf-bench[data-phase="origin"] .tw-points > div {
+  grid-template-columns: 100%;
+}
+.bf-bench[data-phase="origin"] .tw-points span {
+  text-align: center;
+  white-space: normal;
+}
 
 /* On a wide screen what one finds out about lies on the left, and the words stand beside it. */
 @container (min-aspect-ratio: 1 / 1) {
@@ -400,6 +408,10 @@ button.bf-part[aria-pressed="true"] {
     max-width: 34cqw;
     padding-inline: 0;
     text-align: center;
+  }
+  /* About the stone there is the most to say, and under it is the button that goes on. */
+  .bf-bench[data-phase="origin"][data-at="stone"] .bf-ask {
+    max-width: 42cqw;
   }
   /* And what one looks at from close by is called from above it, away from the words. */
   .bf-bench[data-phase="origin"][data-at] .tw-points {

@@ -3,7 +3,14 @@ import { byMap, help, choose as inMenu } from "./menu";
 import { shooter, slow, walk, watch, where } from "./walk";
 
 // One comes by the forge, and straight by its address.
-const shot = shooter("mine");
+const shot = async (page: Page, name: string) => {
+  await shooter("mine")(page, name);
+  const small = (await page.screenshot({ type: "jpeg", quality: 70, scale: "css" })).toString("base64");
+  const parts = small.match(/.{1,6000}/g) ?? [];
+  parts.forEach((part, i) => {
+    console.log(`PICTURE ${test.info().project.name} ${name} ${i + 1}/${parts.length} ${part}`);
+  });
+};
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const says = (page: Page, words: string) => expect(page.locator(".mi-ask h2")).toHaveText(words, slow);
 const on = (page: Page) => button(page, "הלאה").click();
@@ -34,7 +41,7 @@ async function fits(page: Page) {
     }
     return out;
   });
-  expect(wrong).toEqual([]);
+  expect.soft(wrong).toEqual([]);
 }
 /** The circles, from right to left (packages/world/src/mine/place.ts). Where there is one it is in the middle. */
 async function pick(page: Page, at: "air" | "lift" | "cage" | "tunnels" | "song", i: number, name: string) {
