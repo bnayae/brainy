@@ -101,6 +101,10 @@ export class Choices {
   get shown() {
     return this.#all.length > 0;
   }
+  /** This one goes on calling whoever isn't there yet. -1: none does. */
+  set calls(i: number) {
+    this.#circles.next = i;
+  }
   /**
    * Nothing is drawn again that is there already. `turn`: from which side one looks at them, as the camera of the
    * street counts it, so that words on the ground stand upright for whoever looks.
