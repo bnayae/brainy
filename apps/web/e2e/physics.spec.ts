@@ -57,7 +57,7 @@ async function pick(page: Page, stage: Stage, i: number, name: string) {
 /** What one reads now. */
 const told = (page: Page) => page.locator(".ps-ask").innerText();
 /** The choice of this name, in whichever of the circles it is this time. */
-async function seek(page: Page, stage: "water" | "slope", name: string, all = [0, 1, 2]) {
+async function seek(page: Page, stage: Stage, name: string, all = [0, 1, 2]) {
   for (const i of all) {
     await walk(page, circle(page, stage, i), 0.2);
     await page.waitForTimeout(1500);
@@ -94,7 +94,7 @@ test.describe("in the orchard of the street of physics", () => {
     await fits(page);
     await shot(page, "2-story");
     await button(page, "הלאה").click();
-    await pick(page, "tree", 0, "הברזל");
+    await seek(page, "tree", "הברזל");
     await says(page, "הפתעה: הם נחתו יחד");
     await fits(page);
     await shot(page, "3-together");
@@ -102,11 +102,14 @@ test.describe("in the orchard of the street of physics", () => {
     await pick(page, "tree", 1, "יחד");
     await says(page, "נכון, שוב יחד");
     await button(page, "הלאה").click();
-    await pick(page, "tree", 2, "5");
-    await expect(page.getByText(/עם 5 הוא ייפול/)).toBeVisible(slow);
+    // What a line stands for is another each time.
+    const unit = Number(/(\d+), ואז/.exec(await told(page))?.[1]);
+    expect(unit).toBeGreaterThan(0);
+    await seek(page, "tree", `${5 * unit}`);
+    await expect(page.getByText(`עם ${5 * unit} הוא ייפול`)).toBeVisible(slow);
     await shot(page, "4-guess");
-    await pick(page, "tree", 0, "7");
-    await says(page, "נכון, עוד 7");
+    await seek(page, "tree", `${7 * unit}`);
+    await says(page, `נכון, עוד ${7 * unit}`);
     await fits(page);
     await shot(page, "5-seven");
     await button(page, "הלאה").click();
@@ -238,10 +241,20 @@ test.describe("in the orchard of the street of physics", () => {
     await open(page);
     await button(page, "הגדרות").click();
     await choose(page, "לימוד", "להקיף את הארץ");
-    await pick(page, "earth", 2, "5");
+    // How fast, and in which circle, is another each time: one is too slow, one goes around and one leaves.
+    const speeds: number[] = [];
+    for (const i of [0, 1, 2]) {
+      await walk(page, circle(page, "earth", i), 0.28);
+      await expect.poll(async () => button(page, /^\d+$/).count(), slow).toBe(1);
+      await page.waitForTimeout(1500);
+      speeds.push(Number(await button(page, /^\d+$/).getAttribute("aria-label")));
+    }
+    const [low = 0, around = 0, high = 0] = [...speeds].sort((a, b) => a - b);
+    expect([low < 7.9, around > 7.9 && around < 11.2, high > 11.2]).toEqual([true, true, true]);
+    await pick(page, "earth", speeds.indexOf(low), `${low}`);
     await expect(page.getByText(/לאט מדי/)).toBeVisible(slow);
     await shot(page, "6-slow");
-    await pick(page, "earth", 1, "8");
+    await pick(page, "earth", speeds.indexOf(around), `${around}`);
     await says(page, "הוא נופל, ומפספס את הארץ");
     await fits(page);
     await shot(page, "7-around");

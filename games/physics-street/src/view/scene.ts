@@ -142,15 +142,21 @@ const seen = (state: State): Seen => {
   if (stage === "slope") return { ...still, tilt: tiltOf(state) };
   return stage === "cart" ? { ...still, rails: railsOf(state) } : orchardOf(state);
 };
-const orchardOf = ({ round: { id }, wet, done, tried, picked, point }: State): Seen => ({
+const orchardOf = ({ round: { id }, wet, tree, throws, done, tried, picked, point }: State): Seen => ({
   hour: id === "around" ? "night" : "noon",
   hangs: id === "story" && !done ? null : (hangs[id] ?? null),
+  drop: tree,
   fell: id === "next" ? (done ? 4 : 3) : done && hangs[id] ? 4 : 0,
   guess: id === "next" && !done && tried.length ? Number(picked ?? tried.at(-1)) : null,
   water: wet ? { left: wet.swapped ? wet.sinks : wet.floats, right: wet.swapped ? wet.floats : wet.sinks, cubes: id === "same" } : null, // biome-ignore format: in a line
   wet: done,
   idea: point as InWater | null,
-  speeds: id === "around" ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(Number) : [],
+  speeds:
+    id === "around"
+      ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(
+          (a) => throws?.[a as keyof typeof throws] ?? Number(a),
+        )
+      : [],
 });
 
 /**

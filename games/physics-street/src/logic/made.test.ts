@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import game from "../index";
-import { solves } from "./fall";
-import { type Made, make, onBoard, onRails, rolls, Session, slips, stops, told } from "./index";
+import { shows, solves } from "./fall";
+import { flies, type Made, make, onBoard, onRails, rolls, Session, slips, stops, told } from "./index";
 import type { Id, Round } from "./round";
 
 const rounds = game.packs[0]?.items ?? [];
 const the = (id: string) => rounds.find((r) => r.id === id) as Round;
 /** All of those that are made up. */
-const fresh: readonly Id[] = ["float", "same", ...onBoard, ...onRails];
+const fresh: readonly Id[] = ["first", "twins", "next", "around", "float", "same", ...onBoard, ...onRails];
 /** The same numbers again for the same beginning. */
 const dice = (from: number) => {
   let n = from;
@@ -35,8 +35,8 @@ const walk = (s: Session, to: (s: Session) => boolean) => {
   const met: { id: Id; made: Made }[] = [];
   for (let i = 0; i < 30 && !to(s); i++) {
     if (s.state.opens) s.next();
-    const { round, ride, board, wet, offers } = s.state;
-    met.push({ id: round.id, made: { ride, board, wet, offers } });
+    const { round, ride, board, wet, tree, throws, offers } = s.state;
+    met.push({ id: round.id, made: { ride, board, wet, tree, throws, offers } });
     s.act(answer(s));
     for (let j = 0; j < 60 && !s.state.show; j++) s.turn(1);
     s.shown();
@@ -125,6 +125,21 @@ describe("the rounds are made on the spot", () => {
       }
     }
   });
+  test("the numbers of a fall grow by the same each time, and the circles hold what follows from them", () => {
+    for (const it of every("next")) {
+      const u = it.tree?.unit ?? 0;
+      const r = told(the("next"), it);
+      expect(r.more).toContain(`${u}, ואז ${3 * u}, ואז ${5 * u}`);
+      expect(r.choices.find((c) => solves("next", c.act, it))?.word).toBe(`${7 * u}`);
+    }
+  });
+  test("around the earth one is too slow, one goes around and one leaves, and it is thrown as it is written", () => {
+    for (const it of every("around"))
+      for (const { act, word } of told(the("around"), it).choices) {
+        expect(shows("around", act, it)).toEqual({ what: "throw", speed: Number(word) });
+        expect(flies(Number(word))).toBe({ 5: "lands", 8: "circles", 12: "leaves" }[act as "5"]);
+      }
+  });
   test("where it goes comes first, then the wall and one of the others, in any order", () => {
     const orders = new Set<string>();
     for (let seed = 1; seed < 60; seed++) orders.add(ids(visit(begin(seed * 97))));
@@ -159,8 +174,8 @@ describe("the rounds are made on the spot", () => {
       for (const id of fresh) {
         const [a, b] = [0, 1].map(() => {
           s.begin(id);
-          const { ride, board, wet, offers } = s.state;
-          return { ride, board, wet, offers };
+          const { ride, board, wet, tree, throws, offers } = s.state;
+          return { ride, board, wet, tree, throws, offers };
         });
         expect(b, `${seed} ${id}`).not.toEqual(a);
       }

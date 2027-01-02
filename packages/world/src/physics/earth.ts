@@ -7,6 +7,7 @@ export const WIDE = 1.16;
 export const MIDDLE = new T.Vector3(0, 3.0, -13.6);
 /** From how high over its middle one throws, as a part of that: a mountain that is much too high, so that one sees it. */
 const HIGH = 1.22;
+const COLOURS = { lands: "#8fd0ff", round: "#ffd06a", away: "#ff9a86" } as const;
 /** How far two dots of the way are from one another, in metres. */
 const APART = 0.085;
 
@@ -18,7 +19,7 @@ export class Earth {
   /** How much of it is there, from 0 to 1. */
   grown = 0;
 
-  constructor(map: T.Texture | undefined, now: Hour, speeds: readonly { speed: number; colour: string }[]) {
+  constructor(map: T.Texture | undefined, now: Hour, speeds: readonly number[]) {
     const u = { ...now, map: { value: map }, show: { value: 0 } };
     this.#ball = new T.Mesh(
       new T.SphereGeometry(1, 48, 28),
@@ -64,34 +65,38 @@ void main(){vec3 n=normalize(vN),e=normalize(cameraPosition-vP),c=texture2D(map,
     );
     air.renderOrder = 2;
     this.group.add(this.#ball, mountain, air);
-    for (const { speed, colour } of speeds) {
-      const orbit = thrown(speed, HIGH, 3.1);
-      const dots = way(orbit, colour);
-      this.#ways.set(speed, { dots, orbit });
-      this.group.add(dots);
-    }
+    for (const speed of speeds) this.#way(speed);
     this.group.position.copy(MIDDLE);
+  }
+  /** The way of this speed, drawn in the colour of how it ends. */
+  #way(speed: number) {
+    const had = this.#ways.get(speed);
+    if (had) return had;
+    const orbit = thrown(speed, HIGH, 3.1);
+    const made = { dots: way(orbit, COLOURS[orbit.ends]), orbit };
+    this.#ways.set(speed, made);
+    this.group.add(made.dots);
+    return made;
   }
   /** How long the whole way of it takes here, next to one time around. */
   long(speed: number) {
-    const o = this.#ways.get(speed)?.orbit;
-    return o ? (o.points.length * o.every) / (2 * Math.PI * HIGH ** 1.5) : 0;
+    const { points, every } = this.#way(speed).orbit;
+    return (points.length * every) / (2 * Math.PI * HIGH ** 1.5);
   }
-  /** Does what is thrown like this come down again? */
-  lands(speed: number) {
-    return this.#ways.get(speed)?.orbit.ends === "lands";
+  /** What becomes of what is thrown like this. */
+  ends(speed: number) {
+    return this.#way(speed).orbit.ends;
   }
   /** How much of a way is drawn, from 0 to 1. */
   draw(speed: number, much: number) {
-    const way = this.#ways.get(speed);
-    if (way) (way.dots.material.uniforms.seen as T.IUniform<number>).value = much;
+    (this.#way(speed).dots.material.uniforms.seen as T.IUniform<number>).value = much;
   }
   clear() {
     for (const speed of this.#ways.keys()) this.draw(speed, 0);
   }
   /** Where the apple is on that way, in the world, and which way it flies there. */
   at(speed: number, k: number, out: T.Vector3) {
-    const points = this.#ways.get(speed)?.orbit.points ?? [[0, HIGH]];
+    const { points } = this.#way(speed).orbit;
     const [x, y] = points[Math.min(points.length - 1, Math.floor(k * (points.length - 1)))] ?? [0, HIGH];
     return out
       .set(x, y, 0)

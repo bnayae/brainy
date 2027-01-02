@@ -3,7 +3,7 @@ import { type Act, type Id, onBoard, onRails, type Round } from "./round";
 import { type Layer, LOWER, slips, stops } from "./slope";
 
 /**
- * The rounds at the water, at the board and at the cart are made up on the spot, so that whoever comes again meets other
+ * The rounds of this street are made up on the spot, so that whoever comes again meets other
  * ones. The question, the answers and the explanation follow from what came out, and physics says what is right.
  */
 export interface Made {
@@ -12,6 +12,20 @@ export interface Made {
   ride?: Ride;
   board?: Board;
   wet?: Wet;
+  tree?: Tree;
+  /** Around the small earth, in kilometres a second: one that comes down, one that goes around, and one that leaves. */
+  throws?: Record<"5" | "8" | "12", number>;
+}
+/** Under the apple tree. */
+export interface Tree {
+  /** How many times as heavy as the apple the ball of iron is. */
+  times?: number;
+  /** How many apples are tied together. */
+  tied?: 2 | 3;
+  /** The single apple is to the right. */
+  swapped?: boolean;
+  /** How much every line between two moments stands for. */
+  unit?: number;
 }
 /** At the board. */
 export interface Board {
@@ -74,6 +88,20 @@ const FLAT = 5;
 function laid(id: Id, chance: Chance): Made | null {
   const all = <T extends Layer>(...on: T[]) => one(chance, on);
   switch (id) {
+    case "first":
+    case "twins": {
+      const swapped = one(chance, [false, true]);
+      const [other, apple] = id === "first" ? (["iron", "apple"] as const) : (["two", "one"] as const);
+      const tree: Tree = id === "first" ? { times: one(chance, [20, 5, 10, 40]) } : { tied: one(chance, [2, 3] as const) }; // biome-ignore format: in a line
+      return { tree: { ...tree, swapped }, offers: swapped ? [apple, "together", other] : [other, "together", apple] }; // biome-ignore format: in a line
+    }
+    case "next":
+      return { tree: { unit: one(chance, [1, 2, 3, 4, 5, 10]) }, offers: mixed(chance, ["7", "6", "5"]) };
+    case "around":
+      return {
+        throws: { 5: one(chance, [5, 6, 7]), 8: one(chance, [8, 9]), 12: one(chance, [12, 13, 15]) },
+        offers: mixed(chance, ["12", "8", "5"]),
+      };
     case "layer":
     case "grain":
       return {
@@ -126,7 +154,8 @@ export function make(id: Id, chance: Chance, last?: Made): Made | null {
 }
 
 /** Which of the ways to say it fits. */
-function kindOf(id: Id, { ride, board, wet }: Made) {
+function kindOf(id: Id, { ride, board, wet, tree }: Made) {
+  if (tree) return tree.tied === 3 ? "three" : (tree.unit ?? 1) > 1 ? "lines" : "";
   if (ride) {
     const { before, now } = ride;
     if (id === "wall") return now.wall ? "walled" : "open";
@@ -145,7 +174,8 @@ const surfaces: Record<Layer, string> = {
 };
 /** The round as it came out. */
 export function told(round: Round, made: Made): Round {
-  const { ride, board, offers } = made;
+  const { ride, board, offers, tree, throws } = made;
+  const unit = tree?.unit ?? 1;
   const both = [ride?.before?.stones ?? 0, ride?.now.stones ?? 0];
   const words: Record<string, string | number> = {
     mouth: ride?.mouth === "left" ? "שמאלה" : "ימינה",
@@ -154,8 +184,17 @@ export function told(round: Round, made: Made): Round {
     was: both[0] as number,
     now: both[1] as number,
     on: board ? surfaces[board.on] : "",
+    times: tree?.times ?? "",
+    ...Object.fromEntries([1, 2, 3, 5, 6, 7].map((n) => [`x${n}`, n * unit])),
   };
   const { kinds, ...plain } = round;
+  /** What is written in the circle. */
+  const word = (act: Act) =>
+    throws && act in throws
+      ? throws[act as keyof typeof throws]
+      : round.id === "next"
+        ? Number(act) * unit
+        : null;
   const { words: named, points, tells, ...kind } = kinds?.[kindOf(round.id, made)] ?? {};
   const all: Round = {
     ...plain,
@@ -163,7 +202,7 @@ export function told(round: Round, made: Made): Round {
     tells: { ...round.tells, ...tells },
     choices: (offers ?? round.choices.map((c) => c.act)).flatMap((act) => {
       const c = round.choices.find((it) => it.act === act);
-      return c ? [{ ...c, word: named?.[act] ?? c.word }] : [];
+      return c ? [{ ...c, word: named?.[act] ?? `${word(act) ?? c.word}` }] : [];
     }),
     points: round.points?.map((p) => ({ ...p, ...points?.[p.id] })),
   };
