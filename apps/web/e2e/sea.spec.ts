@@ -70,31 +70,43 @@ async function feed(page: Page, order: readonly number[], names: readonly string
         const left = new Set(order);
         let [was, before] = [-1, -1];
         const press = (code: string) => dispatchEvent(new KeyboardEvent("keydown", { code }));
-        const look = () => {
+        const marked = () => document.querySelector(".ms-heard")?.textContent;
+        // Whom one wants to mark, and whether the fish goes as soon as that is so. The one after is marked ahead of its
+        // turn, and no press comes before the last one was seen: here a picture can take most of a second.
+        let [want, fire, tries, waits] = [-1, false, 0, 0];
+        let from: string | null | undefined;
+        const aims = (head: number, now: boolean) => {
+          [want, fire, tries, waits, from] = [head, now, 7, 0, undefined];
+        };
+        const aim = () => {
           if (!left.size || !canvas?.isConnected) return done();
+          setTimeout(aim, 30);
+          if (want < 0) return;
+          const at = marked();
+          if (at === names[want]) {
+            if (!fire) return;
+            document.querySelector<HTMLButtonElement>(".b-action")?.click();
+            left.delete(want);
+            aims(order[(order.lastIndexOf(want) + 1) % order.length] as number, false);
+          } else if (at !== from || ++waits > 60) {
+            if (tries--) press("KeyE");
+            // It has eaten already.
+            else if (fire) left.delete(want);
+            if (tries < 0) want = -1;
+            [from, waits] = [at, 0];
+          }
+        };
+        const look = () => {
+          if (!left.size || !canvas?.isConnected) return;
           requestAnimationFrame(look);
           const now = canvas.down();
           if (now === was || now < 0) return;
           [before, was] = [was, now];
           const at = order.findIndex((h, k) => h === now && order.at(k - 1) === before);
           const next = order[(at + 1) % order.length] as number;
-          if (at < 0 || !left.has(next)) return;
-          const marked = () => document.querySelector(".ms-heard")?.textContent;
-          // The next press waits until the one before it is seen: here a picture can take most of a second.
-          const aim = (tries: number, from?: string | null, waits = 60) => {
-            const at = marked();
-            if (at === names[next]) {
-              document.querySelector<HTMLButtonElement>(".b-action")?.click();
-              left.delete(next);
-            } else if (at === from && waits) {
-              setTimeout(() => aim(tries, from, waits - 1), 30);
-            } else if (tries) {
-              press("KeyE");
-              setTimeout(() => aim(tries - 1, at), 30);
-            }
-          };
-          aim(6);
+          if (at >= 0 && left.has(next)) aims(next, true);
         };
+        aim();
         look();
       }),
     [order, names] as const,
