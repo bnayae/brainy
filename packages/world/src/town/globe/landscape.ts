@@ -150,8 +150,9 @@ export class Landscape {
     const which = up ? "up" : "wide";
     for (const o of entry.birds?.[which] ?? []) {
       const u = this.#unit(o.behind);
-      const ride = { wide: o.wide * u, deep: o.deep * u, round: o.seconds };
-      const bird = new Bird(o.bird, { sun: SUN, air: o.air, size: o.size * u, ride, thick: INK * u });
+      // It glides most of the time. So far away it has no line of ink, because that would hide its feathers.
+      const ride = { wide: o.wide * u, deep: o.deep * u, round: o.seconds, rests: 17 };
+      const bird = new Bird(o.bird, { sun: SUN, air: o.air, size: o.size * u, ride, thick: 0 });
       bird.haze = o.haze;
       bird.plumage = tex(plumage);
       this.#goes(o, bird, u);
