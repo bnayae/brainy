@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { skills, toldOf } from "../path/steps";
 import { site, store } from "./links";
 import { askNumber, inWords, mountainSays, saysOf, textOf } from "./words";
@@ -25,5 +25,12 @@ test("the mountain says how many, also when there is one or none yet", () => {
   expect(mountainSays([]).more).toEqual([]);
 });
 test("the words that go along hold the two addresses, each on its own line and with what it is for", () => {
-  expect(textOf("הנה")).toBe(`הנה\nלאנדרואיד: ${store}\nלכל דפדפן: ${site}`);
+  const android = store ? `\nלאנדרואיד: ${store}` : "";
+  expect(textOf("הנה")).toBe(`הנה${android}\nלכל דפדפן: ${site}`);
+});
+test("without the store only the site goes along", async () => {
+  vi.resetModules();
+  vi.doMock("./links", () => ({ store: "", site }));
+  expect((await import("./words")).textOf("הנה")).toBe(`הנה\nלכל דפדפן: ${site}`);
+  vi.doUnmock("./links");
 });
