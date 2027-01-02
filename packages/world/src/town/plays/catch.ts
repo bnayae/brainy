@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { arc, Feat, type Friend, mix, type Troupe } from "./feat";
+import { AWAY_WITH_IT, arc, Feat, type Friend, mix, type Troupe } from "./feat";
 import { apple, blush } from "./fruits";
 import { thing } from "./inked";
 import { type Point, upto1 } from "./steps";
@@ -12,7 +12,7 @@ import { BOTH, SIDE } from "./toss";
 const WIDE = 0.2;
 const SWINGS = 0.34;
 const FLIES = 0.66;
-const KEEPS = 2.3;
+const KEEPS = 2.4;
 /** Where both hands catch it, and where one bites into it. */
 const CATCH: Point = [0, 1.34, 0.44];
 const CHEST: Point = [0, 1.2, 0.34];
@@ -69,7 +69,7 @@ export class Catch extends Feat {
     const { now } = b;
     const one = this.#one;
     const m = this.#friend.monkey;
-    one.visible = now !== "";
+    one.visible = now !== "" && now !== "gone";
     if (!m) return;
     if (!now) {
       m.plays = null;
@@ -102,7 +102,9 @@ export class Catch extends Feat {
       after > 0 ? this.part(SWINGS + FLIES + 0.5, 0.4) * (1 - this.part(SWINGS + FLIES + 1.3, 0.35)) : 0;
     const gives = after > 0 ? this.part(SWINGS + FLIES, 0.2) : 0;
     const chews = b.calm ? 0 : 0.01 * Math.sin(b.t * 9) * bites;
-    const at = this.mine(mix(mix(CATCH, CHEST, gives), [MOUTH[0], MOUTH[1] + chews, MOUTH[2]], bites));
+    const goes = after > 0 ? this.part(SWINGS + FLIES + KEEPS - 0.5, 0.45) : 0;
+    const held = mix(mix(CATCH, CHEST, gives), AWAY_WITH_IT, goes);
+    const at = this.mine(mix(held, [MOUTH[0], MOUTH[1] + chews, MOUTH[2]], bites));
     if (flown < 1) {
       one.position.copy(flown > 0 ? arc(from, this.mine(CATCH), flown, 0.35) : from);
       one.rotation.set(flown * -6, 0, flown * 2);
@@ -120,7 +122,14 @@ export class Catch extends Feat {
       ["Left", 1],
       ["Right", -1],
     ] as const)
-      this.has(side, there, much, wide, [-e, 0.35, flown < 1 ? 0.15 : 0], [-e * 0.1, 0.55, 0.75]);
+      this.has(
+        side,
+        there,
+        e < 0 ? much * (1 - goes) : much,
+        wide,
+        [-e, 0.35, flown < 1 ? 0.15 : 0],
+        [-e * 0.1, 0.55, 0.75],
+      );
     load.low = 0.25 * much * (1 - shut);
     load.lean = -0.12 * much * (1 - gives);
     load.glad = shut;

@@ -43,6 +43,8 @@ export const FLIES = 0.62;
 export const HELD: Point = [-0.2, 1.16, 0.34];
 const DOWN: Point = [-0.27, 0.84, -0.12];
 const AWAY: Point = [-0.17, 1.56, 0.46];
+/** What is left of a fruit goes down behind whoever ate it, in the left hand, and isn't seen any more. */
+export const AWAY_WITH_IT: Point = [0.26, 0.82, -0.16];
 /** An open hand under it. */
 export const OPEN: { palm: Point; along: Point } = { palm: [0.25, 1, -0.1], along: [0.25, 0.1, 1] };
 export abstract class Feat implements ByHand {

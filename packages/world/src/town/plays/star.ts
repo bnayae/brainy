@@ -1,6 +1,19 @@
 import * as T from "three";
 import type { Craft } from "./craft";
-import { Feat, FLIES, type Friend, HELD, LETS, LIFT, mix, OPEN, put, REACH, type Troupe } from "./feat";
+import {
+  AWAY_WITH_IT,
+  Feat,
+  FLIES,
+  type Friend,
+  HELD,
+  LETS,
+  LIFT,
+  mix,
+  OPEN,
+  put,
+  REACH,
+  type Troupe,
+} from "./feat";
 import { apple, appleHalf, blush, face, starred } from "./fruits";
 import { thing } from "./inked";
 import type { Mood } from "./monkey";
@@ -14,7 +27,7 @@ const WIDE = 0.2;
 const TURNS = 0.4;
 const OPENS = 0.55;
 const TURNED = 0.25;
-const EATS = 2;
+const EATS = 2.2;
 /** It looks to the street, so that one sees what is in it. */
 const SHOWS = 0.75;
 const CHEST: Point = [0, 1.2, 0.34];
@@ -69,7 +82,7 @@ export class Star extends Feat {
     const { now } = this.b;
     if (now === "take" || now === "grabs") return BOX(upright);
     if (["turns", "twist", "opens", "throw"].includes(now))
-      return upright ? [[0.35, 2.15, 7.2], [-0.05, 1.62, 3.4], 38] : [[0.6, 2, 7], [0, 1.62, 3.4], 30];
+      return upright ? [[-0.02, 2.1, 7.4], [0.05, 1.72, 3.4], 42] : [[0.6, 2, 7], [0, 1.62, 3.4], 30];
     return BOTH(upright);
   }
   protected goes() {
@@ -97,8 +110,8 @@ export class Star extends Feat {
     const whole = ["grabs", "turns", "twist"].includes(now);
     this.#whole.visible = whole;
     const [mine, its] = this.#halves as [T.Group, T.Group];
-    mine.visible = this.took && !whole;
-    its.visible = mine.visible && !["eats", "gone"].includes(now);
+    mine.visible = this.took && !whole && now !== "gone";
+    its.visible = mine.visible && now !== "eats";
     if (["turns", "twist", "opens", "throw"].includes(now)) this.faces = SHOWS;
     else if (now === "turned" || now === "throws") this.faces = SIDE;
     else if (now === "eats") this.faces = SIDE - 0.75;
@@ -142,18 +155,20 @@ export class Star extends Feat {
   #shows(now: string) {
     const { b } = this;
     const k = now === "opens" ? pops(b.part(0, OPENS * 0.8)) : 1;
+    // They turn once they are apart, and not through each other.
+    const turns = now === "opens" ? this.part(OPENS * 0.25, OPENS * 0.7) : 1;
     const out = this.way(WAY);
     this.#halves.forEach((h, i) => {
       const e = i ? -1 : 1;
       const shut = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(-e, 0, 0));
       const at = this.mine([CHEST[0] + e * 0.135 * k, CHEST[1], CHEST[2]]);
-      put(h, { at, turn: shut.slerp(LIES, Math.min(1, k)) }, WIDE);
+      put(h, { at, turn: shut.slerp(LIES, turns) }, WIDE);
       this.has(
         i ? "Right" : "Left",
         at,
         1,
         WIDE,
-        mix([-e, 0.1, 0], [out[0] - e * 0.5, out[1] + 0.3, out[2] * 0.4], Math.min(1, k)),
+        mix([-e, 0.1, 0], [out[0] - e * 0.5, out[1] + 0.3, out[2] * 0.4], turns),
         [-e * 0.2, 0.3, 0.9],
       );
     });
@@ -164,7 +179,9 @@ export class Star extends Feat {
     const { b, load } = this;
     const up = now === "eats" ? this.part(0.35, 0.4) * (1 - this.part(1.35, 0.35)) : 0;
     const chews = b.calm ? 0 : 0.012 * Math.sin(b.t * 9) * up;
-    const at = this.mine(mix([0.14, CHEST[1], CHEST[2]], [0.03, 1.375 + chews, 0.185], up));
+    const goes = now === "eats" ? this.part(EATS - 0.5, 0.45) : 0;
+    const held = mix([0.14, CHEST[1], CHEST[2]], AWAY_WITH_IT, goes);
+    const at = this.mine(mix(held, [0.03, 1.375 + chews, 0.185], up));
     put(mine, { at, turn: LIES }, WIDE);
     this.has("Left", at, 1, WIDE, mix([-0.3, 0.9, 0.3], [-0.5, 0.5, -0.6], up), [-0.25, 0.4, 0.85]);
     if (now !== "eats") return;

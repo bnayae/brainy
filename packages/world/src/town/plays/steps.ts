@@ -68,7 +68,6 @@ export interface Lies {
   at: T.Vector3;
   turn: T.Quaternion;
 }
-export const lies = (at: Point, turn = new T.Quaternion()): Lies => ({ at: new T.Vector3(...at), turn });
 const M = new T.Matrix4();
 const P = new T.Vector3();
 const Q = new T.Quaternion();
