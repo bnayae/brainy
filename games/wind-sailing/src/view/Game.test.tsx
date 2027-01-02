@@ -87,11 +87,34 @@ test("a point at the side stops the boat, and going on lets it sail", async () =
   await goes(5);
   press("להפליג לבד");
   await goes(2);
-  press("רוח");
-  expect(screen.getByText(/הקווים הלבנים/)).toBeTruthy();
+  press("מפרש");
+  expect(screen.getByText(/כמו כף יד פרושה/)).toBeTruthy();
   expect(screen.queryByRole("slider", { name: jib })).toBeNull();
   press("ממשיכים");
   expect(rope(jib)).toBeTruthy();
+});
+
+test("a point asks first, a wrong answer makes one think, and what was understood leads to another street", async () => {
+  const onMoment = vi.fn();
+  const go = vi.fn();
+  const link = { id: "sail-pushes", title: "מי שדוחף נדחף", why: "שיט ופיזיקה", taste: [], go };
+  start({ saved: { round: "beside", own: [] }, onMoment, link });
+  press("דחיפה");
+  expect(screen.queryByRole("button", { name: "ממשיכים" })).toBeNull();
+  press("אחורה");
+  expect(screen.getByText(/לאן היא נוסעת/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "ממשיכים" })).toBeNull();
+  press("קדימה");
+  expect(screen.getByText(/החוק השלישי של ניוטון/)).toBeTruthy();
+  press("ממשיכים");
+  expect(screen.getByText(/פותחים בלון/)).toBeTruthy();
+  expect(onMoment).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /רחוב הפיזיקה/ })).toBeNull();
+  press("שמאלה");
+  expect(onMoment).toHaveBeenCalledWith("pushes");
+  expect(button(/רחוב הפיזיקה/)).toBeTruthy();
+  press("ממשיכים");
+  expect(title("הרוח מהצד")).toBeTruthy();
 });
 
 test("before the first turn one marks where it will be, and a way that no wind allows isn't left", async () => {

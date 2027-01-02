@@ -79,7 +79,8 @@ function holds(speed: number, aside: number) {
 }
 const MASS = 130;
 /** How much both sails push the boat on, as a part of the most that they ever do. */
-export const drives = (jib: Push, main: Push) => clamp((AREA.jib * jib.on + AREA.main * main.on) / (ALL * 23));
+export const drives = (jib: Push, main: Push) =>
+  clamp((AREA.jib * jib.on + AREA.main * main.on) / (ALL * 23));
 /** What a sail does on a course, with its rope held like that. */
 export const pushOf = (off: number, speed: number, rope: number) => push(off, speed, boomOf(rope));
 

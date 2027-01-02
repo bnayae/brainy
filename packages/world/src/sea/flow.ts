@@ -1,6 +1,7 @@
-import * as T from "three";
+import type * as T from "three";
 import type { Boat, SailName } from "./boat";
 import { clamp, mix, soft } from "./paint";
+import { along, LONG, Ribbons } from "./ribbons";
 
 /** What a sail does to the wind that meets it, in parts of the wind: it goes back by `on`, and less to the far side by `aside`. */
 export interface Turned {
@@ -162,7 +163,10 @@ function smooth(at: Float32Array) {
 }
 
 /** The wind that a sail has turned: what it was, less what it gave to the boat. */
-export function leaves({ on, aside }: Turned, { from, turn, lee }: Pick<Blows, "from" | "turn" | "lee">): Flat {
+export function leaves(
+  { on, aside }: Turned,
+  { from, turn, lee }: Pick<Blows, "from" | "turn" | "lee">,
+): Flat {
   const [s, c] = [Math.sin(turn), Math.cos(turn)];
   // Ahead is (-s, -c), and to the right is (c, -s).
   return { x: Math.sin(from) + on * s - lee * aside * c, z: Math.cos(from) + on * c + lee * aside * s };
@@ -175,17 +179,11 @@ const WIDE = 2.9;
 const ALL = EACH * 2;
 /** So many pieces of each thread are seen at once, one after the other. */
 const PIECES = 2;
-/** Places along what is seen of one, its head included. */
-const LONG = 22;
-/** And one more: the push. */
-const DRAWN = ALL * PIECES + 1;
 
 /** The wind right at the boat: it is turned by the sails, and what it gives to the boat is an arrow that grows with it. */
 export class Flow {
-  readonly mesh: T.Mesh;
-  /** How much of it is seen, from 0 to 1. */
-  readonly much = { value: 1 };
-  /** And how much of the arrow. */
+  readonly ribbons = new Ribbons(ALL * PIECES + 1);
+  /** How much of the arrow. */
   arrow = 1;
   readonly #boat: Boat;
   readonly #cuts: Record<SailName, T.Vector3[]>[] = [
@@ -194,8 +192,6 @@ export class Flow {
   ];
   /** Around the boat, so that it goes with it. */
   readonly #threads: (Thread & { high: number; seen: number })[] = [];
-  readonly #pos: T.BufferAttribute;
-  readonly #look: T.BufferAttribute;
   #next = 0;
   #time = 0;
   #gone = 0;
@@ -203,33 +199,6 @@ export class Flow {
 
   constructor(boat: Boat) {
     this.#boat = boat;
-    const g = new T.BufferGeometry();
-    this.#pos = new T.BufferAttribute(new Float32Array(DRAWN * LONG * 6), 3);
-    // How much of it is seen, and how much it is gold, or blue.
-    this.#look = new T.BufferAttribute(new Float32Array(DRAWN * LONG * 4), 2);
-    for (const a of [this.#pos, this.#look]) a.setUsage(T.DynamicDrawUsage);
-    const index: number[] = [];
-    for (let k = 0; k < DRAWN; k++)
-      for (let i = 0; i + 1 < LONG; i++)
-        index.push(...[0, 1, 2, 1, 3, 2].map((j) => (k * LONG + i) * 2 + j));
-    g.setAttribute("position", this.#pos);
-    g.setAttribute("look", this.#look);
-    g.setIndex(index);
-    this.mesh = new T.Mesh(
-      g,
-      new T.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        side: T.DoubleSide,
-        uniforms: { much: this.much },
-        vertexShader:
-          "attribute vec2 look;varying vec2 vL;void main(){vL=look;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-        fragmentShader:
-          "uniform float much;varying vec2 vL;void main(){vec3 c=mix(vec3(.93,.97,1.),vec3(1.,.80,.30),clamp(vL.y,0.,1.));if(vL.y<0.)c=vec3(.56,.86,1.);gl_FragColor=vec4(c,vL.x*much);}",
-      }),
-    );
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 7;
   }
 
   /** At once, such as after the boat was put somewhere else. */
@@ -297,10 +266,14 @@ export class Flow {
           gold[k] = g;
           seen[k] =
             back > 0 && back < whole
-              ? t.seen * soft(0, 0.5, u) * soft(0, 2, at) * soft(whole - STEP, whole - 2.4, at) * (0.62 + 0.32 * g)
+              ? t.seen *
+                soft(0, 0.5, u) *
+                soft(0, 2, at) *
+                soft(whole - STEP, whole - 2.4, at) *
+                (0.62 + 0.32 * g)
               : 0;
         }
-        this.#ribbon(i * PIECES + piece, eye, 1 + 0.35 * (gold[LONG - 1] as number), 0);
+        this.ribbons.put(i * PIECES + piece, eye, 1 + 0.35 * (gold[LONG - 1] as number));
       }
     }
     // The push, beside the boat, where the sail doesn't hide it.
@@ -316,9 +289,8 @@ export class Flow {
       gold[k] = -1;
       seen[k] = 0.95 * soft(0, 0.18, u) * soft(0.03, 0.1, this.#push) * this.arrow;
     }
-    this.#ribbon(DRAWN - 1, eye, 4, 1);
-    this.#pos.needsUpdate = true;
-    this.#look.needsUpdate = true;
+    this.ribbons.put(ALL * PIECES, eye, 4);
+    this.ribbons.done();
   }
   /** It lies before a sail, for whoever looks from there. */
   #covers({ at, high }: Thread & { high: number }, eye: T.Vector3) {
@@ -332,34 +304,5 @@ export class Flow {
     }
     return false;
   }
-  #ribbon(i: number, eye: T.Vector3, wide: number, flat: number) {
-    for (let k = 0; k < LONG; k++) {
-      const p = line[k] as T.Vector3;
-      const [a, b] = [line[Math.max(0, k - 1)], line[Math.min(LONG - 1, k + 1)]] as [T.Vector3, T.Vector3];
-      d.copy(b).sub(a);
-      e.copy(p).sub(eye);
-      const far = e.length();
-      if (flat) n.set(d.z, 0, -d.x).normalize();
-      else n.crossVectors(d, e).normalize();
-      const size = (0.006 + 0.0021 * far) * wide * widths(k);
-      const j = (i * LONG + k) * 2;
-      this.#pos.setXYZ(j, p.x + n.x * size, p.y + n.y * size, p.z + n.z * size);
-      this.#pos.setXYZ(j + 1, p.x - n.x * size, p.y - n.y * size, p.z - n.z * size);
-      const a1 = seen[k] as number;
-      const near = soft(1.6, 4, far);
-      this.#look.setXY(j, a1 * near, gold[k] as number);
-      this.#look.setXY(j + 1, a1 * near, gold[k] as number);
-    }
-  }
 }
-/** The last three places are its head: where they are along it, and how wide. */
-const HEAD = 0.09;
-const along = (u: number, head = HEAD) => {
-  const k = u * (LONG - 1);
-  if (k <= LONG - 3) return (k / (LONG - 3)) * (1 - head);
-  return k < LONG - 1 ? 1 - head + 1e-4 : 1;
-};
-const widths = (k: number) => (k < LONG - 2 ? 0.45 + 0.55 * (k / LONG) : k === LONG - 2 ? 3.4 : 0);
-const line = Array.from({ length: LONG }, () => new T.Vector3());
-const [gold, seen] = [new Float32Array(LONG), new Float32Array(LONG)];
-const [d, e, n] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+const { line, gold, seen } = Ribbons;

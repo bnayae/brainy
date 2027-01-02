@@ -17,7 +17,7 @@ import {
   windAt,
 } from ".";
 import { ropesFor } from "./pilot";
-import { push, sail, settles } from "./wind";
+import { drives, push, sail, settles } from "./wind";
 
 const rounds = pack.items.map((i) => round.parse(i)) as Round[];
 const by = (id: string) => rounds.findIndex((r) => r.id === id);
@@ -265,4 +265,57 @@ test("a guess that the boat tries is never told as a mistake", () => {
   const s = open();
   s.guess("tight");
   expect(soFar(s.state)).toEqual({ wrong: 0, right: 0, over: false, at: s.state.round.id });
+});
+
+describe("the wind and the push are one", () => {
+  test("as much as the sail is pushed one way, the wind is pushed the other way", () => {
+    for (const off of [45, 60, 90, 120, 180])
+      for (const boom of [12, 40, 70, 88]) {
+        const p = push(off, 1.5, boom);
+        if (p.shakes > 0.9) continue;
+        // The same direction, and always the same share of it: one can't be drawn without the other.
+        expect(p.wind.on * p.aside).toBeCloseTo(p.wind.aside * p.on, 6);
+        expect(Math.sign(p.wind.on)).toBe(Math.sign(p.on));
+      }
+  });
+  test("across the wind it goes to the stern, from behind it is only slowed, and a loose sail leaves it alone", () => {
+    const at = (off: number) => push(off, best(off).speed, best(off).boom);
+    expect(at(90).wind.on).toBeGreaterThan(0.45);
+    expect(at(180).wind.on).toBeGreaterThan(0.25);
+    expect(at(180).wind.on).toBeLessThan(0.75);
+    for (const loose of [push(0, 0, 40), push(45, 0, 88)]) {
+      expect(Math.abs(loose.wind.on)).toBeLessThan(0.06);
+      expect(drives(loose, loose)).toBe(0);
+    }
+    expect(drives(at(90), at(90))).toBeGreaterThan(drives(at(180), at(180)));
+  });
+});
+
+describe("the questions at the side", () => {
+  const s = open();
+  const ask = s.rounds.flatMap((r) => r.points).flatMap((p) => p.asks);
+  test("none of them tells which answer is right", () => {
+    expect(ask.length).toBeGreaterThan(3);
+    for (const { asks, choices, right } of ask) {
+      expect(asks).not.toContain((choices.find((c) => c.id === right) as { name: string }).name);
+      for (const c of choices) if (c.id !== right) expect(c.says, c.says).toMatch(/\?/);
+    }
+  });
+  test("one may answer again until it is understood, and nothing counts as a mistake", () => {
+    const onMoment = vi.fn();
+    const g = open({ onMoment, saved: { round: "beside", own: [] } });
+    g.point("pushes");
+    g.answer("back");
+    expect(g.answered).toBe(false);
+    g.answer("on");
+    expect(g.answered).toBe(true);
+    g.onward();
+    expect(g.asks?.in).toBe("balloon");
+    expect(onMoment).not.toHaveBeenCalled();
+    g.answer("left");
+    expect(onMoment).toHaveBeenCalledWith("pushes");
+    g.onward();
+    expect(g.state.point).toBeNull();
+    expect(g.state.misses).toBe(0);
+  });
 });

@@ -15,6 +15,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
+import { WaySign } from "@brainy/ui/explain";
 import { type Sailing, type Spot, sailingFiles } from "@brainy/world/sea";
 import { has3D, Sound } from "@brainy/world/street";
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
@@ -69,6 +70,7 @@ export default function Game({
   onLeave,
   onMoment,
   onSave,
+  link,
   topics,
   tips,
   ways,
@@ -157,15 +159,20 @@ export default function Game({
   const out = ways?.find((w) => w.id === from)?.go ?? onLeave;
   const open = round.points.find((p) => p.id === point);
   const over = menu || guide;
+  const { asks, answered } = session;
+  const picked = asks?.choices.find((c) => c.id === state.ask?.picked);
+  // What was understood in the balloon goes on in another street. Nobody is taken there.
+  const onward = link && answered && asks?.in === "balloon" ? link : undefined;
   // Whatever is read stops the sea. An explanation at the side does so by itself.
   useEffect(() => {
     trip.pause = over || !!covered;
   }, [trip, over, covered]);
 
+  const words = open && (picked?.says ?? asks?.asks ?? open.say);
   const planned = phase === "plans" && legs.length > 0 && legs.every(Boolean);
   const act = useCallback(() => {
     const s = session.state;
-    if (s.point) return session.point(null);
+    if (s.point) return session.asks && !session.answered ? undefined : session.onward();
     if (s.done) return session.next();
     session.go();
   }, [session]);
@@ -192,9 +199,18 @@ export default function Game({
 
   // The edge of the picture shows to which side the buoy is, as long as one doesn't see it.
   const edge = useRef<HTMLDivElement>(null);
+  const sign = useRef<HTMLButtonElement>(null);
   const drawn = useCallback(() => {
-    const el = edge.current;
-    if (!el || !sea) return;
+    const [el, way] = [edge.current, sign.current];
+    if (!sea) return;
+    if (way) {
+      // Under the balloon, for that is what leads there.
+      const under = sea.hangs;
+      way.style.visibility = under ? "visible" : "hidden";
+      if (under)
+        way.style.transform = `translate(calc(${Math.round(under.x)}px - 50%), ${Math.round(under.y)}px)`;
+    }
+    if (!el) return;
     const { goal } = session.state.round;
     const box = el.parentElement;
     const p = sea.seen(goal, 2);
@@ -218,7 +234,15 @@ export default function Game({
   const guesses = phase === "guess" || phase === "shows";
   const tells = saysOf(state, seen, rank, session.told);
   const right = done || (phase === "shows" && seen && shown?.right);
-  const mood = open ? "ask" : right ? "right" : missed && !state.hint ? "wrong" : "ask";
+  const mood = open
+    ? answered
+      ? "right"
+      : "ask"
+    : right
+      ? "right"
+      : missed && !state.hint
+        ? "wrong"
+        : "ask";
   const lit = missed === "stuck" ? "never" : missed === "carried" ? "hands" : undefined;
   const lights = lit && !state.seen.includes(lit) && round.points.some((p) => p.id === lit) ? lit : undefined;
   const last = at === session.rounds.length - 1;
@@ -259,7 +283,7 @@ export default function Game({
           </>
         }
       >
-        <div className="ws" data-menu={menu || undefined} data-phase={phase}>
+        <div className="ws" data-menu={menu || undefined} data-phase={phase} data-asks={asks?.in}>
           {flat ? (
             <div className="ws-flat">
               <Chart session={session} trip={trip} onTick={tick} onWater={water} />
@@ -280,38 +304,64 @@ export default function Game({
           {shows && open && !flat && <Forces session={session} wind={trip.wind} />}
           {shows && (
             <div className="b-panel b-over ws-ask" data-told={mood} aria-live="polite">
-              <h2>{open ? open.name : tells.title}</h2>
-              {(open?.say ?? tells.text) && <p>{open?.say ?? tells.text}</p>}
+              <h2>{open ? (picked?.name ?? open.name) : tells.title}</h2>
+              {(words ?? tells.text) && <p>{words ?? tells.text}</p>}
             </div>
           )}
           {shows && !done && (
             <div className="ws-points b-over">
-              {round.points.map(({ id, name }) => (
-                <div
-                  key={id}
-                  data-next={lights === id || undefined}
-                  data-seen={state.seen.includes(id) || undefined}
-                >
-                  <button
-                    type="button"
-                    aria-label={name}
-                    aria-expanded={point === id}
-                    onClick={() => session.point(id)}
+              {round.points.map(({ id, name }) =>
+                point && point !== id ? null : (
+                  <div
+                    key={id}
+                    data-next={lights === id || undefined}
+                    data-seen={state.seen.includes(id) || undefined}
                   >
-                    {point === id ? (
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d={CLOSE} />
-                      </svg>
-                    ) : (
-                      <Drawn d={drawings[id] ?? "sea"} />
-                    )}
-                  </button>
-                  <span aria-hidden="true">{name}</span>
-                </div>
+                    <button
+                      type="button"
+                      aria-label={name}
+                      aria-expanded={point === id}
+                      onClick={() => session.point(id)}
+                    >
+                      {point === id ? (
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d={CLOSE} />
+                        </svg>
+                      ) : (
+                        <Drawn d={drawings[id] ?? "sea"} />
+                      )}
+                    </button>
+                    <span aria-hidden="true">{name}</span>
+                  </div>
+                ),
+              )}
+            </div>
+          )}
+          {shows && asks && (
+            <div className="ws-answers b-over">
+              {asks.choices.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="b-card"
+                  aria-pressed={picked?.id === c.id}
+                  disabled={answered && picked?.id !== c.id}
+                  onClick={() => session.answer(c.id)}
+                >
+                  {picked?.id === c.id && answered && (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12.500 10 17.500 19.500 7" />
+                    </svg>
+                  )}
+                  {c.name}
+                </button>
               ))}
             </div>
           )}
-          {shows && point && (
+          {shows && onward && (
+            <WaySign to="רחוב הפיזיקה" at={sign} onPress={() => setLeaving({ go: onward.go })} />
+          )}
+          {shows && point && (!asks || answered) && (
             <Next>
               <Go to="start" name="ממשיכים" data-next onClick={act} />
             </Next>

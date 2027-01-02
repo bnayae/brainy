@@ -7,6 +7,7 @@ import { Meter, struggles } from "../street/meter";
 import { Pictures } from "../street/place/place";
 import { type Level, qualities, savedLevel, saveLevel } from "../street/quality";
 import type { Sound } from "../street/sound";
+import { Balloon } from "./balloon";
 import { Boat, LAMP, SEAT } from "./boat";
 import { Crew } from "./crew";
 import { Flow, type Turned } from "./flow";
@@ -52,8 +53,8 @@ export interface Spot {
   x: number;
   z: number;
 }
-/** From behind the boat, and a little higher while one chooses under it, from right above it, or all of the way from high up. */
-export type View = "behind" | "tries" | "above" | "over";
+/** `balloon`: a balloon is over the boat, and one looks at that. From behind the boat, and a little higher while one chooses under it, from right above it, or all of the way from high up. */
+export type View = "behind" | "tries" | "above" | "over" | "balloon";
 /** A way on the water. What can't be sailed is drawn broken, and not only in another colour. */
 export interface Way {
   way: readonly Spot[];
@@ -99,6 +100,7 @@ export class Sailing {
   readonly #halo = new Halo("#ffad4d", 1.25, 0.62);
   readonly #breeze = new Breeze();
   #flow!: Flow;
+  #balloon!: Balloon;
   #traces: Trace[] = [];
   #never!: Never;
   #goal!: T.Group;
@@ -132,6 +134,8 @@ export class Sailing {
   still = false;
   /** And while it waits the wind goes on, for it is what is explained. */
   blows = false;
+  /** One is asked what the sails do to it, so right at the boat it isn't shown yet. */
+  asks = false;
   #turning = 0;
   #sides = { jib: 1, main: 1 };
   #outs = { jib: 20, main: 20 };
@@ -201,6 +205,7 @@ export class Sailing {
     this.#never = new Never(this.#air, boat, 42 * RAD);
     this.#boat = new Boat(hull, skin, { head: `${NOISE}${LIGHT}`, uniforms: { nz, lamp } }, time, true);
     this.#flow = new Flow(this.#boat);
+    this.#balloon = new Balloon(this.#air);
     this.#breeze.leaves.value.set(3.1, 6.6);
     const light = lantern(this.#air).group;
     light.position.set(...LAMP);
@@ -221,9 +226,11 @@ export class Sailing {
       h.position.y = 1.6;
       g.add(h);
     }
-    const marks = [this.#breeze, this.#flow, ...this.#traces, this.#never].map((m) => m.mesh);
+    const marks = [this.#breeze, this.#flow.ribbons, this.#balloon.ribbons, ...this.#traces, this.#never].map(
+      (m) => m.mesh,
+    );
     this.#hidden = [...marks, ...this.#floats];
-    this.#scene.add(skyOf(sky), this.#water.mesh, this.#boat.group, ...marks);
+    this.#scene.add(skyOf(sky), this.#water.mesh, this.#boat.group, this.#balloon.group, ...marks);
     this.#crew.become(who);
     who.onSound = (name) => this.#o.sound.play(name);
     this.#pixels = Math.min(devicePixelRatio, qualities[this.#level].pixels);
@@ -300,6 +307,16 @@ export class Sailing {
       );
     });
   }
+  /** The balloon lets out its air, or is full again. */
+  balloon(open: boolean) {
+    if (open) this.#balloon.open(this.#o.calm);
+    else this.#balloon.close();
+  }
+  /** Where the balloon is in the picture, and how far under it there is room. */
+  get hangs() {
+    const { at } = this.#balloon;
+    return this.#balloon.group.visible ? this.seen({ x: at.x - FAR, z: at.z }, at.y - 0.55) : null;
+  }
   /** Whoever plays is glad. */
   cheer() {
     this.#o.sound.play("right");
@@ -370,16 +387,27 @@ export class Sailing {
   #frame(dt: number, drawn: boolean) {
     const { calm } = this.#o;
     if (!this.still) this.#live(dt, calm);
-    else if (this.blows && !calm) this.#blow(dt);
+    else if (this.blows) {
+      this.#trim(dt, calm);
+      this.#blow(calm ? 0 : dt);
+    }
     this.#follow(dt, calm);
+    this.#balloon.wanted = this.look === "balloon";
+    this.#balloon.place(this.#over(v), v2.set(Math.cos(this.#yaw), 0, -Math.sin(this.#yaw)));
+    this.#balloon.step(dt, calm);
     // It comes also while the boat waits: then it is what is explained.
     const { much } = this.#never;
     much.value += (Number(this.never) - much.value) * (dt ? Math.min(1, dt * 2.5) : 1);
     if (!drawn) return;
     const t = this.#air.time.value;
     for (const trace of this.#traces) trace.step(t, this.#camera.position);
-    this.#flow.arrow = this.look === "above" || this.look === "over" ? 0 : 1;
+    const arrow = this.look === "above" || this.look === "over" ? 0 : 1;
+    // It waits until one looks from behind again.
+    this.#flow.arrow += (arrow - this.#flow.arrow) * (dt && arrow ? 1 - Math.exp(-dt * 1.6) : 1);
+    this.#flow.ribbons.much.value +=
+      (Number(!this.asks) - this.#flow.ribbons.much.value) * (dt ? Math.min(1, dt * 4) : 1);
     this.#flow.draw(this.#camera.position);
+    this.#balloon.draw(this.#camera.position);
     const { x, z, wind } = this.stand;
     this.#never.step(wind * RAD, x + FAR, z, t);
     const { y } = this.#camera.position;
@@ -388,23 +416,8 @@ export class Sailing {
     this.#gl.render(this.#scene, this.#camera);
     this.#o.onDrawn?.();
   }
-  #blow(dt: number) {
-    const { x, z, wind } = this.stand;
-    this.#breeze.step(wind * RAD, x + FAR, z, swell(x + FAR, z, this.#air.time.value), dt);
-    this.#flow.step(this.#wind, dt);
-  }
-  #live(dt: number, calm: boolean) {
-    const { time, lamp } = this.#air;
-    if (!calm) time.value += dt;
+  #trim(dt: number, calm: boolean) {
     const s = this.stand;
-    const was = s.turn;
-    this.#o.onTick?.(dt);
-    const t = time.value;
-    const turn = s.turn * RAD;
-    const [x, z] = [s.x + FAR, s.z];
-    const spins = dt ? clamp((angle(turn - was * RAD) / dt) * 1.4, -1, 1) : 0;
-    this.#turning = mix(this.#turning, spins, 1 - Math.exp(-dt * 4));
-
     // The sails go over to the other side with a swing, and their ropes give slowly.
     const lee = this.#leeward;
     const go = dt && !calm ? 1 - Math.exp(-dt * 5) : 1;
@@ -425,7 +438,25 @@ export class Sailing {
     );
     const flap = (k: number) => (calm ? 0.06 : 0.22) * soft(0.1, 0.9, k);
     this.#boat.flaps.value.set(flap(s.jib.shakes), flap(s.main.shakes));
+  }
+  #blow(dt: number) {
+    const { x, z, wind } = this.stand;
+    this.#breeze.step(wind * RAD, x + FAR, z, swell(x + FAR, z, this.#air.time.value), dt);
+    this.#flow.step(this.#wind, dt);
+  }
+  #live(dt: number, calm: boolean) {
+    const { time, lamp } = this.#air;
+    if (!calm) time.value += dt;
+    const s = this.stand;
+    const was = s.turn;
+    this.#o.onTick?.(dt);
+    const t = time.value;
+    const turn = s.turn * RAD;
+    const [x, z] = [s.x + FAR, s.z];
+    const spins = dt ? clamp((angle(turn - was * RAD) / dt) * 1.4, -1, 1) : 0;
+    this.#turning = mix(this.#turning, spins, 1 - Math.exp(-dt * 4));
 
+    this.#trim(dt, calm);
     const high = swell(x, z, t);
     const [fx, fz] = [-Math.sin(turn), -Math.cos(turn)];
     const bow = swell(x + fx * 2, z + fz * 2, t);
@@ -435,7 +466,8 @@ export class Sailing {
     const g = this.#boat.group;
     const goal = (bow + stern + high) / 3 - 0.05;
     g.position.set(x, dt ? g.position.y + (goal - g.position.y) * Math.min(1, dt * 6) : goal, z);
-    const roll = clamp((left - right) * 0.3, -0.1, 0.1) - lee * s.leans * 0.24 + this.#turning * 0.05;
+    const roll =
+      clamp((left - right) * 0.3, -0.1, 0.1) - this.#leeward * s.leans * 0.24 + this.#turning * 0.05;
     const pitch = clamp((bow - stern) * 0.2, -0.13, 0.13);
     const soften = calm || !dt ? 1 : 1 - Math.exp(-dt * 4);
     g.rotation.order = "YXZ";
@@ -467,6 +499,10 @@ export class Sailing {
 
   // ---- Where one looks from
 
+  #over(at: T.Vector3) {
+    const b = 4.2;
+    return at.set(this.stand.x + FAR + b * Math.sin(this.#yaw), 4.1, this.stand.z + b * Math.cos(this.#yaw));
+  }
   #wants(eye: T.Vector3, to: T.Vector3, up: T.Vector3): number {
     const tall = this.#camera.aspect < 1;
     const x = this.stand.x + FAR;
@@ -496,6 +532,11 @@ export class Sailing {
     }
     const [s, c] = [Math.sin(this.#yaw), Math.cos(this.#yaw)];
     const from = (o: T.Vector3, h: number, b: number) => o.set(x + b * s, h, z + b * c);
+    if (this.look === "balloon") {
+      from(eye, 3.4, 9);
+      from(to, 2.5, -5);
+      return tall ? 62 : 46;
+    }
     if (tall && this.look === "tries") {
       from(eye, 6.2, 10);
       from(to, -1.3, -5);

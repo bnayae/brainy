@@ -89,10 +89,7 @@ describe("the wind at a sail", () => {
     for (const { t } of all(90, [{ ...sheet(88, 90, 0, 0), turns: 0 }])) expect(ends(t).z).toBeCloseTo(0, 1);
   });
   test("one sail after the other", () => {
-    const sheets = [
-      { ...sheet(16, 45, 0.32, 0.69), line: cloth(16, -3, 1.8) },
-      sheet(16, 45, 0.32, 0.69),
-    ];
+    const sheets = [{ ...sheet(16, 45, 0.32, 0.69), line: cloth(16, -3, 1.8) }, sheet(16, 45, 0.32, 0.69)];
     for (const { t } of all(45, sheets))
       for (const { line } of sheets) expect(crosses(t, line as Flat[])).toBe(false);
   });
