@@ -57,6 +57,7 @@ export default defineConfig({
         "underground.spec.ts",
         "physics.spec.ts",
         "electric.spec.ts",
+        "states.spec.ts",
         "mirrors.spec.ts",
         "potions.spec.ts",
         "race.spec.ts",

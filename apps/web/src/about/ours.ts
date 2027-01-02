@@ -57,6 +57,8 @@ export const ours = [
   "packages/world/assets/town/rift/",
   "packages/world/assets/town/sea/",
   "packages/world/assets/town/square/",
+  // The valley of the snow and the wall, painted in code (design/2027-01-02-states-journey).
+  "packages/world/assets/town/states/",
   "packages/world/assets/town/times/",
   // The blood vessels: painted and modelled in code (packages/world/model/vessel).
   "packages/world/assets/town/math/",

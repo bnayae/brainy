@@ -5,6 +5,7 @@ import strait from "../../../games/monster-sea/src/packs/strait.json" with { typ
 import falls from "../../../games/physics-street/src/packs/rounds.json" with { type: "json" };
 import potions from "../../../games/potions/src/packs/potions.json" with { type: "json" };
 import rounds from "../../../games/rain-cycle/src/packs/rounds.json" with { type: "json" };
+import mountain from "../../../games/states-journey/src/packs/rounds.json" with { type: "json" };
 import winds from "../../../games/wind-sailing/src/packs/first-winds.json" with { type: "json" };
 import { inGames } from "./games";
 import { linkAfter, links } from "./links";
@@ -13,6 +14,7 @@ import { linkAfter, links } from "./links";
 const moments: Record<string, string[]> = {
   "bronze-forge": bronze.items.flatMap((s) => s.orders.map((o) => o.id)),
   "monster-sea": strait.items.map((r) => r.id),
+  "states-journey": mountain.items.map((r) => `over-${r.at}`),
   "rain-cycle": rounds.items.map((r) => r.kind),
   "wind-sailing": winds.items.flatMap((r) => r.points.map((p) => p.id)),
   potions: potions.items.flatMap((r) => r.asks),

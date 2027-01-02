@@ -25,6 +25,7 @@
     "./physics": "./src/physics/index.ts",
     "./electric": "./src/electric/index.ts",
     "./mine": "./src/mine/index.ts",
+    "./states": "./src/states/index.ts",
     "./vessel": "./src/vessel/index.ts",
     "./mouth": "./src/mouth/index.ts",
     "./potions": "./src/potions/index.ts",

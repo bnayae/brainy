@@ -234,6 +234,7 @@ function Screens() {
   const potions = usePart("potions", near("potions"));
   const sea = usePart("sea", near("sea"));
   const deep = usePart("mine", near("mine"));
+  const mountain = usePart("states", near("states"));
   useEffect(() => void bringQuietly(["music"]), []);
   const partFor = (to: string) => placeById(to)?.part ?? partOf[inGames[to] ?? to];
   const farIs = (to: string): Far => {
@@ -242,7 +243,7 @@ function Screens() {
     const by = part && comesIn[part];
     if (by && closed(by)) return farIs(by);
     return (
-      { body, languages: words, mine: deep, mouths, physics: orchard, potions, race, sea }[part as string] ??
+      { body, languages: words, mine: deep, mouths, physics: orchard, potions, race, sea, states: mountain }[part as string] ??
       far
     );
   };
@@ -284,7 +285,7 @@ function Screens() {
   const [tips, setTips] = useState(() => localStorage.getItem("brainy.tips") === "on");
   if (
     !skin ||
-    [far, body, words, mouths, orchard, potions, sea, deep].some((part) => part.here === undefined)
+    [far, body, words, mouths, orchard, potions, sea, deep, mountain].some((part) => part.here === undefined)
   )
     return <Loading />;
   if (screen === "account" && backend) return <Account onBack={() => go("")} />;

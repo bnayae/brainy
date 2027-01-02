@@ -62,6 +62,7 @@ export const lights: Record<string, string> = {
   mirrors: "#ffbe7a",
   mine: "#ffb060",
   potions: "#b98cff",
+  states: "#a8c4ff",
   race: "#5fe8ff",
 };
 

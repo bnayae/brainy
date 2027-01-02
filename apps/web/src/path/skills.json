@@ -1041,5 +1041,19 @@
     "needs": ["angle-to-the-wind"],
     "place": "winds",
     "subject": "science"
+  },
+  {
+    "id": "heat-moves",
+    "name": "מים שקופאים נותנים חום, וקרח שנמס לוקח אותו",
+    "needs": [],
+    "place": "states",
+    "subject": "science"
+  },
+  {
+    "id": "wet-snow",
+    "name": "שלג מתמלא במים לפני שהוא משחרר אותם",
+    "needs": [],
+    "place": "states",
+    "subject": "science"
   }
 ]

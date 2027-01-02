@@ -16,6 +16,7 @@ export type Part =
   | "race"
   | "sea"
   | "sketch"
+  | "states"
   | "talks"
   | `shelf_${Apart}`;
 /** The shelves of the street of words that come one by one, each once somebody is about to get to it. */
