@@ -271,6 +271,7 @@ export const street =
         now.more.press(id);
         o.onSound("tap");
       },
+      leaps: (at, turn, runs) => now?.leaps?.(at, turn, runs) ?? null,
       hold: (x, y, cam) => now?.hold?.(x, y, cam) ?? null,
       get whole() {
         return all.some((s) => s.around?.whole);

@@ -14,7 +14,7 @@ export function words(s: bridge.State, jumps: number | null): Words {
       ? { name: `✓ כאן נמצא ${over(ask)}`, text: "איך הגענו לכאן? חוזרים אל ה-0 וסופרים קפיצות" }
       : {
           name: jumps ? `${jumps} × ${unit} = ${over({ n: jumps, of: ask.of })}` : `כל קפיצה היא ${unit}`,
-          text: hints ? "המספר למעלה אומר כמה קפיצות" : "הולכים לכיוון ה-1, וכל קפיצה נדלקת",
+          text: hints ? "המספר למעלה אומר כמה קפיצות" : "הולכים או קופצים לכיוון ה-1, וכל קפיצה נדלקת",
         };
   if (phase === "done")
     return { name: `${ask.n} × ${unit} = ${over(ask)}`, text: "שבר הוא מספר, ויש לו מקום" };
