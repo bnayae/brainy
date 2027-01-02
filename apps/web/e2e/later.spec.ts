@@ -278,7 +278,7 @@ test.describe("somebody who plays in English", () => {
     const fractions = map.getByRole("button", { name: /^Fraction/ });
     await expect(fractions).toBeDisabled();
     await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("english", 0.5));
-    await expect(fractions).toContainText("75%");
+    await expect(fractions).toContainText("On the way");
     await page.waitForTimeout(800);
     await shot(page, "english-coming");
     await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.english?.());
