@@ -28,7 +28,7 @@ export class Lately {
     const ago = () =>
       [...from]
         .sort((a, b) => this.#all.lastIndexOf(name(a)) - this.#all.lastIndexOf(name(b)))
-        .slice(0, Math.ceil(from.length / 2));
+        .slice(0, Math.ceil(from.length / 3));
     const some = fresh.length ? fresh : ago();
     const one = some[Math.floor(random() * some.length)];
     if (one === undefined) throw new Error("There is nothing to choose from");
