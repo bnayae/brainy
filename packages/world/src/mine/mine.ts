@@ -858,12 +858,16 @@ export class Mine implements Live {
     if (this.#counted) {
       const { n, many } = this.#counted;
       const all = Math.min(many, 4);
+      // One after the other, in the wind above those who dig.
+      const [mid, high, apart, far] = tall ? [3.59, 2.14, 0.28, -11.6] : [4, 1.84, 0.5, -12.2];
       for (let i = 0; i < Math.min(n, 4); i++)
-        say("3", [3.9 + (i - (all - 1) / 2) * 0.72, 2.32 + 0.05 * Math.sin(i * 2), -9.3], {
+        say("3", [mid + (i - (all - 1) / 2) * apart, high + 0.03 * Math.sin(i * 2), far], {
+          key: `crew-${i}`,
           gold: true,
-          size: 24,
+          size: tall ? 26 : 23,
         });
-      if (many < 4 && n === many) say(`נשארו ${12 - 3 * many}`, [3.7, 2.85, -9.3], { size: 18 });
+      if (many < 4 && n === many)
+        say(`נשארו ${12 - 3 * many}`, [mid + (tall ? 0 : 1.5), high + (tall ? 0.26 : 0), far], { size: 18 });
     }
     const idea = this.#idea;
     if (idea === "warm" || idea === "flame") {
