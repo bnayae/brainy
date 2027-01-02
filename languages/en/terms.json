@@ -1,0 +1,19 @@
+{
+  "גג": { "is": "roof", "not": ["ceiling"] },
+  "דוכן": { "is": "stand", "not": ["booth", "counter"] },
+  "חילוק": { "is": "division" },
+  "טור": { "is": "column", "not": ["row", "line"] },
+  "כיכר": { "is": "square", "not": ["plaza", "loaf"] },
+  "כריבדיס": { "is": "Charybdis" },
+  "לוח הכפל": { "is": "times table", "not": ["multiplication board"] },
+  "סילון": { "is": "jet", "not": ["spout", "stream"] },
+  "סקילה": { "is": "Scylla" },
+  "קומה": { "is": "floor", "not": ["storey", "story"] },
+  "קומות": { "is": "floors", "not": ["stories", "storeys"] },
+  "קפיצה": { "is": "jump", "not": ["leap", "hop"] },
+  "קפיצות": { "is": "jumps", "not": ["leaps", "hops"] },
+  "רמז": { "is": "hint", "not": ["clue"] },
+  "שברים": { "is": "fractions" },
+  "שורה": { "is": "row", "not": ["column"] },
+  "הפייסטוס": { "is": "Hephaestus" }
+}

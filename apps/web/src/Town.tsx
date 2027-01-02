@@ -1,4 +1,5 @@
 import type { MenuTopic } from "@brainy/game-sdk";
+import { sentence } from "@brainy/language";
 import {
   Action,
   Amount,
@@ -580,8 +581,8 @@ export default function Town({
                     <small>דוגמה</small>
                   </>
                 )}
-                <b>{inLine(words.name)}</b>
-                {inLine(words.text)}
+                <b>{inLine(sentence(words.name))}</b>
+                {inLine(sentence(words.text))}
                 {steps && <Steps {...steps} />}
               </div>
             )}
@@ -604,7 +605,7 @@ export default function Town({
         <p className="tw-said" role="status">
           {shows && `דוגמה, צעד ${shows.step + 1} מתוך ${shows.of}. `}
           {words
-            ? `${words.name} ${words.text}`
+            ? sentence(`${words.name} ${words.text}`)
             : trip
               ? `רצים אל ${titles[trip]}`
               : gate

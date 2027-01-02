@@ -1,0 +1,43 @@
+{
+  "packages/world/src/town/math/index.ts": {
+    "לוח הכפל": "Times table",
+    "חילוק": "Division",
+    "שברים": "Fractions",
+    "גאומטריה": "Geometry",
+    "הכיכר": "The square"
+  },
+  "packages/world/src/town/places.ts": {
+    "כיכר המזרקה": "Fountain Square",
+    "מכאן יוצאים לכל המקומות": "You can get to every place from here",
+    "רחוב לוח הכפל": "Times Table Street",
+    "הבית שהוא לוח הכפל": "A house that is a times table",
+    "אזור השברים": "Fractions Quarter",
+    "תעלה, גשרים ובתים שווי חלקים": "A canal, bridges, and houses in equal parts",
+    "נמל החילוק": "Division Harbor",
+    "נהר אחד שנופל לשלושה מפלים שווים": "One river that falls in three equal waterfalls",
+    "שכונת הגאומטריה": "Geometry Neighborhood",
+    "מכאן נכנסים אל הגגות, אל הבמה ואל השדות": "The way to the rooftops, the Plazas of Light and The Fields",
+    "הגן החי": "The Living Garden",
+    "גן בלילה, ובו כל מה שחי": "A garden at night, full of living things",
+    "רחוב המילים": "Word Street",
+    "בוחרים שפה, ולומדים מילים בדוכן": "Choose a language, and learn words at a stand",
+    "רחוב הארצות": "Countries Street",
+    "מקו המשווה ועד הקוטב": "From the equator to the pole",
+    "רחוב הכימיה": "Chemistry Street",
+    "מולקולות שמתעוררות, וקיר של כל היסודות": "Molecules that wake up, and a wall of all the elements",
+    "היכל השלדים": "Hall of Skeletons",
+    "שלדים, לב שפועם ומוח, באולם אבן באור ערב": "Skeletons, a beating heart and a brain, in a stone hall at dusk",
+    "חצר המתמטיקה": "The Math Courtyard",
+    "ארבע דלתות שמצוירות בגיר": "Four doors drawn in chalk",
+    "רחוב הגגות": "Rooftop Street",
+    "רחבות האור": "Plazas of Light",
+    "השדות": "The Fields",
+    "הפסיפס": "The Mosaic",
+    "הנפחייה": "The Forge",
+    "מעגל הגשם": "The Water Cycle",
+    "רחוב הפיזיקה": "Physics Street",
+    "ים המפלצות": "Sea of Monsters",
+    "המסע בכלי הדם": "Journey Through the Blood",
+    "הטעות קמה לחיים": "The Mistake Comes Alive"
+  }
+}

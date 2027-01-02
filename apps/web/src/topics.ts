@@ -1,4 +1,5 @@
 import type { MenuTopic } from "@brainy/game-sdk";
+import { choose, language, offered } from "@brainy/language";
 import { skins, type WorldSkin } from "@brainy/world";
 import type { Character } from "@brainy/world/characters/list";
 import type { Coming } from "./skin";
@@ -73,6 +74,37 @@ export const lookTopic = (now: WorldSkin, set: (id: string) => void, coming?: Co
     pick: () => set(k.id),
   })),
 });
+
+/** What the app is written in. Each has its own name, so that one finds it also when everything else can't be read. */
+export const languageTopic = (): MenuTopic[] =>
+  offered.length < 2
+    ? []
+    : [
+        {
+          id: "language",
+          name: "שפה",
+          ask: "באיזו שפה משחקים?",
+          words: [
+            "שפות",
+            "לשון",
+            "תרגום",
+            "language",
+            "languages",
+            "שפה",
+            "עברית",
+            "אנגלית",
+            "english",
+            "hebrew",
+          ],
+          items: offered.map((l) => ({
+            id: l.id,
+            name: l.name,
+            words: [l.id],
+            on: l.id === language,
+            pick: () => choose(l.id),
+          })),
+        },
+      ];
 
 export const tipsTopic = (on: boolean, set: (on: boolean) => void): MenuTopic => ({
   id: "tips",

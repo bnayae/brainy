@@ -12,6 +12,8 @@ import above from "./maps.json" with { type: "json" };
 export interface TownPlace {
   id: string;
   title: string;
+  /** The languages of the app that it is made for, such as a street where one learns another one. Without it, all. */
+  languages?: readonly string[];
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
@@ -236,6 +238,8 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     id: "languages",
     title: "רחוב המילים",
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
+    // Words of English, explained in Hebrew.
+    languages: ["he"],
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
     part: "languages",

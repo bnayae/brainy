@@ -39,6 +39,8 @@ const goes = {
     "M8 10.500a2.700 2.700 0 1 0 0-.1M16 10.500a2.700 2.700 0 1 0 0-.1M3 19c.4-3.300 2.300-4.800 5-4.800s4.100 1.300 4 4.800c.4-3.300 1.300-4.800 4-4.800s4.600 1.500 5 4.800",
   start: "M16 5.500v13L6 12z",
 };
+/** Those that point along the way one reads. */
+const ways = new Set<keyof typeof goes>(["next", "back", "stage", "start"]);
 /** A small round button with a drawing and no words, for trying again and for going on. */
 export function Go({
   to,
@@ -55,7 +57,7 @@ export function Go({
 }) {
   return (
     <button type="button" {...rest} className="b-button b-go" data-look={look} aria-label={name}>
-      <svg viewBox="0 0 24 24" aria-hidden="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true" data-way={ways.has(to) || undefined}>
         <path d={goes[to]} />
       </svg>
     </button>

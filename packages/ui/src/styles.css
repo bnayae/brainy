@@ -75,6 +75,13 @@ p {
   border-width: 3px 3px 0 0;
   transform: rotate(45deg);
 }
+/* What goes on and what goes back turn with the way one reads. */
+[dir="ltr"] .b-arrow {
+  transform: rotate(-135deg);
+}
+[dir="ltr"] .b-go svg[data-way] {
+  scale: -1 1;
+}
 .b-button.b-map {
   display: grid;
   place-items: center;

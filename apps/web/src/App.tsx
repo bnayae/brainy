@@ -1,19 +1,32 @@
 import type { GameSign, Midway, Way } from "@brainy/game-sdk";
+import { offer } from "@brainy/language";
 import { Loading, type MenuPage, MenuPageContext, SaysContext, type Voice, VoiceContext } from "@brainy/ui";
 import { characterById, characters } from "@brainy/world/characters/list";
 import { bringQuietly, type Part } from "@brainy/world/later";
-import { inside, outside, placeById, places, titles } from "@brainy/world/town/places";
+import { placeById as anyPlace, inside, outside, titles } from "@brainy/world/town/places";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { About } from "./about/About";
 import { he } from "./about/words";
 import { backend } from "./backend";
 import { Here as Counted, tell } from "./count/tell";
-import { comesIn, filesOf, gameById, games, gateTo, home, inGames, opening, partOf, shut } from "./games";
+import {
+  comesIn,
+  filesOf,
+  gameById,
+  games,
+  gateTo,
+  home,
+  inGames,
+  opening,
+  partOf,
+  places,
+  shut,
+} from "./games";
 import { keep, waiting } from "./kept";
 import { type Far, usePart } from "./part";
 import { useSkin } from "./skin";
-import { characterTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
+import { characterTopic, languageTopic, lookTopic, onItsWay, placeTopic, tipsTopic } from "./topics";
 import { findVoice } from "./voice";
 import type { Here } from "./WorldMap";
 
@@ -30,6 +43,8 @@ function useRoute(): [string[], (path: string) => void] {
   return [route, (path) => (location.hash = `/${path}`)];
 }
 
+/** A place that is there in this language. The address of any other one leads to the square. */
+const placeById = (id?: string) => (shut.includes(id ?? "") ? undefined : anyPlace(id));
 const WHO = "brainy.character";
 /** Every menu leads here, whatever the game. */
 const about: MenuPage = {
@@ -39,6 +54,7 @@ const about: MenuPage = {
   ),
 };
 const StreetCheck = lazy(() => import("./StreetCheck"));
+const LanguageOffer = lazy(() => import("./LanguageOffer"));
 const Town = lazy(() => import("./Town"));
 const GameScreen = lazy(() => import("./GameScreen"));
 const WorldMap = lazy(() => import("./WorldMap"));
@@ -55,6 +71,11 @@ export function App() {
     <VoiceContext value={voice}>
       <SaysContext value={tell}>
         <Screens />
+        {offer && (
+          <Suspense>
+            <LanguageOffer of={offer} />
+          </Suspense>
+        )}
       </SaysContext>
     </VoiceContext>
   );
@@ -72,7 +93,7 @@ function Screens() {
   const stands = elsewhere ? undefined : screen === "place" && placeById(id) ? id : home;
   const near = (part: Part) => !!far.here && !!stands && stands === comesIn[part];
   const body = usePart("body", near("body"));
-  const words = usePart("languages", near("languages"));
+  const words = usePart("languages", near("languages") && !shut.includes("languages"));
   const mouths = usePart("mouths", near("mouths"));
   const orchard = usePart("physics", near("physics"));
   const sea = usePart("sea", near("sea"));
@@ -149,6 +170,7 @@ function Screens() {
         setCharacter(characterById(id));
       }),
       lookTopic(skin, setSkin, coming),
+      ...languageTopic(),
       tipsTopic(tips, (on) => {
         localStorage.setItem("brainy.tips", on ? "on" : "off");
         setTips(on);

@@ -2,6 +2,7 @@ import { sign as forge } from "@brainy/bronze-forge/sign";
 import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
+import { fits } from "@brainy/language";
 import { sign as mistakes } from "@brainy/live-mistakes/sign";
 import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as physics } from "@brainy/physics-street/sign";
@@ -10,23 +11,22 @@ import { sign as rain } from "@brainy/rain-cycle/sign";
 import { sign as vessel } from "@brainy/vessel-journey/sign";
 import { sign as winds } from "@brainy/wind-sailing/sign";
 import type { Part } from "@brainy/world/later";
+import { places as all } from "@brainy/world/town/places";
 
 /**
  * Every game that a player can get to, by its sign alone: the app opens with this list, and the rest comes with the game
  * (docs/speed.md). A game comes in only after an owner approved how it looks and plays (AGENTS.md).
  */
-export const games = [
-  triangles,
-  stage,
-  fields,
-  mosaic,
-  forge,
-  rain,
-  vessel,
-  mistakes,
-  physics,
-  sea,
-] as unknown as [GameSign, ...GameSign[]];
+const made = [triangles, stage, fields, mosaic, forge, rain, vessel, mistakes, physics, sea] as unknown as [
+  GameSign,
+  ...GameSign[],
+];
+/**
+ * A place or a game that is made for some languages only isn't there at all in the others: no gate, no sign, no pin on
+ * the map, nothing in the search and no hint that leads to it. What is behind a place goes with it.
+ */
+export const games = made.filter((g) => fits(g)) as typeof made;
+export const places = all.filter((p) => fits(p));
 /**
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
@@ -99,8 +99,14 @@ export const comesIn: Partial<Record<Part, string>> = {
   sea: "square",
 };
 
-/** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */
-export const shut = Object.keys(inGames).filter((to) => !gameById(inGames[to] as string));
+/**
+ * What nothing leads to: the games that wait for an owner, and what isn't for the language that was chosen. No gate leads
+ * there, and they aren't on the map.
+ */
+export const shut = [
+  ...Object.keys(inGames).filter((to) => !gameById(inGames[to] as string)),
+  ...all.filter((p) => !fits(p)).map((p) => p.id),
+];
 
 /** The place where the app opens, and where one gets to when there is nothing else to go back to. */
 export const home = "square";
