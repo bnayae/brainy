@@ -6,6 +6,8 @@ import { unread } from "./sums";
 
 test("whatever one did in the lands, it says what is asked and what one does next", () => {
   const seen = new Set<string>();
+  // The same is said many times over, and each is looked at once. `asks`: something has to be said to do next.
+  const said = new Map<string, [name: string, text: string, asks: boolean]>();
   for (let level = 0; level <= 4; level++)
     for (let seed = 1; seed <= 24; seed++) {
       let n = seed * 7919 + level;
@@ -32,18 +34,22 @@ test("whatever one did in the lands, it says what is asked and what one does nex
           ["הולכים אל ההר", null],
         ] as const) {
           const { name, text } = landsWords(s, far, false, stop);
-          expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
-          expect(unread(name) + unread(text)).toBe("");
-          expect(name.length).toBeGreaterThan(2);
-          // Both lines fit a narrow phone.
-          expect(name.length, name).toBeLessThan(36);
-          expect(text.length, text).toBeLessThan(48);
-          if (far || s.solved < 3 || s.phase !== "ask") expect(text, name).not.toBe("");
+          const asks = Boolean(far) || s.solved < 3 || s.phase !== "ask";
+          said.set(`${name}\n${text}\n${asks}`, [name, text, asks]);
         }
         s.ask.of.forEach((_, k) => void expect(underOf(s.ask, k)).not.toMatch(/undefined/));
         if (s.phase !== "done") expect(s.tried.length).toBeLessThan(s.ask.of.length);
       }
     }
+  for (const [name, text, asks] of said.values()) {
+    expect(`${name} ${text}`).not.toMatch(/undefined|NaN|null|false/);
+    expect(unread(name) + unread(text)).toBe("");
+    expect(name.length).toBeGreaterThan(2);
+    // Both lines fit a narrow phone.
+    expect(name.length, name).toBeLessThan(36);
+    expect(text.length, text).toBeLessThan(48);
+    if (asks) expect(text, name).not.toBe("");
+  }
   expect(seen.size).toBeGreaterThan(24);
 });
 

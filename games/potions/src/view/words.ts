@@ -4,6 +4,7 @@ import {
   EVEN,
   GLOW,
   HEATS,
+  heatOf,
   isRight,
   type Need,
   type Potion,
@@ -326,7 +327,7 @@ function off(t: Task, i: number): string {
         ? "עדיין חלש מדי. חוזק בא ממפגשים, ומפגשים באים מחום."
         : GLOW[t.was].long < t.need.long
           ? "עדיין נגמר מוקדם. זמן מקבלים כשהחלקיקים איטיים."
-          : "הוא כבר הספיק בשתי השורות, והשינוי קלקל אחת מהן.";
+          : "הוא כבר הספיק בשתי השורות, אז לא היה מה לשנות.";
     case "half":
       return `${chain(t)}. בכל צעד חוצים את מה שנשאר.`;
     case "last":
@@ -379,14 +380,12 @@ function made(t: Task): string {
 function so(t: Task): string {
   switch (t.ask) {
     case "need":
-    case "mend": {
-      const h = HEATS.findIndex((x) => GLOW[x].bright >= t.need.bright && GLOW[x].long >= t.need.long);
+    case "mend":
       return [
         "קר: מעט מפגשים בכל רגע, ולכן האור נמשך",
         "פושר: לא הכי חזק ולא הכי ארוך, ומספיק לשניהם",
         "חם: הרבה מפגשים בבת אחת, ולכן האור חזק",
-      ][h] as string;
-    }
+      ][HEATS.indexOf(heatOf(t, answerOf(t)))] as string;
     case "half":
       return `${chain(t)}: אותו אור, בפחות זמן`;
     case "last":
@@ -409,6 +408,8 @@ export interface Step {
   /** How much of it is already shown in its picture: what is asked, how one thinks, and what comes out. */
   shows: 0 | 1 | 2;
 }
+/** With a full stop, where it doesn't end with a mark of its own. */
+const ended = (text: string) => (/[.?]$/.test(text) ? text : `${text}.`);
 export function example(t: Task): readonly Step[] {
   const think = HINTS[t.ask];
   const q = asked(t);
@@ -422,10 +423,10 @@ export function example(t: Task): readonly Step[] {
       t.ask === "when" ? `עד הכוכב ${t.near === 1 ? "רווח אחד" : `${t.near} רווחים`}, ועד הירח ${t.far}` : "",
   };
   return [
-    { say: `${q.title}. ${q.text}`, shows: 0 },
-    { say: `${think[0]}.`, shows: 0 },
-    { say: `${more[t.ask] || think[1]}.`, shows: 1 },
-    { say: `${right}. ${so(t)}.`, shows: 2 },
+    { say: `${ended(q.title)} ${ended(q.text)}`, shows: 0 },
+    { say: ended(think[0]), shows: 0 },
+    { say: ended(more[t.ask] || think[1]), shows: 1 },
+    { say: `${right}. ${ended(so(t))}`, shows: 2 },
   ];
 }
 export const rightOf = (t: Task) => answers(t).filter((_, i) => isRight(t, i));

@@ -21,7 +21,7 @@ import { BACK, inRoom, RIGHT, SIDE, stand } from "./eye";
 import { Fingers } from "./fingers";
 import { Gaze, REST } from "./gaze";
 import { lands as all, type Land } from "./lands";
-import { type Eye, HIGH, Landscape, picturesOf } from "./landscape";
+import { type Eye, HIGH, Landscape, mostOf, picturesOf, plainOf } from "./landscape";
 import { Lines } from "./lines";
 import { earthMap } from "./map";
 import { Names } from "./names";
@@ -536,10 +536,7 @@ export class Globe {
       this.#gaze.go({ lon, lat, zoom: 1 });
       this.#gaze.rest();
       // The pictures of the country before are let go: all of them together would fill a phone.
-      const entry = land?.landscape;
-      const both = entry ? [...picturesOf(entry, true), ...picturesOf(entry, false)] : [];
-      const own = [...(land?.face ? [land.face.picture] : []), ...both];
-      this.#pictures.keep(own.map((url): [string, number] => [url, 2048]));
+      this.#keeps(land, this.#upright);
       void this.#fetch(story);
       // From here on it is fetched at once, and not one by one and a second time.
       if (allHere()) this.#o.onNext?.([]);
@@ -580,6 +577,18 @@ export class Globe {
     const own = land.landscape ? picturesOf(land.landscape, this.#upright) : [];
     this.#o.onNext?.([...(land.face ? [land.face.picture] : []), ...own]);
   }
+  /** Only the pictures of this country stay, and only those for the way that the picture stands. */
+  #keeps(land: Land | undefined, up: boolean) {
+    const entry = land?.landscape;
+    const own = entry
+      ? picturesOf(entry, up).map((url) => [url, mostOf(entry, up, url, this.#px(up))] as const)
+      : [];
+    this.#pictures.keep([...(land?.face ? [[land.face.picture, 2048] as const] : []), ...own]);
+  }
+  /** How many pixels a step in the picture is now. */
+  #px(up: boolean) {
+    return this.#o.gl.domElement.height / HIGH[up ? "up" : "wide"];
+  }
   /** Which way the picture stood when a landscape was last asked for. */
   #asks = 0;
   async #see(story: Story) {
@@ -591,8 +600,13 @@ export class Globe {
     const all = new Map<string, T.Texture>();
     await Promise.all(
       urls.map(async (url) => {
-        const t = await this.#pictures.get(url, 2048, undefined, T.NoColorSpace);
+        const px = this.#px(up);
+        const t = await this.#pictures.get(url, mostOf(entry, up, url, px), undefined, T.NoColorSpace);
         t.anisotropy = 8;
+        if (plainOf(entry, up, url, px)) {
+          t.generateMipmaps = false;
+          t.minFilter = T.LinearFilter;
+        }
         all.set(url, t);
       }),
     );
@@ -624,6 +638,8 @@ export class Globe {
     story.view?.dispose();
     story.view = view;
     story.tour = tour;
+    // Whoever turned the phone has both ways until here.
+    this.#keeps(story.land, up);
   }
   #end() {
     const s = this.#story;

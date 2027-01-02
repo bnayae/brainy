@@ -20,6 +20,45 @@ const get = (file) =>
     const answer = await fetch(`/${file}`);
     return { status: answer.status, bytes: (await answer.arrayBuffer()).byteLength };
   }, file);
+const SOUND = /\.(mp3|m4a)$/;
+const PICTURE = /\.(webp|avif)$/;
+/**
+ * Every file of a part is fetched once, and looked at inside the phone: whether it is whole, how long a sound is and how
+ * wide a picture. Asking from outside about each took a second or two, and there are some four hundred of them.
+ */
+const look = (files) =>
+  page.evaluate(
+    async ([files, sound, picture]) => {
+      const seen = {};
+      const todo = [...files];
+      const one = async (file) => {
+        const answer = await fetch(`/${file}`);
+        const blob = await answer.blob();
+        const it = { status: answer.status, bytes: blob.size };
+        seen[file] = it;
+        try {
+          if (new RegExp(sound).test(file)) {
+            const sounds = new OfflineAudioContext(2, 1, 44_100);
+            it.seconds = (await sounds.decodeAudioData(await blob.arrayBuffer())).duration;
+          }
+          if (new RegExp(picture).test(file)) {
+            const open = await createImageBitmap(blob);
+            it.wide = open.width;
+            open.close();
+          }
+        } catch (error) {
+          it.error = String(error);
+        }
+      };
+      const next = async () => {
+        for (let file = todo.shift(); file; file = todo.shift()) await one(file);
+      };
+      // A few at a time, so that the phone doesn't run out of memory.
+      await Promise.all([next(), next(), next()]);
+      return seen;
+    },
+    [files, SOUND.source, PICTURE.source],
+  );
 const here = (part) => page.evaluate((part) => Capacitor.Plugins.Later.here({ part }), part);
 
 // The app opens, and the player stands in the square. The phone is in English, and so is the app.
@@ -47,33 +86,25 @@ for (const [part, files] of Object.entries(parts)) {
   }, part);
   console.log(part, "came:", shares);
   assert.deepEqual(await here(part), { here: true });
-  for (const file of files)
-    assert.deepEqual(await get(file), { status: 200, bytes: statSync(`apps/web/dist/${file}`).size }, file);
+  const seen = await look(files);
+  for (const file of files) {
+    const { status, bytes } = seen[file];
+    assert.deepEqual({ status, bytes }, { status: 200, bytes: statSync(`apps/web/dist/${file}`).size }, file);
+  }
   console.log(`PASS  ${part}: all ${files.length} files are on the phone`);
   // A sound that is here and that the phone can't unpack is a silent band.
-  const sounds = files.filter((f) => /\.(mp3|m4a)$/.test(f));
+  const sounds = files.filter((f) => SOUND.test(f));
   for (const file of sounds) {
-    const seconds = await page.evaluate(async (file) => {
-      const sound = await (await fetch(`/${file}`)).arrayBuffer();
-      return (await new OfflineAudioContext(2, 1, 44_100).decodeAudioData(sound)).duration;
-    }, file);
+    const { seconds, error } = seen[file];
     // A word is short, and a song or an explanation never is.
     assert(
       seconds > (/^(mouths|languages|news|race|shelf_.*)$/.test(part) ? 0.2 : 15),
-      `${file}: ${seconds} seconds`,
+      `${file}: ${error ?? `${seconds} seconds`}`,
     );
   }
   if (sounds.length) console.log(`PASS  ${part}: the phone can play all ${sounds.length} sounds`);
-  const pictures = files.filter((f) => /\.(webp|avif)$/.test(f));
-  for (const file of pictures) {
-    const wide = await page.evaluate(async (file) => {
-      const picture = await createImageBitmap(await (await fetch(`/${file}`)).blob());
-      const { width } = picture;
-      picture.close();
-      return width;
-    }, file);
-    assert(wide > 0, file);
-  }
+  const pictures = files.filter((f) => PICTURE.test(f));
+  for (const file of pictures) assert(seen[file].wide > 0, `${file}: ${seen[file].error ?? "no picture"}`);
   if (pictures.length) console.log(`PASS  ${part}: the phone can open all ${pictures.length} pictures`);
 }
 // Whoever chose the drawn look gets it the next time the app opens, straight from the phone.

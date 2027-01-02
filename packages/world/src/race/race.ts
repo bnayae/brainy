@@ -69,6 +69,11 @@ const PAINT = { inked: false, line: "#d8fbff", fill: ["#123a5c"], wear: 0.25 };
 const SMALL = 9;
 /** Seconds between two words that one compares. */
 const PAUSE = 0.55;
+/**
+ * The wet ground shows the street once more, and all of that is drawn a second time. So it shows what one would miss there:
+ * whoever runs, without what is small on her, the things, and the houses up to so many metres from whoever looks.
+ */
+const WET = { far: 46, small: 1000 };
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const ease = (dt: number, k: number) => 1 - Math.exp(-dt * k);
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 1.7 * (t - 1) ** 3 + 0.7 * (t - 1) ** 2);
@@ -79,6 +84,14 @@ const linesOf = (who: Player) => {
     if (o.name.endsWith("-line")) lines.push(o);
   });
   return lines;
+};
+/** What is so small on a character that nobody misses it in a puddle. */
+const smallOf = (who: Player) => {
+  const small: T.Object3D[] = [];
+  who.group.traverse((o) => {
+    if (o instanceof T.Mesh && (o.geometry.index?.count ?? 0) / 3 < WET.small) small.push(o);
+  });
+  return small;
 };
 /** The shadow that a character brings isn't drawn: here it is a soft disc. */
 const unmarked = (who: Player) =>
@@ -153,6 +166,7 @@ export class Race {
   readonly #away = { value: 0 };
   #who!: Player;
   #lines: T.Object3D[] = [];
+  #trifles: T.Object3D[] = [];
   readonly #shadow = disc();
   readonly #callers: { is: Player; shadow: T.Mesh; at: T.Vector3; here: boolean }[] = [];
   #things!: Things;
@@ -295,6 +309,7 @@ export class Race {
     this.#who = who;
     unmarked(who);
     this.#lines = linesOf(who);
+    this.#trifles = smallOf(who);
     who.onSound = (name) => this.#o.sound.play(name);
     const { scene } = this.#place;
     this.#rings = new Circles(PAINT, "#59e4ff", 2, false);
@@ -355,12 +370,15 @@ export class Race {
   /** From afar a house is drawn without its small parts, which one wouldn't see. */
   #spares() {
     const { x, z } = this.#camera.position;
-    for (const { mesh, x: a, z: b, areas } of this.#houses)
-      mesh.geometry.setDrawRange(
-        0,
-        3 * drawnOf(areas, Math.max(8, Math.hypot(a - x, b - this.#moved - z) - 7)),
-      );
+    this.#dry = [];
+    for (const { mesh, x: a, z: b, areas } of this.#houses) {
+      const far = Math.hypot(a - x, b - this.#moved - z);
+      mesh.geometry.setDrawRange(0, 3 * drawnOf(areas, Math.max(8, far - 7)));
+      if (far > WET.far) this.#dry.push(mesh);
+    }
   }
+  /** The houses that the wet ground doesn't show. */
+  #dry: T.Object3D[] = [];
   #moved = 0;
   #along() {
     // She is in the second or the third piece of those that stand.
@@ -708,7 +726,11 @@ export class Race {
         ...(this.#giant ? [this.#giant.shadow] : []),
         // Nobody sees the ink in a puddle.
         ...this.#lines,
-        ...this.#callers.flatMap((c) => (c ? [c.shadow] : [])),
+        ...this.#trifles,
+        ...this.#floats.flatMap((f) => [...f.things.values()].flatMap((t) => t.group.children.slice(1))),
+        ...(this.#both ?? []).flatMap((t) => t.group.children.slice(1)),
+        ...this.#callers.flatMap((c) => (c ? [c.shadow, c.is.group] : [])),
+        ...this.#dry,
       ]);
   }
 

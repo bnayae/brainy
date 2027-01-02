@@ -456,6 +456,8 @@ test("what it costs to run in the race by ear, and to come back to it", async ({
     await page.goto("/#/game/ear-race");
     await expect(page.getByRole("button", { name: "להתחיל" })).toBeVisible(slow);
   }
-  every(m.steps, budget.picture.triangles);
+  // One runs along a whole open street, with its houses on both sides, so it is counted as a street and not as a game in a
+  // room: 172 thousand triangles, and the square draws up to 336 (docs/speed.md, 2027-01-02).
+  every(m.steps, budget.picture.world);
   returns(rounds as [Step[], Step[]]);
 });
