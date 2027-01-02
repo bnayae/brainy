@@ -1,0 +1,501 @@
+.ws-all {
+  display: contents;
+}
+.ws {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Everything here stays under the header, so the way out always works. */
+  isolation: isolate;
+  container-type: size;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ws p {
+  text-wrap: pretty;
+}
+.ws-world,
+.ws-canvas,
+.ws-flat {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ws-flat {
+  background: var(--paper);
+}
+.ws-canvas {
+  display: block;
+  touch-action: none;
+}
+.ws-icon {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ws .b-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+/* Only for a screen reader. */
+.ws-heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.b-frame[data-full]:has(.ws) .b-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-s);
+  margin-inline-start: auto;
+}
+.b-frame[data-full]:has(.ws) .b-aside .b-button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+}
+/* The task stands where the name of the place is otherwise. */
+.b-frame:has(.ws) > header > h1 {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- What to do, and what came of it */
+.ws-ask {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 70px);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(430px, 100cqw - 28px);
+  display: grid;
+  gap: 2px;
+  padding: 4px 18px 8px;
+  text-align: center;
+  pointer-events: none;
+}
+.ws-ask h2 {
+  font-size: clamp(1.35rem, 3cqw, 1.7rem);
+}
+.ws-ask p {
+  font-size: var(--text-s);
+  line-height: 1.35;
+}
+/* Wide: between the map and the settings. */
+@container (min-width: 641px) {
+  .ws-ask {
+    top: calc(env(safe-area-inset-top) + 8px);
+    max-width: min(560px, 100cqw - 280px);
+  }
+}
+
+/* ---- What explains something: over the water, and the boat waits */
+.ws-points {
+  position: absolute;
+  z-index: 2;
+  right: calc(env(safe-area-inset-right) + 6px);
+  top: 29cqh;
+  display: grid;
+  gap: 12px;
+  pointer-events: none;
+}
+.ws-points > div {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 56px;
+}
+.ws-points button {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.ws-points button[aria-expanded="true"] {
+  border-width: 2px;
+  background: linear-gradient(var(--go) 0 0), var(--under);
+}
+.ws-points svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+}
+.ws-points span,
+.ws-choices span,
+.ws-choices small,
+.ws-rope > span,
+.ws-helm span {
+  font: 600 1rem / 1.2 var(--font-text);
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 14px var(--halo);
+}
+/* One that was opened already has a small light. */
+.ws-points [data-seen]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  filter: drop-shadow(0 0 3px var(--halo));
+}
+/* Wide: in a row on the left, over the rocks.  */
+@container (min-width: 641px) {
+  .ws-points {
+    right: auto;
+    left: calc(env(safe-area-inset-left) + 14px);
+    top: calc(env(safe-area-inset-top) + 104px);
+    display: flex;
+    gap: 14px;
+  }
+}
+/* ---- What is read */
+.ws-sheet {
+  z-index: 3;
+  outline: none;
+  /* What is longer than the screen begins at its top, where its X is. */
+  align-content: safe center;
+}
+.ws-why {
+  color: var(--link);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+.ws-page {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 7.5em;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+.ws-sign {
+  justify-self: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--link);
+}
+.ws-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* On its side a phone is low: what is read begins at the top, between the map and the settings. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .ws-sheet {
+    top: env(safe-area-inset-top);
+  }
+  .ws-sheet > .ws-board {
+    width: min(100vw - 250px, 640px);
+    gap: 4px;
+    padding-block: 10px 0;
+  }
+  .ws-page {
+    gap: 4px;
+    min-height: 6.6em;
+    font-size: 1.1rem;
+    line-height: 1.45;
+  }
+}
+
+/* ---- One guesses: circles on the water, each with what it would be */
+.ws-choices {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 150px);
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+.ws-choices button {
+  width: 92px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.ws-choices svg {
+  box-sizing: border-box;
+  width: 84px;
+  height: 84px;
+  padding: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ws-choices small {
+  min-height: 1.2em;
+  font-weight: 700;
+}
+.ws-hull {
+  fill: color-mix(in srgb, var(--ink) 12%, transparent);
+  stroke: var(--ink);
+}
+.ws-cloth {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 4;
+}
+.ws-way {
+  stroke-width: 3;
+}
+
+/* ---- Both hands: a circle for each rope */
+.ws-rope {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(env(safe-area-inset-bottom) + 18px);
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background: var(--under);
+  cursor: grab;
+  touch-action: none;
+}
+.ws-rope[data-which="jib"] {
+  left: calc(env(safe-area-inset-left) + 10px);
+}
+.ws-rope[data-which="main"] {
+  right: calc(env(safe-area-inset-right) + 10px);
+}
+.ws-rope svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+  pointer-events: none;
+}
+.ws-rope .ws-hull {
+  stroke-width: 1.6;
+}
+.ws-held {
+  stroke: var(--ink);
+  stroke-width: 5;
+}
+.ws-knob {
+  fill: var(--ink);
+  stroke: none;
+}
+.ws-rope > span {
+  position: absolute;
+  inset-inline: 0;
+  top: -22px;
+  text-align: center;
+  pointer-events: none;
+}
+/* A loose sail is seen to shake here too. */
+.ws-rope[data-reads="loose"] .ws-cloth {
+  stroke-dasharray: 5 5;
+}
+.ws-rope[data-reads="tight"] .ws-cloth {
+  stroke-width: 6.5;
+}
+.ws-helm {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  translate: -50% 0;
+  min-width: 64px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ws-helm svg {
+  box-sizing: border-box;
+  width: 50px;
+  height: 50px;
+  padding: 10px;
+  border: var(--edge) solid var(--line);
+  border-radius: 50%;
+  background: var(--under);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* To which side the buoy is. */
+.ws-edge {
+  position: absolute;
+  top: 46cqh;
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+  pointer-events: none;
+}
+.ws-edge[data-to="right"] {
+  right: 4px;
+}
+.ws-edge[data-to="left"] {
+  left: 4px;
+  scale: -1 1;
+}
+.ws-edge svg {
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px var(--halo));
+}
+.ws-choices [aria-pressed="true"] svg {
+  border: 3px solid var(--ink);
+  background: linear-gradient(var(--go) 0 0), var(--under);
+}
+.ws-helm[aria-pressed="true"] svg {
+  border-width: 2px;
+  background: linear-gradient(var(--go) 0 0), var(--under);
+}
+@media (max-height: 480px) {
+  .ws-choices {
+    bottom: calc(env(safe-area-inset-bottom) + 8px);
+  }
+  .ws-choices svg {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* ---- What pushes, over the boat as it is seen from above */
+.ws-forces {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 360px;
+  height: 360px;
+  translate: -50% -50%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+  animation: ws-dawn 0.5s 0.5s backwards;
+}
+.ws-forces g {
+  color: var(--ink);
+  stroke: currentColor;
+  filter: drop-shadow(0 1px 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
+}
+.ws-forces [data-look="sail"] {
+  color: var(--primary);
+}
+.ws-forces [data-look="water"] {
+  color: var(--link);
+}
+.ws-forces [data-look="stays"] {
+  color: var(--right);
+}
+.ws-head {
+  fill: currentColor;
+  stroke: none;
+}
+.ws-forces text {
+  fill: currentColor;
+  stroke: none;
+  font: 600 1rem / 1 var(--font-text);
+  direction: rtl;
+}
+@keyframes ws-dawn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-forces {
+    animation: none;
+  }
+}
+
+/* ---- Without the 3D: a map of this water */
+.ws-chart {
+  position: absolute;
+  inset-inline: 12px;
+  top: 24cqh;
+  bottom: 30cqh;
+  width: calc(100% - 24px);
+  height: 46cqh;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  touch-action: none;
+}
+.ws-chart .ws-hull {
+  stroke-width: 3;
+}
+.ws-bank {
+  stroke-dasharray: 0.1 2;
+  stroke-width: 0.8;
+}
+.ws-breeze {
+  stroke: var(--link);
+}
+.ws-chart marker path {
+  fill: var(--link);
+  stroke: none;
+}
+.ws-goal {
+  fill: var(--primary);
+}
+.ws-leg[data-bad] {
+  stroke: var(--wrong);
+  stroke-dasharray: 0.8 1.2;
+}

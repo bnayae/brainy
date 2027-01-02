@@ -5,6 +5,7 @@ import { sign as triangles } from "@brainy/geometry-triangles/sign";
 import { sign as sea } from "@brainy/monster-sea/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
+import { sign as winds } from "@brainy/wind-sailing/sign";
 import type { Part } from "@brainy/world/later";
 
 /**
@@ -16,7 +17,7 @@ export const games = [triangles, stage, fields, mosaic, forge, rain] as unknown 
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, sea] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, sea, winds] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -65,6 +66,7 @@ export const partOf: Record<string, Part> = {
   [mosaic.id]: "places",
   [rain.id]: "places",
   [sea.id]: "places",
+  [winds.id]: "places",
 };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */

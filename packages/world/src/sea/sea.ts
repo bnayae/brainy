@@ -16,6 +16,7 @@ import { Dial } from "./dial";
 import { air, clamp, first, Halo, INK, LIGHT, mix, NOISE, PEN, Ring, shape, soft } from "./paint";
 import { type Berth, berths, HERS, sea as place, REACH, rocks } from "./place";
 import { SIZE } from "./sits";
+import { skyOf } from "./sky";
 import { Spray } from "./spray";
 import { basket, buoy, fish, lantern } from "./things";
 import { swell, Water, WHIRL } from "./water";
@@ -194,7 +195,7 @@ export class Sea {
     const stones = this.#rocks(d, rock);
     this.#hidden = [this.#ring.mesh, stones.ink, ...this.#beast.inks, this.#dial.mesh, ...this.#spray.all];
     this.#scene.add(
-      this.#sky(sky),
+      skyOf(sky),
       stones.mesh,
       stones.ink,
       this.#beast.group,
@@ -299,23 +300,6 @@ void main(){if(vP.y<low)discard;vec3 n=normalize(vN),a=pow(abs(n),vec3(3.));a/=a
     );
     for (const m of [mesh, ink]) m.frustumCulled = false;
     return { mesh, ink };
-  }
-  #sky(picture: T.Texture) {
-    const m = new T.Mesh(
-      new T.SphereGeometry(390, 40, 20),
-      new T.ShaderMaterial({
-        side: T.BackSide,
-        depthWrite: false,
-        uniforms: { picture: { value: picture } },
-        vertexShader:
-          "varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}",
-        // All around it is the same painting twice, each time turned over, so that it has no seam.
-        fragmentShader: `uniform sampler2D picture;varying vec3 d;void main(){vec3 n=normalize(d);float a=atan(n.x,-n.z)*.46+.5,y=asin(n.y);a=abs(mod(a+1.,2.)-1.);vec3 c=textureGrad(picture,vec2(clamp(a,.002,.998),clamp(y*.92,0.,1.)*.715+.285),vec2(.001,0.),vec2(0.,.001)).rgb;gl_FragColor=vec4(c*mix(vec3(1.04,.98,.98),vec3(.42,.44,.62),smoothstep(.05,1.,y)),1.);}`,
-      }),
-    );
-    m.frustumCulled = false;
-    m.renderOrder = -9;
-    return m;
   }
   /** The mountain of the forge glows, far ahead. */
   #glow() {
