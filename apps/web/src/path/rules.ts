@@ -160,6 +160,8 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^(first|twins)$/, "fall-together"],
     [/^next$/, "fall-faster"],
     [/^around$/, "fall-around"],
+    // The cart with the balloon: whoever pushes is pushed back.
+    [/^(puff|wall|stones|size)$/, "push-back"],
     // What floats and what holds on a slope is told there, and isn't a skill of this street yet.
     [/^(story|float|same|layer|grain|tilt|start|load|dare)$/],
   ],
@@ -168,6 +170,14 @@ export const whole: Readonly<Record<string, Of>> = {
     [/^other-order$/, "lead-time"],
     [/^first-way$/, "cycle-on-a-clock"],
     [/^(longer-way|two-gulps)$/, "fits-in-the-gap"],
+  ],
+  winds: [
+    [/^behind$/, "wind-pushes"],
+    [/^beside$/, "trims-a-sail"],
+    // Close to the wind the sail pushes mostly aside, and only what the keel leaves of it drives the boat.
+    [/^close$/, "angle-to-the-wind", "balance-of-forces"],
+    [/^turning-wind$/, "trims-a-sail", "angle-to-the-wind"],
+    [/^(one-turn|strait|storm)$/, "plans-a-zigzag"],
   ],
 };
 

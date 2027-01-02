@@ -81,7 +81,6 @@ const AboutPage: MenuPage["Page"] = ({ inside, onInside, onBack, onClose }) => (
 const about: MenuPage = {
   name: he.title,
   Page: AboutPage,
-  before: NOTES ? () => rememberScreen(whereNow()) : undefined,
   signs: {
     mine: (page) => (
       <Suspense>
@@ -95,7 +94,11 @@ const about: MenuPage = {
     ),
   },
   // A picture of the world is ready for whoever wants to share it, and the door to it glows after something went well.
-  before: rememberWorld,
+  // And so is the screen, for whoever writes a note about it.
+  before: () => {
+    if (NOTES) rememberScreen(whereNow());
+    rememberWorld();
+  },
   glad,
 };
 /** What already covers the world. A stone that was found waits until it is gone. */
