@@ -1,4 +1,10 @@
 {
+  "packages/world/src/physics/cart.ts": {
+    "האוויר": "The air",
+    "העגלה": "The cart",
+    "דוחפים": "We push",
+    "הקיר": "The wall"
+  },
   "packages/world/src/physics/physics.ts": {
     "סימנת כאן": "Your mark"
   },
@@ -13,8 +19,10 @@
     "החיכוך": "Friction"
   },
   "packages/world/src/physics/water.ts": {
-    "תפוח": "Apple",
     "150 גרם": "150 g",
-    "8 גרם": "8 g"
+    "8 גרם": "8 g",
+    "200 גרם": "200 g",
+    "700 גרם": "700 g",
+    "תפוח": "Apple"
   }
 }

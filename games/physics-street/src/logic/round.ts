@@ -106,7 +106,7 @@ export const round = z
           why: line.optional(),
           hint: line.optional(),
           tells: z.partialRecord(z.enum(acts), line).optional(),
-          words: z.partialRecord(z.enum(acts), z.string().min(1).max(14)).optional(),
+          words: z.partialRecord(z.enum(acts), said(1, 14)).optional(),
           points: z.partialRecord(z.enum(ideas), z.object({ title: line.optional(), more: line.optional() })).optional(), // biome-ignore format: in a line
         }),
       )
