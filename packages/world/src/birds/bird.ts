@@ -79,8 +79,8 @@ void main(){if(detail>.2&&worn().a<.5)discard;gl_FragColor=vec4(mix(ink,air,haze
 }`;
 
 /** With half of its wings so many pixels long one sees no feather of it, and with so many all of them. */
-const PLAIN = 55;
-const FULL = 230;
+const PLAIN = 110;
+const FULL = 290;
 const page = new T.Vector2();
 const place = new T.Vector3();
 /** The air around it: the sky that lights it from above, the ground from below, and the colour that far things take. */

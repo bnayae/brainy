@@ -969,7 +969,7 @@ test.describe("walking between the places", () => {
     ...readFileSync(
       new URL("../../../packages/world/src/town/globe/lands.ts", import.meta.url),
       "utf8",
-    ).matchAll(/id: "([A-Z]{2})",\s+find: \[[^\]]+\],\s+fact: "([^"]+)"/g),
+    ).matchAll(/id: "([A-Z]{2})",\s+(?:\/\/.*\s+)*find: \[[^\]]+\],\s+fact:\s+"([^"]+)"/g),
   ].map(([, id, fact]) => ({ id: id as string, fact: fact as string }));
   const firstAsked = (page: Page, id: string) =>
     page.addInitScript(
@@ -995,6 +995,15 @@ test.describe("walking between the places", () => {
     const sign = page.locator(".tw-signs").getByRole("button", { name });
     await expect(sign).toBeVisible(slow);
     await sign.click({ force: true });
+  };
+
+  /** The condor over a country on its way round, for whoever looks at the pictures: its wings are open, and it leans into the turn. */
+  const glides = async (page: Page, name: string) => {
+    await expect(page.locator(".tw-signs").getByRole("button", { name: "הדגל והבירה" })).toBeVisible(slow);
+    for (let i = 1; i <= 4; i++) {
+      await page.waitForTimeout(2500);
+      await shot(page, `${name}-${i}`);
+    }
   };
 
   test("the globe turns under a finger and comes nearer, and Israel is found", async ({ page }) => {
@@ -1282,6 +1291,7 @@ test.describe("walking between the places", () => {
     };
     await expect(next).toHaveText("הדגל והבירה", slow);
     await shot(page, "18-peru-ways");
+    await glides(page, "18-peru-condor");
     await open("הדגל והבירה", "לימה היא עיר הבירה", "18-peru-flag");
     await expect(page.locator(".tw-signs")).toContainText("34 מיליון");
     await expect(page.locator(".tw-signs")).toContainText("בישראל");
@@ -1315,6 +1325,32 @@ test.describe("walking between the places", () => {
     { id: "JP", name: "יפן", capital: "טוקיו", people: "מיליון", thing: "גג מקש", moment: /1868/ },
     { id: "TZ", name: "טנזניה", capital: "דודומה", people: "70 מיליון", thing: "באובב", moment: /1964/ },
     { id: "BR", name: "ברזיל", capital: "ברזיליה", people: "מיליון", thing: "עפיפונים", moment: /1822/ },
+    { id: "CA", name: "קנדה", capital: "אוטווה", people: "מיליון", thing: "בונה", moment: /1867/ },
+    {
+      id: "MX",
+      name: "מקסיקו",
+      capital: "מקסיקו סיטי",
+      people: "מיליון",
+      thing: "גולגולת סוכר",
+      moment: /1521/,
+    },
+    { id: "NL", name: "הולנד", capital: "אמסטרדם", people: "18 מיליון", thing: "טחנת רוח", moment: /1932/ },
+    {
+      id: "US",
+      name: "ארצות הברית",
+      capital: "וושינגטון",
+      people: "מיליון",
+      thing: "קונדור",
+      moment: /1776/,
+    },
+    {
+      id: "MG",
+      name: "מדגסקר",
+      capital: "אנטננריבו",
+      people: "33 מיליון",
+      thing: "סיפקה לבנה",
+      moment: /1817/,
+    },
   ])
     test(`after ${id} was found its history hangs on painted sheets`, async ({ page }) => {
       const errors: string[] = [];
@@ -1322,6 +1358,7 @@ test.describe("walking between the places", () => {
       const came: string[] = [];
       page.on("response", (r) => came.push(new URL(r.url()).pathname));
       const words = await findCountry(page, id, name);
+      if (id === "US") await glides(page, "20-US-condor");
       await pressName(page, "הדגל והבירה");
       await expect(words).toContainText(`${capital} היא עיר הבירה`, slow);
       await expect(page.locator(".tw-signs")).toContainText(people, slow);
