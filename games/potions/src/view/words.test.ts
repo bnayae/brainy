@@ -1,5 +1,17 @@
 import { expect, test } from "vitest";
-import { ASKS, type Ask, answerOf, make, POTIONS, type State, type Task, WHYS, type Why } from "../logic";
+import {
+  ASKS,
+  type Ask,
+  answerOf,
+  enough,
+  heatOf,
+  make,
+  POTIONS,
+  type State,
+  type Task,
+  WHYS,
+  type Why,
+} from "../logic";
 import { answers, example, LETTERS, NAMES, POINTS, said, under, WHY } from "./words";
 
 const chance = (seed: number) => {
@@ -20,6 +32,8 @@ const at = (task: Task, more: Partial<State> = {}): State => ({
 const whys = POTIONS.flatMap((p) => WHYS[p] as readonly Why[]);
 const fine = (text: string) => {
   expect(text).not.toMatch(/undefined|NaN|null|\s\s|^\s*$/);
+  // A sentence ends once.
+  expect(text).not.toMatch(/[.?][.?]/);
   // No dash and no exclamation where a child reads.
   expect(text).not.toMatch(/[–—]/);
 };
@@ -70,6 +84,23 @@ test("no hint says the answer, and neither does the example", () => {
         expect(steps.length).toBe(4);
         for (const s of steps) fine(s.say);
       }
+});
+
+test("what one mends is told by the warmth it has in the end, also where it was right as it was", () => {
+  const WARMTH = { cold: "קר:", mild: "פושר:", warm: "חם:" };
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 300; seed++) {
+    const t = make("mend", 0, [], chance(seed));
+    if (t.ask !== "mend") throw new Error("another exercise");
+    const made = heatOf(t, answerOf(t));
+    const fine = enough(t.was, t.need);
+    expect(enough(made, t.need)).toBe(true);
+    if (fine) expect(made).toBe(t.was);
+    expect(example(t).at(-1)?.say).toContain(WARMTH[made]);
+    seen.add(`${made} ${fine}`);
+  }
+  // Each warmth, where it had to change and where it hadn't.
+  expect(seen.size).toBe(6);
 });
 
 test("how it is so has one right answer and two others, and its hint doesn't say it", () => {
