@@ -4,7 +4,7 @@ import { BALANCE, Balance } from "./balance";
 import { DEEP, Flower } from "./flower";
 import { TONES } from "./metal";
 import { Shade } from "./shade";
-import { between, FACES, type Hand, mix, type Says, soft, type Told, type Work } from "./work";
+import { between, FACES, type Hand, mix, type Says, soft, type Told, under, type Work } from "./work";
 
 interface Pose {
   at: Point;
@@ -248,9 +248,8 @@ export class FlowerWork implements Work {
       }
       return all;
     }
-    const over = this.#pose.size + 0.13;
-    tell("thing", LETTERS.brass, this.#pose.at, over);
-    if (this.#shows) tell("gold", LETTERS.gold, GOLDEN.at, over);
+    tell("thing", LETTERS.brass, under(this.#pose.at), 0);
+    if (this.#shows) tell("gold", LETTERS.gold, under(GOLDEN.at), 0);
     return all;
   }
   dispose() {

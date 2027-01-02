@@ -60,6 +60,10 @@ export const HAMMER = 0.82;
 const WARM = 0.5;
 /** Where it lies while nobody holds it: on the anvil. */
 const LIES: { at: Point; turn: number } = { at: [ANVIL.x + 0.04, ANVIL.y, ANVIL.z], turn: ANVIL.turn + 0.35 };
+/** A thing that is made stands there, so the hammer lies on the floor before it. */
+const BEFORE: typeof LIES = { at: [ANVIL.x + 0.2, 0.02, ANVIL.z + 0.66], turn: ANVIL.turn + 0.5 };
+/** While one answers on the floor there are words over the anvil, so the letters stand on its foot. */
+const FOOT: Point = [ANVIL.x + 0.1, 0.34, ANVIL.z + 0.42];
 const SCALE: Point = [-1.72, 0, -0.32];
 /** How far to the side a plate flies on its way to the giant: round whoever looks, never through the camera. */
 const ROUND = 4.2;
@@ -123,6 +127,8 @@ export class Forge implements Live {
   readonly #names = new NameSet(6);
   /** One looks into the plate through a glass, and it has the letters. */
   inside = false;
+  /** One answers on the floor now. */
+  asks = false;
   #lean = 0;
   #ready: Plate[] = [];
   #flies: { plate: Plate; k: number } | null = null;
@@ -326,11 +332,13 @@ export class Forge implements Live {
     if (!id) {
       this.#work?.clear();
       this.#work = null;
+      this.#stale = true;
       return;
     }
     const work = await this.#bring(id);
     if (this.#work !== work) this.#work?.clear();
     this.#work = work;
+    this.#stale = true;
   }
   /** These were made already, and stand in the forge. */
   async keeps(all: readonly Making[]) {
@@ -622,7 +630,10 @@ export class Forge implements Live {
     if (mesh.visible && !this.inside && this.blow.swing < 0.3)
       tell("plate", this.#alloy, [mesh.position.x, mesh.position.y, mesh.position.z], 0.34, LARGE);
     if (this.#work && !this.inside && this.blow.swing < 0.3)
-      for (const { key, name, at, over } of this.#work.letters()) tell(key, name, at, over, LARGE);
+      for (const { key, name, at, over } of this.#work.letters()) {
+        tell(key, name, this.asks ? FOOT : at, this.asks ? 0 : over, LARGE);
+        if (this.asks) break;
+      }
     // Beside the giant, when he gets a part and waves.
     if (this.#flies || this.#waves > 0)
       tell("giant", LETTERS.bronze, [GIANT[0] - 4.3, 9.4, GIANT[2]], 0, LARGE);
@@ -700,8 +711,9 @@ export class Forge implements Live {
   }
   /** On the anvil, in the hands, or on the way from one to the other. */
   #hammer(): Thing {
-    const [x, y, z] = LIES.at;
-    const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), LIES.turn);
+    const lies = this.#work ? BEFORE : LIES;
+    const [x, y, z] = lies.at;
+    const free = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), lies.turn);
     const head = new Vector3(...HEAD).applyQuaternion(free).add(new Vector3(x, y, z));
     const k = this.held ? this.blow.there : 0;
     if (this.held) {

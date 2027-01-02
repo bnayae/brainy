@@ -103,6 +103,7 @@ export class Scene {
       return;
     }
     const choice = open ? this.#session.choice : null;
+    if (this.#forge) this.#forge.asks = !!choice;
     if (!choice) {
       if (this.#asked) town.choose(null);
       this.#asked = null;
@@ -203,9 +204,10 @@ export class Scene {
     if (this.#session.state.trial.guess === "cooled") this.#sound.play("right");
     this.#session.weighed();
   }
-  /** From where one sees the anvil. In a mirror one wants to see oneself. */
+  /** From where one sees the anvil. In a mirror one wants to see oneself, and nothing stands beside a flower. */
   #from(view: (typeof shots)["strike"]) {
-    return this.#session.state.script.thing?.id === "mirror" ? shots.mirror : view;
+    const id = this.#session.state.script.thing?.id;
+    return id === "mirror" ? shots.mirror : id === "flower" ? shots.strike : view;
   }
   /** What a thing is good for: first it stands there, then the hammer waits, and then one sees. `back`: one came back to it. */
   async #try({ trying }: State, back: boolean) {

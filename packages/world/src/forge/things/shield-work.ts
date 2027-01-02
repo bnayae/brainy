@@ -5,7 +5,7 @@ import { YEARS } from "./cost";
 import { TONES } from "./metal";
 import { Shade } from "./shade";
 import { Shield } from "./shield";
-import { between, FACES, type Hand, mix, type Says, soft, type Told, type Work } from "./work";
+import { between, FACES, type Hand, mix, type Says, soft, type Told, under, type Work } from "./work";
 
 /** Half as wide as the shield. */
 const SIZE = 0.37;
@@ -254,8 +254,11 @@ export class ShieldWork implements Work {
     const tell = (key: string, name: string, { at, size, tilt }: Pose) =>
       all.push({ key, name, at, over: size * Math.sin(tilt) + 0.16 });
     if (this.#shield.group.visible) tell("thing", LETTERS.electrum, this.#pose);
-    if (this.#plain.group.visible && this.#plain.group.position.x > ANVIL.x - 0.2)
-      tell("plain", LETTERS.bronze, this.#plain.group.rotation.x > 1 ? STANDS : LIES);
+    if (this.#plain.group.visible && this.#plain.group.position.x > ANVIL.x - 0.2) {
+      if (this.#plain.group.rotation.x > 1)
+        all.push({ key: "plain", name: LETTERS.bronze, at: under(STANDS.at), over: 0 });
+      else tell("plain", LETTERS.bronze, LIES);
+    }
     if (this.#counts && this.#years >= 1)
       all.push({
         key: "years",

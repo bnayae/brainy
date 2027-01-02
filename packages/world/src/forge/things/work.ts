@@ -56,5 +56,11 @@ export const between = (a: Point, b: Point, k: number, high = 0): Point => [
 ];
 /** Whoever looks at the anvil stands on that side of it. */
 export const FACES = Math.atan2(2.5, 2.95);
+/** On the side of the anvil, under what stands there. Letters are clear on it, and over it is the fire. */
+export const under = ([x, , z]: Point): Point => [
+  x + Math.sin(FACES) * 0.4,
+  ANVIL.y - 0.1,
+  z + Math.cos(FACES) * 0.4,
+];
 /** The middle of the top of the anvil. */
 export const TOP: Point = [ANVIL.x, ANVIL.y, ANVIL.z];

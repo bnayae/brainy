@@ -11,7 +11,7 @@ interface Pose {
   size: number;
 }
 const SIZE = 0.38;
-const APART = 0.38;
+const APART = 0.44;
 /** It stands on the anvil, and looks half way between the camera and whoever plays (`shots.mirror` in place.ts). */
 const STANDS: Pose = { at: [ANVIL.x, ANVIL.y + DEEP * SIZE, ANVIL.z], turn: 1.136, size: SIZE };
 const KEPT: Pose = { at: [GIANT[0] + 4.1, DEEP * 1.2, GIANT[2] + 2.9], turn: -0.12, size: 1.2 };

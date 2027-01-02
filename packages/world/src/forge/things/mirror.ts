@@ -236,14 +236,14 @@ export class Mirror {
     );
     this.#parts = [body, line];
     this.#cloth = new T.Mesh(
-      new T.SphereGeometry(1, 28, 18),
+      new T.SphereGeometry(1, 48, 24),
       new T.ShaderMaterial({
         vertexShader:
-          "varying vec3 n,p;void main(){p=position;float a=atan(p.y,p.x),r=1.+.15*cos(a*4.+.7)+.06*sin(a*7.+1.);vec3 q=vec3(p.xy*r,p.z*(1.+.25*sin(p.x*5.+p.y*3.)));n=(modelViewMatrix*vec4(normal*vec3(1.,1.,2.2)+vec3(.35*sin(p.y*9.+p.x*3.),.35*sin(p.x*8.),0.),0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}",
-        fragmentShader: `varying vec3 n,p;${METAL}void main(){vec3 w=normalize(n);float l=.5+.38*w.y-.12*w.x;l=mix(l,floor(l*5.)/5.,.6);float w1=abs(sin(p.x*3.4+1.1*sin(p.y*2.6)+.6)),w2=abs(sin(p.y*3.1-1.3*sin(p.x*2.2)+1.9));vec3 c=vec3(.93,.86,.74)*(.42+.62*l)*(.80+.20*ease(0.,.5,w1))*(.86+.14*ease(0.,.5,w2));c=mix(c,${LINE},.6*max(1.-ease(.02,.07,w1)*1.,(1.-ease(.01,.05,w2))*.7)*step(.1,p.z));c=mix(c,${LINE},.85*(1.-smoothstep(.10,.30,abs(w.z))));gl_FragColor=vec4(c,1.);}`,
+          "varying vec3 n,p;void main(){p=position;float a=atan(p.y,p.x),r=1.-.17*cos(a*4.)+.04*sin(a*7.+1.);vec3 q=vec3(p.xy*r,p.z*(1.+.25*sin(p.x*5.+p.y*3.)));n=(modelViewMatrix*vec4(normal*vec3(1.,1.,2.2)+vec3(.35*sin(p.y*9.+p.x*3.),.35*sin(p.x*8.),0.),0.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}",
+        fragmentShader: `varying vec3 n,p;${METAL}void main(){vec3 w=normalize(n);float l=.5+.38*w.y-.12*w.x;l=mix(l,floor(l*5.)/5.,.6);float w1=abs(sin(p.x*3.4+1.1*sin(p.y*2.6)+.6)),w2=abs(sin(p.y*3.1-1.3*sin(p.x*2.2)+1.9));vec3 c=vec3(.93,.86,.74)*(.42+.62*l)*(.80+.20*ease(0.,.5,w1))*(.86+.14*ease(0.,.5,w2));c=mix(c,${LINE},.6*max(1.-ease(.02,.07,w1)*1.,(1.-ease(.01,.05,w2))*.7)*step(.1,p.z));float e=abs(abs(p.x)-.60);c=mix(c,vec3(.66,.25,.17)*(.55+.6*l),1.-smoothstep(.07,.09,e));c=mix(c,${LINE},.85*(1.-smoothstep(.10,.30,abs(w.z))));gl_FragColor=vec4(c,1.);}`,
       }),
     );
-    this.#cloth.scale.set(0.34, 0.28, 0.08);
+    this.#cloth.scale.set(0.42, 0.34, 0.06);
     this.#cloth.visible = false;
     this.#disc.rotation.x = -LEANS;
     this.#disc.add(body, this.#cloth);
