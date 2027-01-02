@@ -10,7 +10,6 @@ const rod = (from: At, to: At, thick: number): T.BufferGeometry => {
   const way = new T.LineCurve3(new T.Vector3(...from), new T.Vector3(...to));
   return new T.TubeGeometry(way, 1, thick, 10);
 };
-const box = (at: At, size: At): T.BufferGeometry => new T.BoxGeometry(...size).translate(...at);
 /** Turned on a lathe: how far from its middle, and how high. Between the points it is round. */
 const turned = (
   line: readonly (readonly [r: number, y: number])[],

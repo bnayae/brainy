@@ -1,7 +1,7 @@
 import * as T from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Stage } from "../town/live";
-import { POSTS, TIED, WHEEL } from "./place";
+import { HOUR, LIT, NOISE, STONE, SUN } from "./light";
+import { POSTS, WHEEL } from "./place";
 
 type Three = [x: number, y: number, z: number];
 type Box = [u: number, v: number, wide: number, high: number];
@@ -13,8 +13,12 @@ export interface Painted {
   fov: number;
   aspect: number;
   /** Which piece of that view each of the smaller pictures shows. */
-  box: Record<"wall" | "ledge" | "flood" | "core", Box>;
-  /** Where the wall breaks: x and z. */
+  box: Record<"ledge" | "core" | "dam", Box>;
+  /** The dam is a part of a circle: its middle, x and z, and how wide it is. */
+  round: Three;
+  /** From where to where along its crest it breaks. */
+  span: [from: number, to: number];
+  /** Where it breaks: x and z. */
   gap: [x: number, z: number];
   /** How high the lake is when it runs over the wall, and how deep the bed before the wall lies. */
   full: number;
@@ -38,6 +42,9 @@ export interface Now {
   sun: T.IUniform<T.Vector4>;
   /** How many seconds ago the wall broke. Less than 0: it stands. */
   broke: T.IUniform<number>;
+  /** How far the wheel was turned, and where the player stands: both throw a shadow. */
+  turn: T.IUniform<number>;
+  feet: T.IUniform<T.Vector3>;
 }
 export const began = (): Now => ({
   time: { value: 0 },
@@ -48,38 +55,53 @@ export const began = (): Now => ({
   level: { value: 0 },
   marks: { value: 6 },
   broke: { value: -1 },
-  sun: { value: new T.Vector4(0.398, 0.87, 0.424, 0.938) },
+  turn: { value: 0 },
+  feet: { value: new T.Vector3() },
+  sun: { value: new T.Vector4(0.43, 0.885, 0.447, 0.955) },
 });
-const f = (v: number) => v.toFixed(4);
+const f = (v: number) => `(${v.toFixed(4)})`;
 
-/** The same light for all of it: blue and low in the morning, warm and high later, and dark blue at night. */
-export const HOUR = `uniform float high,night;
-vec3 hour(vec3 c){c*=mix(vec3(.74,.79,1.02),vec3(1.),high);return mix(c,dot(c,vec3(.3,.5,.2))*vec3(.34,.44,.86)+c*.10,night*.86);}`;
-/** The stones of the wall: warm where the low sun touches them, blue in between, and grained from near. `w`: where it stood. */
-const STONE = `vec3 stone(vec3 c,vec3 w){float l=dot(c,vec3(.3,.5,.2)),g=vn(w.xy*9.+w.z*5.)*.5+vn(w.xy*23.-w.z*11.)*.5;c*=.84+.32*g;
-vec3 low=c*vec3(.80,.78,.90)+vec3(.02,.01,.02);low=mix(low,c*vec3(1.62,1.20,.84),smoothstep(.34,.56,l+.10*(g-.5))*.85);return mix(low,c*1.04,high);}`;
-const NOISE = `float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
-float vn(vec2 p){vec2 i=floor(p),q=fract(p);q=q*q*(3.-2.*q);return mix(mix(h2(i),h2(i+vec2(1.,0.)),q.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),q.x),q.y);}`;
 /** Where a point of the valley is in the pictures. */
-/** The stand of the wheel and the posts darken the stones that they stand on. */
-const SHADE = `vec2 w=vP.xz-vec2(${WHEEL.x.toFixed(2)},${WHEEL.z.toFixed(2)});float d=max(0.,abs(w.y+.28)-.02)+max(0.,abs(w.x-.10)-.62);for(int i=0;i<2;i++){float x=w.x-(i==0?-.46:.58);d=min(d,length(vec2(x,max(0.,abs(w.y)-.28))));}
-float dark=smoothstep(.20,.03,d)*.42;${POSTS.map((p) => `dark=max(dark,smoothstep(.24,.03,length((vP.xz-vec2(${(p.x + 0.05).toFixed(2)},${p.z.toFixed(2)}))*vec2(.8,1.)))*.42);`).join("")}c.rgb*=mix(vec3(1.),vec3(.34,.30,.48),dark);`;
 const SEEN = "uniform mat4 seen;vec2 at(vec3 p){vec4 q=seen*vec4(p,1.);return q.xy/q.w*.5+.5;}";
+/** The snow, or what is left when it is gone, with the middle from its larger picture. */
+const LOOK = `uniform sampler2D snow,bare,snowCore,bareCore;uniform vec4 core;
+vec3 pick(sampler2D all,sampler2D near,vec2 q){vec2 m=(q-core.xy)/core.zw,i=smoothstep(.0,.04,m)*smoothstep(1.,.96,m);return mix(texture2D(all,q).rgb,texture2D(near,m).rgb,i.x*i.y);}`;
+const FLAT =
+  "varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}";
+
+/**
+ * What stands on the ledge throws its shadow over it, away from the one sun: the wheel with its rings and spokes, its
+ * stand, the posts and whoever turns it. And where a thing touches the ground it is darker.
+ */
+const SHADOWS = `uniform float turn;uniform vec3 feet;
+float cap(vec2 p,vec2 a,vec2 b,float r){vec2 d=b-a,q=p-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.))-r;}
+float shadows(vec3 p){const vec3 L=vec3(${SUN.map(f).join()});vec2 w=p.xz-vec2(${f(WHEEL.x)},${f(WHEEL.z)}),o=-L.xz/L.y;float d=9.;
+float s=-w.y/L.z;if(s>0.){vec2 h=vec2(w.x+L.x*s,L.y*s-${f(WHEEL.y)});float r=length(h)/${f(WHEEL.r)},a=atan(h.x,h.y)-turn,k=a/.7853982,g=abs(fract(k+.5)-.5)*.7853982*r;
+d=min(abs(r-1.)-.045,min(abs(r-.8)-.025,abs(r-.4)-.03));d=min(d,max(g-(r>1.03?.045:.026),max(r-1.27,.33-r)));d=min(d,r-.30);d*=${f(WHEEL.r)};}
+for(int i=0;i<2;i++){float x=i==0?-.52:.52;d=min(d,cap(w,vec2(x,-.28),vec2(x*.1,-.28)+o*${f(WHEEL.y)},.05));d=min(d,cap(w,vec2(x,-.28),vec2(x,.30),.045));}d=min(d,cap(w,vec2(-.6,-.28),vec2(.6,-.28),.05));
+${POSTS.map((p) => `d=min(d,cap(p.xz,vec2(${f(p.x)},${f(p.z)}),vec2(${f(p.x)},${f(p.z)})+o,.05));`).join("")}
+float dark=smoothstep(.020,-.014,d)*.94;
+if(feet.z>0.){vec2 q=p.xz-feet.xy;float body=cap(q,vec2(0.),o*1.12,.13+.05*smoothstep(0.,1.,dot(q,o)/dot(o,o)));dark=max(dark,smoothstep(.05,-.05,body)*.94);dark=max(dark,smoothstep(.30,.05,length(q))*.8);}
+return dark;}`;
 
 export interface Valley {
   group: T.Group;
-  /** Where the water falls through the wall. */
+  /** Where the water falls through the dam. */
   gap: T.Vector3;
+  /** Where a point of its crest is: so far along it, and so far before it. */
+  along(s: number, before: number): readonly [x: number, z: number];
   /** The height of the lake for a level from 0 to 1. */
   lake(level: number): number;
-  /** What flies away when the wall breaks, and its line of ink. */
-  flying: readonly [stones: T.Mesh, ink: T.Mesh];
+  /** What flies away when the dam breaks, and its line of ink. */
+  flying: readonly T.Mesh[];
+  /** What is there only after it broke. */
+  after: readonly T.Mesh[];
   dispose(): void;
 }
 
 /**
- * A painting with depth: every layer was painted from one place, and each of its points is drawn where it truly lies. So
- * it looks as it was painted, and yet people, water and stones go behind it and before it.
+ * A painting with depth: each of its points is drawn where it truly lies. So it looks as it was painted, and yet people,
+ * water and stones go behind it and before it. What moves or has to be sharp from near is drawn by itself, in the same light.
  */
 export function valley({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data">, now: Now): Valley {
   const o = (data as unknown as { valley: Painted }).valley;
@@ -88,9 +110,11 @@ export function valley({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data
   eye.lookAt(...o.to);
   eye.updateMatrixWorld(true);
   eye.updateProjectionMatrix();
-  const seen = { value: eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse) };
   const group = new T.Group();
   const gap = new T.Vector3(o.gap[0], -0.5, o.gap[1]);
+  const [cx, cz, wide] = o.round;
+  const along = (s: number, before: number) =>
+    [cx + (wide - before) * Math.sin(s / wide), cz - (wide - before) * Math.cos(s / wide)] as const;
   const lake = (level: number) => o.bed + (o.full - o.bed) * level;
   // Beside its edges the picture goes on as in a mirror, for a screen that is wider than it.
   for (const t of [tex.snow, tex.bare, tex.melt])
@@ -101,12 +125,27 @@ export function valley({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data
     if (!p) throw new Error(`the valley has no ${name}`);
     return p;
   };
-  const shape = (name: string) => {
+  const shape = (name: string, ...more: string[]) => {
     const p = points(name);
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(p.xyz, 3));
+    for (const m of more) g.setAttribute(m, new T.BufferAttribute(points(`${name}-${m}`).xyz, 3));
     g.setIndex(new T.BufferAttribute(p.index, 1));
     return g;
+  };
+  const box = (name: keyof Painted["box"]) => ({ value: new T.Vector4(...o.box[name]) });
+  const seen = { value: eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse) };
+  const pictures = {
+    snow: { value: tex.snow },
+    bare: { value: tex.bare },
+    snowCore: { value: tex["snow-core"] },
+    bareCore: { value: tex["bare-core"] },
+    core: box("core"),
+  };
+  const places = {
+    round: { value: new T.Vector3(...o.round) },
+    gap: { value: gap },
+    full: { value: o.full },
   };
   const add = (
     g: T.BufferGeometry,
@@ -119,7 +158,7 @@ export function valley({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data
     const m = new T.ShaderMaterial({
       uniforms: { ...now, seen, ...uniforms },
       vertexShader,
-      fragmentShader,
+      fragmentShader: `precision highp float;${fragmentShader}`,
       side: T.DoubleSide,
       ...more,
     });
@@ -128,181 +167,166 @@ export function valley({ tex, parts, data }: Pick<Stage, "tex" | "parts" | "data
     group.add(mesh);
     return mesh;
   };
-  const box = (name: keyof Painted["box"]) => ({ value: new T.Vector4(...o.box[name]) });
-  const FLAT =
-    "varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}";
-  const CUT =
-    "uniform sampler2D map;uniform vec4 box;vec4 cut(vec2 q){return texture2D(map,(q-box.xy)/box.zw);}";
 
-  // The mountain, the slopes and the bed of the stream: snow that gets wet, and goes where it is thin first. The sun rises
-  // behind the mountains.
+  // The mountains, the slopes, the stream and the dam: snow that gets wet, and goes where it is thin first.
+  const MELTS = `varying vec3 vP;uniform sampler2D melts,dam,backSnow,backBare;uniform vec4 stands,sun;uniform float time,wet,melt,broke;${HOUR}${SEEN}${NOISE}${LOOK}
+// Red: the dam. Green: what breaks out of it. Blue: the snow on it.
+vec3 marks(vec2 q){vec2 h=(q-stands.xy)/stands.zw,i=step(abs(h-.5),vec2(.495));return texture2D(dam,clamp(h,0.,1.)).rgb*i.x*i.y;}
+vec2 back(vec2 q){return clamp((q-stands.xy)/stands.zw,0.,1.);}
+// How much of the snow is gone here: less than 0, it still lies.
+float when(vec3 k,float n){return melt*1.12-k.r-(n-.5)*.12;}
+vec3 thaws(vec3 a,vec3 k,float n,float w){float soak=wet*k.g*smoothstep(-.30,.45,wet*1.5-k.r+.1-n*.35);a=mix(a,a*vec3(.86,.94,1.)+vec3(.0,.01,.02),soak*.6);return mix(a,a*vec3(.62,.72,.92),smoothstep(-.05,.0,w)*k.g*.55);}
+float grit(vec2 q){return vn(q*vec2(70.,52.))*.72+vn(q*vec2(230.,170.))*.28;}`;
+  const melting = {
+    ...pictures,
+    melts: { value: tex.melt },
+    dam: { value: tex.dam },
+    backSnow: { value: tex["back-snow"] },
+    backBare: { value: tex["back-bare"] },
+    stands: box("dam"),
+  };
   add(
     shape("far"),
-    {
-      snow: { value: tex.snow },
-      bare: { value: tex.bare },
-      melts: { value: tex.melt },
-      snowCore: { value: tex["snow-core"] },
-      bareCore: { value: tex["bare-core"] },
-      box: box("core"),
-    },
+    melting,
     FLAT,
-    `precision highp float;varying vec3 vP;uniform sampler2D snow,bare,melts,snowCore,bareCore;uniform float time,wet,melt;uniform vec4 sun,box;${HOUR}${SEEN}${NOISE}
-void main(){vec2 q=at(vP);vec3 a=texture2D(snow,q).rgb,b=texture2D(bare,q).rgb,k=texture2D(melts,q).rgb;float behind=smoothstep(.08,.18,k.b),strip=behind*smoothstep(.50,.42,k.b),rim=smoothstep(.35,.43,k.b)*smoothstep(.55,.47,k.b);k.b=smoothstep(.75,.97,k.b);
-vec2 m=(q-box.xy)/box.zw,in_=smoothstep(.0,.04,m)*smoothstep(1.,.96,m);a=mix(a,texture2D(snowCore,m).rgb,in_.x*in_.y);b=mix(b,texture2D(bareCore,m).rgb,in_.x*in_.y);
-float n=vn(q*vec2(70.,52.))*.72+vn(q*vec2(230.,170.))*.28,stays=k.g*smoothstep(.52,.70,min(b.r,min(b.g,b.b)));
-float gone=mix(smoothstep(-.012,.012,melt*1.06-k.r-(n-.5)*.12)*step(k.r,.97),smoothstep(.05,.95,melt),stays);
-float soak=wet*k.g*smoothstep(-.30,.45,wet*1.5-k.r+.1-n*.35)*(1.-.55*gone);
-vec3 dry=a*mix(vec3(1.),vec3(1.10,1.07,1.0),high),c=mix(dry,b*mix(mix(vec3(.82,.86,1.),vec3(1.),high),mix(vec3(1.),vec3(1.10,1.07,1.),high),behind),gone);
-c=mix(c,c*vec3(.84,.95,1.)+vec3(.0,.01,.02),soak*.70);
-float away=length(vP.xz),far=behind*mix(1.,gone,strip),land=1.-k.b,lit=dot(c,vec3(.3,.5,.2));
-c=mix(c,c*vec3(.66,.74,1.18),land*(1.-far)*smoothstep(14.,22.,away)*smoothstep(.03,.14,c.r-c.b)*smoothstep(.75,.55,lit));
-c=mix(c,clamp(mix(vec3(.60,.64,.78),c,1.32),0.,1.),land*(1.-far)*smoothstep(.30,.62,lit));c=mix(c,mix(vec3(lit),c,.62)*vec3(1.03,1.0,.99),land*(1.-far)*high*smoothstep(.35,.6,lit));c=mix(c,pow(c,vec3(1.75))*vec3(.87,.85,1.06),land*far);
-c=mix(c,vec3(.15,.11,.24),max(behind*(1.-behind)*4.*gone,rim*(1.-gone))*land*.7);// The shade on the snow is as violet as the mountain's, and no bluer than anything else here.
-c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*vec3(1.0,.93,1.42),land*(1.-far)*smoothstep(14.,22.,away)*smoothstep(.16,.42,c.b-c.r)*.62);float edge=gone*(1.-gone)*4.*(1.-stays);c=mix(c,vec3(.42,.66,.82),edge*.45*k.g);
-vec2 s=mix(sun.xy,sun.zw,high);vec2 d=(q-s)*vec2(${f(o.aspect)},1.);float r=length(d);
-vec3 warm=mix(vec3(1.,.66,.40),vec3(1.,.95,.78),high);float day=1.-night;
-c=mix(c,c*mix(vec3(1.04,.84,.72),vec3(.72,.90,1.06),high),k.b*.75*day);c+=warm*exp(-r*mix(8.,13.,high))*(.16+.26*k.b)*day;
-float R=r/mix(1.,.72,high);c=mix(c,c*.72,k.b*smoothstep(.0395,.036,R)*day);c=mix(c,mix(vec3(1.,.90,.68),vec3(1.,.995,.90),high),k.b*smoothstep(.0365,.034,R)*day);
-c=mix(c,dot(c,vec3(.3,.5,.2))*vec3(.30,.40,.80)+c*.08,night*.88);
-gl_FragColor=vec4(c,1.);}`,
+    `${MELTS}
+vec3 seesBare(vec2 q,float behind){return mix(pick(bare,bareCore,q),texture2D(backBare,back(q)).rgb,behind);}
+void main(){vec2 q=at(vP);float behind=smoothstep(.30,.85,marks(q).r);vec3 k=texture2D(melts,q).rgb;float n=grit(q),sky=smoothstep(.72,.95,k.b),w=sky>.3?-1.:when(k,n),away=smoothstep(-.012,.012,w);k.g*=1.-sky;
+// The stream that thawed runs: its painting is carried down in two turns, always a little of it anew.
+float z=vP.z,in_=smoothstep(2.1,1.5,abs(vP.x-(1.3+1.7*sin((z+16.)*.085)*smoothstep(-17.,-26.,z))))*smoothstep(-20.,-23.,z)*smoothstep(-61.5,-60.,z)*away;vec2 flow=vec2(.0,.016)*in_;float f1=fract(time*.8+n*.3),f2=fract(f1+.5);
+vec3 b=in_>.01?mix(seesBare(q+flow*(f1-.5),behind),seesBare(q+flow*(f2-.5),behind),abs(f1*2.-1.)):seesBare(q,behind);
+if(in_>.01){float g=q.y*34.+time*2.,s=vn(vec2(q.x*210.,g))*.6+vn(vec2(q.x*480.,g*2.1))*.4;b=mix(b,vec3(.30,.60,.74),smoothstep(.42,.34,s)*.60*in_);b=mix(b,vec3(.95,.99,1.),smoothstep(.54,.62,s)*.80*in_);}
+vec2 down=vec2(0.,.006*smoothstep(-.10,.0,w)*k.g);vec3 a=pick(snow,snowCore,q+down);a=mix(a,texture2D(backSnow,back(q)).rgb,behind);vec3 c=mix(thaws(a,k,n,w),b,away);
+c*=mix(vec3(1.),vec3(1.07,1.05,1.),high);
+// The sun stands over the left shoulder of the mountains, and lights the haze before them.
+vec2 d=(q-mix(sun.xy,sun.zw,high))*vec2(${f(o.aspect)},1.);float r=length(d),day=1.-night;vec3 warm=mix(vec3(1.,.74,.48),vec3(1.,.94,.78),high);
+c=mix(c,c*vec3(.74,.88,.97),sky*high*.55);c+=warm*(exp(-r*16.)*.26+exp(-r*4.)*.07)*(.30+.70*sky)*day;c=mix(c,mix(vec3(1.,.93,.76),vec3(1.,.995,.92),high),smoothstep(.0235,.021,r)*sky*day);
+c=mix(c,dot(c,vec3(.3,.5,.2))*vec3(.30,.40,.80)+c*.08,night*.88);gl_FragColor=vec4(c,1.);}`,
   );
-
-  // The wall: each stone wears the picture as it was before the wall broke, and those of the gap fly out with the water.
-  const wall = shape("stays");
-  wall.setAttribute("was", new T.BufferAttribute(points("stays-was").xyz, 3));
-  const wears = { map: { value: tex.wall }, box: box("wall") };
+  // The dam, built as it was painted, and the snow on it. That melts before the lake is full, and the water is seen where it lay.
+  const before = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 };
   add(
-    wall,
-    wears,
-    "attribute vec3 was;varying vec3 vP;void main(){vP=was;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}",
-    `precision highp float;varying vec3 vP;uniform float wet,melt;${CUT}${HOUR}${SEEN}${NOISE}${STONE}void main(){vec3 c=stone(cut(at(vP)).rgb,vP);
-float k=fract((vP.y+3.6)/.44),n=vn(vP.xy*vec2(2.3,3.))*.6+vn(vP.xy*vec2(7.,9.))*.4;
-float moss=smoothstep(.60,.74,n+.16*smoothstep(.25,.0,min(k,1.-k))+.10*smoothstep(-1.5,-3.4,vP.y)-.03);c=mix(c,mix(vec3(.19,.24,.18),vec3(.43,.49,.28),vn(vP.xy*17.))*mix(vec3(.86,.84,.96),vec3(1.05),high),moss*.66);
-float top=smoothstep(.0,.22,vP.y-1.02+.30*vn(vP.xy*vec2(2.6,1.))+.07*vn(vP.xy*vec2(9.,2.))-.09);
-float snow=top*(1.-smoothstep(.15,.75,wet*.35+melt+.3*n-.15)),line=smoothstep(.02,.25,snow)*(1.-smoothstep(.45,.8,snow));
-c=mix(c,mix(vec3(.66,.72,.95),vec3(1.,.95,.92),smoothstep(.2,.9,vn(vP.xy*5.)+.25)),smoothstep(.35,.6,snow));c*=1.-.45*line;gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
+    shape("dam"),
+    melting,
+    FLAT,
+    `${MELTS}void main(){vec2 q=at(vP);vec3 m=marks(q);if(m.r<.2||broke>=0.&&m.g>.5)discard;vec3 k=texture2D(melts,q).rgb;float n=grit(q),w=when(k,n);
+vec3 c=mix(thaws(pick(snow,snowCore,q),k,n,w),pick(bare,bareCore,q),max(smoothstep(-.012,.012,w),step(.5,m.b)));c*=mix(vec3(1.),vec3(1.07,1.05,1.),high);gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
+    before,
   );
-  // Dark behind its joints, so that no light comes through the wall. Where it broke one sees into the water of the lake.
   add(
-    new T.PlaneGeometry(13, 4.4).translate(gap.x, -1.45, o.gap[1] - 0.5),
-    { gap: { value: gap } },
-    "uniform float broke;varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*viewMatrix*vec4(position.xy,position.z-.8*step(0.,broke),1.);}",
-    `varying vec3 vP;uniform vec3 gap;uniform float broke;${HOUR}void main(){gl_FragColor=vec4(broke>=0.&&abs(vP.x-gap.x)<2.7?hour(mix(vec3(.06,.20,.32),vec3(.15,.44,.58),smoothstep(-2.,.8,vP.y))):vec3(.10,.085,.17),1.);}`,
-  );
-  const breaks = shape("breaks");
-  const flies = (grown: string) =>
-    `attribute vec3 was,of;uniform vec3 gap;uniform float broke;varying vec3 vP,vW;varying float vOff;
-vec3 turn(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
-void main(){vP=was;vec3 d=of-gap;float r=fract(sin(dot(of,vec3(12.9,78.2,37.7)))*437.5),r2=fract(r*91.7),r3=fract(r*413.),t=max(0.,broke-length(d*vec3(1.,.55,.4))*.10-r*.16);
-vec3 v=vec3(d.x*1.25+(r-.5)*2.6,1.2+3.6*r2+d.y*.35,2.2+5.4*r3);vec3 c=of+v*t+vec3(0.,-4.9*t*t,0.);
-c.y=max(c.y,-2.5-.10*(c.z-gap.z)-.7*t);vOff=min(1.,t*4.);
-vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=sign(h)*${grown};vec3 p=c+turn(h,a,t*(3.+7.*r));p=mix(p,c,smoothstep(1.5,2.1,t));vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
-  breaks.setAttribute("was", new T.BufferAttribute(points("breaks-was").xyz, 3));
-  breaks.setAttribute("of", new T.BufferAttribute(points("breaks-of").xyz, 3));
-  const stones = add(
-    breaks,
-    { ...wears, gap: { value: gap } },
-    flies("0."),
-    `precision highp float;varying vec3 vP,vW;varying float vOff;${CUT}${HOUR}${SEEN}${NOISE}${STONE}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(!gl_FrontFacing)n=-n;vec3 c=stone(cut(at(vP)).rgb,vP);float l=dot(c,vec3(.3,.5,.2));c=mix(c,(c*.45+vec3(.50,.46,.52)*.5*(.7+l))*(.70+.45*clamp(n.y*.8+n.x*.3+.2,0.,1.)+.35*(vn(vP.xy*31.)-.5)),vOff);gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
+    shape("cap"),
+    melting,
+    FLAT,
+    `${MELTS}void main(){vec2 q=at(vP);vec3 m=marks(q),k=vec3(.42,1.,0.);float n=grit(q),w=when(k,n);if(m.b<.3||w>0.||broke>=0.&&m.g>.5)discard;vec3 c=thaws(pick(snow,snowCore,q),k,n,w);c*=mix(vec3(1.),vec3(1.07,1.05,1.),high);gl_FragColor=vec4(mix(c,hour(c),night),1.);}`,
+    { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 },
   );
 
-  // The same again behind it, a little bigger: their line of ink.
-  const ink = add(
-    breaks,
-    { gap: { value: gap } },
-    flies(".017"),
-    "varying vec3 vP,vW;varying float vOff;void main(){if(vOff<.05)discard;gl_FragColor=vec4(.10,.08,.15,1.);}",
-    { side: T.BackSide },
-  );
-
-  // The ledge that one stands on.
+  // The ledge that one stands on. Its stones are cream where the sun lies on them, and lilac where it doesn't.
   add(
     shape("ledge"),
     { map: { value: tex.ledge }, box: box("ledge") },
     FLAT,
-    `precision highp float;varying vec3 vP;${CUT}${HOUR}${SEEN}void main(){vec4 c=cut(at(vP));if(c.a<.5)discard;${SHADE}gl_FragColor=vec4(hour(c.rgb),1.);}`,
+    `varying vec3 vP;uniform sampler2D map;uniform vec4 box;${HOUR}${SEEN}${NOISE}${SHADOWS}void main(){vec4 t=texture2D(map,(at(vP)-box.xy)/box.zw);if(t.a<.5)discard;
+float l=dot(t.rgb,vec3(.3,.5,.2)),spot=fb(vP.xz*.55+4.);vec3 c=mix(vec3(l),t.rgb,.45)*mix(vec3(.80,.80,1.04),vec3(1.20,1.13,1.0),smoothstep(.36,.66,l+.22*(spot-.5)));c=c*(.74+.32*spot);
+c=mix(c,l*vec3(.50,.50,.80),shadows(vP));gl_FragColor=vec4(hour(c),1.);}`,
   );
 
-  // The rope along its edge, from post to post, with its line of ink.
-  const posts = POSTS.map((p) => new T.Vector3(p.x, p.y + TIED, p.z));
-  const rope = (thick: number) =>
-    mergeGeometries(
-      posts.slice(1).map((to, i) => {
-        const from = posts[i] as T.Vector3;
-        const middle = from.clone().lerp(to, 0.5).setY(0.6);
-        return new T.TubeGeometry(new T.QuadraticBezierCurve3(from, middle, to), 14, thick, 6);
-      }),
-    );
-  const skin = "varying vec3 vP,vN;void main(){vP=position;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}"; // biome-ignore format: in a line
-  add(
-    rope(0.026),
+  // The stones beside the gap stay, and show how thick the dam is. Those of the gap fly out with the water.
+  const INK = "gl_FragColor=vec4(.13,.11,.20,1.);";
+  const stays = add(
+    shape("stays", "of"),
     {},
-    skin,
-    `varying vec3 vP,vN;${HOUR}void main(){float twist=sin(vP.z*95.+vP.y*60.+vN.y*3.);gl_FragColor=vec4(hour(mix(vec3(.42,.30,.20),vec3(.90,.75,.52),clamp(.5+.45*vN.y+.18*twist,0.,1.))),1.);}`,
+    "attribute vec3 of;varying vec3 vP,vO;void main(){vP=position;vO=of;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_Position.z+=.0006*gl_Position.w;}",
+    `varying vec3 vP,vO;${HOUR}${NOISE}${LIT}${STONE}void main(){vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));if(!gl_FrontFacing)n=-n;vec3 c=lit(stone(vP,h2(vO.xy*7.)),n,.55);c*=mix(.62,1.,smoothstep(-3.4,.6,vP.y));gl_FragColor=vec4(hour(c),1.);}`,
   );
-  add(rope(0.038), {}, skin, "void main(){gl_FragColor=vec4(.09,.065,.11,1.);}", { side: T.BackSide });
-
-  // The lake behind the wall. It is painted as it is when it is full, and lies as high as it stands now.
-  const water = { map: { value: tex.flood }, box: box("flood"), gap: { value: gap } };
-  const plane = new T.PlaneGeometry(58, 34, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, o.gap[1] - 17.4);
-  add(
-    plane,
-    { ...water, full: { value: o.full }, bed: { value: o.bed } },
-    "uniform float level,full,bed,broke;varying vec3 vP;void main(){vP=vec3(position.x,full,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(position.x,mix(bed,full,level),position.z,1.);gl_Position.z-=.0012*gl_Position.w*step(0.,broke);if(level<.004)gl_Position=vec4(2.,2.,2.,1.);}",
-    `precision highp float;varying vec3 vP;uniform vec3 gap;uniform float time,broke;${CUT}${HOUR}${SEEN}${NOISE}
-void main(){if(cut(at(vP)).a<.9||broke<0.&&vP.z>gap.z-1.1||vP.z>gap.z-1.3&&abs(vP.x-gap.x)>2.1)discard;
-// Once it broke, the lake goes over the edge in tongues, and never along one line.
-float rim=broke<0.?9.:gap.z-1.35+1.25*vn(vec2(vP.x*1.7+4.,time*.5))+.30*vn(vec2(vP.x*5.5,time*.9))-vP.z;if(rim<0.)discard;vec3 p=vP;p.z-=3.2*(1.-smoothstep(0.,.8,broke))*smoothstep(4.,1.5,length(p.xz-gap.xz));
-p.x+=.22*(vn(p.xz*1.3+time*.35)-.5);p.z+=.55*(vn(p.xz*vec2(.9,1.6)-time*.30)-.5);p.z=min(p.z,gap.z-.95);
-vec4 C=cut(at(p));vec3 c=C.a>.9?C.rgb:cut(at(vP)).rgb;vec2 w=p.xz*vec2(1.5,.62);w+=.9*vec2(vn(w*1.1+time*.12),vn(w*1.3-time*.15));float near=smoothstep(26.,4.,gap.z-vP.z);
-float a=vn(w*vec2(1.,1.)+vec2(time*.22,0.)),b=vn(w*vec2(2.3,3.1)-vec2(time*.28,time*.1)),g=a*.62+b*.38,e=fwidth(g)*1.2+.006;
-c=mix(vec3(dot(c,vec3(.3,.5,.2)))*vec3(.80,1.04,1.10),c,.35);
-c=mix(c,vec3(.20,.56,.68),smoothstep(.47-e,.47-e-.07,g)*.42);c=mix(c,vec3(.13,.44,.60),smoothstep(.35,.35-e,g)*.35);c=mix(c,vec3(.95,1.,1.),smoothstep(.66-e,.66+e,g)*.8);c=mix(c,vec3(.95,1.,1.),smoothstep(.016+e,.016,abs(g-.52))*.45*near);c=mix(c,vec3(.96,1.,1.),smoothstep(.16,.08,rim)*.85);c=mix(c,vec3(.07,.24,.38),smoothstep(.035,.015,rim)*.7);gl_FragColor=vec4(hour(c),1.);}`,
+  const breaks = shape("breaks", "of");
+  const flies = (grown: string) =>
+    `attribute vec3 of;uniform vec3 gap;uniform float broke;varying vec3 vP,vW,vO;
+vec3 turned(vec3 p,vec3 a,float t){float c=cos(t),s=sin(t);return p*c+cross(a,p)*s+a*dot(a,p)*(1.-c);}
+void main(){vec3 d=of-gap;float r=fract(sin(dot(of,vec3(12.9,78.2,37.7)))*437.5),r2=fract(r*91.7),r3=fract(r*413.),t=max(0.,broke-length(d*vec3(1.,.55,.4))*.07-r*.12);
+vec3 v=vec3(d.x*1.1+(r-.5)*2.4,1.6+3.4*r2+d.y*.5,2.4+5.6*r3),c=of+v*t+vec3(0.,-4.9*t*t,0.);float lands=-2.55-.04*(c.z-gap.z);c.y=max(c.y,lands-.5*t);
+vec3 a=normalize(vec3(r-.5,r2-.5,r3-.5)+1e-3),h=position-of;h+=normalize(h)*${grown};vec3 p=c+turned(h,a,t*(2.2+5.*r));p=mix(p,c,smoothstep(1.9,2.6,t));vP=position;vO=of;vW=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
+  const stones = add(
+    breaks,
+    { gap: { value: gap } },
+    flies("0."),
+    `varying vec3 vP,vW,vO;uniform float broke;${HOUR}${NOISE}${LIT}${STONE}void main(){vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(!gl_FrontFacing)n=-n;float own=h2(vO.xy*7.+vO.z);vec3 c=mix(lit(stone(vP,own),n,1.)*vec3(.93,.98,1.16),stone(vP,own)*vec3(.90,.84,.98),.35*smoothstep(.35,.0,broke));c*=mix(vec3(1.),vec3(1.28,1.25,1.20),smoothstep(.55,.90,n.y));
+float wetly=smoothstep(.45,.70,fb(vP.xy*2.3+own*9.));c=mix(c,c*vec3(.62,.66,.78),wetly*.7);vec3 e=normalize(cameraPosition-vW);c+=vec3(1.,.95,.88)*pow(max(0.,dot(reflect(-e,n),SUN)),12.)*.30*wetly;gl_FragColor=vec4(hour(c),1.);}`,
   );
-
-  // What comes through the gap: painted water that is carried down, always a little of it anew.
-  add(
-    shape("flood"),
-    water,
-    `uniform vec3 gap;uniform float broke,time;varying vec3 vP;varying float vOn,vH;void main(){vP=position;float far=position.z-gap.z,front=broke*7.5-1.;vOn=front-far;
-vec3 p=position;p.y-=1.9*(1.-smoothstep(0.,3.5,vOn));float w=p.z*1.5-time*7.;p.y+=(.16*sin(w+p.x*1.9)+.11*sin(w*1.9-p.x*3.1+1.)+.07*sin(w*3.3+p.x*5.))*smoothstep(0.,1.5,far+.6);vH=p.y-position.y;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    `precision highp float;varying vec3 vP;varying float vOn,vH;uniform vec3 gap;uniform float time;${CUT}${HOUR}${SEEN}${NOISE}
-void main(){float n=vn(vP.xz*vec2(2.6,1.4)+vec2(0.,-time*3.));if(vOn<n*1.6)discard;
-float a=fract(time*.9),b=fract(time*.9+.5);vec3 way=vec3(.10,-.24,1.)*1.9;float keep=smoothstep(.0,1.2,vP.z-gap.z+.9);
-vec4 A=cut(at(vP-way*a*keep+way*.5*keep)),B=cut(at(vP-way*b*keep+way*.5*keep));vec4 S=cut(at(vP));if(S.a<.5||vP.z<gap.z-.35)discard;
-vec3 c=mix(A.a>.9?A.rgb:S.rgb,B.a>.9?B.rgb:S.rgb,abs(a*2.-1.));
-float l=dot(c,vec3(.3,.5,.2));c=mix(c,mix(vec3(.46,.72,.86),vec3(.98,1.,1.),smoothstep(.56,.93,l)),.84);c=mix(vec3(.84,.94,.98),c,.45);c*=1.+vH*.75;
-float down=vP.z*1.1+vP.y*.9,x=vP.x-gap.x+.16*(vP.z-gap.z),bent=x+.55*(vn(vec2(x*.9,down*.7-time*2.1))-.5),far=vP.z-gap.z;
-float strand=.5+(.5-.36*smoothstep(2.,6.,far))*cos(bent*(3.1-.16*min(far,6.)))+.5*(vn(vec2(bent*2.3,down*.9-time*4.2))-.5)+1.5*smoothstep(2.,6.,far)*(vn(vec2(bent*1.5,vP.z*.8-time*3.))-.52),e=fwidth(strand)*1.1+.008;
-c=mix(c,mix(vec3(.24,.53,.70),vec3(.44,.71,.85),smoothstep(.05,.42,strand)),smoothstep(.42+e,.42-e,strand)*.92);c=mix(c,vec3(.12,.34,.52),smoothstep(.16+e,.16-e,strand)*.8);
-c=mix(c,vec3(.09,.22,.38),smoothstep(.060+e,.060,abs(strand-.42))*.95);c=mix(c,vec3(1.),smoothstep(.80-e,.80+e,strand)*.9);c=mix(c,vec3(.20,.44,.62),smoothstep(.022+e,.022,abs(strand-.80))*.8);
-float s1=vn(vec2(x*3.9+.7*vn(vP.xz*1.7-vec2(0.,time*2.)),down-time*4.2)),e1=fwidth(s1)*1.2+.012;c=mix(c,vec3(.30,.58,.75),smoothstep(.27+e1,.27-e1,s1)*.8);c=mix(c,vec3(.08,.22,.38),smoothstep(.014+e1,.014,abs(s1-.27))*.85);c=mix(c,vec3(1.),smoothstep(.72-e1,.72+e1,s1)*.9);
-c=mix(c,vec3(.97,.99,1.),smoothstep(2.2,.2,vOn-n*1.6)*.8);gl_FragColor=vec4(hour(c),1.);}`,
+  const line = add(
+    breaks,
+    { gap: { value: gap } },
+    flies(".022"),
+    `varying vec3 vP,vW,vO;void main(){${INK}}`,
+    {
+      side: T.BackSide,
+    },
   );
 
-  // Where the lake bends over the edge: one sheet from its rim into the fall, in streaks that run down.
+  // Inside the gap it is dark and wet.
+  const inside = new T.CylinderGeometry(wide + 0.4, wide + 0.4, 5, 24, 1, true, Math.PI - 0.24, 0.48);
+  const dark = add(
+    inside.translate(cx, o.full - 2.49, cz),
+    {},
+    FLAT,
+    `varying vec3 vP;uniform float time;${HOUR}${NOISE}void main(){float s=vn(vec2(vP.x*5.,vP.y*1.1+time*2.4));gl_FragColor=vec4(hour(mix(vec3(.05,.10,.20),vec3(.11,.33,.46),smoothstep(-2.6,.9,vP.y)*(.55+.6*s))),1.);}`,
+  );
+
+  // The lake behind the dam lies as high as it stands now, and mirrors the shore. Once the dam broke it goes over the edge.
   add(
-    new T.PlaneGeometry(1, 1, 1, 12),
-    { gap: { value: gap }, full: { value: o.full } },
-    `uniform vec3 gap;uniform float full;varying vec2 q;void main(){q=vec2((uv.x-.5)*2.,1.-uv.y);float t=q.y;vec3 p=vec3(gap.x+.03+q.x*(1.74+.34*t),full+.015-3.1*pow(t,2.1),gap.z-1.06+2.1*t);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);gl_Position.z-=.0016*gl_Position.w*smoothstep(.0,.25,t);}`,
-    `precision highp float;varying vec2 q;uniform float time,broke;${HOUR}${NOISE}
-void main(){if(broke<0.)discard;float t=q.y,run=time*1.7,rough=vn(vec2(q.x*7.,t*3.-run));
-float edge=.97-.24*smoothstep(.30,.78,t),side=abs(q.x)+.16*(vn(vec2(t*3.-run,q.x>0.?9.:2.))-.5);
-float n=vn(vec2(q.x*7.5+.5*rough,t*1.5-run*.8))*.6+vn(vec2(q.x*17.,t*3.2-run*1.4))*.4,end=.80+.30*(n-.42)-.10*q.x*q.x-t;
-if(t>(broke-.32)*1.9-.25*n||side>edge||end<0.)discard;
-float u=q.x+.16*(vn(vec2(q.x*2.1,t*1.5-run*.55))-.5),strand=.5+.5*cos(u*8.6+.5)+.45*(n-.5)+.22*t,e=fwidth(strand)*1.1+.008,e2=fwidth(n)*1.2+.008;
-vec3 inside=mix(vec3(.06,.26,.40),vec3(.15,.44,.60),smoothstep(.1,.7,t)),light=mix(vec3(.62,.86,.93),vec3(.95,.99,1.),smoothstep(.45,.95,strand+.25*t));
-light=mix(light,vec3(.42,.72,.84),smoothstep(.40+e2,.40-e2,n)*.75);inside=mix(inside,vec3(.34,.66,.79),smoothstep(.58-e2,.58+e2,n)*.7);
-vec3 c=mix(inside,light,smoothstep(.46-e,.46+e,strand));c=mix(c,vec3(.05,.14,.26),smoothstep(.040+e,.040,abs(strand-.46))*.88);
-c*=mix(.72,1.,smoothstep(.10,.42,t));c=mix(c,vec3(.05,.16,.28),smoothstep(.035,.015,edge-side)*.8);c=mix(c,vec3(.95,.99,1.),smoothstep(.14,.04,end)*.9);gl_FragColor=vec4(hour(c),1.);}`,
+    new T.PlaneGeometry(46, 18, 1, 1).rotateX(-Math.PI / 2).translate(cx, 0, cz - wide - 7.2),
+    { ...places, ...pictures, bed: { value: o.bed } },
+    "uniform float level,full,bed;varying vec3 vP;void main(){vP=vec3(position.x,mix(bed,full,level),position.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);if(level<.004)gl_Position=vec4(2.,2.,2.,1.);}",
+    `varying vec3 vP;uniform vec3 round,gap;uniform float time,broke,melt;${HOUR}${SEEN}${NOISE}${LOOK}
+void main(){vec2 o=vP.xz-round.xy;float back=length(o)-round.z;if(back<.42)discard;float s=atan(o.x,-o.y)*round.z,pull=broke<0.?0.:exp(-dot(vec2(s,back)*vec2(.34,.42),vec2(s,back)*vec2(.34,.42)))*smoothstep(0.,1.,broke);
+vec3 see=normalize(vP-cameraPosition),r=vec3(see.x,-see.y,see.z);vec2 w=vP.xz*vec2(.62,1.25)+vec2(0.,time*.9*pull*3.);float a=fb(w+vec2(time*.16,-time*.08)),b=vn(w*2.9-time*.25);r.xy+=(vec2(a,b)-.5)*vec2(.05,.12);
+float far=(-27.-vP.z)/min(-.05,r.z);vec2 q=at(vP+r*far);q.y=min(q.y,.97);vec3 sky=mix(pick(snow,snowCore,q),pick(bare,bareCore,q),step(.5,melt));
+vec3 c=mix(vec3(.05,.24,.36),vec3(.16,.50,.60),smoothstep(.3,.7,a));c=mix(c,sky*vec3(.84,.97,1.04),.50);c=mix(c,vec3(.86,.97,1.),smoothstep(.66,.72,a*.6+b*.4)*.6);
+float rush=smoothstep(.42,.62,vn(vec2(s*3.1,back*1.3+time*3.4))*.6+vn(vec2(s*7.,back*2.6+time*5.))*.4);c=mix(c,mix(vec3(.50,.80,.88),vec3(.97,1.,1.),rush),pull*.85);c=mix(c,vec3(.94,.99,1.),smoothstep(.62,.46,back+.10*(b-.5))*.55);gl_FragColor=vec4(hour(c),1.);}`,
+  );
+
+  // Foam is drawn as on the sheet: a few clear tones with clean edges, and a thin line of deep blue around them.
+  const FOAM = `float cells(vec2 p){vec2 c=floor(p);float a=9.,b=9.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 g=c+vec2(i,j);float d=length(p-g-.5-(vec2(h2(g),h2(g+17.))-.5)*.85);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
+vec3 water(float s,float deep,float l){float e=fwidth(s)*.8+.006;vec3 low=mix(vec3(.045,.22,.37),vec3(.11,.42,.57),smoothstep(.20,.36,s)),c=mix(low,vec3(.26,.62,.74),smoothstep(.37-e,.37+e,s));
+c=mix(c,vec3(.10,.33,.50),smoothstep(.018+e,.0,abs(s-.475))*.8);c=mix(c,vec3(.68,.85,.94),smoothstep(.48-e,.48+e,s));c=mix(c,vec3(.97,.99,1.),smoothstep(.565-e,.565+e,s));return c*mix(vec3(.66,.73,.97),vec3(1.07,1.02,.95),clamp(l,0.,1.));}`;
+  // One sheet of water from the lake through the gap and down. It runs faster the further it fell, and breaks into foam.
+  const fall = add(
+    new T.PlaneGeometry(1, 1, 24, 30),
+    { ...places, bed: { value: o.bed } },
+    `${NOISE}uniform vec3 gap;uniform float full,time;varying vec2 q;varying vec3 vP;void main(){q=vec2((uv.x-.5)*2.,1.-uv.y);float t=q.y,x=q.x;
+vec3 p=vec3(gap.x+.18+x*mix(2.75,2.0+1.0*t,smoothstep(.1,.4,t)),full+.03-.20*smoothstep(.17,.36,t)-3.05*pow(max(0.,t-.23)/.77,1.7),gap.z-1.9+4.9*t-.55*x*x*t);
+float b=vn(vec2(x*3.1,t*3.-time*2.4))-.5,b2=vn(vec2(x*7.,t*5.-time*3.6))-.5;p.z+=(b*.65+b2*.35)*t;p.y+=(b*.24+b2*.12)*smoothstep(.1,.5,t);vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    `varying vec2 q;varying vec3 vP;uniform float time,broke;${HOUR}${NOISE}${FOAM}
+void main(){if(broke<0.)discard;float t=q.y,x=q.x,down=pow(t,.66)*3.4-time*2.1;if(t>(broke-.05)*1.7-.28*vn(vec2(x*6.,1.))||t<.05+.10*vn(vec2(x*5.,time*1.3))+.05*vn(vec2(x*15.,time*2.)))discard;
+float side=abs(x)+.17*(vn(vec2(down*1.5,x>0.?9.:2.))-.5)+.08*(vn(vec2(down*4.6,x>0.?4.:7.))-.5);if(side>.90)discard;
+float bend=x+.16*(vn(vec2(x*2.2,down*1.1))-.5)+.05*(vn(vec2(x*7.,down*2.6))-.5),s=vn(vec2(bend*6.,down*1.5))*.50+vn(vec2(bend*13.,down*2.9+3.))*.32+vn(vec2(bend*29.,down*6.))*.18;
+float o=vn(vec2((bend-.03)*6.,down*1.5))*.50+vn(vec2((bend-.03)*13.,down*2.9+3.))*.32+vn(vec2((bend-.03)*29.,down*6.))*.18,white=s+.19*smoothstep(.10,.60,t)-.075+.10*smoothstep(.74,.90,side);
+vec3 c=water(white,0.,.62-.38*x+(s-o)*3.2);c=mix(c,vec3(.10,.30,.47),smoothstep(.030,.008,.90-side)*.55);
+c=mix(c,vec3(.97,.99,1.),smoothstep(.78,1.,t)*.5);gl_FragColor=vec4(hour(c),1.);}`,
+  );
+
+  // The flood in the valley before the dam: it runs where the land is low, and is white where it meets the shore and the rocks.
+  const flood = add(
+    shape("flood", "of"),
+    places,
+    `${NOISE}attribute vec3 of;uniform vec3 gap;uniform float broke,time;varying vec3 vP;varying float vOn,vDeep,vH;void main(){vec3 p=position;float far=length((p.xz-gap.xz)*vec2(.8,1.));vOn=broke*6.5-3.2-far;
+float b=vn(p.xz*vec2(.9,.7)-vec2(0.,time*1.9))-.5,b2=vn(p.xz*vec2(1.9,1.5)-vec2(.3*time,time*2.6))-.5,near=smoothstep(9.,2.,far);vH=b*.42+b2*.22;p.y+=vH*(.55+.9*near)+.30*near-1.5*(1.-smoothstep(-1.,2.6,vOn));vDeep=p.y-of.y;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+    `varying vec3 vP;varying float vOn,vDeep,vH;uniform vec3 gap;uniform float time;${HOUR}${NOISE}${FOAM}
+float body(vec2 p){return vn(p*vec2(1.5,.75))*.46+vn(p*vec2(3.7,1.7)+3.)*.32+vn(p*vec2(9.,3.8)+7.)*.22;}
+void main(){float n=vn(vP.xz*vec2(2.2,1.3));if(vOn<n*1.2||vDeep<.16*n)discard;vec2 p=vP.xz,o=p-gap.xz,w=normalize(vec2(o.x*.16+.12*sin(p.y*.5),1.));float far=length(o),t=time*.6,a=fract(t),b=fract(t+.5);
+// What swims on it is carried along, in two turns that follow each other.
+vec2 pa=p-w*(a-.5)*2.6+floor(t)*3.7,pb=p-w*(b-.5)*2.6+floor(t+.5)*3.7+9.;float k=abs(a*2.-1.),s=mix(body(pa),body(pb),k),s2=mix(body(pa+vec2(.10,-.05)),body(pb+vec2(.10,-.05)),k),net=mix(cells(pa*vec2(2.0,1.2)+1.1*vec2(vn(pa*2.1),vn(pa*2.3+9.))),cells(pb*vec2(2.0,1.2)+1.1*vec2(vn(pb*2.1),vn(pb*2.3+9.))),k);
+float shore=smoothstep(.42,.05,vDeep+.45*(n-.5)),white=s+.24*smoothstep(7.5,2.4,far)+.26*shore+vH*.22-.07;white=max(white,.62-net*1.15-.9*smoothstep(.50,.40,mix(vn(pa*.8+5.),vn(pb*.8+5.),k)));
+vec3 c=water(white,0.,.52+vH*1.3+(s-s2)*3.4);c=mix(c,vec3(.97,.99,1.),smoothstep(3.4,1.6,far)*.6);c=mix(c,vec3(.97,.99,1.),smoothstep(1.6,.1,vOn-n*1.2)*.7);gl_FragColor=vec4(hour(c),1.);}`,
   );
 
   return {
     group,
     gap,
+    along,
     lake,
-    flying: [stones, ink],
+    flying: [stones, line],
+    after: [stays, dark, fall, flood],
     dispose() {
       for (const g of shapes) g.dispose();
     },

@@ -14,12 +14,13 @@ export const states: TownPlace = {
     "snow-core": new URL("../../assets/town/states/snow-core.avif", import.meta.url).href,
     "bare-core": new URL("../../assets/town/states/bare-core.avif", import.meta.url).href,
     melt: new URL("../../assets/town/states/melt.avif", import.meta.url).href,
-    flood: new URL("../../assets/town/states/flood.avif", import.meta.url).href,
-    wall: new URL("../../assets/town/states/wall.avif", import.meta.url).href,
+    // Where the dam is, which of its stones are gone once it broke, and where snow lies on it. And what is behind it.
+    dam: new URL("../../assets/town/states/dam.avif", import.meta.url).href,
+    "back-snow": new URL("../../assets/town/states/back-snow.avif", import.meta.url).href,
+    "back-bare": new URL("../../assets/town/states/back-bare.avif", import.meta.url).href,
     ledge: new URL("../../assets/town/states/ledge.avif", import.meta.url).href,
-    wheel: new URL("../../assets/town/states/wheel.avif", import.meta.url).href,
   },
-  size: 2_600_000,
+  size: 1_700_000,
   people: { sun: "#fff0d2", shade: "#a3aed8", edge: "#ffe9b8", bright: 1.08, from: [-0.58, 0.5, 0.5] },
 };
 

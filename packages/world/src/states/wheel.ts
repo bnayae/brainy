@@ -2,13 +2,13 @@ import * as T from "three";
 import { FINGERS, Hands, newHold, type Side } from "../characters/hands";
 import type { Bend } from "../characters/motion";
 import type { Doer, Doing } from "../characters/strike";
+import { HOUR } from "./light";
 import { WHEEL } from "./place";
-import { HOUR, type Now } from "./valley";
+import type { Stands } from "./stand";
+import type { Now } from "./valley";
 
 /** How far the wheel goes round for one mark of heat. */
 const STEP = Math.PI / 6;
-/** Half of what the painting of the wheel shows, when its rim is 1. */
-const SHOWN = 1.3;
 
 /** What the wheel is now. Whoever turns it writes here, and the hands follow. */
 export interface Turned {
@@ -21,29 +21,21 @@ export interface Turned {
   held: number;
 }
 
-/** The big wheel that brings up the sun, with the lantern of the heat in its middle. */
+/** The lantern of the heat in the middle of the big wheel, and the way that the wheel goes round. */
 export class Wheel {
   readonly group = new T.Group();
-  readonly #disc: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   readonly #hub: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
+  readonly #stands: Stands;
+  readonly #turn: T.IUniform<number>;
   readonly #o: Turned;
 
-  constructor(map: T.Texture | undefined, now: Now, o: Turned) {
+  constructor(stands: Stands, now: Now, o: Turned) {
     this.#o = o;
+    this.#stands = stands;
+    this.#turn = now.turn;
     const { high, night, time } = now;
     const vertexShader =
       "varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
-    const wide = 2 * SHOWN * WHEEL.r;
-    this.#disc = new T.Mesh(
-      new T.PlaneGeometry(wide, wide),
-      new T.ShaderMaterial({
-        side: T.DoubleSide,
-        transparent: true,
-        uniforms: { map: { value: map }, high, night },
-        vertexShader,
-        fragmentShader: `varying vec2 q;uniform sampler2D map;${HOUR}void main(){vec4 c=texture2D(map,q);if(c.a<.04)discard;gl_FragColor=vec4(mix(hour(c.rgb),c.rgb*vec3(1.12,1.05,.95),.45*(1.-night)),c.a);}`,
-      }),
-    );
     // Twelve marks stand around the light. They don't go round with the wheel, so that one can count them.
     this.#hub = new T.Mesh(
       new T.PlaneGeometry(0.86, 0.86),
@@ -66,22 +58,21 @@ float body=max(glass,rink),glow=exp(-max(0.,r-.62)*9.)*warm*.55*smoothstep(1.,.8
     );
     this.group.position.set(WHEEL.x, WHEEL.y, WHEEL.z);
     this.#hub.position.z = 0.03;
-    this.#disc.renderOrder = 1;
     this.#hub.renderOrder = 2;
-    this.group.add(this.#disc, this.#hub);
+    this.group.add(this.#hub);
   }
   step() {
     const { marks, heat, lit } = this.#o;
-    this.#disc.rotation.z = -marks * STEP;
+    this.#turn.value = marks * STEP;
+    this.#stands.wheel.rotation.z = -marks * STEP;
+    this.#stands.fire.value = (heat / 12) * lit;
     const u = this.#hub.material.uniforms;
     if (u.heat) u.heat.value = heat;
     if (u.lit) u.lit.value = lit;
   }
   dispose() {
-    for (const m of [this.#disc, this.#hub]) {
-      m.geometry.dispose();
-      m.material.dispose();
-    }
+    this.#hub.geometry.dispose();
+    this.#hub.material.dispose();
   }
 }
 
@@ -97,6 +88,8 @@ const GOES = 0.95;
 const THICK = 0.016;
 /** Both hands turn the wheel: each goes along with it, lets go, and takes it again further back. */
 export class Turns implements Doing {
+  /** Where whoever turns it stands. */
+  readonly feet = new T.Vector3();
   readonly look: [number, number] = [0, 0];
   readonly #o: Doer;
   readonly #t: Turned;
@@ -126,8 +119,10 @@ export class Turns implements Doing {
   }
   hold() {
     const { held, marks } = this.#t;
+    const { body, counted } = this.#o;
+    body.group.getWorldPosition(this.feet);
+    counted?.out(this.feet);
     if (held <= 0) return;
-    const { counted } = this.#o;
     for (const side of ["Left", "Right"] as const) {
       const w = side === "Left" ? 1 : -1;
       const h = this.#holds[side];

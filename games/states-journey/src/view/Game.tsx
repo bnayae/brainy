@@ -186,8 +186,8 @@ export default function Game({
   const point = round.points.find((p) => p.id === reads);
   const title = point?.title ?? told.title;
   const more = point?.text ?? told.more;
-  // What it is all for stays over every step, small. Where it is being told it isn't said twice.
-  const aim = opens || point ? null : done && !show ? told.made : session.aim?.make;
+  // What it is all for is told at the beginning, and what was made of it at the end. Between them there is one question.
+  const aim = opens || point || !done || show ? null : told.made;
   const wrong = !!state.last && state.last !== "right" && !show;
   const mood = show || opens || point ? "ask" : done ? "right" : wrong ? "wrong" : "ask";
   const say = on
