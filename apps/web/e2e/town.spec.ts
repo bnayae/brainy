@@ -859,14 +859,49 @@ test.describe("walking between the places", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the app opens right in the square, and a few words under the map offer to begin from it", async ({
+    page,
+  }) => {
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await page.goto("/");
+    await expect(offer).toBeVisible(slow);
+    await expect(button(page, "הגדרות")).toBeVisible();
+    // They touch nothing that is pressed.
+    const words = await offer.boundingBox();
+    for (const b of await page.getByRole("button").all()) {
+      const box = await b.boundingBox();
+      if (!box || !words) continue;
+      const apart =
+        box.x >= words.x + words.width ||
+        box.x + box.width <= words.x ||
+        box.y >= words.y + words.height ||
+        box.y + box.height <= words.y;
+      expect(apart, (await b.getAttribute("aria-label")) ?? "").toBe(true);
+    }
+    await shot(page, "1-opens");
+    await expect(offer).toBeHidden(slow);
+    await shot(page, "1-opened");
+    // Whoever opens the map before that has understood, and whoever opens the app again is offered again.
+    await page.reload();
+    await expect(offer).toBeVisible(slow);
+    await button(page, "מפה").click();
+    await expect(offer).toBeHidden();
+    await page.getByRole("dialog", { name: "מפה" }).getByRole("button", { name: "לסגור את המפה" }).click();
+    await expect(button(page, "הגדרות")).toBeVisible();
+    await expect(offer).toBeHidden();
+  });
+
   test("a device without 3D gets to the same places, and the map leads from a game to its place", async ({
     page,
   }) => {
     await page.addInitScript(() => {
       HTMLCanvasElement.prototype.getContext = () => null;
     });
-    await page.goto("/#/place/square");
-    await expect(page.getByRole("heading", { name: "לאן הולכים?" })).toBeVisible();
+    await page.goto("/");
+    // The square is seen whole, with nothing over it but the map and a few words, and they stay.
+    const offer = page.getByText("אפשר לבחור מכאן לאן ללכת");
+    await expect(offer).toBeVisible();
+    await expect(page.locator("main").getByRole("button")).toHaveCount(0);
     await fits(page);
     await shot(page, "5-flat");
     const map = page.getByRole("dialog", { name: "מפה" });
@@ -887,12 +922,29 @@ test.describe("walking between the places", () => {
       await map.getByRole("button", { name: "לסגור את המפה" }).click();
       await expect(map).toBeHidden();
     }
+    // Everywhere the map alone leads on: from the square to all that it has, and back.
     await page.goto("/#/place/square");
-    await button(page, "רחוב לוח הכפל").click();
-    await expect(page.getByRole("heading", { name: "רחוב לוח הכפל" })).toBeVisible();
-    await button(page, "כיכר המזרקה").click();
-    await button(page, "שכונת הגאומטריה").click();
-    await button(page, "רחוב הגגות").click();
+    await button(page, "מפה").click();
+    for (const title of [
+      "רחוב לוח הכפל",
+      "אזור השברים",
+      "שכונת הגאומטריה",
+      "נמל החילוק",
+      "רחוב המילים",
+      "הגן החי",
+      "רחוב הארצות",
+      "רחוב הכימיה",
+      "הנפחייה",
+      "רחוב הפיזיקה",
+    ])
+      await expect(map.getByRole("button", { name: new RegExp(`^${title}`) })).toBeAttached();
+    await map.getByRole("button", { name: "לסגור את המפה" }).click();
+    for (const title of ["רחוב לוח הכפל", "כיכר המזרקה", "שכונת הגאומטריה"]) {
+      await byMap(page, title);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      await expect(offer).toBeVisible();
+    }
+    await byMap(page, "רחוב הגגות");
     await expect(page).toHaveURL(/#\/game\/geometry-triangles$/);
     await byMap(page, "שכונת הגאומטריה");
     await expect(page).toHaveURL(/#\/place\/geometry$/);
