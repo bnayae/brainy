@@ -31,7 +31,7 @@ import greece from "./cards";
 import { Bar, Rings, read, work } from "./icons";
 import { thumb, useKeys } from "./keys";
 import { walkLine } from "./lines";
-import { Guide, Tale, Taste } from "./Pages";
+import { Guide, Tale, Taste, Traces } from "./Pages";
 import { Scene } from "./scene";
 import TableSign, { TABLE } from "./TableSign";
 import { World } from "./World";
@@ -50,6 +50,9 @@ const BENCH = "bench";
 const HOME = "square";
 /** Where the table of sparks over the furnace leads: to the street with the house of the elements. */
 const ELEMENTS = "chemistry";
+/** The mine behind the furnace, and what one brings from there. */
+const MINE = "mine";
+const ORE = "malachite";
 /** How long the giant is seen before a card comes over him, and how long when he is whole and waves. */
 const LOOKS = 1300;
 const WAVES = 2200;
@@ -59,7 +62,7 @@ const kept: {
   session?: Session;
   /** How many plates there were when this visit began. */
   made?: number;
-  now?: Pick<GameProps<Script>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards">;
+  now?: Pick<GameProps<Script>, "keep" | "onSave" | "onFinish" | "onMoment" | "cards" | "ways" | "carries">;
 } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
@@ -156,11 +159,12 @@ export default function Game({
   onMap,
   covered,
   saved,
+  carries,
 }: GameProps<Script>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  kept.now = { keep, onSave, onFinish, onMoment, cards };
+  kept.now = { keep, onSave, onFinish, onMoment, cards, ways, carries };
   const [session] = useState(() => {
     kept.session ??= new Session({
       scripts: content.items,
@@ -170,6 +174,12 @@ export default function Game({
       onMoment: (m) => kept.now?.onMoment?.(m),
       has: (c) => !kept.now?.cards || kept.now.cards.held.includes(c),
       give: (c) => kept.now?.cards?.give(c),
+      mine: {
+        there: () => !!kept.now?.ways?.some((w) => w.id === MINE && !w.late),
+        ore: () => !!kept.now?.carries?.has(ORE),
+        took: () => kept.now?.carries?.took(ORE),
+        wants: () => kept.now?.carries?.asks(ORE),
+      },
       saved,
     });
     kept.made ??= kept.session.state.made;
@@ -230,8 +240,21 @@ export default function Game({
 
   const tell = (id: string) => setTale(stories.find((s) => s.id === id) ?? null);
   const out = ways?.find((w) => w.id === HOME)?.go ?? onLeave;
+  const below = ways?.find((w) => w.id === MINE);
+  const mine = below && !below.late ? below.go : undefined;
+  const opens = !!mine;
+  // It was still on its way to this device, and now the lift can be there.
+  useEffect(() => {
+    if (!town || !opens) return;
+    town.coming(1);
+    scene.digs();
+  }, [town, opens, scene]);
   const elements = ways?.find((w) => w.id === ELEMENTS)?.go;
   const act = useCallback(() => {
+    const { open, origin } = session.state;
+    if (open && origin?.look) return session.peek(null);
+    if (open && origin && (origin.at === "stone" || origin.right)) return session.on();
+    if (open && origin?.at === "ore") return session.smelt();
     if (session.state.open && session.choice) return session.choice.pick(pick);
     if (look) return setLook(null);
     if (session.state.open) return session.strike();
@@ -239,6 +262,11 @@ export default function Game({
     if (spot) return setTale(stories.find((s) => s.id === spot) ?? null);
     town?.goIn();
   }, [spot, pick, town, session, look]);
+  /** Down with the lift that one stands before. */
+  const descend = useCallback(() => {
+    session.leave();
+    if (!town?.goTo(MINE) && mine) setLeaving({ go: mine });
+  }, [session, town, mine]);
   // It is there only while the plate waits for the hammer.
   const waiting = state.open && state.phase === "strike" && !state.struck;
   useEffect(() => {
@@ -280,6 +308,7 @@ export default function Game({
     Number(!!sky) +
     Number(!!sky?.card) +
     Number(!!look) +
+    Number(state.open && !!state.origin?.look) +
     Number(state.open);
   const back = () => {
     if (menu) return signs.back();
@@ -290,6 +319,7 @@ export default function Game({
     if (card) return session.seen();
     if (sky) return setSky(sky.card ? { card: null } : null);
     if (look) return setLook(null);
+    if (state.origin?.look) return session.peek(null);
     if (state.open) return session.leave();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
@@ -302,7 +332,7 @@ export default function Game({
       ? { name: "לשולחן העבודה", drawing: work }
       : { name: story ? `לקרוא את הסיפור על ${story.title}` : "", drawing: read };
   const { begin } = state.script.words;
-  const doorName = door?.to === ELEMENTS ? `אל ${TABLE}` : "חזרה לכיכר";
+  const doorName = door?.to === ELEMENTS ? `אל ${TABLE}` : door?.to === MINE ? "לרדת אל המכרה" : "חזרה לכיכר";
   const say =
     spot === BENCH
       ? begin.here
@@ -311,7 +341,9 @@ export default function Game({
         : door
           ? door.to === ELEMENTS
             ? "כאן ממשיכים אל הטבלה המחזורית."
-            : "כאן חוזרים לכיכר."
+            : door.to === MINE
+              ? "כאן יורדים במעלית אל המכרה."
+              : "כאן חוזרים לכיכר."
           : walked
             ? begin.walk
             : "הולכים עם הג'ויסטיק או עם החצים, וגוררים כדי להסתכל מסביב.";
@@ -358,8 +390,13 @@ export default function Game({
             )}
             <Help
               help={help}
-              about={`${order.id} ${phase} ${state.know.at}`}
-              missed={state.open && (state.missed || (phase === "know" && state.know.wrong.length > 0))}
+              about={`${order.id} ${phase} ${state.origin?.at ?? state.know.at}`}
+              missed={
+                state.open &&
+                (state.missed ||
+                  (phase === "know" && state.know.wrong.length > 0) ||
+                  !!state.origin?.wrong.length)
+              }
               so={soFar(state)}
               hint={
                 state.open &&
@@ -367,7 +404,13 @@ export default function Game({
                 !state.test &&
                 state.hints < order.hints.length && { more: !!state.hints, go: () => session.hint() }
               }
-              steps={!state.test && !tale && { name: "איך מחשבים?", go: () => setGuide(true) }}
+              steps={
+                !state.test &&
+                !tale && {
+                  name: state.open && state.origin ? "איך מגלים?" : "איך מחשבים?",
+                  go: () => setGuide(true),
+                }
+              }
               alone={!!state.test && phase !== "over" && (() => session.practise())}
             />
             <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
@@ -380,7 +423,9 @@ export default function Game({
           ) : (
             <World
               character={character}
-              from={from === undefined ? undefined : HOME}
+              from={from === undefined ? undefined : from === MINE ? MINE : HOME}
+              shut={below ? undefined : [MINE]}
+              closed={(to) => to === MINE && !!kept.now?.ways?.find((w) => w.id === MINE)?.late}
               calm={calm}
               sound={sound}
               onReady={ready}
@@ -389,7 +434,9 @@ export default function Game({
               onPick={setPick}
               onAway={() => session.leave()}
               onAside={setSide}
-              onThrough={(to) => setLeaving({ go: () => (to === ELEMENTS ? elements : out)?.() })}
+              onThrough={(to) =>
+                setLeaving({ go: () => (to === ELEMENTS ? elements : to === MINE ? mine : out)?.() })
+              }
               // First one made bronze, and then one may go and see where its two metals belong.
               grows={() => !!elements && !session.state.open && session.state.made > 0}
               onTrip={() => setWalked(true)}
@@ -438,12 +485,13 @@ export default function Game({
             </>
           )}
           {state.open && (town || flat) && !over && (
-            <div className="bf-bench" data-phase={state.phase}>
+            <div className="bf-bench" data-phase={state.phase} data-at={state.origin?.at}>
               <Bench
                 session={session}
                 flat={flat}
                 here={pick}
                 onGo={(i) => town?.goToPick(i)}
+                onLift={descend}
                 look={look}
                 onLook={(id) => {
                   sound.play("tap");
@@ -468,7 +516,12 @@ export default function Game({
               onClose={() => setTaste(false)}
             />
           )}
-          {guide && <Guide script={state.script} onClose={() => setGuide(false)} />}
+          {guide &&
+            (state.open && state.origin ? (
+              <Traces onClose={() => setGuide(false)} />
+            ) : (
+              <Guide script={state.script} onClose={() => setGuide(false)} />
+            ))}
           {tale && <Tale key={tale.id} story={tale} onClose={() => setTale(null)} />}
           {card && !busy && !menu && (
             <Found card={card} set={greece} held={cards?.held ?? []} onClose={() => session.seen()} />

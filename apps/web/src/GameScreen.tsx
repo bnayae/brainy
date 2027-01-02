@@ -15,7 +15,7 @@ import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from "react
 import { backend } from "./backend";
 import { forAllOf, heldCards, useCards } from "./cards";
 import { filesOf, gameById, opening } from "./games";
-import { keeper } from "./keep";
+import { carrier, keeper } from "./keep";
 import { keep, kept } from "./kept";
 import { Lobby } from "./Lobby";
 import { bestOf, saveResult } from "./results";
@@ -67,6 +67,7 @@ export default function GameScreen({
   const [round, setRound] = useState(0);
   const [link, setLink] = useState<Link>();
   const memory = useMemo(() => keeper(game.id), [game]);
+  const [carries] = useState(carrier);
   const cards = useCards();
   // The card of the whole game, once. It waits until one saw how it ended.
   const [came, setCame] = useState<string>();
@@ -153,6 +154,7 @@ export default function GameScreen({
           keep={memory}
           cards={cards}
           finds={finds}
+          carries={carries}
           onMoment={(moment) => {
             bag.current?.effort(moment);
             linkAfter(moment).then(setLink, () => setLink(undefined));

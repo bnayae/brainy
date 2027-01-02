@@ -2,9 +2,22 @@
 import { describe, expect, test } from "vitest";
 import game from "../index";
 import { Session, type Step, stepOf, waitsOf } from ".";
+import { rightOf } from "./origin";
 
-const begin = (made: number, random: () => number) =>
-  new Session({
+/** `mine`: one can go there, and the stones are already here once somebody wants them. */
+const begin = (made: number, random: () => number, mine = false) => {
+  let ore = false;
+  return new Session({
+    mine: {
+      there: () => mine,
+      ore: () => ore,
+      took: () => {
+        ore = false;
+      },
+      wants: () => {
+        ore = true;
+      },
+    },
     scripts: game.packs[0]?.items ?? [],
     kept: { made },
     keep: () => {},
@@ -15,6 +28,7 @@ const begin = (made: number, random: () => number) =>
     random,
     now: () => 0,
   });
+};
 /** Numbers that look random, and are the same every time. */
 const dice = (seed: number) => () => {
   seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -27,6 +41,16 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
     const other = ask?.of.find((m) => m !== ask.right && !s.state.know.wrong.includes(m));
     if (ask) s.pick((wrong && other) || ask.right);
   },
+  where: (s, wrong) => {
+    const { of = [], wrong: was = [] } = s.state.origin ?? {};
+    const other = of.findIndex((p, i) => !rightOf(p) && !was.includes(i));
+    s.choice?.pick(wrong && other >= 0 ? other : of.findIndex(rightOf));
+  },
+  closer: (s) => s.on(),
+  stone: (s) => s.on(),
+  lift: (s) => s.on(),
+  ore: (s) => s.smelt(),
+  build: (s) => s.on(),
   known: (s) => s.known(),
   guess: (s, wrong) => s.choice?.pick(wrong ? 1 : 0),
   hit: (s) => s.strike(),
@@ -56,7 +80,8 @@ const does: Record<Exclude<Step, "over">, (s: Session, wrong: boolean) => unknow
   card: (s) => s.seen(),
   // What the place says when it has shown it.
   watch: (s) => {
-    if (s.state.phase === "trial") s.weighed();
+    if (s.state.phase === "origin") s.melted();
+    else if (s.state.phase === "trial") s.weighed();
     else if (s.state.phase === "try") s.shown();
     else if (s.state.phase === "pour") s.poured();
     else if (s.state.phase === "strike") s.cast();
@@ -69,7 +94,7 @@ describe("the next step", () => {
     const seen = new Set<Step>();
     for (let seed = 1; seed <= 60; seed++) {
       const random = dice(seed * 7919);
-      const s = begin(seed % 9, random);
+      const s = begin(seed % 9, random, seed % 2 > 0);
       s.come();
       if (seed % 5 === 0) s.examine();
       for (let i = 0; i < 160; i++) {

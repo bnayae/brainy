@@ -1,0 +1,21 @@
+{
+  "name": "@brainy/mine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./sign": "./src/sign.ts"
+  },
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "dependencies": {
+    "@brainy/game-sdk": "0.1.0",
+    "@brainy/ui": "0.1.0",
+    "@brainy/world": "0.1.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  }
+}

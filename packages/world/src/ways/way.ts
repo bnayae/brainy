@@ -23,6 +23,8 @@ export interface Way {
   act?(o: Doer): Doing;
   /** Where the player walks to by itself while it waits. Without it, it goes straight to `stand`. */
   lead?(s: Show): readonly [x: number, z: number] | null;
+  /** It was closed until now, and somebody has found out what opens it. */
+  opens?(): void;
   /** Whether its own part of the wait is over, and it may open. Without it, it is over with the wait. */
   ready?(): boolean;
 }
@@ -122,6 +124,8 @@ export interface WayKind {
   clears?: { names: readonly string[]; near: number };
   /** A hole in what is painted there: x from and to, z from and to, and how high it goes. */
   gap?: readonly [number, number, number, number, number];
+  /** That hole is there only once what fills it has come (`brings`). Until then one sees what is painted there. */
+  fills?: true;
   /** The shortest wait, in seconds. */
   least: number;
   /** What stops one there: x, z, half width, half depth, and how high it is. */

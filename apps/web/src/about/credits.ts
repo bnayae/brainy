@@ -264,7 +264,10 @@ export const credits: Credit[] = [
     by: "Arseny Kapoulkine",
     licence: "MIT",
     at: "https://github.com/zeux/meshoptimizer",
-    packages: ["three/examples/jsm/libs/meshopt_decoder.module.js"],
+    packages: [
+      "three/examples/jsm/libs/meshopt_decoder.module.js",
+      "three/examples/jsm/libs/meshopt_simplifier.module.js",
+    ],
     text: { copy: "MIT", notice: "Copyright (C) 2016-2026, by Arseny Kapoulkine" },
   },
   {

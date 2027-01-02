@@ -12,6 +12,7 @@ export {
 export { type Made, made, plateOf, testOf } from "./made";
 export { type Step, stepOf, waitsOf } from "./next";
 export { type Order, order, type Plate, plates } from "./order";
+export { type Clue, cluesOf, type Origin, type Place } from "./origin";
 export { type Attempt, fill, type Script, script } from "./script";
 export {
   type Choice,

@@ -48,6 +48,15 @@ export const flame = (
     />
   </Draw>
 );
+/** The cage of a lift, and the way down. */
+export const lift = (
+  <Draw>
+    <path
+      strokeWidth="2.800"
+      d="M10 8h28M12 8v34M36 8v34M12 42h24M17 20h14v22H17zM24 8v12M24 25v10M20 31l4 4 4-4"
+    />
+  </Draw>
+);
 /** The sign of a way to another subject: two rings that hold each other. */
 export const Rings = () => (
   <svg className="bf-icon" viewBox="0 0 24 24" aria-hidden="true">

@@ -47,6 +47,10 @@
     "files": ["town/languages/*", "town/views/race.avif", "words/*"],
     "stays": []
   },
+  "mine": {
+    "files": ["town/mine/*", "town/forge/mouth*", "town/forge/stones.*", "ways/to/mine.avif"],
+    "stays": []
+  },
   "mouths": {
     "files": ["mouth/*", "mirrors/*/*"],
     "stays": []

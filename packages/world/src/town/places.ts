@@ -426,6 +426,11 @@ export const inside: Record<string, string> = {
   potions: "chemistry",
   race: "languages",
 };
+/**
+ * What one gets to only from inside a game, once one has found out that it is there. So it isn't on the map, which would
+ * tell it, and whoever is in it is marked at that game.
+ */
+export const under: Record<string, string> = { mine: "forge" };
 /** The street on whose map a place or a game stands. A game can be entered from another one, such as the sailing from the sea. */
 export const streetOf = (id: string): string =>
   !inside[id] || pictures[id] ? id : streetOf(inside[id] as string);
@@ -433,10 +438,11 @@ export const streetOf = (id: string): string =>
 export const beyond: Record<string, string> = { body: "biology" };
 /** Where one is when one has gone out of a place or a game. Nothing is outside of the square. */
 export const homeOf = (id: string): string | undefined =>
-  id === "square" ? undefined : (outside(id) ?? inside[id] ?? beyond[id] ?? "square");
+  id === "square" ? undefined : (outside(id) ?? inside[id] ?? under[id] ?? beyond[id] ?? "square");
 export const titles: Record<string, string> = {
   ...Object.fromEntries([...places, ...secrets].map((p) => [p.id, p.title])),
   ...intoGames,
+  mine: "המכרה",
 };
 /** Where one can go from a place, for a device that can't show it. The same gates as in its file, but for the secret ones. */
 export const waysFrom = (id: string): string[] => {

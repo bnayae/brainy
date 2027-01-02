@@ -6,6 +6,7 @@ export type Part =
   | "countries"
   | "english"
   | "languages"
+  | "mine"
   | "mouths"
   | "music"
   | "news"

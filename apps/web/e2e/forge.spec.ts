@@ -219,6 +219,11 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    // Where the metals come from is asked in a test of its own (underground.spec.ts).
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":0,"found":3}');
+    });
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await fits(page);
@@ -445,7 +450,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":1,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     const map = async () => {
@@ -529,7 +534,7 @@ test.describe("in the forge of Hephaestus", () => {
   }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2}'));
+    await page.addInitScript(() => localStorage.setItem("brainy.keep.bronze-forge", '{"made":2,"found":3}'));
     await page.goto("/#/game/bronze-forge");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await toBench(page);
