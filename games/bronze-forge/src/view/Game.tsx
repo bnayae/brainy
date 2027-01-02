@@ -29,7 +29,7 @@ import tales from "../packs/stories.json";
 import { Bench, FACE } from "./Bench";
 import greece from "./cards";
 import { Bar, Rings, read, work } from "./icons";
-import { useKeys } from "./keys";
+import { thumb, useKeys } from "./keys";
 import { walkLine } from "./lines";
 import { Guide, Tale, Taste } from "./Pages";
 import { Scene } from "./scene";
@@ -411,16 +411,7 @@ export default function Game({
               </div>
             </section>
           )}
-          {town && walks && (
-            <Stick
-              onMove={(x, y) => {
-                // A thumb that only rests on it goes nowhere yet.
-                if (session.state.open && Math.hypot(x, y) < 0.3) return;
-                if (x || y) onWalk();
-                town.steer(x, y);
-              }}
-            />
-          )}
+          {town && walks && <Stick onMove={thumb(town, () => session.state.open, onWalk)} />}
           {town && !state.open && !over && (
             <>
               {walks && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
