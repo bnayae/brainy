@@ -1,7 +1,8 @@
 """What is checked again and what isn't. No network."""
-import os, sys, unittest
+import os, re, sys, unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
+import parts as shared
 import plan as p
 
 TEXT = open(os.path.join(os.path.dirname(__file__), "..", p.WORKFLOW), encoding="utf-8").read()
@@ -17,25 +18,27 @@ def run(files, green=(OLD,), back=(OLD, OLDER), **more):
 
 class Plan(unittest.TestCase):
     def test_a_commit_that_passed_is_not_checked_again(self):
-        self.assertEqual(run([], green=(HEAD,)), (set(), HEAD))
+        self.assertEqual(run([], green=(HEAD,)), (set(), HEAD, set()))
 
     def test_unless_someone_asks(self):
-        self.assertEqual(run([], green=(HEAD,), again=True), (ALL, None))
+        self.assertEqual(run([], green=(HEAD,), again=True), (ALL, None, set()))
 
     def test_nothing_passed_so_everything_is_checked(self):
-        self.assertEqual(run(["log/2027-01-01-0000-a.md"], green=()), (ALL, None))
+        self.assertEqual(run(["log/2027-01-01-0000-a.md"], green=()), (ALL, None, set()))
 
     def test_words_ask_only_for_the_rules(self):
         words = ["specs/2027-01-01-0000-a.md", "log/2027-01-01-0000-a.md", "docs/store/whats-new.txt", "AGENTS.md"]
-        self.assertEqual(run(words), ({"check"}, OLD))
+        self.assertEqual(run(words), ({"check"}, OLD, set()))
 
-    def test_a_browser_test_asks_for_the_jobs_that_run_it(self):
-        self.assertEqual(run(["apps/web/e2e/forge.spec.ts"])[0], {"check", "play-forge"})
-        self.assertEqual(run(["apps/web/e2e/characters.spec.ts"])[0], {"check", "play-menu"})
-        self.assertEqual(run(["apps/web/e2e/later.spec.ts"])[0], {"check", "play-later"})
-        # Nobody names it, so the job that takes the rest runs it. A new one too.
-        for new in ("solo", "never-seen"):
-            self.assertEqual(run([f"apps/web/e2e/{new}.spec.ts"])[0], {"check", "play-through"})
+    def test_a_browser_test_asks_only_for_itself(self):
+        self.assertEqual(run(["apps/web/e2e/forge.spec.ts"]), ({"check", "play"}, OLD, {"forge"}))
+        two = ["apps/web/e2e/forge.spec.ts", "apps/web/e2e/town.spec.ts"]
+        self.assertEqual(run(two), ({"check", "play"}, OLD, {"forge", "town"}))
+        # Nobody names a new one, and it is in the parts by itself.
+        self.assertEqual(run(["apps/web/e2e/never-seen.spec.ts"]), ({"check", "play"}, OLD, {"never-seen"}))
+        # One that needs a database has a job of its own, and what it costs to open too.
+        self.assertEqual(run(["apps/web/e2e/solo.spec.ts"]), ({"check", "play-through"}, OLD, set()))
+        self.assertEqual(run(["apps/web/e2e/speed.spec.ts"]), ({"check", "play", "play-speed"}, OLD, {"speed"}))
 
     def test_whatever_reaches_the_app_or_is_not_known_asks_for_everything(self):
         for f in (
@@ -43,6 +46,8 @@ class Plan(unittest.TestCase):
             "packages/world/src/index.ts",
             "apps/web/e2e/gate.ts",
             "apps/web/playwright.config.ts",
+            "ci/parts.py",
+            "ci/browser.sh",
             "apps/android/android/app/build.gradle",
             "supabase/migrations/20270101000000_a.sql",
             ".github/workflows/ci.yml",
@@ -51,31 +56,43 @@ class Plan(unittest.TestCase):
             "budgets.json",
             "something/new.md",
         ):
-            self.assertEqual(run([f, "log/2027-01-01-0000-a.md"]), (ALL, None), f)
+            self.assertEqual(run([f, "log/2027-01-01-0000-a.md"]), (ALL, None, set()), f)
 
     def test_what_a_failed_commit_brought_is_still_checked(self):
         # The one before only had words, but it stands on code that never passed.
         code = ["packages/ui/src/Help.tsx", "log/2027-01-01-0000-a.md"]
-        self.assertEqual(run({OLD: ["log/2027-01-01-0000-a.md"], OLDER: code}, green=(OLDER,)), (ALL, None))
+        self.assertEqual(run({OLD: ["log/2027-01-01-0000-a.md"], OLDER: code}, green=(OLDER,)), (ALL, None, set()))
 
     def test_the_closest_match_is_relied_on(self):
         got = {OLD: ["apps/web/e2e/town.spec.ts"], OLDER: ["log/2027-01-01-0000-a.md"]}
-        self.assertEqual(run(got, green=(OLD, OLDER)), ({"check"}, OLDER))
+        self.assertEqual(run(got, green=(OLD, OLDER)), ({"check"}, OLDER, set()))
 
     def test_the_workflow_is_read_whole(self):
-        self.assertIn("play-town", ALL)
-        self.assertIn("android", ALL)
-        self.assertFalse(ALL & p.AROUND)
-        named, rest = p.browser_jobs(JOBS)
-        self.assertEqual(rest.keys(), {"play-through"})
-        # What the rest leaves out has a job of its own, or nobody would run it.
-        self.assertEqual(rest["play-through"], set(named))
+        self.assertEqual(ALL, {"check", "android-later", "play-through", "play", "play-speed", "android"})
+        # What the parts leave out has a job that names it, or nobody would run it.
+        for test, title in shared.OWN.items():
+            named = [line for line in TEXT.splitlines() if "npm run e2e --" in line and f" {test}.spec" in line]
+            self.assertEqual(len(named), 1, test)
+            self.assertEqual(re.findall('--grep "(.*)"', named[0]), [title[1:]] if title else [], test)
         # Every job waits for the plan and asks it, and the release waits for all of them.
         release = TEXT.split("\n  release:\n", 1)[1]
         for job, body in JOBS.items():
             self.assertIn("needs: plan\n", body, job)
             self.assertIn(f"if: contains(fromJSON(needs.plan.outputs.run), '{job}')\n", body, job)
-            self.assertRegex(release.split("if:", 1)[0], rf"(?m)^\s+{job},$", job)
+            self.assertRegex(release.split("if:", 1)[0], rf"[\[ ]{job}[,\]]", job)
+
+
+class Try(unittest.TestCase):
+    def test_what_was_asked_or_what_the_branch_changed(self):
+        changed = ["apps/web/e2e/town.spec.ts", "apps/web/e2e/gate.ts", "log/2027-01-01-0000-a.md"]
+        self.assertEqual(p.tried([], changed), ["town"])
+        self.assertEqual(p.tried(["sea", "forge"], changed), ["forge", "sea"])
+        self.assertEqual(p.tried([], changed[1:]), [])
+
+    def test_a_try_never_takes_the_computers_of_a_version(self):
+        folder = os.path.join(os.path.dirname(__file__), "..", ".github/workflows")
+        self.assertIn("max-parallel: ${{ fromJSON(needs.plan.outputs.most) }}", open(f"{folder}/try.yml", encoding="utf-8").read())
+        self.assertEqual([f for f in os.listdir(folder) if f.startswith("try-")], [], "tries go through try.yml")
 
 
 class Proof(unittest.TestCase):
@@ -112,8 +129,8 @@ class Confirm(unittest.TestCase):
 
     def test_anything_else_stays_here(self):
         skipped = {"check": {"result": "skipped"}}
-        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play-town": {"result": "failure"}})))
-        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play-town": {"result": "cancelled"}})))
+        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play": {"result": "failure"}})))
+        self.assertTrue(p.confirm(ALL, "", self.needs(**{"play": {"result": "cancelled"}})))
         self.assertTrue(p.confirm(set(), "", self.needs(**skipped)), "skipped with no proof")
         self.assertTrue(p.confirm({"check"}, HEAD, self.needs(**skipped)), "the plan asked for it")
         self.assertTrue(p.confirm(set(), HEAD, self.needs(plan={"result": "failure"})))

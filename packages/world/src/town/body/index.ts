@@ -171,6 +171,10 @@ export class Body implements Live, Skeletons {
       plate: plate ? this.#data.plate.names.indexOf(plate) + 1 : 0,
     };
   }
+  call(on: boolean) {
+    this.#calls = on;
+  }
+  #calls = false;
   /** What stands out comes softly, and breathes. */
   #stands(dt: number) {
     const { bone, one, all } = this.#shows;
@@ -226,14 +230,16 @@ export class Body implements Live, Skeletons {
     }
     this.#stands(dt);
     const bone = this.#boneAt(her.x, her.z);
-    const told = bone || this.#shows.plate;
+    // Less than zero is every bone of the plate.
+    const told = bone || this.#shows.plate || (this.#calls ? -1 : 0);
     const { lit } = this.#under;
     if (told && told !== this.#under.bone.value) {
       this.#under.bone.value = told;
       lit.value = this.#calm ? 1 : Math.min(lit.value, 0.25);
       if (bone) this.#bone.write(this.#data.plate.names[bone - 1] ?? "", "rtl");
     }
-    lit.value += ((told ? 1 : 0) - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
+    const goal = told < 0 ? (this.#calm ? 0.8 : 0.5 + 0.4 * Math.sin(this.#t * 4)) : told ? 1 : 0;
+    lit.value += (goal - lit.value) * (this.#calm ? 1 : 1 - Math.exp(-dt * 7));
     this.#bone.shown = bone > 0;
     const wide = [page[0], page[1]] as const;
     this.#bone.step(dt, new T.Vector3(her.x, her.y + OVER, her.z), cam, wide, this.#calm);

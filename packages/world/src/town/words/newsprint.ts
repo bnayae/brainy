@@ -14,7 +14,10 @@ const files: Record<Turn, string> = {
   rain: new URL("../../../assets/words/news-rain.avif", import.meta.url).href,
 };
 const STATES = ["before", "midst", "after"] as const;
-const rows = table as unknown as Record<Turn, Partial<Record<Whose, readonly [y: number, w: number, h: number]>>>;
+const rows = table as unknown as Record<
+  Turn,
+  Partial<Record<Whose, readonly [y: number, w: number, h: number]>>
+>;
 
 const FONT = '"Rubik Variable", "Rubik", sans-serif';
 const PAPER = "#fbf1d8";
@@ -105,10 +108,24 @@ const GROUNDS = {
 } as const;
 const TELLS = { now: "עכשיו", past: "אתמול", soon: "עוד מעט" } as const;
 /** So much of a thing may stand out of the frame below, where nothing of it is lost: then the faces are larger. */
-const CLOSER: Record<Turn, number> = { spill: 1, plant: 1.06, eat: 1.16, open: 1.02, write: 1.1, paint: 1.06, rain: 1 };
+const CLOSER: Record<Turn, number> = {
+  spill: 1,
+  plant: 1.06,
+  eat: 1.16,
+  open: 1.02,
+  write: 1.1,
+  paint: 1.06,
+  rain: 1,
+};
 
 /** Somebody and the thing, standing in this box. */
-function figures(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h]: Box, closer = CLOSER[of.turn]) {
+function figures(
+  c: Ink,
+  pictures: Pictures,
+  of: Omit<Story, "id">,
+  [x, y, w, h]: Box,
+  closer = CLOSER[of.turn],
+) {
   const picture = pictures.get(of.turn);
   const row = rows[of.turn][of.who];
   if (!picture || !row) return;
@@ -144,7 +161,9 @@ function bell(c: Ink, x: number, y: number, size: number) {
   c.arc(4, 38, 11, 0, 7);
   c.fill();
   c.stroke();
-  const body = new Path2D("M0-38C22-38 24-18 27 2C29 16 36 22 41 30L-41 30C-36 22-29 16-27 2C-24-18-22-38 0-38Z");
+  const body = new Path2D(
+    "M0-38C22-38 24-18 27 2C29 16 36 22 41 30L-41 30C-36 22-29 16-27 2C-24-18-22-38 0-38Z",
+  );
   c.fillStyle = "#f0b83c";
   c.fill(body);
   c.save();
@@ -198,7 +217,13 @@ function calendar(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h
   });
 }
 /** A photograph in its frame, and when it was taken. */
-export function photograph(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x, y, w, h]: Box, stamp: number) {
+export function photograph(
+  c: Ink,
+  pictures: Pictures,
+  of: Omit<Story, "id">,
+  [x, y, w, h]: Box,
+  stamp: number,
+) {
   const { when, bell: rings } = photos[of.form];
   c.save();
   c.beginPath();
@@ -223,7 +248,15 @@ export function photograph(c: Ink, pictures: Pictures, of: Omit<Story, "id">, [x
     const wide = w > h * 1.25;
     if (rings) {
       const size = Math.min(w * 0.26, h * 0.4);
-      figures(c, pictures, of, wide ? [x + w * 0.24, y + h * 0.03, w * 0.74, h * 0.97] : [x + w * 0.16, y + h * 0.18, w * 0.82, h * 0.82], wide ? CLOSER[of.turn] : 1);
+      figures(
+        c,
+        pictures,
+        of,
+        wide
+          ? [x + w * 0.24, y + h * 0.03, w * 0.74, h * 0.97]
+          : [x + w * 0.16, y + h * 0.18, w * 0.82, h * 0.82],
+        wide ? CLOSER[of.turn] : 1,
+      );
       bell(c, x + size * (wide ? 0.98 : 0.74), y + size * (wide ? 0.9 : 0.68), size);
     } else figures(c, pictures, of, [x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.97]);
     c.font = `800 ${stamp}px ${FONT}`;
@@ -340,7 +373,14 @@ const begins = (c: Ink) => {
   double(c, 46, 80, 788, 2.5);
 };
 /** The picture that is asked about, and its sentence. */
-export function printSheet(c: Ink, pictures: Pictures, of: Omit<Story, "id"> | null, marked: string, much = 1, way = 0) {
+export function printSheet(
+  c: Ink,
+  pictures: Pictures,
+  of: Omit<Story, "id"> | null,
+  marked: string,
+  much = 1,
+  way = 0,
+) {
   begins(c);
   if (of) photograph(c, pictures, of, [46, 104, 788, 508], 50);
   sentence(c, marked, [40, 640, 800, 130], 76, much, way);

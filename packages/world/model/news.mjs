@@ -15,7 +15,12 @@ const all = turns.flatMap((turn) =>
 );
 mkdirSync(out, { recursive: true });
 const root = new URL("..", import.meta.url).pathname;
-const server = await createServer({ root, configFile: false, logLevel: "error", server: { port: Number(port) } });
+const server = await createServer({
+  root,
+  configFile: false,
+  logLevel: "error",
+  server: { port: Number(port) },
+});
 await server.listen();
 const args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args });
@@ -26,7 +31,10 @@ await page.waitForFunction(() => window.photo);
 for (const name of only?.split(",") ?? all) {
   // A name may end with how many steps later it is taken: eat-they-after+40.
   const [what, more = "0"] = name.split("+");
-  const [colours, faces, marks] = await page.evaluate((a) => window.photo(...a), [...what.split("-"), Number(more)]);
+  const [colours, faces, marks] = await page.evaluate(
+    (a) => window.photo(...a),
+    [...what.split("-"), Number(more)],
+  );
   writeFileSync(join(out, `${what}.png`), Buffer.from(colours, "base64"));
   writeFileSync(join(out, `${what}-faces.png`), Buffer.from(faces, "base64"));
   writeFileSync(join(out, `${what}.json`), marks);

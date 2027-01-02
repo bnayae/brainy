@@ -1,4 +1,4 @@
-import { type Feat, done, feats } from "./done";
+import { done, type Feat, feats } from "./done";
 import { midst } from "./midst";
 import { mixed } from "./rounds";
 import { seen, type Turn, turns, type Whose } from "./seen";
@@ -53,9 +53,7 @@ export const stories = (may: readonly Form[] = forms): readonly Story[] =>
   may.flatMap((form) =>
     turns
       .filter((turn) => told(turn, form))
-      .flatMap((turn) =>
-        (turn === "rain" ? (["it"] as const) : people).map((who) => story(turn, who, form)),
-      ),
+      .flatMap((turn) => (turn === "rain" ? (["it"] as const) : people).map((who) => story(turn, who, form))),
   );
 
 /**
@@ -200,7 +198,11 @@ export const PAGES = 4;
  */
 export function issue(
   may: readonly Form[],
-  { count, last = null, random = Math.random }: { count: (f: Form) => number; last?: string | null; random?: () => number },
+  {
+    count,
+    last = null,
+    random = Math.random,
+  }: { count: (f: Form) => number; last?: string | null; random?: () => number },
 ): readonly Story[] {
   const order = mixed(may, random).sort((a, b) => count(a) - count(b));
   // With only three of them one comes twice, but never at once.

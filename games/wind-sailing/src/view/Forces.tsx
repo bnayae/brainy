@@ -6,7 +6,7 @@ const LONG = 104;
 interface Arrow {
   from: readonly [number, number];
   to: readonly [number, number];
-  look: "wind" | "sail" | "water" | "stays";
+  look: "wind" | "air" | "sail" | "water" | "stays";
   name: string;
   /** Where its name stands, from its head. */
   at?: readonly [number, number];
@@ -17,7 +17,9 @@ interface Arrow {
  */
 export function Forces({ session, wind }: { session: Session; wind: number }) {
   const { point } = session.state;
-  const { forces, boat } = session;
+  const { forces, boat, asks, answered } = session;
+  // Whoever is asked guesses first.
+  const told = !asks || answered;
   const off = offOf(boat.turn, wind);
   const lee = off >= 0 ? 1 : -1;
   const a = (off * Math.PI) / 180;
@@ -28,23 +30,34 @@ export function Forces({ session, wind }: { session: Session; wind: number }) {
       to: [comes[0] * 70, comes[1] * 70 + 50],
       look: "wind",
       name: "רוח",
-      at: [-lee * 26, 4],
+      at: [comes[0] * 26, comes[1] * 26 + (Math.abs(comes[0]) > 0.6 ? -14 : 4)],
     },
   ];
+  // Where the wind itself is asked about, its own lines show it.
+  if (point === "wind" && asks) arrows.length = 0;
   const sail = [lee * 16, 8] as const;
-  if (forces && (point === "sail" || point === "keel")) {
+  if (forces && told && (point === "pushes" || point === "sail" || point === "keel")) {
     const [x, y] = [lee * forces.aside * LONG, -forces.on * LONG];
+    // The two are as long as each other, and each is on something else: that is the law.
+    if (point !== "keel")
+      arrows.push({
+        from: sail,
+        to: [sail[0] - x, sail[1] - y],
+        look: "air",
+        name: "הרוח נדחפת",
+        at: [-lee * 56, 4],
+      });
     arrows.push({
       from: sail,
       to: [sail[0] + x, sail[1] + y],
       look: "sail",
-      name: "המפרש דוחף",
+      name: "המפרש נדחף",
       at: [lee * 8, -12],
     });
     if (point === "keel" && forces.aside > 0.12)
       arrows.push({
-        from: [-lee * 14, 40],
-        to: [-lee * 14 - x, 40],
+        from: [-lee * 14, 84],
+        to: [-lee * 14 - x, 84],
         look: "water",
         name: "המים דוחפים",
         at: [-lee * -18, 24],

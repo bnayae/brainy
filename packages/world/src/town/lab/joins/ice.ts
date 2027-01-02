@@ -57,6 +57,15 @@ export class Ice implements Stage {
   #ready = false;
   #time = 0;
   #hints = 0;
+  readonly goal = {
+    id: "ice",
+    name: "להקפיא מים",
+    drawing:
+      "M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9M9.500 4.300L12 6.800l2.500-2.500M9.500 19.700L12 17.200l2.500 2.500M4 10.800l3.300-1-.800-3.300M20 13.200l-3.300 1 .800 3.300",
+    at: [0, 5.4],
+    sight: [0, 0.3, 5.4],
+    hangs: [X, 2.6, Z],
+  } as const;
   #idle = 0;
   #rang = false;
   #made: Made[] = [];

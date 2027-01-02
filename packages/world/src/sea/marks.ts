@@ -23,6 +23,8 @@ export class Breeze {
   readonly way = { value: new T.Vector2(0, 1) };
   readonly #gone = { value: new T.Vector2() };
   readonly #at = { value: new T.Vector3() };
+  /** Right at the boat it is drawn by something else (flow.ts): so far to both sides, and so far along. */
+  readonly leaves = { value: new T.Vector2() };
 
   constructor(count = 30) {
     const [parts, g] = [14, new T.InstancedBufferGeometry()];
@@ -45,11 +47,12 @@ export class Breeze {
       g,
       new T.ShaderMaterial({
         ...over,
-        uniforms: { way: this.way, gone: this.#gone, at: this.#at },
-        vertexShader: `attribute vec4 seed;uniform vec2 way,gone;uniform vec3 at;varying float vA;
+        uniforms: { way: this.way, gone: this.#gone, at: this.#at, leaves: this.leaves },
+        vertexShader: `attribute vec4 seed;uniform vec2 way,gone,leaves;uniform vec3 at;varying float vA;
 void main(){const float L=26.;vec2 c=(fract(seed.xy+(gone-at.xy)/L)-.5)*L;float size=2.2+1.4*seed.w,far=length(vec3(at.x+c.x,at.z+2.,at.y+c.y)-cameraPosition),thin=.006+.0021*far,head=clamp(thin*7./size,.07,.5),u=position.x<.931?position.x*(1.-head)/.93:1.-(1.-position.x)/.07*head,bow=(u*u-u)*(seed.w-.5)*1.6;vec2 s=vec2(-way.y,way.x);
  vec2 q=c+way*(u-.5)*size+s*bow;vec3 p=vec3(at.x+q.x,at.z+mix(.9,4.4,seed.z*seed.z),at.y+q.y);vec3 d=normalize(vec3(way.x,0.,way.y)),e=p-cameraPosition,n=normalize(cross(d,e));
- p+=n*position.z*position.y*thin;vA=smoothstep(0.,.5,u)*smoothstep(L*.5,L*.5-5.,length(c))*smoothstep(2.5,6.,far)*(.55+.4*seed.w);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
+ p+=n*position.z*position.y*thin;vA=smoothstep(0.,.5,u)*smoothstep(L*.5,L*.5-5.,length(c))*smoothstep(2.5,6.,far)*(.55+.4*seed.w);if(leaves.x>0.)vA*=max(smoothstep(leaves.x-.5,leaves.x+.3,abs(dot(q,s))),smoothstep(leaves.y-1.5,leaves.y,abs(dot(q,way))));
+ vec2 k=cameraPosition.xz-at.xy;if(length(k)>3.){k=normalize(k);if(dot(q,k)>0.)vA*=smoothstep(2.6,3.6,abs(k.x*q.y-k.y*q.x));}gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
         fragmentShader: "varying float vA;void main(){gl_FragColor=vec4(.93,.97,1.,vA);}",
       }),
     );

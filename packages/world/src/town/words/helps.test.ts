@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { another, answerOf, ending, type Helps, helps, NONE, otherOf, over, pressed } from "./helps";
 import type { Amid } from "./midst";
-import { another as otherPage, forms, issue, line, told, verb } from "./news";
+import { forms, issue, line, another as otherPage, told, verb } from "./news";
 import { english } from "./pack";
 import { Known, Round, Turns } from "./rounds";
 import { seen, turns } from "./seen";

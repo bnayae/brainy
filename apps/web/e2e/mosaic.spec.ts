@@ -15,7 +15,7 @@ async function open(page: Page, look = "city", seen = "body tail hip head tip le
     ([skin, demos]) => {
       localStorage.setItem("brainy.skin", skin as string);
       if (demos) localStorage.setItem("brainy.demo.geometry-mosaic", demos);
-      if (!localStorage.getItem("brainy.street.level")) localStorage.setItem("brainy.street.level", "0");
+      if (!localStorage.getItem("brainy.street.detail")) localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
     },
@@ -171,7 +171,7 @@ test.describe("on the mosaic", () => {
     page.on("pageerror", (e) => errors.push(e.message));
     // It was finished once, so in the square too it has its colours.
     await page.addInitScript(() => {
-      localStorage.setItem("brainy.street.level", "0");
+      localStorage.setItem("brainy.street.detail", "0");
       // In a world that is drawn slowly a picture stands for several steps: pace.ts.
       Object.assign(window, { brainySteps: 4 });
       localStorage.setItem("brainy.done", "mosaic");

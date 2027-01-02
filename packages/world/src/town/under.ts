@@ -40,6 +40,22 @@ export function besides(
   return meets(beside) ? left : beside;
 }
 
+/**
+ * How far from the top the words begin. Where the small sign at the side of the page stands already, which leads to where
+ * one learns, they come right above it, or below it when there is no room: each of them has to be read and pressed.
+ */
+export function clearOf(
+  top: number,
+  [x, words]: readonly [x: number, words: number],
+  sign: { left: number; top: number; wide: number; high: number } | null,
+) {
+  if (!sign) return top;
+  const { left, high, wide } = sign;
+  const meets = x < left + wide && x + words > left && top < sign.top + high && top + TALL > sign.top;
+  if (!meets) return top;
+  return sign.top - TALL >= HEAD ? sign.top - TALL : sign.top + high;
+}
+
 /** Keeps the words under what shows the way, in every picture. Answers where that leads, or null while nothing shows it. */
 export function useOnward(street: Town, sign: RefObject<HTMLButtonElement | null>): string | null {
   const [to, setTo] = useState<string | null>(null);
@@ -57,7 +73,15 @@ export function useOnward(street: Town, sign: RefObject<HTMLButtonElement | null
       s.style.visibility = here ? "visible" : "hidden";
       if (!here) return;
       const x = besides(at, s.offsetWidth, wide, street.feet);
-      s.style.transform = `translate(${x}px, ${at.top}px)`;
+      // It is a sign of the page (Signpost in the shared parts), and isn't always there.
+      const post = page.querySelector<HTMLElement>(".b-signpost");
+      const stands = post && {
+        left: post.offsetLeft,
+        top: post.offsetTop,
+        wide: post.offsetWidth,
+        high: post.offsetHeight,
+      };
+      s.style.transform = `translate(${x}px, ${clearOf(at.top, [x, s.offsetWidth], stands)}px)`;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

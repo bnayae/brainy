@@ -6,6 +6,13 @@ export const he = {
   back: "חזרה",
   version: "גרסה",
   update: "יש גרסה חדשה. לעדכון",
+  write: "כותבים לנו",
+  wishes: "מה רוצים עוד",
+  /** After a note was written. */
+  sent: "הפתק נשלח, תודה!",
+  sentMore: "ממשיכים בדיוק מאותו מקום",
+  kept: "הפתק נשמר כאן",
+  keptMore: "הוא יישלח לבד כשיהיה אפשר",
   headline: "התחיל בבית, פתוח לכולם",
   story: [
     "Byebored התחיל מצורך אישי שלי: שהילדים שלי ילמדו בכיף.",

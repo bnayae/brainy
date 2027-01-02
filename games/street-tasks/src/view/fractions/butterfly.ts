@@ -1,6 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { CORNERS, Meadow, type PlayOptions } from "@brainy/world/town/plays";
 import { butterfly, type FractionsTask } from "../../logic";
+import { BUTTERFLY } from "../drawings";
 import { shown as example, words } from "./butterfly-words";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
@@ -60,6 +61,7 @@ export const butterflyStation =
     return {
       id,
       title: "קושרים פרפר",
+      drawing: BUTTERFLY,
       game,
       door: craft.spot(0, LINE),
       name: craft.out([0, 3.2, 0]),

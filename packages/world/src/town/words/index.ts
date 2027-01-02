@@ -3,6 +3,7 @@ import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
 import type { Task, Told } from "../lab/data";
+import type { Learned, PlayGoal } from "../plays/play";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { Choose } from "./choose";
@@ -43,6 +44,14 @@ const CLOSE = 11;
 const SOON = 24;
 
 const seen = new T.Vector3();
+/** Where one chooses which language is learned here. */
+const LANGUAGES: PlayGoal = {
+  id: "language",
+  name: "איזו שפה לומדים?",
+  drawing: "M3 4h12v9H9.500l-3.500 3.500V13H3zM18 8h3v9h-2v3l-3-3h-5",
+  at: [-0.3, 16.2],
+  sight: [0, 2, 11],
+};
 
 /** Somebody who came: who it is, and whether a sentence says "he". */
 export interface Came {
@@ -75,7 +84,7 @@ export interface WordsOptions {
  * What the street of words has and no other place: the line with a page for each language, the writing that comes once one
  * is chosen, and the stall where one learns its words. Its code comes only with that street.
  */
-export class WordStreet {
+export class WordStreet implements Learned {
   readonly group = new T.Group();
   readonly #o: WordsOptions;
   readonly #written: Written;
@@ -212,6 +221,14 @@ export class WordStreet {
   get on() {
     return this.#here && this.#look > 0.3;
   }
+  /** One place at a time: what comes next, to where the arrows on the ground run as well. Before that, the line of the languages. */
+  get goals(): readonly PlayGoal[] {
+    if (!this.#language) return [LANGUAGES];
+    const { next } = this.#lead;
+    return next ? [{ ...next, sight: [next.at[0], 0.3, next.at[1]] }] : [];
+  }
+  /** Its circle calls all the time, until one is there. */
+  calls() {}
   /** From which side the camera looks there. */
   get side() {
     return 0;

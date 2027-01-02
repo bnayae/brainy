@@ -160,9 +160,7 @@ async function photo(turn: Turn, who: Whose, state: State, more = 0) {
   for (const o of all.values()) o.group.visible = o === s;
   for (const f of friends) f.put(0, 0);
   cast.takes(friends);
-  cast.come(who, [0, 0], (many) =>
-    (many > 1 ? look.two : look.one && [look.one]) ?? s.stands(many),
-  );
+  cast.come(who, [0, 0], (many) => (many > 1 ? look.two : look.one && [look.one]) ?? s.stands(many));
   const here = cast.all;
   for (const f of friends) f.who.group.visible = here.includes(f);
   const midst = look.midst?.[here.length > 1 ? 1 : 0];

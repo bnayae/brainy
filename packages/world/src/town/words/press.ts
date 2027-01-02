@@ -13,8 +13,8 @@ import {
   another,
   ask,
   counted,
-  first,
   type Form,
+  first,
   issue,
   known,
   line,
@@ -351,7 +351,12 @@ export class Press implements Stage {
         }),
       };
     if (this.#phase === "right")
-      return { name: own(plain(line(story).text)), text: `${means(story)}.`, act: "next", ready: this.#t > GOES };
+      return {
+        name: own(plain(line(story).text)),
+        text: `${means(story)}.`,
+        act: "next",
+        ready: this.#t > GOES,
+      };
     const { choices } = this.#asked as Asked;
     const task = {
       act: this.#at >= 0 ? ("pick" as const) : ("hear" as const),

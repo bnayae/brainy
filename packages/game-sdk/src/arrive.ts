@@ -13,13 +13,13 @@ export interface Goal {
 }
 export interface Around {
   goals: readonly Goal[];
-  /** The one that somebody is at now. */
-  at: string | null;
+  /** Somebody is at one of them now. */
+  at: boolean;
   /** Something else has the picture or the way now, such as a gate or a run that was asked for. Everything waits. */
   busy: boolean;
 }
 export interface Calls {
-  /** The one that is meant: the nearest. */
+  /** The one that is meant: the nearest of those that one sees, or of all of them while one sees none. */
   id: string;
   /** None of them is seen, so a sign stands at this side. Null: one sees it, and needs no sign. */
   sign: "left" | "right" | null;
@@ -65,13 +65,16 @@ export class Arrive {
       } else this.#until = Math.max(this.#until, ARRIVE.rests);
       this.#near = 0;
       this.#sign = null;
-      this.#meant = at;
+      this.#meant = null;
       return null;
     }
     this.#there = 0;
-    const first = goals.reduce<Goal | null>((a, g) => (!a || g.far < a.far ? g : a), null);
+    // Whoever is called looks around, so nothing behind them calls while there is something before them.
+    const seen = goals.filter((g) => g.seen);
+    const all = seen.length ? seen : goals;
+    const first = all.reduce<Goal | null>((a, g) => (!a || g.far < a.far ? g : a), null);
     if (!first) return null;
-    const was = goals.find((g) => g.id === this.#meant);
+    const was = all.find((g) => g.id === this.#meant);
     const goal = was && was.far - first.far < ARRIVE.nearer ? was : first;
     this.#meant = goal.id;
     if (busy) {
@@ -81,7 +84,7 @@ export class Arrive {
       if (this.#until <= 0) this.#until = ARRIVE.rests;
       return null;
     }
-    const side = goals.some((g) => g.seen) ? null : goal.side;
+    const side = seen.length ? null : goal.side;
     this.#other = side === this.#sign ? 0 : this.#other + dt;
     if (this.#other >= ARRIVE.steady) {
       this.#sign = side;

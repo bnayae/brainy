@@ -7,6 +7,7 @@ import {
   Help,
   Menu,
   Progress,
+  Run,
   SettingsButton,
   Signpost,
   Stick,
@@ -264,7 +265,7 @@ export default function Game({
   // Only while an amount is set its circle takes the place of the stick. Otherwise one can always just walk away.
   const sets = state.open && state.phase === "mix" && session.given.length < 2;
   const walks = !!town && !over && !covered && !sets;
-  useKeys(town, walks, act, onWalk);
+  useKeys(town, walks, act, onWalk, state.open);
   // Nothing moves behind a board that is read from, and the menu.
   const { busy } = session;
 
@@ -421,6 +422,7 @@ export default function Game({
           )}
           {town && !state.open && !over && (
             <>
+              {walks && <Run onRun={(on) => town.run(on)} onDoes={(ask) => town.does(ask)} />}
               {door && <Door name={doorName} ready beside={!!shown} onPress={() => town.goIn()} />}
               {shown && (
                 <Action name={action.name} calls ready onPress={act}>

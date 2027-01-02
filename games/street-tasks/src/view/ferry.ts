@@ -2,6 +2,7 @@ import type { Act } from "@brainy/world/town";
 import { FERRY_QUAY, Ferry, type FerryLook, type PlayOptions } from "@brainy/world/town/plays";
 import { type FerryTask, ferry } from "../logic";
 import { CHOOSE } from "./acts";
+import { FERRY } from "./drawings";
 import { shown as example, reasonsOf, words } from "./ferry-words";
 import { circles } from "./fractions/circles";
 import type { Pads, Station } from "./fractions/station";
@@ -103,6 +104,7 @@ export const ferryStation =
     return {
       id,
       title: "כמה סירות צריך?",
+      drawing: FERRY,
       game,
       door: craft.spot(0, FERRY_QUAY.line),
       name: craft.out([0, 2.6, 1]),

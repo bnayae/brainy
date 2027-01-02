@@ -35,7 +35,8 @@ export const files = {
 const all = { ...clips, ...talk } as unknown as Readonly<
   Record<string, Readonly<Record<string, readonly number[]>> | undefined>
 >;
-const recordings = (language: string) => Object.keys(all).filter((name) => `${name}-`.startsWith(`${language}-`));
+const recordings = (language: string) =>
+  Object.keys(all).filter((name) => `${name}-`.startsWith(`${language}-`));
 /** In which recording of a language a clip is: what `Hands.more` brings. */
 export const recordingOf = (language: string, clip: string): string =>
   recordings(language)
