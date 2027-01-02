@@ -25,7 +25,7 @@ export function sunWords({ state, says }: Shade): { name: string; text: string }
     const looks = EYES.find(([most]) => amount < most)?.[1];
     return {
       name: `${amount < 28 ? "מעט" : amount < 64 ? "קצת יותר" : "הרבה"} מלנין: ${looks}`,
-      text: help ?? how,
+      text: help ?? `מלנין הוא חומר הצבע של העין. ${how}`,
     };
   }
   const sun = view === "strong" ? "שמש חזקה" : "שמש חלשה";

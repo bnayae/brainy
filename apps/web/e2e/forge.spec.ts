@@ -33,6 +33,8 @@ async function fits(page: Page) {
         ".bf-part",
         ".bf-sum",
         ".bf-up",
+        ".tw-points > div",
+        ".bf-glass",
         ".b-amount",
         ".b-next",
         ".b-help-sign",
@@ -123,7 +125,10 @@ async function cast(page: Page, copper: number, tin: number) {
 /** Into the fire. The plate waits on the anvil until the player strikes. */
 async function pour(page: Page) {
   await button(page, "ליצוק").click();
-  await says(page, "הלוח על הסדן. מכים!");
+  await strike(page);
+}
+async function strike(page: Page) {
+  await says(page, "מכים, והלוח מתקשה");
   await fits(page);
   await shot(page, "anvil");
   await button(page, "להכות בפטיש").click();
@@ -212,7 +217,7 @@ test.describe("in the forge of Hephaestus", () => {
     await fits(page);
     // The place says in one line what it is for, and the smith stands by the circle that shines.
     const task = page.locator(".bf-task");
-    await expect(task).toHaveText("בואו לשולחן, יוצקים לענק לוח");
+    await expect(task).toHaveText("בונים ענק מברונזה. בואו לשולחן, יוצקים לו לוח");
     await page.waitForTimeout(4000);
     await shot(page, "1-walk");
     // Straight ahead is the bench.
@@ -264,12 +269,28 @@ test.describe("in the forge of Hephaestus", () => {
     await fits(page);
     await button(page, "הלאה").click();
 
-    await says(page, "הלוח לכף הרגל");
+    await says(page, "לוח ברונזה לכף הרגל");
     await cast(page, 9, 1);
     await page.waitForTimeout(1500);
     await shot(page, "3-mix");
-    await pour(page);
-    await says(page, "הלוח מחזיק");
+    // Whoever wants to know why looks into the plate, and comes back to the same point.
+    await button(page, "ליצוק").click();
+    await says(page, "מכים, והלוח מתקשה");
+    for (const [i, [name, title]] of [
+      ["אטומים", "למה ברונזה קשה?"],
+      ["מכות", "מה הפטיש עושה?"],
+    ].entries()) {
+      await button(page, name as string).click();
+      await says(page, title as string);
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `3-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await expect(page.locator(".bf-glass")).toBeHidden();
+    await strike(page);
+    await says(page, "הברונזה מחזיקה");
     await fits(page);
     await shot(page, "4-holds");
     await button(page, "למה זה עבד?").click();
@@ -295,7 +316,7 @@ test.describe("in the forge of Hephaestus", () => {
     await button(page, "להזמנה הבאה").click();
 
     // Too much tin rings and cracks, and one tries again.
-    await says(page, "הלוח לשוק");
+    await says(page, "לוח ברונזה לשוק");
     // One may always get up and walk, also from the middle, and it waits.
     await cast(page, 5, 5);
     await button(page, "לקום מהשולחן").click();
@@ -316,7 +337,7 @@ test.describe("in the forge of Hephaestus", () => {
     await cast(page, 9, 1);
     await shot(page, "9-hint");
     await pour(page);
-    await says(page, "הלוח מחזיק");
+    await says(page, "הברונזה מחזיקה");
     await button(page, "למה זה עבד?").click();
     await reason(page, 1, "השורות מחליקות בקלות");
     await expect(page.getByText(/^ככה זה בנחושת לבד/)).toBeVisible();
@@ -393,7 +414,7 @@ test.describe("in the forge of Hephaestus", () => {
     await toBench(page);
     await cast(page, 9, 1);
     await button(page, "ליצוק").click();
-    await says(page, "הלוח על הסדן. מכים!");
+    await says(page, "מכים, והלוח מתקשה");
     await map();
     await walkAway(page);
     await expect(page.locator(".bf-task")).toHaveText(/^הלוח מחזיק! /);
@@ -401,13 +422,13 @@ test.describe("in the forge of Hephaestus", () => {
     await toBench(page);
     await cast(page, 9, 1);
     await pour(page);
-    await says(page, "הלוח מחזיק");
+    await says(page, "הברונזה מחזיקה");
     await map();
     await walkAway(page);
     await toBench(page);
     await cast(page, 9, 1);
     await pour(page);
-    await says(page, "הלוח מחזיק");
+    await says(page, "הברונזה מחזיקה");
     await button(page, "למה זה עבד?").click();
     await map();
     await walkAway(page, [0, 1, "KeyS"]);

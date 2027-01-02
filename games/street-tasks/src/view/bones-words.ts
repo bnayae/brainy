@@ -16,6 +16,6 @@ export function bonesWords({ task, phase, other, hints, found, told, shows }: Bo
   if (other) return { name: `כאן ${other}`, text: help ?? `מחפשים את ${task.name}` };
   return {
     name: `איפה ${task.name}?`,
-    text: help ?? (found ? "זה מסומן בשלד האדם" : "עומדים עליה על הלוח שברצפה"),
+    text: help ?? (found ? "זה מסומן בשלד האדם" : "מגלים אם לכולם אותן עצמות. עומדים על הלוח"),
   };
 }
