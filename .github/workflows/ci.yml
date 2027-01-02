@@ -193,10 +193,10 @@ jobs:
       - run: npm ci
       - run: sh ci/browser.sh
       - name: What it costs to open (budgets.json). What it costs to stand in a place is in the parts of `play`
-        # Drawn as it was when the seconds in budgets.json were set, and not by Mesa.
-        env: { VK_DRIVER_FILES: "" }
-        # What is on main is built beside it. When this computer is slow, the two are compared on it.
+        # What is on main is built beside it. When this computer is slow, the two are compared on it. It is drawn as it was
+        # when the seconds in budgets.json were set, and not by Mesa. Empty isn't enough: then the browser finds no drawer.
         run: |
+          unset VK_DRIVER_FILES
           npm run build
           git fetch -q --depth=1 origin main
           git worktree add -q --detach ../base FETCH_HEAD
