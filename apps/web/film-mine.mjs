@@ -167,7 +167,7 @@ const air = (i) => walk(0.28 + (1 - i) * 1.08, 1.35);
 const song = (i) => walk((1 - i) * 1.08, 1.15);
 const PARTS = {
   feather: ["יש כאן רוח", async () => { await wait(3.4); await press("הלאה"); await wait(1.6); await air(1); await press("נוצה"); await until(14); }],
-  enters: ["מאיזה פיר ייכנס", async () => { await wait(1.8); await press("להבה"); await wait(2.6); await press("להבה"); await air(2); await press("הקרוב"); await until(14, 3); }],
+  enters: ["מאיפה ייכנס אוויר", async () => { await wait(1.8); await press("להבה"); await wait(2.6); await press("להבה"); await air(2); await press("הקרוב"); await until(14, 3); }],
   turns: ["לאן הרוח תלך", async () => { await wait(1.8); await air(2); await press("לקצרה"); await until(14, 2.6); }],
   door: ["לשלוח את כל הרוח", async () => { await wait(1.8); await air(0); await press("הדלת"); await until(18, 2.6); }],
   crews: ["כמה צוותים", async () => { await wait(1.8); await air(1); await press("4"); await until(16, 4.5); }],
