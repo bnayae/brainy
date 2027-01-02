@@ -223,7 +223,8 @@ export class JourneyGlobe {
       const spot = on(along(this.#way(w).line, at));
       if (spot.seen < 0.05) continue;
       spot.at.addScaledVector(right, x * aside).addScaledVector(up, y / metre);
-      words.push({ key: "way", text, at: spot.at, size: 16, gold: !!w.lit });
+      // Two ways may take just as long, and each has its own words.
+      words.push({ key: `way ${w.by} ${w.from}`, text, at: spot.at, size: 16, gold: !!w.lit });
     }
     for (const { text, lit, tall, wide } of s.under ?? []) {
       const [x, z] = page[1] > page[0] ? tall : wide;

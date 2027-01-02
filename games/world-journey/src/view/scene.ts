@@ -36,9 +36,12 @@ const sights: Record<string, At> = {
   opens: [-172, 30],
   panama: [-82, 14],
 };
-/** Where the words beside a way stand: over the land the train, under it the car, and the ship on the open sea. */
+/**
+ * Where the words beside a way stand: over the land the train, under it the car, and the ship on the open sea of the east,
+ * because in the west there are points to press.
+ */
 const beside: Record<Vehicle, Omit<NonNullable<Way["says"]>, "text">> = {
-  ship: { at: 0.3, right: -58, up: 2 },
+  ship: { at: 0.76, right: 50, up: -12 },
   train: { at: 0.5, right: -14, up: 19 },
   car: { at: 0.5, right: -4, up: -36 },
 };
@@ -49,6 +52,8 @@ const shown: typeof beside = {
   car: { at: 0.5, right: 44, up: 24 },
 };
 const short = { at: 0.5, right: 46, up: -24 };
+/** At the end nothing is pressed there, and the two lengths are far from each other. */
+const west = { at: 0.3, right: -58, up: 2 };
 const sayOf = (by: Vehicle, text: string, long = true): Way["says"] => ({
   text,
   ...(long ? beside[by] : short),
@@ -193,7 +198,7 @@ export class Scene {
           size: 0.72,
           draw: picks.map((p) => paint(drawings[p])),
           reach: 99,
-          start: this.#start,
+          start: picks.length === 3 ? this.#start : floor.between[this.#world?.tall ? "tall" : "wide"],
         }
       : null;
     town.choose(offer);
@@ -285,7 +290,13 @@ export function sightOf(session: Session, state: State, spot: Pick | null): Sigh
   const since = fork ?? 0;
   return {
     ways: trip.legs.map((l, i) =>
-      wayOf(l, "gold", i >= since ? { says: sayOf(l.by, days(l.days), i === since) } : {}),
+      wayOf(
+        l,
+        "gold",
+        i < since
+          ? {}
+          : { says: { text: days(l.days), ...(i > since ? short : l.by === "ship" ? west : beside[l.by]) } },
+      ),
     ),
     pins: [pin("san-francisco"), iceland],
     to: sights.over as At,
