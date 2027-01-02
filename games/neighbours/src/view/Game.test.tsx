@@ -6,6 +6,7 @@ import {
   type Answer,
   BLOW,
   breathes,
+  type Canyon,
   type Choice,
   FOLLOWS,
   forms,
@@ -13,6 +14,8 @@ import {
   isAnimal,
   type Paper,
   type Route,
+  rocks,
+  SEES,
   Session,
   type Way,
 } from "../logic";
@@ -119,6 +122,51 @@ test("one guesses, looks who goes up, and then knows another one by its tail", a
   }
   expect(title("הזנב מספר מי עולה לנשום")).toBeTruthy();
   press("הלאה");
+  expect(title("ארצות הברית: הגרנד קניון")).toBeTruthy();
+  expect(onFinish).not.toHaveBeenCalled();
+});
+
+test("in the canyon one finds out for whom it is kept, reads its wall, and goes on to the next neighbour", async () => {
+  const onFinish = vi.fn();
+  const rock = { care: "whose", find: "trace", rock: "lime", round: 0 };
+  start({ onFinish, saved: { phase: "rock", rock } });
+  press("מי ששילם");
+  await goes(SEES.care + 0.2);
+  expect(title("לא רק מי ששילם")).toBeTruthy();
+  press("הלאה");
+  press("כולם");
+  press("לדלג אל הסוף");
+  expect(title("שומרים עליו בשביל כולם")).toBeTruthy();
+  press("הלאה");
+  press("אבן בוץ");
+  await goes(SEES.trace + 0.2);
+  expect(title("כאן נשאר עלה")).toBeTruthy();
+  press("הלאה");
+  press("אבן גיר");
+  press("לדלג אל הסוף");
+  expect(title("כאן נשארה צדפה")).toBeTruthy();
+  press("הלאה");
+  await act(async () => void (await import("@brainy/ui/points")));
+  press("מה נשאר");
+  expect(title("מה נשאר בשכבה")).toBeTruthy();
+  press("ממשיכים");
+  press("דיונות");
+  press("לדלג אל הסוף");
+  expect(title("דיונות לא מסבירות את זה")).toBeTruthy();
+  press("הלאה");
+  press("ים");
+  press("לדלג אל הסוף");
+  expect(title("פעם היה כאן ים")).toBeTruthy();
+  press("הלאה");
+  press("הלאה");
+  expect(title("מי השכנה הבאה?")).toBeTruthy();
+  press("קובה");
+  press("לדלג אל הסוף");
+  expect(title("קובה היא אי")).toBeTruthy();
+  press("הלאה");
+  press("קנדה");
+  press("לדלג אל הסוף");
+  press("הלאה");
   expect(onFinish).toHaveBeenCalledOnce();
   press("עוד פעם");
   expect(title("מקסיקו: מתכוננים ליום המתים")).toBeTruthy();
@@ -169,8 +217,8 @@ test("nothing that helps or explains names the one that goes up, and every word 
     };
     reads();
     s.next();
-    for (let guard = 0; ["paper", "way"].includes(s.state.phase) && guard < 40; guard++) {
-      const here = s.here as Paper | Way;
+    const lands = () => {
+      const here = s.here as Paper | Way | Canyon;
       const { phase, round, tried } = here.state;
       if (phase === "guess") {
         const told = [reads()];
@@ -190,8 +238,18 @@ test("nothing that helps or explains names the one that goes up, and every word 
         }
         // No number that is the answer, no name of a country, and not the chisel where one looks for it.
         const all = told.join(" ");
+        const { find } = s.rock.state.task;
         if (s.state.phase === "way") expect(all).not.toMatch(/ארצות הברית|גואטמלה|בליז/);
-        else if (round === 2) expect(all).not.toMatch(/50|חמישים/);
+        else if (s.state.phase === "north") expect(all).not.toMatch(/קנדה|קובה/);
+        else if (s.state.phase === "rock") {
+          // Not for whom it is kept or what one does, not the name of a layer, and not what was there.
+          const answer = [
+            /כולם|מציירים/,
+            find === "trace" ? /אבן ה?(גיר|חול|בוץ)/ : /למטה הייתה/,
+            /היה (כאן )?ים|דיונ|נהר/,
+          ][round] as RegExp;
+          expect(all).not.toMatch(answer);
+        } else if (round === 2) expect(all).not.toMatch(/50|חמישים/);
         else if (round && s.paper.state.task.craft === "tool")
           expect(all).not.toMatch(/האזמל (העגול|המקושת|הישר)|אזמל הזווית/);
         const left = (here.answers as readonly Choice[]).filter(
@@ -203,7 +261,8 @@ test("nothing that helps or explains names the one that goes up, and every word 
         if (phase === "looks") s.saw();
         else s.next();
       }
-    }
+    };
+    for (let guard = 0; ["paper", "way"].includes(s.state.phase) && guard < 40; guard++) lands();
     expect(Object.keys(forms)).toContain(s.paper.form);
     for (let guard = 0; s.state.phase === "sea" && guard < 30; guard++) {
       const { sea } = s;
@@ -237,6 +296,8 @@ test("nothing that helps or explains names the one that goes up, and every word 
         s.next();
       }
     }
+    for (let guard = 0; ["rock", "north"].includes(s.state.phase) && guard < 60; guard++) lands();
+    expect(rocks).toContain(s.rock.state.task.rock);
     expect(s.state.phase).toBe("over");
     reads();
   }

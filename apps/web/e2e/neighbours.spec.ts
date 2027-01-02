@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { fits } from "./fits";
+import { choose } from "./menu";
 
 const slow = { timeout: 90_000 };
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -130,6 +131,57 @@ test.describe("from the yard in Mexico to the sea", () => {
     await page.waitForTimeout(3000);
     await fits(page);
     await shot(page, "5-far");
+    expect(errors).toEqual([]);
+  });
+
+  test("one reads the wall of the canyon, and what was there before comes back", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => /can't be shown|Shader Error/.test(m.text()) && errors.push(m.text()));
+    await page.goto("/#/game/neighbours");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await says(page, "קופצים לשכנים");
+    await button(page, "הגדרות").click();
+    await choose(page, "לימוד", "קוראים את הקניון");
+    await expect(page.locator('.nb[data-down="rock"]')).toBeVisible(slow);
+    await says(page, "ארצות הברית: הגרנד קניון");
+    await page.waitForTimeout(3000);
+    await fits(page);
+    await shot(page, "canyon-1-guess");
+    await button(page, "הטלסקופ").click();
+    await page.waitForTimeout(1500);
+    await fits(page);
+    await shot(page, "canyon-1-scope");
+    await button(page, "ממשיכים").click();
+    /** One after the other, as each time it is another question, until the next thing is asked. */
+    const tries = async (names: string[], asked: string | RegExp, name: string) => {
+      const title = page.locator(".nb-ask h2");
+      for (const a of names) {
+        await says(page, asked);
+        await into(page, a);
+        await button(page, a).click();
+        await page.waitForTimeout(3600);
+        await shot(page, `canyon-${name}-looks`);
+        await expect(button(page, "הלאה")).toBeVisible({ timeout: 180_000 });
+        await fits(page);
+        await shot(page, `canyon-${name}-told`);
+        const right = await title.evaluate((t) => t.closest("[data-told]")?.getAttribute("data-told"));
+        await button(page, "הלאה").click();
+        if (right === "right") return;
+      }
+    };
+    const whose = await page.getByText("בשביל מי שומרים").count();
+    await tries([whose ? "כולם" : "מציירים"], "ארצות הברית: הגרנד קניון", "1");
+    await tries(["אבן בוץ", "אבן גיר", "אבן חול"], "קוראים את הקיר של הקניון", "2");
+    await tries(["ים", "דיונות", "נהר"], "מה היה כאן פעם?", "3");
+    await says(page, "כל שכבה מספרת על מקום אחר");
+    await button(page, "הלאה").click();
+    await says(page, "מי השכנה הבאה?");
+    await into(page, "קובה");
+    await button(page, "קובה").click();
+    await says(page, "קובה היא אי");
+    await fits(page);
+    await shot(page, "north");
     expect(errors).toEqual([]);
   });
 });

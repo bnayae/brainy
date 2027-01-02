@@ -1,5 +1,6 @@
 import type { Showing, SoFar } from "@brainy/game-sdk";
 import { Paper, type PaperAnswer, type PaperPoint, type PaperState } from "./paper";
+import { Canyon, type RockAnswer, type RockPoint, type RockState } from "./rock";
 import { type Answer, Sea, type SeaPoint, type SeaState } from "./sea";
 import { type Neighbour, Way, type WayPoint, type WayState } from "./way";
 
@@ -9,30 +10,34 @@ export interface Result {
   durationMs: number;
 }
 /** What one chooses, and what one may look at from the side, in any of the places. */
-export type Choice = Answer | PaperAnswer | Neighbour;
-export type Point = SeaPoint | PaperPoint | WayPoint;
+export type Choice = Answer | PaperAnswer | RockAnswer | Neighbour;
+export type Point = SeaPoint | PaperPoint | RockPoint | WayPoint;
 /**
  * Where one has something to find out, in the order of the way: `paper` is the yard in Mexico, `way` is before the globe,
- * where one looks for the next neighbour, and `sea` is the window under the ship.
+ * where one looks for the next neighbour, `sea` is the window under the ship, `rock` is the canyon in the United States,
+ * and `north` is before the globe again.
  */
-export const places = ["paper", "way", "sea"] as const;
+export const places = ["paper", "way", "sea", "rock", "north"] as const;
 export type Place = (typeof places)[number];
 /** `opens` says what one finds out on this way, and at the end one sees all of it. */
 export type Phase = "opens" | Place | "over";
 export const isPlace = (p: unknown): p is Place => places.some((q) => q === p);
-export interface State {
-  phase: Phase;
-  paper: PaperState;
-  way: WayState;
-  sea: SeaState;
-}
 interface All {
   paper: Paper;
   way: Way;
   sea: Sea;
+  rock: Canyon;
+  north: Way;
 }
+export type State = { phase: Phase } & {
+  [P in Place]: { paper: PaperState; way: WayState; sea: SeaState; rock: RockState; north: WayState }[P];
+};
 /** What the app hears of when one goes on from there. */
-const MOMENTS: Partial<Record<Place, string>> = { paper: "paper-cut", sea: "sea-breath" };
+const MOMENTS: Partial<Record<Place, string>> = {
+  paper: "paper-cut",
+  sea: "sea-breath",
+  rock: "canyon-read",
+};
 export interface Options {
   onFinish(result: Result): void;
   onMoment(name: string): void;
@@ -64,17 +69,26 @@ export class Session {
   }
   #begins(first: boolean, kept: Record<string, unknown>): All {
     const r = this.#random;
-    const all = {
+    const all: All = {
       paper: new Paper(r, first, kept.paper),
-      way: new Way(r, first, kept.way),
+      way: new Way("MX", r, first, kept.way),
       sea: new Sea(r, first, kept.sea),
+      rock: new Canyon(r, first, kept.rock),
+      north: new Way("US", r, first, kept.north),
     };
     for (const p of places) all[p].onChange = () => this.#changed();
     return all;
   }
   #make(): State {
-    const { paper, way, sea } = this.#all;
-    return { phase: this.#phase, paper: paper.state, way: way.state, sea: sea.state };
+    const { paper, way, sea, rock, north } = this.#all;
+    return {
+      phase: this.#phase,
+      paper: paper.state,
+      way: way.state,
+      sea: sea.state,
+      rock: rock.state,
+      north: north.state,
+    };
   }
   #changed() {
     this.#state = this.#make();
@@ -86,14 +100,18 @@ export class Session {
   get paper() {
     return this.#all.paper;
   }
+  /** Where one looks for the next neighbour: the one that one is before now, or the first. */
   get way() {
-    return this.#all.way;
+    return this.#phase === "north" ? this.#all.north : this.#all.way;
+  }
+  get rock() {
+    return this.#all.rock;
   }
   get sea() {
     return this.#all.sea;
   }
   /** Where one has something to find out now. Null: one only reads. */
-  get here(): Paper | Way | Sea | null {
+  get here(): All[Place] | null {
     return isPlace(this.#phase) ? this.#all[this.#phase] : null;
   }
   subscribe = (f: () => void) => {
@@ -102,8 +120,8 @@ export class Session {
   };
   /** What is kept of it, in the middle. */
   get begun() {
-    const { paper, way, sea } = this.#all;
-    return this.here ? { phase: this.#phase, paper: paper.keeps, way: way.keeps, sea: sea.keeps } : null;
+    if (!this.here) return null;
+    return { phase: this.#phase, ...Object.fromEntries(places.map((p) => [p, this.#all[p].keeps])) };
   }
 
   /** Goes on from what one only reads. */
@@ -112,7 +130,7 @@ export class Session {
     if (here && here.state.phase !== "over") {
       here.next();
       // Before the globe nothing is left to read after that, so one sets off at once.
-      if (!(here instanceof Way) || this.#all.way.state.phase !== "over") return;
+      if (!(here instanceof Way) || this.here?.state.phase !== "over") return;
     }
     const was = this.#phase;
     if (was === "over") return;

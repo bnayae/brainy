@@ -129,10 +129,14 @@ def stones(size=2048, across=7, seed=5):
 
 
 
+ROOM = 32
+
+
 def wall(wide=1280, seed=11):
-    """A wall of four layers, from the sea floor above to what was folded deep down. Each is as it came to be."""
+    """A model of the wall of the canyon in four layers, from the sea floor above to what was folded deep down. They
+    come one under the other with room between them, because in the game each falls into its place by itself."""
     rng = np.random.default_rng(seed)
-    heights = [410, 430, 380, 520]
+    heights = [250, 260, 240, 330]
     high = sum(heights)
     yy, xx = np.mgrid[0:high, 0:wide].astype(float)
 
@@ -224,7 +228,7 @@ def wall(wide=1280, seed=11):
         picture_ = ink(picture_, yy - edges[i], uneven * 1.5 + 1.2, 0.95)
     picture_ = picture_ + (noise(1.1, 1.1, 50) * 2.4)[..., None]
     # Its outline: in steps, because the soft layers were worn away more than the hard ones.
-    worn = np.select([yy < edges[1], yy < edges[2], yy < edges[3]], [26.0, 62.0, 96.0], 30.0)
+    worn = np.select([yy < edges[1], yy < edges[2], yy < edges[3]], [14.0, 30.0, 44.0], 12.0)
     worn = nd.gaussian_filter(worn, (5, 0)) + noise(11, 9, 51) * 6 + noise(3, 3, 52) * 1.4
     side = np.minimum(xx - worn, wide - worn * 0.9 - xx)
     top = yy - 16 - slow * 7 - quick * 4
@@ -238,7 +242,14 @@ def wall(wide=1280, seed=11):
     picture_ = picture_ + light[..., None] * np.array([1, 0.95, 0.8])
     picture_ = ink(picture_, out - 3.5, np.full_like(xx, 7.0), 1.0)
     alpha = np.clip(out / 1.5, 0, 1) * 255
-    return Image.fromarray(np.dstack([picture_.clip(0, 255), alpha]).astype("uint8"), "RGBA"), [int(t) for t in tops]
+    edges[0], edges[4] = np.full_like(xx, -99), np.full_like(xx, high + 99)
+    every = []
+    for i in range(4):
+        # Each goes on a little under the one above it, so that no light comes through between them.
+        mine = np.clip(yy - edges[i] + (4 if i else 0), 0, 1) * np.clip(edges[i + 1] - yy, 0, 1)
+        whole = np.pad(np.dstack([picture_.clip(0, 255), alpha * mine]), ((ROOM, ROOM), (0, 0), (0, 0)))
+        every.append(whole[tops[i] : tops[i + 1] + 2 * ROOM])
+    return Image.fromarray(np.vstack(every).astype("uint8"), "RGBA"), heights
 
 
 def petals(near, size=192):
@@ -261,21 +272,57 @@ def petals(near, size=192):
     return row
 
 
+def bird(painting, box):
+    """The condor of the painting by itself, and the sky behind it closed again, so that in the game it can fly."""
+    im = np.asarray(painting.crop(box)).astype(float)
+    dark = nd.gaussian_filter(im.mean(axis=2), 0.7) < 158
+    spots, many = nd.label(nd.binary_dilation(dark, iterations=2))
+    mine = spots == 1 + np.argmax(nd.sum(dark, spots, range(1, many + 1)))
+    mine = nd.binary_fill_holes(nd.binary_closing(np.pad(mine, 20), iterations=2))[20:-20, 20:-20]
+    solid = nd.binary_erosion(mine, iterations=2)
+    hole = nd.binary_dilation(mine, iterations=7)
+    # What is missing is taken from around it, from near first and then from farther away, with the grain of the paper.
+    sky, known = im.copy(), ~hole
+    for far in (6, 14, 30, 60, 120):
+        weight = nd.gaussian_filter(known.astype(float), far)
+        smooth = np.dstack([nd.gaussian_filter(im[..., k] * known, far) for k in range(3)]) / np.maximum(weight, 1e-6)[..., None]
+        new = hole & (weight > 0.12)
+        sky[new] = smooth[new]
+        hole = hole & ~new
+    gone = nd.gaussian_filter(nd.binary_dilation(mine, iterations=7).astype(float), 3)[..., None]
+    soft = np.dstack([nd.gaussian_filter(sky[..., k], 16) for k in range(3)])
+    grain = (im - np.dstack([nd.gaussian_filter(im[..., k], 5) for k in range(3)]))[:110, :110].clip(-7, 7)
+    grain = np.tile(np.hstack([grain, grain[:, ::-1]]), (1 + len(im) // 110, 1 + im.shape[1] // 220, 1))[: len(im), : im.shape[1]]
+    sky = im * (1 - gone) + (soft + grain) * gone
+    whole = painting.copy()
+    whole.paste(Image.fromarray(sky.clip(0, 255).astype("uint8")), box[:2])
+    # Its edge keeps the line of ink, and nothing of the sky around it.
+    out = nd.distance_transform_edt(~solid) - nd.distance_transform_edt(solid)
+    _, (iy, ix) = nd.distance_transform_edt(out > -2, return_indices=True)
+    alpha = np.clip(0.5 - nd.gaussian_filter(out, 0.6), 0, 1) * 255
+    return whole, Image.fromarray(np.dstack([im[iy, ix], alpha]).clip(0, 255).astype("uint8"), "RGBA")
+
+
 if NAME == "mexico":
     keep("petals", petals(Image.open(NEAR)), 62)
 if NAME == "canyon":
     rock, tops_ = wall()
-    print("layers end at", tops_)
+    print("layers are so high", tops_, "with", ROOM, "above and below each")
     keep("wall", rock, 58)
 if FLOOR:
     keep("floor", Image.open(FLOOR).convert("RGB"), 50)
 elif NAME == "mexico":
     keep("floor", stones(), 50)
 far = Image.open(FAR).convert("RGB")
+if NAME == "canyon":
+    far, _ = bird(far, (700, 210, 1250, 680))
 top, low = (round(far.height * k) for k in STOP["sky"])
 far = far.crop((0, top, far.width, low))
 keep("far-tall", far.resize((1400, round(1400 * far.height / far.width)), Image.LANCZOS), 52)
 wide = Image.open(WIDE).convert("RGB")
+if NAME == "canyon":
+    wide, condor = bird(wide, (1440, 70, 1930, 450))
+    keep("condor", condor, 62)
 keep("far-wide", wide.resize((2200, round(2200 * wide.height / wide.width)), Image.LANCZOS), 50)
 near = cut(Image.open(NEAR), loose=True)
 for name in ("left", "right"):

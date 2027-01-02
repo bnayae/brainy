@@ -16,6 +16,22 @@ export {
   SHEETS,
   type Tool,
 } from "./paper";
+export {
+  Canyon,
+  type Care,
+  type CareAnswer,
+  cares,
+  type Find,
+  finds,
+  layers,
+  type Rock,
+  type RockAnswer,
+  type RockPoint,
+  type RockState,
+  rocks,
+  SEES,
+  type Was,
+} from "./rock";
 export { type Country, countries, type Route, route } from "./route";
 export {
   type Animal,
@@ -44,4 +60,4 @@ export {
   type State,
   soFar,
 } from "./session";
-export { type Clue, clues, type Neighbour, Way, type WayPoint, type WayState } from "./way";
+export { type Clue, type From, type Neighbour, Way, type WayPoint, type WayState, ways } from "./way";

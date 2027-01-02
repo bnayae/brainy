@@ -19,7 +19,7 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { type Journey, journeyFiles, seaFiles, yardFiles } from "@brainy/world/journey";
+import { canyonFiles, type Journey, journeyFiles, seaFiles, yardFiles } from "@brainy/world/journey";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -28,7 +28,7 @@ import { isPlace, type Place, type Point, Session, soFar } from "../logic";
 import { Jelly } from "./Jelly";
 import { useKeys } from "./keys";
 import { useOver } from "./over";
-import { nameOf, type Pick, Scene } from "./scene";
+import { type Down, nameOf, type Pick, Scene } from "./scene";
 import { Drawn } from "./signs";
 import { World } from "./World";
 import { points, said } from "./words";
@@ -37,7 +37,7 @@ import "./game.css";
 const SidePoints = lazy(() => import("@brainy/ui/points"));
 
 /** What the place is made of, for whoever brings it before one gets here. */
-export const files = () => [...journeyFiles(), ...yardFiles(), ...seaFiles()];
+export const files = () => [...journeyFiles(), ...yardFiles(), ...seaFiles(), ...canyonFiles()];
 
 /** How often time goes on while one looks after somebody, in seconds. */
 const TICK = 0.1;
@@ -81,7 +81,7 @@ export default function Game({
   });
   const state = useSyncExternalStore(session.subscribe, () => session.state);
   const [spot, setSpot] = useState<Pick | null>(null);
-  const [where, setWhere] = useState<"paper" | "sea" | null>(null);
+  const [where, setWhere] = useState<Down | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [town, setTown] = useState<Town | null>(null);
   const [scene] = useState(
@@ -190,7 +190,7 @@ export default function Game({
         : "לוחצים על החץ כדי להמשיך.";
   const mid = session.begun && {
     title: content.title,
-    drawing: <Drawn of={phase === "sea" ? "window" : "chisel"} />,
+    drawing: <Drawn of={SIGNS[phase as Place] ?? "chisel"} />,
   };
   const press = (id: Point) => {
     sound.play("tap");
@@ -356,6 +356,8 @@ export default function Game({
   );
 }
 
+/** What stands for each of them on the map. */
+const SIGNS = { paper: "chisel", way: "US", sea: "window", rock: "lime", north: "CA" } as const;
 /** What to do here. Whatever is chosen starts at once, so the menu closes. */
 function learnTopic(session: Session, close: () => void): MenuTopic {
   const places: Record<Place, { name: string; note: string; words: string[] }> = {
@@ -373,6 +375,16 @@ function learnTopic(session: Session, close: () => void): MenuTopic {
       name: "חלון בתוך הים",
       note: "מי עולה לנשום, ואיך הזנב מספר את זה",
       words: ["לווייתן", "דולפין", "כריש", "מדוזה", "ים"],
+    },
+    rock: {
+      name: "קוראים את הקניון",
+      note: "בשביל מי שומרים עליו, ומה היה כאן לפני שהיה קניון",
+      words: ["ארצות הברית", "גרנד קניון", "פארק לאומי", "מאובן", "סלע", "שכבות"],
+    },
+    north: {
+      name: "ומי השכנה מכאן?",
+      note: "מוצאים על הגלובוס את המדינה הבאה אחרי ארצות הברית, לפי רמז",
+      words: ["קנדה", "גבול", "ניאגרה", "גלובוס"],
     },
   };
   return {

@@ -2,20 +2,26 @@ import {
   type Animal,
   type Answer,
   breathes,
+  type Care,
+  type CareAnswer,
   type Choice,
   type Clue,
   type Feast,
   type FeastAnswer,
   type Form,
+  type From,
   forms,
   type Neighbour,
   type PaperPoint,
   type Point,
+  type Rock,
+  type RockPoint,
   type SeaPoint,
   type Session,
   type State,
   type Tool,
-  type WayPoint,
+  type Was,
+  ways,
 } from "../logic";
 
 /** What an animal is called, and how it is shown in the middle of a sentence. */
@@ -42,12 +48,34 @@ const feastNames: Record<FeastAnswer, string> = {
   children: "הילדים",
   cook: "הטבח",
 };
-const lands: Record<Neighbour, string> = { US: "ארצות הברית", GT: "גואטמלה", BZ: "בליז" };
+const lands: Record<Neighbour, string> = {
+  US: "ארצות הברית",
+  GT: "גואטמלה",
+  BZ: "בליז",
+  CA: "קנדה",
+  MX: "מקסיקו",
+  CU: "קובה",
+};
+const canyonNames: Record<CareAnswer | Rock | Was, string> = {
+  everyone: "כולם",
+  scholars: "מדענים",
+  payers: "מי ששילם",
+  draw: "מציירים",
+  take: "לוקחים",
+  hide: "מחביאים",
+  lime: "אבן גיר",
+  sand: "אבן חול",
+  mud: "אבן בוץ",
+  sea: "ים",
+  dunes: "דיונות",
+  river: "נהר",
+};
 const isTool = (a: Choice): a is Tool => a in chisels;
 /** What is written under each circle. */
 export function answers(a: Choice): string {
   if (isTool(a)) return chisels[a].name;
   if (a in feastNames) return feastNames[a as FeastAnswer];
+  if (a in canyonNames) return canyonNames[a as Rock];
   if (a in lands) return lands[a as Neighbour];
   const [what, n] = a.split("-");
   if (what === "blows") return n === "1" ? "מכה אחת" : `${n} מכות`;
@@ -100,6 +128,34 @@ export const points: Record<Point, { name: string; side: "left" | "right"; drawi
     side: "right",
     drawing:
       "M12 7C10 5 7 4.500 3.500 5v13c3.500-.5 6.500 0 8.500 2 2-2 5-2.500 8.500-2V5C17 4.500 14 5 12 7v13",
+  },
+  scope: {
+    name: "הטלסקופ",
+    side: "left",
+    drawing:
+      "M3.500 9.500l12-5 2 4.800-12 5zM15.500 4.500l4-1.500 2.500 6-4.500.300M10.500 13l-4 8M10.500 13l4 8M10.500 13v5",
+  },
+  bench: {
+    name: "הספסל",
+    side: "right",
+    drawing: "M3 13h18M5.500 13v7M18.500 13v7M4 16.500h16M9 9.800a2.800 2.800 0 1 1-.1 0M14 11l6-6",
+  },
+  lens: {
+    name: "מקרוב",
+    side: "left",
+    drawing: "M10 3.500a6.500 6.500 0 1 1-.1 0M14.700 14.700l6 6",
+  },
+  layers: {
+    name: "הקערה",
+    side: "right",
+    drawing:
+      "M3 7h18c0 7-3.500 11.500-6.500 11.500h-5C6.500 18.500 3 14 3 7M4 11.500c2.700-1.500 5.300 1.500 8 0s5.300 1.500 8 0",
+  },
+  trace: {
+    name: "מה נשאר",
+    side: "right",
+    drawing:
+      "M12 20.500C7 17 3.500 12.500 4 8.500c1-.8 2-.9 3-.5 1-1.700 2.500-2.200 3.500-1.800q1.500-1.400 3 0c1-.4 2.500.1 3.500 1.800 1-.4 2-.3 3 .5.500 4-3 8.500-8 12M12 20.500V7M12 20.500L7.500 9M12 20.500L16.500 9",
   },
   // One presses the jelly itself.
   jelly: { name: "אל ה-DNA", side: "left", drawing: "" },
@@ -357,8 +413,218 @@ function paperSaid(session: Session): Said {
   };
 }
 
+// ---- The canyon in the United States
+
+/** What one finds out about the place: what is asked, what one looks for, and why it is so. */
+const keeps: Record<
+  Care,
+  {
+    asks: string;
+    looks: string;
+    made: string;
+    why: string;
+    off: Record<string, Said>;
+    scope: Said;
+    bench: string;
+  }
+> = {
+  whose: {
+    asks: "נהר חפר את הקניון העמוק הזה במשך מיליוני שנים. בשביל מי שומרים עליו?",
+    looks: "בשביל מי שומרים?",
+    made: "שומרים עליו בשביל כולם",
+    why: "זה פארק לאומי. הראשון בעולם נפתח בארצות הברית. 11 עמים ילידים קשורים לכאן מלפניו.",
+    off: {
+      scholars: { title: "לא רק מדענים", text: "הם חוקרים כאן, וגם משפחות וילדים באים לטייל. אז בשביל מי?" },
+      payers: { title: "לא רק מי ששילם", text: "שומרים עליו גם בשביל ילדים שעוד לא נולדו. אז בשביל מי?" },
+    },
+    scope: {
+      title: "בטלסקופ: קונדור",
+      text: "ב-1985 נשארו בטבע רק תשעה. שמרו עליהם, והם שוב עפים כאן. מי יכול לבוא לראות?",
+    },
+    bench: "כפפה, כדור ומחבט: בייסבול, משחק שאוהבים כאן. גם מי שרק הגיע יכול להצטרף.",
+  },
+  found: {
+    asks: "מישהי מצאה בשביל מאובן: סימן של חיה שחיה כאן מזמן. מה עושים איתו?",
+    looks: "מה עושים עם המאובן?",
+    made: "מציירים, ומשאירים במקום",
+    why: "כך גם מי שיבוא מחר ימצא אותו. מפארק לאומי לא לוקחים אפילו אבן.",
+    off: {
+      take: { title: "לא לוקחים", text: "אם כל מי שבא ייקח אחד, לא יישאר מה לגלות. מה עוד אפשר?" },
+      hide: { title: "לא מחביאים", text: "אז אף אחד לא יראה אותו, גם לא מי שמצאה. מה עוד אפשר?" },
+    },
+    scope: {
+      title: "בטלסקופ: פסים בסלע",
+      text: "כל פס הוא סלע מזמן אחר. מה יישאר לראות, אם כל מי שבא ייקח חתיכה?",
+    },
+    bench: "מישהו השאיר כאן כפפה, כדור ומחבט לבייסבול, ואיש לא נגע בהם. למה?",
+  },
+};
+const walls: Record<
+  Rock,
+  {
+    the: string;
+    kept: string;
+    here: string;
+    asks: string;
+    why: string;
+    trace: string;
+    off: string;
+    was: Said;
+  }
+> = {
+  lime: {
+    the: "אבן הגיר",
+    kept: "צדפה",
+    here: "כאן נשארה צדפה",
+    asks: "בשכבה הזאת נשארה צדפה.",
+    why: "זו חיה מהים, והיא נמצאת גבוה מעל נהר, רחוק מכל חוף. איך היא הגיעה לכאן?",
+    trace: "צדפה, ולידה שברים של עוד הרבה כאלה. איפה מוצאים כל כך הרבה?",
+    off: "ליד הצדפה נמצאו גם אלמוגים וספוגים. איפה כולם חיים יחד?",
+    was: {
+      title: "פעם היה כאן ים",
+      text: "זה היה לפני כ-270 מיליון שנה. אחר כך היבשה עלתה, והנהר חפר וחשף את הסלע.",
+    },
+  },
+  sand: {
+    the: "אבן החול",
+    kept: "שורה של עקבות",
+    here: "כאן נשארו עקבות",
+    asks: "בשכבה הזאת נשארו עקבות של עקרב.",
+    why: "עקרב עבר כאן, ומה שהוא דרך עליו נהיה סלע. איזה מקום זה היה?",
+    trace: "עקבות קטנות, של שמונה רגליים. על מה הולכים, כדי שיישארו סימנים כאלה?",
+    off: "במים העקבות היו נמחקות. איפה הכול יבש, והרוח מכסה את הסימנים?",
+    was: {
+      title: "פעם היו כאן דיונות",
+      text: "לפני כ-280 מיליון שנה הרוח ערמה כאן חול. הוא כיסה את העקבות, ונהיה סלע.",
+    },
+  },
+  mud: {
+    the: "אבן הבוץ",
+    kept: "צורה של עלה",
+    here: "כאן נשאר עלה",
+    asks: "בשכבה הזאת נשארה צורה של עלה.",
+    why: "משהו רך כיסה את העלה והתקשה. איפה צומחים עלים, וגם יש הרבה בוץ?",
+    trace: "עלה שלם, שנלחץ בתוך בוץ. מי הביא לכאן כל כך הרבה בוץ?",
+    off: "עלה כזה צומח ביבשה, והבוץ מגיע עם מים. איפה יש גם וגם?",
+    was: {
+      title: "פעם זרם כאן נהר",
+      text: "לפני כ-285 מיליון שנה נהרות הביאו לכאן בוץ, וצמחים גדלו לידם.",
+    },
+  },
+};
+const library: readonly Said[] = [
+  { title: "דוגמה: ספר בספרייה", text: "מצאנו ספר יפה. שואלים: מי עוד ירצה לקרוא בו?" },
+  { title: "דוגמה: ספר בספרייה", text: "אם מישהו יתלוש ממנו דף, הבאים אחריו כבר לא יראו אותו." },
+  { title: "דוגמה: ספר בספרייה", text: "לכן קוראים, רושמים מה שאהבנו, ומחזירים למדף." },
+];
+const sands: readonly Said[] = [
+  { title: "דוגמה: חול בקערה", text: "שופכים חול אדום לקערה. הוא מכסה את התחתית." },
+  { title: "דוגמה: חול בקערה", text: "מניחים עליו כפתור. הוא נשאר במקום שבו הוא נפל." },
+  { title: "דוגמה: חול בקערה", text: "מכסים בחול צהוב. מה שלמטה הגיע קודם, והכפתור מספר מה קרה באמצע." },
+];
+const rockHints = {
+  whose: ["בנקודה 'הספסל' יש משחק. מי יכול להצטרף אליו?", "חושבים גם על מי שיבוא לכאן בעוד מאה שנה."],
+  found: ["חושבים על מי שיעבור בשביל מחר.", "איך זוכרים משהו בלי להזיז אותו?"],
+  trace: [
+    "בנקודה 'מקרוב' רואים ממה עשויה כל שכבה.",
+    "מה היה שם לפני שזה נהיה סלע, ומי היה יכול להשאיר שם סימן?",
+  ],
+  order: ["כששופכים חול על חול, מי מהם נשאר למטה?", "קוראים את הקיר מלמטה למעלה."],
+  was: ["בנקודה 'מה נשאר' רואים אותו שוב.", "מי משאיר סימן כזה היום, ובאיזה מקום?"],
+} as const;
+
+function rockSaid(session: Session): Said {
+  const { rock: c } = session;
+  const { phase, point, round, chosen, hints: many, task, tried } = c.state;
+  const { care, find, rock } = task;
+  const place = keeps[care];
+  const wall = walls[rock];
+  const step = c.example.now;
+  if (step !== null) return (round ? sands : library)[step] as Said;
+  if (point) {
+    const told: Record<RockPoint, Said> = {
+      scope: place.scope,
+      bench: { title: "הספסל", text: place.bench },
+      lens: {
+        title: "השכבות מקרוב",
+        text: "למעלה שברים קטנים, באמצע גרגירים, ולמטה דפים דקים. מה כל אחד מספר?",
+      },
+      layers: { title: "חול בקערה", text: "מה ששופכים מכסה את מה שכבר היה שם. מה בקערה הגיע קודם?" },
+      trace: { title: "מה נשאר בשכבה", text: wall.trace },
+    };
+    return told[point];
+  }
+  if (phase === "over")
+    return {
+      title: "כל שכבה מספרת על מקום אחר",
+      text: "פעם ים, פעם דיונות ופעם נהר. היום זה פארק, ושומרים עליו בשביל כולם. לאן ממשיכים?",
+      mood: "right",
+    };
+  if (phase === "looks") {
+    const wallSays = find === "trace" ? "מה רואים בזכוכית המגדלת?" : "באיזה סדר השכבות הגיעו?";
+    return { title: [place.looks, wallSays, "מה היה כאן פעם?"][round] as string, text: "" };
+  }
+  const right = phase === "right";
+  if (right || phase === "saw") {
+    const mood = right ? "right" : "wrong";
+    if (!round) {
+      if (right) return { title: place.made, text: place.why, mood };
+      return { ...(place.off[chosen ?? ""] as Said), mood };
+    }
+    if (round === 2) {
+      if (right) return { ...wall.was, mood };
+      const not = chosen === "dunes" ? "מסבירות" : "מסביר";
+      return { title: `${answers(chosen ?? "sea")} לא ${not} את זה`, text: wall.off, mood };
+    }
+    const at = walls[chosen as Rock];
+    if (find === "trace") {
+      if (right) return { title: at.here, text: at.why, mood };
+      return { title: at.here, text: `זה מה ש${at.the} שמרה. איפה נשארה ${wall.kept}?`, mood };
+    }
+    if (right)
+      return find === "first"
+        ? {
+            title: `${at.the} הייתה כאן ראשונה`,
+            text: "החול כיסה אותה, ואחריו הגיר. מה שלמטה הגיע קודם.",
+            mood,
+          }
+        : { title: `${at.the} הגיעה אחרונה`, text: "היא כיסתה את כל מה שתחתיה. מה שלמטה הגיע קודם.", mood };
+    return find === "first"
+      ? {
+          title: `${at.the} לא הייתה ראשונה`,
+          text: "כשהיא הגיעה, כבר הייתה שכבה מתחתיה. מי הגיעה לפניה?",
+          mood,
+        }
+      : {
+          title: `${at.the} לא הגיעה אחרונה`,
+          text: "אחריה הגיעה עוד שכבה וכיסתה אותה. מי כיסתה את כולן?",
+          mood,
+        };
+  }
+  const hint =
+    rockHints[([care, find === "trace" ? "trace" : "order", "was"] as const)[round] ?? "was"][many - 1];
+  if (!round) return { title: "ארצות הברית: הגרנד קניון", text: hint ?? place.asks };
+  if (round === 2) return { title: "מה היה כאן פעם?", text: hint ?? `${wall.asks} איזה מקום היה כאן אז?` };
+  const again = tried.length > 0;
+  if (find === "trace")
+    return {
+      title: "קוראים את הקיר של הקניון",
+      text: hint ?? `${again ? "אז" : "לפקחית יש מודל של הקיר, שכבה על שכבה."} באיזו מהן נשארה ${wall.kept}?`,
+    };
+  return {
+    title: "קוראים את הקיר של הקניון",
+    text:
+      hint ??
+      `${again ? "אז" : "השכבות במודל הגיעו אחת אחרי השנייה."} מי משלוש אלה הגיעה ${find === "first" ? "ראשונה" : "אחרונה"}?`,
+  };
+}
+
 // ---- Before the globe: who is the next neighbour?
 
+const whale: Said = {
+  title: "הלווייתן האפור",
+  text: "בחורף הוא במים החמים של מקסיקו, ובקיץ בים הקר שבצפון.",
+};
 const clues: Record<Clue, { asks: string; why: string; story: Said }> = {
   butterflies: {
     asks: "בימי החג מגיעים למקסיקו המוני פרפרים כתומים, מצפון. מאיזו שכנה?",
@@ -376,7 +642,22 @@ const clues: Record<Clue, { asks: string; why: string; story: Said }> = {
   north: {
     asks: "הלווייתן האפור יוצא ממקסיקו ושט צפונה לאורך החוף. ליד איזו שכנה הוא עובר?",
     why: "הוא שט לאורך כל החוף שלה, ואחר כך ליד קנדה. בדרך אליה יורדים לפגוש אותו.",
-    story: { title: "הלווייתן האפור", text: "בחורף הוא במים החמים של מקסיקו, ובקיץ בים הקר שבצפון." },
+    story: whale,
+  },
+  falls: {
+    asks: "מפלי הניאגרה נופלים ממש על הגבול הצפוני של ארצות הברית. מי בצד השני?",
+    why: "הגבול עובר בתוך הנהר, ולכן רואים את המפלים משתי המדינות.",
+    story: { title: "מפלי הניאגרה", text: "אלה שלושה מפלים יחד. הגדול שבהם נקרא 'הפרסה', לפי הצורה שלו." },
+  },
+  line: {
+    asks: "חלק ארוך מהגבול הצפוני הוא קו ישר, לאורך קו הרוחב 49. מי מעל הקו?",
+    why: "במערב הגבול הולך לפי קו שעל המפה, ולא לפי נהר או הר.",
+    story: { title: "קו הרוחב 49", text: "כל המקומות שעל הקו הזה רחוקים במידה שווה מקו המשווה." },
+  },
+  coast: {
+    asks: "הלווייתן האפור ממשיך לשוט צפונה לאורך החוף. ליד איזו שכנה הוא עובר עכשיו?",
+    why: "הוא עובר לאורך החוף שלה, בדרך אל הים הקר שבו הוא אוכל כל הקיץ.",
+    story: { ...whale, text: "בקיץ הוא אוכל בים הקר שבצפון, ובסתיו הוא חוזר דרומה אל המים החמים." },
   },
 };
 const rhine: readonly Said[] = [
@@ -384,27 +665,32 @@ const rhine: readonly Said[] = [
   { title: "דוגמה: צרפת", text: "על הגלובוס הצפון למעלה, ולכן המזרח מימין. מסתכלים מימין לצרפת." },
   { title: "דוגמה: צרפת", text: "שם נמצאת גרמניה, והריין זורם ביניהן." },
 ];
-const wayPoints = (id: WayPoint, clue: Clue): Said =>
-  id === "story"
-    ? clues[clue].story
-    : { title: "הגבולות", text: "שלוש ארצות נוגעות במקסיקו: אחת מצפון, ושתיים בצד השני שלה." };
+const borders: Record<From, string> = {
+  MX: "שלוש ארצות נוגעות במקסיקו: אחת מצפון, ושתיים בצד השני שלה.",
+  US: "שלושתן קרובות לארצות הברית. שתיים נוגעות בה ביבשה, ואחת היא אי.",
+};
+/** Whom one took for it, and where that one is. */
+const others: Partial<Record<Neighbour, Said>> = {
+  GT: { title: "גואטמלה נמצאת מדרום", text: "גם היא נוגעת במקסיקו, אבל בצד השני. מי נמצאת מצפון?" },
+  BZ: { title: "בליז נמצאת מדרום", text: "גם היא נוגעת במקסיקו, אבל בצד השני. מי נמצאת מצפון?" },
+  MX: { title: "מקסיקו נמצאת מדרום", text: "ממנה הגענו. מי נוגעת בארצות הברית בצד השני, מצפון?" },
+  CU: { title: "קובה היא אי", text: "ים מפריד בינה לבין ארצות הברית. מי נוגעת בה ביבשה, מצפון?" },
+};
 
 function waySaid(session: Session): Said {
   const { way } = session;
   const { phase, point, chosen, hints: many, task, tried } = way.state;
   const step = way.example.now;
   if (step !== null) return rhine[step] as Said;
-  if (point) return wayPoints(point, task.clue);
-  const { asks, why } = clues[task.clue];
-  if (phase === "looks") return { title: `איפה ${lands[chosen ?? "US"]}?`, text: "" };
-  if (phase === "right" || phase === "over") return { title: "ארצות הברית, מצפון", text: why, mood: "right" };
-  if (phase === "saw")
-    return {
-      title: `${lands[chosen ?? "GT"]} נמצאת מדרום`,
-      text: "גם היא נוגעת במקסיקו, אבל בצד השני. מי נמצאת מצפון?",
-      mood: "wrong",
-    };
-  const hint = ["על הגלובוס הצפון למעלה. מי נמצאת מעל מקסיקו?", "בנקודה 'הגבולות' כל שם כתוב במקום שלו."][
+  const { asks, why, story } = clues[task.clue];
+  if (point) return point === "story" ? story : { title: "הגבולות", text: borders[task.from] };
+  const { next } = ways[task.from];
+  if (phase === "looks") return { title: `איפה ${lands[chosen ?? next]}?`, text: "" };
+  if (phase === "right" || phase === "over")
+    return { title: `${lands[next]}, מצפון`, text: why, mood: "right" };
+  if (phase === "saw") return { ...(others[chosen ?? "GT"] as Said), mood: "wrong" };
+  const from = lands[task.from];
+  const hint = [`על הגלובוס הצפון למעלה. מי נמצאת מעל ${from}?`, "בנקודה 'הגבולות' כל שם כתוב במקום שלו."][
     many - 1
   ];
   return { title: tried.length ? "אז מי השכנה הבאה?" : "מי השכנה הבאה?", text: hint ?? asks };
@@ -412,11 +698,12 @@ function waySaid(session: Session): Said {
 /** What is asked now, or what came of it. */
 export function said(session: Session, { phase }: State): Said {
   if (phase === "paper") return paperSaid(session);
-  if (phase === "way") return waySaid(session);
+  if (phase === "way" || phase === "north") return waySaid(session);
+  if (phase === "rock") return rockSaid(session);
   if (phase === "sea") return seaSaid(session);
   if (phase === "over")
     return {
-      title: "מהחצר במקסיקו ועד הים",
+      title: "מקסיקו, הים והגרנד קניון",
       text: "אפשר לצאת שוב: השאלות יהיו אחרות, ובים ישחו חיות אחרות.",
       mood: "right",
     };

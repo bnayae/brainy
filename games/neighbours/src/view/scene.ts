@@ -1,5 +1,7 @@
 import {
   blowsOf,
+  Canyon,
+  type CanyonSight,
   floor,
   type Inside,
   type Journey,
@@ -12,10 +14,26 @@ import {
 } from "@brainy/world/journey";
 import type { Sound } from "@brainy/world/street";
 import type { Offer, Town, View } from "@brainy/world/town";
-import type { Choice, Neighbour, Session, State } from "../logic";
+import {
+  type Choice,
+  type From,
+  layers,
+  type Neighbour,
+  type Place,
+  places,
+  type Rock,
+  type Session,
+  type State,
+  type Was,
+  ways,
+} from "../logic";
 import { drawings, isShape } from "./signs";
 import { answers } from "./words";
 
+/** The places that one comes into: two stops in countries, and the window under the sea. Null: before the globe. */
+export const downs = ["paper", "sea", "rock"] as const;
+export type Down = (typeof downs)[number];
+type Rooms = { paper: Yard; sea: SeaWindow; rock: Canyon };
 /** What the circles on the ground are, when one chooses. */
 export type Pick = Choice | "again";
 export const nameOf = (p: Pick) => (p === "again" ? "עוד פעם" : answers(p));
@@ -32,12 +50,13 @@ const circles: Record<2 | 3, { tall: readonly Spot[]; wide: readonly Spot[]; siz
   },
   2: { tall: [[-0.62, 0.42], [0.62, 0.42]], wide: [[-0.9, 0.3], [0.9, 0.3]], size: 0.38 }, // biome-ignore format: from left to right
 };
-/** In the yard they lie a little nearer to us, but never so near that a name comes under the stick. */
+/** In a country they lie a little nearer to us, but never so near that a name comes under the stick. */
 const NEARER = { tall: 0.06, wide: 0.12 } as const;
 /** Behind the circles or between them, so that none of them is hidden. */
-const WAITS: Record<"paper" | "sea", { tall: Spot; wide: Spot }> = {
+const WAITS: Record<Down, { tall: Spot; wide: Spot }> = {
   // Lower in the picture, so that one sees the board over whoever stands there.
   paper: { tall: [0.46, 1.72], wide: [0.68, 1.3] },
+  rock: { tall: [0.46, 1.72], wide: [0.68, 1.3] },
   sea: { tall: [0, -0.17], wide: [-0.68, 0.05] },
 };
 /** How far under the middle of a circle its name is, in metres of the floor and in pixels: the circles here are small. */
@@ -72,8 +91,8 @@ const paint = (p: Pick) => (c: CanvasRenderingContext2D, wide: number) => {
 
 interface Told {
   onSpot(p: Pick | null): void;
-  /** One is in the yard now, or behind the window. Null: before the globe. */
-  onDown(where: "paper" | "sea" | null): void;
+  /** Where one is now. Null: before the globe. */
+  onDown(where: Down | null): void;
   /** What it is made of didn't come. */
   onOff(why: unknown): void;
 }
@@ -85,10 +104,9 @@ export class Scene {
   readonly #told: Told;
   #town: Town | null = null;
   #world: Journey | null = null;
-  #sea: SeaWindow | null = null;
-  #yard: Yard | null = null;
+  #rooms: Rooms | null = null;
   /** Where one is. */
-  #where: "paper" | "sea" | null = null;
+  #where: Down | null = null;
   #inside: Inside | null = null;
   #view: View | null = null;
   #was: State;
@@ -115,21 +133,36 @@ export class Scene {
     if (!town || !world) return;
     town.look(view);
     this.#off = new AbortController();
-    this.#sea = new SeaWindow(this.#off.signal, this.#calm);
-    this.#yard = new Yard(this.#off.signal, this.#calm);
-    // Each comes quietly while one reads what it is about, and the next one while one is busy in the first.
-    const [now, then] =
-      this.#session.state.phase === "sea" ? [this.#sea, this.#yard] : [this.#yard, this.#sea];
-    now
+    const { signal } = this.#off;
+    const rooms: Rooms = {
+      paper: new Yard(signal, this.#calm),
+      sea: new SeaWindow(signal, this.#calm),
+      rock: new Canyon(signal, this.#calm),
+    };
+    this.#rooms = rooms;
+    this.#brings();
+    this.#follow();
+  }
+  /** Where one is now, or goes next, comes first. The one after it comes quietly while one is busy there. */
+  #brings() {
+    const [rooms, world] = [this.#rooms, this.#world];
+    if (!rooms || !world) return;
+    const at = places.indexOf(this.#session.state.phase as Place);
+    const next = [...places.slice(Math.max(0, at)), ...places].flatMap((p) => downs.filter((d) => d === p));
+    const key = next.slice(0, 2).join();
+    if (key === this.#brought) return;
+    this.#brought = key;
+    const [now, then] = next as [Down, Down];
+    rooms[now]
       .bring(world.tall)
       .then(() => {
         this.#follow();
-        return then.bring(world.tall);
+        return rooms[then].bring(world.tall);
       })
       .then(() => this.#follow())
       .catch(this.#told.onOff);
-    this.#follow();
   }
+  #brought = "";
   shut(boxes: Parameters<Journey["shut"]>[0]) {
     this.#world?.shut(boxes);
   }
@@ -139,19 +172,21 @@ export class Scene {
   }
   #leaves() {
     this.#off?.abort();
-    this.#sea?.dispose();
-    this.#yard?.dispose();
-    this.#sea = this.#yard = this.#inside = this.#view = this.#off = this.#where = null;
+    for (const room of Object.values(this.#rooms ?? {})) room.dispose();
+    this.#rooms = this.#inside = this.#view = this.#off = this.#where = null;
+    this.#brought = "";
   }
   /** The player came to a circle, or left it. */
   came(i: number) {
     this.#spot = this.#picks[i] ?? null;
     this.#told.onSpot(this.#spot);
+    // Whoever stands in the circle of a layer sees which one it is.
+    if (this.#where === "rock") this.#rooms?.rock.show(this.#rock());
     this.#names();
   }
   /** Where the jelly is on a page of this size, and how wide it is there. Null: one isn't behind the window. */
   jelly(wide: number, high: number): { x: number; y: number; r: number } | null {
-    const [sea, inside] = [this.#sea, this.#inside];
+    const [sea, inside] = [this.#rooms?.sea, this.#inside];
     if (!sea || !inside || this.#where !== "sea" || !wide || !high) return null;
     const { at, size } = sea.jelly(wide < high);
     const [x, y] = inside.page(at, [wide, high]);
@@ -163,12 +198,14 @@ export class Scene {
     const now = this.#session.state;
     const was = this.#was;
     this.#was = now;
-    const [world, town, sea, yard] = [this.#world, this.#town, this.#sea, this.#yard];
-    if (!world || !town || !sea || !yard) return;
-    const where = now.phase === "sea" || now.phase === "paper" ? now.phase : null;
+    const [world, town, rooms] = [this.#world, this.#town, this.#rooms];
+    if (!world || !town || !rooms) return;
+    if (now.phase !== was.phase) this.#brings();
+    const where = downs.find((d) => d === now.phase) ?? null;
     if (where === "sea") this.#shows(now);
-    if (where === "paper") yard.show(this.#paper());
-    if (where !== this.#where) this.#goes(where, where === "sea" ? sea : where ? yard : null);
+    if (where === "paper") rooms.paper.show(this.#paper());
+    if (where === "rock") rooms.rock.show(this.#rock());
+    if (where !== this.#where) this.#goes(where, where && rooms[where]);
     if (where && !this.#inside) return;
     this.#stands();
     if (where) {
@@ -183,9 +220,9 @@ export class Scene {
   }
   /** Whoever plays goes to where the work is done, and is free again afterwards. */
   #stands() {
-    const [town, world, inside, yard] = [this.#town, this.#world, this.#inside, this.#yard];
-    if (!town || !world || !inside || this.#where !== "paper" || !yard) return;
-    const to = yard.stand(world.tall);
+    const [town, world, inside, land] = [this.#town, this.#world, this.#inside, this.#land];
+    if (!town || !world || !inside || !land) return;
+    const to = land.stand(world.tall);
     const key = JSON.stringify(to);
     if (key === this.#stood) return;
     this.#stood = key;
@@ -193,8 +230,12 @@ export class Scene {
     town.look(this.#view);
   }
   #stood = "null";
+  /** The country that one is in. */
+  get #land(): Yard | Canyon | null {
+    return this.#where === "paper" || this.#where === "rock" ? (this.#rooms?.[this.#where] ?? null) : null;
+  }
   /** Into a room as soon as it is here, or out to the globe. */
-  #goes(where: "paper" | "sea" | null, room: Room | null) {
+  #goes(where: Down | null, room: Room | null) {
     const [world, town] = [this.#world, this.#town];
     if (!world || !town) return;
     if (this.#inside) {
@@ -217,7 +258,7 @@ export class Scene {
     this.#sound.play("enter");
     town.look(this.#view);
     this.#stood = "null";
-    town.over(where === "paper" ? (this.#yard?.does ?? null) : null);
+    town.over(this.#land?.does ?? null);
     this.#told.onDown(where);
   }
   /** What one sees in the yard. */
@@ -263,19 +304,48 @@ export class Scene {
     const n = phase === "saw" ? Number(chosen?.split("-")[1]) : 0;
     return { ...now, sheet: { ...made, done: n, open: made.open || n >= blowsOf(cut) } };
   }
+  /** What one sees in the canyon. */
+  #rock(): CanyonSight {
+    const { rock: c } = this.#session;
+    const { task, round, phase, point, chosen } = c.state;
+    const step = c.example.now;
+    const looks = phase === "looks";
+    if (step !== null) return { around: !round, near: round ? `bowl-${step as 0 | 1 | 2}` : null };
+    if (!round) {
+      const scope = task.care === "whose" ? "condor" : "cliffs";
+      return {
+        around: true,
+        goes: looks,
+        near: point === "scope" ? scope : point === "bench" ? "bench" : null,
+      };
+    }
+    const near = point === "lens" ? "grains" : point === "layers" ? "bowl-2" : null;
+    if (round === 1) {
+      const at = chosen as Rock | null;
+      const spot = (this.#spot as Rock | null) ?? null;
+      if (task.find !== "trace")
+        return { near, falls: looks || phase !== "guess", lit: looks ? null : (at ?? spot) };
+      const reads = phase === "saw" || phase === "right";
+      return { near: reads ? at : near, lens: looks ? at : null, lit: reads ? at : looks ? null : spot };
+    }
+    const was = (phase === "over" ? layers[task.rock] : chosen) as Was | null;
+    // Whoever thinks of another time sees once more what stayed, and that it doesn't belong there.
+    const again = point === "trace" || phase === "saw";
+    return { near: again ? task.rock : near, lit: task.rock, was };
+  }
   /** What one sees through the window. */
   #shows({ sea: s }: State) {
     const { sea } = this.#session;
     const { far } = sea;
     const tells = s.point === "tail" || s.point === "head" ? s.point : null;
-    this.#sea?.show({
+    this.#rooms?.sea.show({
       pair: s.task.pair,
       tells: far ? null : tells,
       follows: sea.follows,
       large: far ? { kind: far, bared: s.phase !== "guess" } : null,
       school: sea.example.on,
     });
-    if (s.point === "jelly") this.#sea?.touch();
+    if (s.point === "jelly") this.#rooms?.sea.touch();
   }
   #circles() {
     const town = this.#town;
@@ -302,8 +372,7 @@ export class Scene {
     if (!inside)
       return { at: this.#before, size: 0.72, draw, reach: 99, start: floor.waits[tall ? "tall" : "wide"] };
     const { size, ...at } = circles[picks.length === 2 ? 2 : 3];
-    const place = ([x, z]: Spot, now: "tall" | "wide") =>
-      inside.at([x, z + (this.#where === "paper" ? NEARER[now] : 0)]);
+    const place = ([x, z]: Spot, now: "tall" | "wide") => inside.at([x, z + (this.#land ? NEARER[now] : 0)]);
     return {
       at: { tall: at.tall.map((p) => place(p, "tall")), wide: at.wide.map((p) => place(p, "wide")) },
       size,
@@ -331,30 +400,42 @@ export class Scene {
   }
   /** What the globe shows: all three countries, or who of the neighbours is the next one. */
   #globe(): Sight {
-    const { phase, way: s } = this.#session.state;
-    if (phase !== "way") return { ways: [], pins: [MEXICO, ...COAST], to: [-112, 38] };
-    const step = this.#session.way.example.now;
+    const { way } = this.#session;
+    const s = way.state;
+    const { phase } = this.#session.state;
+    if (phase !== "way" && phase !== "north")
+      return { ways: [], pins: [HERE.MX.pin, ...COAST], to: [-112, 38] };
+    const step = way.example.now;
     if (step !== null) return { ways: [], pins: RHINE.slice(0, step === 2 ? 2 : 1), to: [6, 49] };
     // Without their names one only sees that there are three. They come when one looks at the borders.
     const names = s.point === "border";
-    const all = Object.entries(NEXT) as [Neighbour, (typeof NEXT)[Neighbour]][];
+    const here = HERE[s.task.from];
     const shown = (id: Neighbour) => names || id === s.chosen || s.tried.includes(id);
-    const pins = all.map(([id, { at }]) => (shown(id) ? { at, name: answers(id) } : { at }));
-    const to = s.chosen ? NEXT[s.chosen].looks : ([-98, 25] as const);
-    return { ways: [], pins: [MEXICO, ...pins], to: [...to] };
+    const pins = ways[s.task.from].near.map((id) =>
+      shown(id) ? { at: NEXT[id].at, name: answers(id) } : { at: NEXT[id].at },
+    );
+    const to = s.chosen ? NEXT[s.chosen].looks : here.to;
+    return { ways: [], pins: [here.pin, ...pins], to: [...to] };
   }
 }
-const MEXICO: Sight["pins"][number] = { at: [-102, 23.5], name: "מקסיקו" };
+/** Where one is, when one looks for the next one. */
+const HERE: Record<From, { pin: Sight["pins"][number]; to: readonly [number, number] }> = {
+  MX: { pin: { at: [-102, 23.5], name: "מקסיקו" }, to: [-98, 25] },
+  US: { pin: { at: [-98, 39], name: "ארצות הברית" }, to: [-97, 40] },
+};
 /** The coast along which the grey whale goes. */
 const COAST: Sight["pins"] = [
   { at: [-98, 39], name: "ארצות הברית" },
   { at: [-105, 57], name: "קנדה" },
 ];
-/** Who touches Mexico: where it is written, and what one looks at then. */
+/** The countries around them: where each is written, and what one looks at then. */
 const NEXT = {
   US: { at: [-98, 38.5], looks: [-100, 32] },
   GT: { at: [-90.4, 15.6], looks: [-94, 19] },
   BZ: { at: [-88.7, 17.2], looks: [-93, 20] },
+  CA: { at: [-106, 57], looks: [-100, 49] },
+  MX: { at: [-102, 23.5], looks: [-100, 30] },
+  CU: { at: [-79, 21.7], looks: [-84, 28] },
 } as const satisfies Record<Neighbour, { at: [number, number]; looks: [number, number] }>;
 /** The example: two others with a river between them. */
 const RHINE: Sight["pins"] = [
