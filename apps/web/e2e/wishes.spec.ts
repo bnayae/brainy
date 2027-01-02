@@ -4,8 +4,12 @@ import { stand } from "./menu";
 
 const slow = { timeout: 90_000 };
 const page_ = (page: Page) => page.getByRole("dialog", { name: "אודות" });
+/** As it looks once it has come in: on a slow machine a picture in the middle of that shows nothing yet. */
 const shot = (page: Page, name: string) =>
-  page.screenshot({ path: `shots/${test.info().project.name}-wishes-${name}.png` });
+  page.screenshot({
+    path: `shots/${test.info().project.name}-wishes-${name}.png`,
+    animations: "disabled",
+  });
 const NOTE = "00000000-0000-4000-8000-00000000000a";
 const mark = createHash("sha256").update(NOTE).digest("hex").slice(0, 16);
 const board = [
@@ -144,6 +148,7 @@ test("whoever wrote a wish that was built finds a stone with its drawing", async
   await expect(stone).toBeVisible(slow);
   await expect(page.getByText("הרעיון שכתבת נבנה")).toBeVisible();
   // It lies between the stick and the action, under the button for running, and on none of them.
+  await stone.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
   const at = await stone.boundingBox();
   for (const other of await page.locator(".b-stick, .b-action, .b-run > button").all()) {
     const o = (await other.isVisible()) ? await other.boundingBox() : null;

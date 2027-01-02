@@ -240,20 +240,22 @@
 }
 @media (max-height: 480px) {
   .ab-board.nt {
-    row-gap: 6px;
+    row-gap: 4px;
+    padding-block: 2px;
   }
   .nt-kinds {
     gap: 6px 8px;
   }
   .nt-write p {
     margin-top: 2px;
+    line-height: 1.2;
   }
   .nt-kinds button {
     min-height: 48px;
   }
   .nt-write textarea {
-    min-height: 62px;
-    height: 62px;
+    min-height: 54px;
+    height: 54px;
   }
   .nt-words > div {
     flex-direction: row-reverse;

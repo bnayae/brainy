@@ -34,8 +34,9 @@
   position: fixed;
   z-index: 5;
   bottom: calc(env(safe-area-inset-bottom) + 24px);
-  left: 50%;
-  width: 96px;
+  /* The stick's side is the wider one, so the middle between the two is a little to the right. */
+  left: calc(50% + 10px);
+  width: 84px;
   padding: 0;
   border: 0;
   background: none;
@@ -54,7 +55,6 @@
     bottom: calc(env(safe-area-inset-bottom) + 14px);
     /* Beside the character, and not over the legs. */
     left: 32%;
-    width: 84px;
   }
 }
 /* It waits behind whatever opens over the world. */
