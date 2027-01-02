@@ -3,6 +3,8 @@ import { answer, metals } from "./alloy";
 import { order, why } from "./order";
 import { type Waits, waits } from "./waits";
 
+/** What is in the hands of whoever does it, when it isn't the hammer. */
+const tool = z.enum(["cloth", "turn"]);
 const line = z.string().min(2).max(170);
 const short = z.string().min(1).max(60);
 const said = z.object({ title: short, text: line });
@@ -34,8 +36,8 @@ const words = z.object({
     })
     .optional(),
   pour: z.object({ both: said, one: said }),
-  /** `name`: what the button says, where one only knocks. */
-  strike: z.object({ waits: said, struck: said, name: short.optional() }),
+  /** `name` and `tool`: what the button says and shows, where one does something else than to hammer. */
+  strike: z.object({ waits: said, struck: said, name: short.optional(), tool: tool.optional() }),
   told: z.object({
     good: said,
     size: said,
@@ -65,12 +67,13 @@ const words = z.object({
 
 /**
  * What is found out about a thing once it was made: one guesses, sees, and hears what came of it. No guess is a mistake.
- * `press`: the hammer is in the hands of whoever plays, and it waits for them.
+ * `press`: the hammer is in the hands of whoever plays, and it waits for them. `act`: what they do instead of hammering.
  */
 const attempt = z
   .object({
-    id: z.enum(["battle", "cost", "hard", "long"]),
+    id: z.enum(["battle", "cost", "hard", "long", "back", "half"]),
     press: said.optional(),
+    act: z.object({ name: short, tool }).optional(),
     guess: said,
     guesses: z
       .array(z.object({ text: short, draw: z.string().min(1).max(20), right: z.literal(true).optional() }))
@@ -81,10 +84,10 @@ const attempt = z
   })
   .refine((t) => t.guesses.filter((g) => g.right).length === 1, "one of the guesses is what happens");
 export type Attempt = z.infer<typeof attempt>;
-const says = z.enum(["thud", "clang", "bell"]);
+const says = z.enum(["thud", "clang", "bell", "wind"]);
 /** A thing of its own that is made of a material, and doesn't belong to the giant. */
 const thing = z.object({
-  id: z.enum(["shield", "bell"]),
+  id: z.enum(["shield", "bell", "mirror"]),
   name: line,
   /** How it sounds under the hammer, by what came out of the mould. */
   sounds: z.object({ good: says, soft: says, brittle: says }),
@@ -115,7 +118,7 @@ export const script = z
     /** What one may look into at the anvil: why it is as it is. `known`: once one was asked about it already. */
     inside: z.array(
       z.object({
-        id: z.enum(["tin", "hammer", "alike", "good", "hard", "plays"]),
+        id: z.enum(["tin", "hammer", "alike", "good", "hard", "plays", "light", "stars"]),
         name: short,
         title: short,
         say: line,

@@ -203,13 +203,18 @@ export class Scene {
     if (this.#session.state.trial.guess === "cooled") this.#sound.play("right");
     this.#session.weighed();
   }
+  /** From where one sees the anvil. In a mirror one wants to see oneself. */
+  #from(view: (typeof shots)["strike"]) {
+    return this.#session.state.script.thing?.id === "mirror" ? shots.mirror : view;
+  }
   /** What a thing is good for: first it stands there, then the hammer waits, and then one sees. `back`: one came back to it. */
   async #try({ trying }: State, back: boolean) {
     const [forge, town, attempt] = [this.#forge, this.#town, this.#session.attempt];
     if (!attempt) return;
     const { id, guesses } = attempt;
     const bench = id === "cost" && trying.step !== "guess";
-    if (trying.step === "press" || trying.step === "seen") town?.look(bench ? shots.coins : shots.beside);
+    if (trying.step === "press" || trying.step === "seen")
+      town?.look(bench ? shots.coins : this.#from(shots.beside));
     if (forge && back) await forge.makes(this.#session.state.script.thing?.id ?? null);
     if (trying.step === "seen") {
       if (back) forge?.tried(id);
@@ -218,7 +223,7 @@ export class Scene {
     if (trying.step === "press") void forge?.take(true);
     if (trying.step !== "show") return void forge?.stands(back);
     if (forge) {
-      town?.look(bench ? shots.coins : shots.beside);
+      town?.look(bench ? shots.coins : this.#from(shots.beside));
       if (bench) this.#sound.play("pour");
       await forge.tries(id, (says) => this.#sound.play(says));
     } else await wait(500);
@@ -247,7 +252,7 @@ export class Scene {
       // While the metal runs the player goes to the anvil, and takes the hammer when the plate comes out of the mould.
       const comes = () => {
         if (!this.#still("pour")) return;
-        this.#town?.look(shots.strike);
+        this.#town?.look(this.#from(shots.strike));
         void forge.take(true);
         forge.shows("plate");
       };

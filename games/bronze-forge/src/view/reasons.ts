@@ -35,6 +35,16 @@ export function ball(c: Pen, x: number, y: number, r: number, fill: string) {
   c.fill();
   c.stroke();
 }
+/** A round mirror on its foot. */
+function glass(c: Pen, fill: string) {
+  c.beginPath();
+  c.moveTo(50, 74);
+  c.lineTo(50, 90);
+  c.moveTo(34, 91);
+  c.lineTo(66, 91);
+  c.stroke();
+  ball(c, 50, 42, 32, fill);
+}
 /** A bar of metal, from its lower left corner. */
 function bar(c: Pen, x: number, y: number, wide: number, fill: string) {
   const high = wide * 0.46;
@@ -204,6 +214,80 @@ export const drawings: Record<string, (c: Pen, p: Paints) => void> = {
     c.fillStyle = tin;
     c.fill();
     c.stroke();
+  },
+  /** Oneself in a mirror. */
+  mirror(c, { tin, copper }) {
+    glass(c, tin);
+    c.save();
+    c.beginPath();
+    c.arc(50, 42, 27, 0, 7);
+    c.clip();
+    ball(c, 50, 74, 21, copper);
+    ball(c, 50, 39, 11.5, copper);
+    c.restore();
+  },
+  /** And one in which there is only a stain. */
+  blur(c, { tin, copper }) {
+    glass(c, tin);
+    c.save();
+    c.beginPath();
+    c.arc(50, 42, 25, 0, 7);
+    c.clip();
+    const g = c.createRadialGradient(50, 50, 2, 50, 50, 27);
+    g.addColorStop(0, copper);
+    g.addColorStop(1, tin);
+    c.fillStyle = g;
+    c.fillRect(20, 12, 60, 60);
+    c.restore();
+  },
+  /** One that broke. */
+  broken(c, { tin }) {
+    glass(c, tin);
+    c.lineWidth = THIN;
+    lines(
+      c,
+      [
+        [55, 46],
+        [42, 34],
+        [44, 15],
+      ],
+      [
+        [55, 46],
+        [68, 36],
+        [76, 34],
+      ],
+      [
+        [55, 46],
+        [52, 58],
+        [58, 68],
+      ],
+      [
+        [55, 46],
+        [36, 52],
+        [24, 48],
+      ],
+    );
+  },
+  /** One that gives no light back. */
+  dark(c) {
+    glass(c, "#151019");
+  },
+  /** Light that comes to a rough metal, and goes back from it to everywhere. */
+  scatter(c, { tin }) {
+    c.beginPath();
+    c.moveTo(8, 70);
+    for (let i = 0; i < 7; i++) c.lineTo(15 + i * 12, i % 2 ? 72 : 61);
+    c.lineTo(92, 70);
+    c.lineTo(92, 88);
+    c.lineTo(8, 88);
+    c.closePath();
+    c.fillStyle = tin;
+    c.fill();
+    c.stroke();
+    arrow(c, [34, 56], [12, 34], 9);
+    arrow(c, [44, 54], [36, 14], 9);
+    arrow(c, [58, 54], [66, 16], 9);
+    arrow(c, [68, 56], [90, 40], 9);
   },
   /** A star: whoever is told about. */
   star(c, { gold }) {

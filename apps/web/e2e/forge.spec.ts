@@ -640,6 +640,71 @@ test.describe("in the forge of Hephaestus", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the mirror: one polishes until one sees oneself, and finds only a stain on its back", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("brainy.keep.bronze-forge"))
+        localStorage.setItem("brainy.keep.bronze-forge", '{"made":8,"things":["shield","bell"]}');
+    });
+    await page.goto("/#/game/bronze-forge");
+    await expect(page.locator(".b-loading")).toBeHidden(slow);
+    await toBench(page);
+    await says(page, "מבקש מראה");
+    const text = await page.locator(".bf-ask p").first().innerText();
+    const n = Number(text.match(/\d+/)?.[0]);
+    const tin = text.includes("ביחד") ? n / 4 : text.includes("חלקי נחושת, ועל") ? n / 3 : n;
+    await cast(page, tin * 3, tin);
+    await button(page, "ליצוק").click();
+    await says(page, "מלטשים אותה");
+    for (const [i, name] of ["אור", "כוכבים"].entries()) {
+      await button(page, name).click();
+      await expect(page.locator(".bf-glass")).toBeVisible();
+      await page.waitForTimeout(1500);
+      await fits(page);
+      await shot(page, `mirror-1-inside-${i}`);
+    }
+    await button(page, "חזרה לסדן").click();
+    await button(page, "ללטש").click();
+    await page.waitForTimeout(1800);
+    await shot(page, "mirror-2-polish");
+    await says(page, "רואים בה אתכם!");
+    await fits(page);
+    await shot(page, "mirror-3-face");
+    await button(page, "הלאה").click();
+    await says(page, "מה רואים בצד השני?");
+    await fits(page);
+    await reason(page, 0, "גם שם רואים אותנו, זאת אותה מתכת");
+    await button(page, "לסובב אותה").click();
+    await says(page, "בצד השני רק כתם");
+    await expect(page.locator('.bf-ask[data-told="wrong"]')).toHaveCount(0);
+    await fits(page);
+    await shot(page, "mirror-4-back");
+    await button(page, "הלאה").click();
+    await says(page, "באיזו מתכת הצבעים נכונים?");
+    await reason(page, 0, "3 נחושת על כל בדיל");
+    await button(page, "לסובב אותה").click();
+    await says(page, "עם הרבה בדיל הצבעים נכונים");
+    await expect(page.locator(".bf-ask")).toContainText("כמו שניחשתם");
+    await fits(page);
+    await shot(page, "mirror-5-half");
+    await button(page, "הלאה").click();
+    await says(page, "למה בצד שלא לוטש לא רואים אותנו?");
+    const right = "האור חוזר משם לכל הכיוונים";
+    const all = await page.locator(".bf-heard button").allInnerTexts();
+    await reason(
+      page,
+      all.findIndex((t) => t.includes(right)),
+      right,
+    );
+    await button(page, "המראה עפה למקום שלה").click();
+    await says(page, "המראה במקום");
+    await shot(page, "mirror-6-kept");
+    expect(errors).toEqual([]);
+  });
+
   test("a story to read, forward and back, and the test", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

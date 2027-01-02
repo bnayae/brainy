@@ -1,8 +1,8 @@
-import type { Object3D, Vector3 } from "three";
+import type { Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import { ANVIL, type Cast, type Point } from "../site";
 
-/** How metal sounds under a hammer: dull, short and full, or on and on. */
-export type Says = "thud" | "clang" | "bell";
+/** How metal sounds under a hammer: dull, short and full, or on and on. `wind`: a cloth goes over it. */
+export type Says = "thud" | "clang" | "bell" | "wind";
 /** What the forge lends to whoever shows a thing in it: time, and the hammer. */
 export interface Hand {
   move(long: number, each: (k: number) => void): Promise<void>;
@@ -24,6 +24,10 @@ export interface Work {
   comes(from: Point, k: number): void;
   /** Blow `n` of three gives it its shape. */
   struck(n: number, k: number): void;
+  /** It is polished with a cloth: nobody takes the hammer, and `struck` is one time all over it. */
+  readonly rubs?: boolean;
+  /** It shows what stands before it, and paints that before the place is drawn. False: not now. */
+  paints?(gl: WebGLRenderer, scene: Scene, eye: PerspectiveCamera): boolean;
   /** Where the blows land on it. */
   blows(): Vector3[];
   /** It is ready and stands there, to be looked at. `soon`: without the way there. */

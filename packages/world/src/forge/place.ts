@@ -146,7 +146,7 @@ const pour: View = {
 };
 /** What the camera looks at while one doesn't walk. */
 export const shots: Record<
-  keyof typeof PICKS | "bench" | "pour" | "runs" | "strike" | "beside" | "coins" | "giant",
+  keyof typeof PICKS | "bench" | "pour" | "runs" | "strike" | "beside" | "mirror" | "coins" | "giant",
   View
 > = {
   bench: {
@@ -169,6 +169,15 @@ export const shots: Record<
     wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.05, 1.05, az - 0.35], fov: 37 },
     tall: { from: [ax + 2.62, 2.1, az + 4.02], to: [ax - 0.2, 0.86, az], fov: 54 },
     stand: { wide: stand, tall: stand },
+  },
+  /**
+   * The same, for a mirror on the anvil. Whoever plays stands on the other side of it than the camera, so that one sees
+   * them in it: it is turned half way between the two.
+   */
+  mirror: {
+    wide: { from: [ax + 2.5, 1.7, az + 2.95], to: [ax + 0.22, 1.2, az - 0.35], fov: 32 },
+    tall: { from: [ax + 2.75, 1.9, az + 3.5], to: [ax + 0.3, 1.0, az - 0.15], fov: 58 },
+    stand: { wide: [ax + 1.1, az + 0.02, -Math.PI / 2], tall: [ax + 1.05, az, -Math.PI / 2] },
   },
   /** The floor in front of the anvil, with the circles of a question. One walks there, and the camera stays. */
   why: {

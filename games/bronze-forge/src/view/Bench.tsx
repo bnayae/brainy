@@ -4,7 +4,7 @@ import { Formula } from "@brainy/world/formula";
 import { lazy, Suspense, useState } from "react";
 import { fill, type Metal, type Mix, PAIR, type Session, type State, stepOf } from "../logic";
 import { Glass } from "./Glass";
-import { Bar, flame, hammer, yes } from "./icons";
+import { Bar, cloth, flame, hammer, turn, yes } from "./icons";
 import type { Inside } from "./inside";
 import { lineOf } from "./lines";
 
@@ -17,8 +17,13 @@ const looksInside: Record<string, string> = {
   good: "M5.500 15a6.500 6.500 0 1 0 13 0a6.500 6.500 0 1 0-13 0M9 5l3-2.500L15 5l-3 3.500z",
   hard: "M3 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9.500 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16.500a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 13l3 3-2.500 1.500 3.500 4",
   plays: "M3 9c5-3 13-3 18 0M3 9c5 2.500 13 2.500 18 0M12 7.500V21M8 21h8",
+  light: "M4 4l7 13M20 4l-7 13M7 4.500 4 4l-.5 3M3 19.500h18",
+  stars: "M4 14.500 15 6l3.500 4.500L7.500 19zM13 15l4 6M11 16.500 8 22M19 3v3M17.500 4.500h3",
   hammer: "M13.500 4l6 3.500-2 3.400-6-3.500zM13.800 9 7 20.500",
 };
+
+/** What is in the hands of whoever does it. */
+const tools = { hammer, cloth, turn };
 
 /** A bar in words, without telling which metal it is. */
 const looks: Record<Metal, string> = {
@@ -315,8 +320,13 @@ export function Bench({
         </div>
       )}
       {phase === "try" && trying.step === "press" && (
-        <Action name="להכות בפטיש" calls ready onPress={() => session.strike()}>
-          {hammer}
+        <Action
+          name={session.attempt?.act?.name ?? "להכות בפטיש"}
+          calls
+          ready
+          onPress={() => session.strike()}
+        >
+          {tools[session.attempt?.act?.tool ?? "hammer"]}
         </Action>
       )}
       {phase === "try" && trying.step === "seen" && (
@@ -383,7 +393,7 @@ export function Bench({
       )}
       {phase === "strike" && !state.struck && !sees && (
         <Action name={words.strike.name ?? "להכות בפטיש"} calls ready onPress={() => session.strike()}>
-          {hammer}
+          {tools[words.strike.tool ?? "hammer"]}
         </Action>
       )}
 

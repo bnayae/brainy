@@ -2,6 +2,7 @@ import { type ContentPack, defineGame } from "@brainy/game-sdk";
 import { type Script, script } from "./logic";
 import bell from "./packs/bell.json";
 import bronze from "./packs/bronze.json";
+import mirror from "./packs/mirror.json";
 import shield from "./packs/shield.json";
 import { sign } from "./sign";
 
@@ -20,6 +21,6 @@ export default defineGame<Script>({
   ownScreen: true,
   item: script,
   packs: [
-    { ...bronze, items: [...bronze.items, shield, bell] },
+    { ...bronze, items: [...bronze.items, shield, bell, mirror] },
   ] as ContentPack<unknown>[] as ContentPack<Script>[],
 });

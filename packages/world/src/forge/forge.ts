@@ -69,6 +69,7 @@ const APART = 44;
 const BRINGS: Record<Making, () => Promise<{ make(): Promise<Work> }>> = {
   shield: () => import("./things/shield-work"),
   bell: () => import("./things/bell-work"),
+  mirror: () => import("./things/mirror-work"),
 };
 
 /** One bar on the bench: on its way there it flies in from the shelf. */
@@ -302,7 +303,9 @@ export class Forge implements Live {
         return null;
       }
       await this.#o.compile?.(work.group);
-      this.#o.scene.scene.add(work.group);
+      const { scene } = this.#o;
+      scene.scene.add(work.group);
+      if (work.paints) scene.paints.push((gl, eye) => work.paints?.(gl, scene.scene, eye) ?? false);
       return work;
     });
     const safe = comes.catch((e) => {
@@ -411,7 +414,7 @@ export class Forge implements Live {
   async take(on: boolean) {
     const { blow } = this;
     const was = blow.there;
-    if (was === Number(on)) return;
+    if (was === Number(on) || (on && this.#work?.rubs)) return;
     await this.#move(0.55, (k) => {
       blow.there = mix(was, Number(on), soft(k));
       this.#stale = true;
@@ -423,6 +426,13 @@ export class Forge implements Live {
    */
   async test(cast: Cast, much: number, onHit: () => void) {
     const work = this.#work;
+    if (work?.rubs) {
+      for (const n of [0, 1, 2]) {
+        onHit();
+        await this.#move(1.25, (k) => work.struck(n, k));
+      }
+      return;
+    }
     if (work) return this.#strikes(work.blows(), 0.75, (n, k) => work.struck(n, k), onHit);
     const [c, s] = [Math.cos(ANVIL.turn) * SMALL, Math.sin(ANVIL.turn) * SMALL];
     const lands = BLOWS.map(

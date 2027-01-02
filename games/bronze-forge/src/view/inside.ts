@@ -1,5 +1,6 @@
 import { LETTERS } from "@brainy/world/forge";
 import { arrow, ball, letters, token } from "./reasons";
+import { GLASS, soft, THINGS } from "./things";
 
 /**
  * What one sees in the round glass over the plate: the atoms of the metal. A metal has no molecules, its atoms stand
@@ -9,9 +10,9 @@ import { arrow, ball, letters, token } from "./reasons";
  * `alike`: atoms of silver are as big as those of gold, so the rows slide with them as they did without them. `good`: no
  * atoms, but what gold is good for: a ring, and the contacts of a computer.
  * `hard`: with a lot of tin nothing slides, and a push that is too hard breaks it. `plays`: cymbals, of the same bronze
- * as a bell.
+ * as a bell. `light`: rays on metal that is rough, and then smooth. `stars`: a telescope with a mirror of metal.
  */
-export type Inside = "tin" | "hammer" | "cool" | "alike" | "good" | "hard" | "plays";
+export type Inside = "tin" | "hammer" | "cool" | "alike" | "good" | "hard" | "plays" | "light" | "stars";
 type Pen = CanvasRenderingContext2D;
 /** The size of the picture: the glass is round and as wide as it, and the letters stand under it. */
 export const SIZE = { wide: 212, high: 240 };
@@ -24,6 +25,8 @@ export const LONG: Record<Inside, number> = {
   good: 6,
   hard: 9,
   plays: 4,
+  light: 10,
+  stars: 6,
 };
 /** Where each stands still for whoever asked for less motion: at the end of what it tells. */
 const STILL: Record<Inside, number> = {
@@ -34,16 +37,12 @@ const STILL: Record<Inside, number> = {
   good: 0,
   hard: 6.6,
   plays: 0,
+  light: 8,
+  stars: 5.4,
 };
 
-const GLASS = 98;
 const R = 13;
 const HIGH = R * Math.sqrt(3);
-/** From 0 to 1 between two moments. */
-const soft = (from: number, to: number, t: number) => {
-  const k = Math.min(1, Math.max(0, (t - from) / (to - from)));
-  return k * k * (3 - 2 * k);
-};
 /** The atoms that are tin: their row and their place in it. */
 const TIN: readonly (readonly [row: number, place: number])[] = [
   [-1, 0],
@@ -115,8 +114,11 @@ function apart(atoms: readonly Atom[]) {
 
 /** Draws it into a picture of SIZE, `t` seconds after it began. */
 export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
-  if (which === "good" || which === "plays")
-    return round(c, () => (which === "good" ? uses(c, calm ? 0 : time) : cymbals(c, calm ? 0 : time)), which);
+  const thing = THINGS[which as keyof typeof THINGS];
+  if (thing) {
+    const t = calm ? STILL[which] : time % LONG[which];
+    return round(c, () => thing(c, t), which === "good" ? LETTERS.gold : LETTERS.bronze);
+  }
   const t = calm ? STILL[which] : time % LONG[which];
   const alike = which === "alike";
   const hard = which === "hard";
@@ -240,108 +242,8 @@ export function drawInside(c: Pen, which: Inside, time: number, calm = false) {
   letters(c, alloy > 0.5 ? both : alone, SIZE.wide / 2, SIZE.high - 15, 22);
 }
 
-/** A ring, and a small board with a row of thin contacts. A light runs over the gold now and then. */
-function uses(c: Pen, time: number) {
-  const gold = token("--metal-gold") || "gold";
-  const ink = token("--metal-line") || "black";
-  c.strokeStyle = ink;
-  c.lineWidth = 2;
-  // The ring, a little from above.
-  c.save();
-  c.translate(0, -36);
-  for (const [wide, high, fill] of [
-    [40, 34, gold],
-    [30, 25, token("--halo") || "black"],
-  ] as const) {
-    c.beginPath();
-    c.ellipse(0, 0, wide, high, 0, 0, 7);
-    c.fillStyle = fill;
-    c.fill();
-    for (let i = 0; wide < 40 && i < 4; i++) c.fill();
-    c.stroke();
-  }
-  c.beginPath();
-  c.ellipse(0, 0, 35, 29.5, 0, 3.6, 4.7);
-  c.strokeStyle = token("--metal-shine") || "white";
-  c.lineWidth = 5;
-  c.stroke();
-  c.restore();
-  // The board: its lower edge goes into a computer.
-  c.strokeStyle = ink;
-  c.lineWidth = 2;
-  c.beginPath();
-  c.roundRect(-58, 18, 116, 50, 5);
-  c.fillStyle = token("--metal-board") || "green";
-  c.fill();
-  c.stroke();
-  c.beginPath();
-  c.roundRect(-20, 25, 40, 18, 3);
-  c.fillStyle = token("--halo") || "black";
-  c.fill();
-  c.fill();
-  c.stroke();
-  for (let i = 0; i < 9; i++) {
-    c.beginPath();
-    c.rect(-51 + i * 11.8, 49, 7.6, 19);
-    c.fillStyle = gold;
-    c.fill();
-    c.stroke();
-  }
-  const at = ((time % LONG.good) / 1.6 - 0.3) * 2 * GLASS;
-  c.beginPath();
-  c.moveTo(at - 92, GLASS);
-  c.lineTo(at - 74, GLASS);
-  c.lineTo(at - 10, -GLASS);
-  c.lineTo(at - 28, -GLASS);
-  c.closePath();
-  c.fillStyle = token("--metal-shine") || "white";
-  if (time) c.fill();
-}
-/** Two cymbals on their stand. The upper one was just struck, and sways. */
-function cymbals(c: Pen, time: number) {
-  const sways = time ? Math.sin(time * 5) * 0.09 * Math.exp(-(time % LONG.plays) * 0.7) : 0.05;
-  const dark = token("--metal-line") || "black";
-  const pole = token("--metal-tin") || "silver";
-  c.beginPath();
-  c.moveTo(-34, 72);
-  c.lineTo(0, 44);
-  c.lineTo(34, 72);
-  c.moveTo(0, -52);
-  c.lineTo(0, 62);
-  c.strokeStyle = pole;
-  c.lineWidth = 4.5;
-  c.stroke();
-  for (const [y, turn, wide] of [
-    [6, 0, 58],
-    [-28, sways, 70],
-  ] as const) {
-    c.save();
-    c.translate(0, y);
-    c.rotate(turn);
-    c.strokeStyle = dark;
-    c.fillStyle = token("--metal-bronze") || "peru";
-    for (const far of [1, 0.76, 0.52]) {
-      c.lineWidth = far === 1 ? 2 : 1;
-      c.beginPath();
-      c.ellipse(0, 0, wide * far, 13 * far, 0, 0, 7);
-      if (far === 1) c.fill();
-      c.stroke();
-    }
-    c.lineWidth = 2;
-    c.beginPath();
-    c.ellipse(0, -2, 15, 10, 0, Math.PI, 0);
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.ellipse(0, 0, wide * 0.88, 11, 0, 3.5, 4.3);
-    c.strokeStyle = token("--metal-shine") || "white";
-    c.lineWidth = 2.5;
-    c.stroke();
-    c.restore();
-  }
-}
 /** The glass itself, and the letters under it, around something that isn't atoms. */
-function round(c: Pen, draw: () => void, which: "good" | "plays") {
+function round(c: Pen, draw: () => void, of: string) {
   c.save();
   c.translate(SIZE.wide / 2, GLASS + 8);
   c.beginPath();
@@ -359,5 +261,5 @@ function round(c: Pen, draw: () => void, which: "good" | "plays") {
   c.arc(0, 0, GLASS, 0, 7);
   c.stroke();
   c.restore();
-  letters(c, which === "good" ? LETTERS.gold : LETTERS.bronze, SIZE.wide / 2, SIZE.high - 15, 22);
+  letters(c, of, SIZE.wide / 2, SIZE.high - 15, 22);
 }

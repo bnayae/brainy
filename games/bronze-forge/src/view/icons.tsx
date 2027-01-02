@@ -64,3 +64,21 @@ export const Bar = ({ metal }: { metal: Metal }) => (
     <path className="bf-bar-shine" d="M17 28l5-9h6l-5 9z" />
   </svg>
 );
+/** A cloth that goes round. */
+export const cloth = (
+  <Draw>
+    <path
+      strokeWidth="3.4"
+      d="M14 20c4-5 9-3 12-6 4-3 9 0 9 5 3 4 1 8 2 12-3 5-9 3-13 6-5 1-10-1-10-6-3-4-2-7 0-11zM20 24c3 3 7 3 10 0M6 30c0 8 6 14 14 14M42 18c0-8-6-13-13-14"
+    />
+  </Draw>
+);
+/** One turns it round. */
+export const turn = (
+  <Draw>
+    <path
+      strokeWidth="3.4"
+      d="M39 19c-3-4-9-6-15-6-9 0-17 4-17 10s8 11 17 11c3 0 6 0 9-1M39 9v10H29M28 27l6 6-6 7"
+    />
+  </Draw>
+);

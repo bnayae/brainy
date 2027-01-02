@@ -82,7 +82,7 @@ export const BARS: Record<Metal, string> = {
   electrum: "bar-gold",
 };
 /** The things that are made here beside the giant. Each has its file in things/. */
-export const THINGS = ["shield", "bell"] as const;
+export const THINGS = ["shield", "bell", "mirror"] as const;
 export type Making = (typeof THINGS)[number];
 /** What came out of the mould. */
 export type Cast = "good" | "soft" | "brittle";
