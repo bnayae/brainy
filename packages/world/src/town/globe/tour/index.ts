@@ -278,7 +278,15 @@ export class Tour {
         const [x, y, low = 20, aside = 0] = this.#spot(thing);
         const by = view.point(x + aside, y, 12)[0];
         const spot = view.point(x, y, 12)[0];
-        return [{ ...w, name: thing.name, spot, at: down(by, low, 12), ...(low < 0 ? { over: true as const } : {}) }];
+        return [
+          {
+            ...w,
+            name: thing.name,
+            spot,
+            at: down(by, low, 12),
+            ...(low < 0 ? { over: true as const } : {}),
+          },
+        ];
       }
       const i = history.findIndex((m) => m.id === w.id);
       const moment = history[i];

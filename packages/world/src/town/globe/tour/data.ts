@@ -701,7 +701,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "סירה מקליפה של עץ",
         text: "עמים ראשונים בנו קאנו מקליפת עץ לבנה. הוא קל, ואפשר לשאת אותו מנהר לנהר.",
         source: "https://thecanadianencyclopedia.ca/en/article/birchbark-canoe",
-        up: [71, 390, 56],
+        up: [71, 390, 56, -12],
         wide: [292, 172, 14, -54],
       },
       {
@@ -857,7 +857,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "גרים בה כ־18 מיליון אנשים, ויש להם יותר מ־22 מיליון זוגות אופניים.",
         source: "https://government.nl/topics/bicycles",
         up: [91, 444, 28],
-        wide: [306, 222, -4, -64],
+        wide: [306, 222, 12, -46],
       },
       {
         id: "tulips",
@@ -924,7 +924,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         title: "הקונדור חזר לשמיים",
         text: "ב־1982 נשארו בטבע רק 22. גידלו גוזלים ושחררו אותם, ושוב רואים קונדורים בגרנד קניון.",
         source: "https://www.azgfd.com/?p=3891",
-        up: [27, 198, 42],
+        up: [63, 236, 40],
         wide: [186, 133, 40],
       },
       {
@@ -934,7 +934,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "ב־1875 שחקן בייסבול אחד לבש כפפה, וקצת התבייש בה. אחר כך כולם התחילו ללבוש.",
         source: "https://www.smithsonianmag.com/arts-culture/the-invention-of-the-baseball-mitt-12799848/",
         up: [140, 438, 34, -14],
-        wide: [350, 217, 2, -96],
+        wide: [339, 217, 2, -90],
       },
       {
         id: "layers",
@@ -997,8 +997,8 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "על הקרקע היא קופצת הצידה על שתי רגליים, והזרועות שלה מורמות.",
         source:
           "https://www.worldwildlife.org/news/magazine/winter-2024/in-madagascar-community-members-help-protect-a-rare-lemur/",
-        up: [-69, 360, 12, 74],
-        wide: [-291, 150, 10, 80],
+        up: [-111, 360, 12, 74],
+        wide: [-270, 140, 10, 84],
       },
       {
         id: "baobab",
@@ -1017,7 +1017,7 @@ export const journeys: Readonly<Record<string, Journey>> = {
         text: "אורז הוא המאכל העיקרי כאן. הרבה משפחות אוכלות אותו שלוש פעמים ביום.",
         source: "https://ricetoday.irri.org/?p=2901",
         up: [70, 445, 26],
-        wide: [287, 224, -4, -64],
+        wide: [266, 222, -2, -66],
       },
     ],
     line: {

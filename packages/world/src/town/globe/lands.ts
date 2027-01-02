@@ -641,7 +641,7 @@ export const lands: readonly Land[] = [
         netherlands,
         0.769,
         {
-          far: { at: [-222, -130], size: [444, 790], water: [0, 0.33] },
+          far: { at: [-410, -307], size: [600, 1068], water: [0, 0.33] },
           high: 262,
           left: [-204, 234],
           right: [9, 234],
@@ -681,13 +681,13 @@ export const lands: readonly Land[] = [
           },
           {
             far: { at: [-470, -60], size: [940, 529], water: [0, 0.28] },
-            high: 236,
-            left: [-412, 34],
-            right: [216, 34],
+            high: 276,
+            left: [-412, -6],
+            right: [183, -6],
           },
         ),
         {
-          up: [{ picture: usa.bird, behind: 30, at: [-10, 168], size: [74, 60], goes: GLIDING, soft: true }],
+          up: [{ picture: usa.bird, behind: 30, at: [26, 206], size: [74, 60], goes: CIRCLING, soft: true }],
           wide: [
             { picture: usa.bird, behind: 30, at: [150, 104], size: [72, 58], goes: CIRCLING, soft: true },
           ],
@@ -712,8 +712,8 @@ export const lands: readonly Land[] = [
       boards: paintings(
         madagascar,
         0.82,
-        { far: { at: [-222, -130], size: [444, 790] }, high: 262, left: [-204, 234], right: [-5, 234] },
-        { far: { at: [-470, -92], size: [940, 529] }, high: 236, left: [-412, 34], right: [219, 34] },
+        { far: { at: [-222, -130], size: [444, 790] }, high: 262, left: [-246, 234], right: [-5, 234] },
+        { far: { at: [-470, -92], size: [940, 529] }, high: 276, left: [-412, -6], right: [187, -6] },
       ),
       ground: { picture: madagascar.ground, tile: [5.8, 3.5] },
       shadow: { picture: madagascar.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
