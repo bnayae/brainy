@@ -5,6 +5,7 @@ import type { ByHand } from "./bench";
 import type { Craft } from "./craft";
 import { Juicer } from "./juicer";
 import { Machete } from "./machete";
+import { Star } from "./star";
 
 const craft = () =>
   ({
@@ -19,6 +20,7 @@ const wait = (it: ByHand, seconds: number) => {
 const makes = [
   ["the juicer", () => new Juicer(craft(), [3, 4], false), ["take", ...Array(4).fill("squeeze")]],
   ["the machete", () => new Machete(craft(), [3, 4], false), ["take", "cut", "again", "bite"]],
+  ["the star", () => new Star(craft(), [3, 4], false), ["take", "cut", "share"]],
 ] as const;
 
 describe.each(makes)("%s", (_, make, steps) => {

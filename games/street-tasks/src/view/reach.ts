@@ -1,4 +1,5 @@
 import {
+  APPLE_CART,
   DOORWAYS,
   FERRY_QUAY,
   FRUIT,
@@ -54,6 +55,15 @@ export const reach = {
     if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.6;
     return (
       close([0, FRUIT.line], side, near) < 1.35 || (Math.abs(side) < 2.9 && Math.abs(near - FRUIT.pads) < 0.9)
+    );
+  },
+  /** Before the cart with the apples, at the other side of the street. It begins in its circle. */
+  apples: (on: boolean, x: number, z: number) => {
+    const [side, near] = fromGround(APPLE_CART.ground, x, z);
+    if (on) return Math.abs(side) < 3.9 && near > 3 && near < 9.6;
+    return (
+      close([0, APPLE_CART.line], side, near) < 1.35 ||
+      (Math.abs(side) < 2.9 && Math.abs(near - APPLE_CART.pads) < 0.9)
     );
   },
   /** On the quay before the canal in the west. It begins in its circle. */

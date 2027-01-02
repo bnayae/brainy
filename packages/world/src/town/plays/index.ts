@@ -20,6 +20,7 @@ export {
   NUMBERS,
   SMALL,
 } from "./cafe";
+export { AppleCart, type CartLook } from "./cart";
 export { Cell, type Told } from "./cell";
 export { Beside, type Choice, Choices, Mark, Name, type Place } from "./choices";
 export { Copying, type CopyPicture } from "./copying";
@@ -82,6 +83,7 @@ export type { Depth } from "./scenes";
 export { DEPTHS } from "./scenes";
 export { SIZES, type SizesLook, SizesMap } from "./sizes";
 export {
+  APPLE_CART,
   DOORWAYS,
   FERRY_QUAY,
   FRUIT,
