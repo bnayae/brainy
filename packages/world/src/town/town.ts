@@ -1380,7 +1380,8 @@ export class Town {
     }
     if (trip) much = trip.much;
     // Whoever is led somewhere stops there, and doesn't run on past it.
-    const ends = this.#trip?.to === "" ? this.#ends : null;
+    const goal = this.#trip?.to;
+    const ends = goal === "" || goal?.startsWith(PICK) ? this.#ends : null;
     if (ends && Math.hypot(ends.x - this.#at.x, ends.z - this.#at.z) < 1.1) much = Math.min(much, 0.25);
     const before = this.#turn;
     const want = trip
@@ -1508,8 +1509,6 @@ export class Town {
     this.#watch(dt);
     if (!this.#o.calm) this.#place.time.value += dt;
     this.#circles?.step(dt, this.#looks ? -1 : this.#spot, this.#o.calm);
-    // While one chooses, only the circles of the question are there.
-    if (this.#circles) this.#circles.group.visible = !this.#picks;
     this.#wake();
     for (const f of this.#falls) f.step(long, this.#at.x, this.#at.z, this.#camera);
     const { chosen, near } = this.#crossings;
@@ -1810,7 +1809,8 @@ export class Town {
   #wake() {
     const circles = this.#circles;
     if (!circles) return;
-    circles.group.visible = !this.#looks;
+    // While one chooses, only the circles of the question are there.
+    circles.group.visible = !this.#looks && !this.#picks;
     this.#o.spots?.forEach((s, i) => {
       const far = Math.hypot(s.x - this.#at.x, s.z - this.#at.z);
       circles.wake(i, i === circles.next ? 1 : clamp((WAKES - far) / 3, 0, 1));

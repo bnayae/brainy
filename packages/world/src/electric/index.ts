@@ -1,2 +1,5 @@
 export { Electric, type Hears } from "./electric";
-export { electric, spots, views } from "./place";
+export { electric, picks, spots, views } from "./place";
+export type { Plan, PlanLine, PlanPart } from "./plan";
+export { ROOM } from "./way";
+export { paintOf } from "./words";

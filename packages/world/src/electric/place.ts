@@ -1,6 +1,7 @@
 import type { Spot, View } from "../town/live";
+import type { Offer } from "../town/picks";
 import type { TownPlace } from "../town/places";
-import { STAND } from "./way";
+import { RISE, STAND } from "./way";
 
 /** The street of the circuits. It belongs to a game, so it isn't one of the places that one only walks in. */
 export const electric: TownPlace = {
@@ -29,16 +30,38 @@ export const electric: TownPlace = {
 export const spots: readonly (Spot & { id: "switch" })[] = [
   { id: "switch", x: STAND.x, z: STAND.z, r: 0.72, side: 0.95, leads: true },
 ];
-/** The circuit, the one who works it, and the street that it lights. */
+/** The circuit with the one who works it and the lamp that it lights, a circuit that waits for an answer, and all of the street. */
 export const views = {
   circuit: {
-    wide: { from: [0.5, 2.0, 4.6], to: [-4.1, 2.45, -4.6], fov: 56 },
-    tall: { from: [3.1, 1.9, 1.9], to: [-5.5, 2.5, -0.6], fov: 69 },
+    wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
+    tall: { from: [4.4, 1.9, 9.6], to: [-6, 4.1, -3.9], fov: 60 },
     stand: { wide: [STAND.x, STAND.z, -2.05], tall: [STAND.x, STAND.z, -2.05] },
+  },
+  /** What one chooses from lies on the pavement before the wall. */
+  asks: {
+    wide: { from: [2.9, 3.1, 1.3], to: [-5.2, 2.15, -0.75], fov: 45 },
+    tall: { from: [3.9, 4.4, 1.5], to: [-5.5, 1.5, -0.42], fov: 69 },
+    circles: true,
+  },
+  lamp: {
+    wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
+    tall: { from: [4.4, 1.9, 9.6], to: [-6, 4.1, -3.9], fov: 60 },
   },
   street: {
     wide: { from: [1.3, 1.75, 8.6], to: [-2.1, 3.2, -14], fov: 58 },
     tall: { from: [4.4, 1.8, 14.4], to: [-7.6, 5.2, -14], fov: 72 },
-    stand: { wide: [STAND.x, STAND.z, -2.05], tall: [STAND.x, STAND.z, -2.05] },
   },
 } satisfies Record<string, View>;
+/** Where so many circles lie on the pavement, from left to right, and where one waits before choosing. */
+export const picks = (count: number): Omit<Offer, "draw"> => {
+  const apart = count > 3 ? 1.34 : 1.6;
+  const all = Array.from({ length: count }, (_, i) => [-4.5, -0.2 + ((count - 1) / 2 - i) * apart] as const);
+  return {
+    at: { wide: all, tall: all },
+    size: 0.62,
+    turn: Math.PI / 2,
+    reach: 4.6,
+    floor: RISE,
+    start: [-4.3, -3.05],
+  };
+};

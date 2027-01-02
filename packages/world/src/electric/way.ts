@@ -17,17 +17,10 @@ export const MID = `float bz=max(0.,${TURNS.toFixed(1)}-u.y),md=-bz*bz*${BEND},d
 
 /** The front of the concrete wall, and from where to where it goes along the street. */
 export const WALL = { x: -5.47, from: 11.08, painted: 2.94, to: -5.2, high: 4.7 } as const;
-/** The circuit on it: how high, and how far along the street. The battery is where it begins, and the switch is across from it. */
-export const CIRCUIT = {
-  x: WALL.x + 0.06,
-  low: 1.15,
-  high: 3.35,
-  battery: { z: 1.5, y: 2.25, gap: 0.13 },
-  lamp: { z: -0.3, r: 0.34 },
-  switch: { z: -2.1, low: 1.25, high: 1.95 },
-} as const;
+/** Where on it a circuit may be: along the street, and how high. */
+export const ROOM = { from: 2.45, to: -2.95, low: 0.86, high: 4.3 } as const;
 /** Where one stands to work the switch. */
-export const STAND = { x: -4.95, z: -2.5 } as const;
+export const STAND = { x: -4.95, z: -2.75 } as const;
 
 /** The street lamps, in the order in which they light up. */
 export const LAMPS = Array.from({ length: 7 }, (_, k) => [-6.2 - k * 6.6, -4 - k * 6.6]).flatMap(
@@ -35,6 +28,10 @@ export const LAMPS = Array.from({ length: 7 }, (_, k) => [-6.2 - k * 6.6, -4 - k
     { x: mid(left) - 3.95, z: left },
     { x: mid(right) + 3.95, z: right },
   ],
+);
+/** The order in which one circuit after another lights them: first those on the side of the wall, which one sees with it. */
+export const ORDER: readonly number[] = [0, 1].flatMap((side) =>
+  LAMPS.flatMap((_, i) => (i % 2 === side ? [i] : [])),
 );
 /** The puddle in front of the wall: its middle, and how far it goes across the street and along it. */
 export const PUDDLE = { x: -1.5, z: 6.4, wide: 1.75, deep: 1.5 } as const;
@@ -60,17 +57,14 @@ export const onBridge = (x: number, y: number, z: number): [number, number, numb
 };
 
 /**
+ * So many tubes that stand upright on the walls throw their colour on the wet stones: LINES says where (x, z, from how high, to how
+ * high), and TINTS what colour. LIT says how much light each of the street lamps gives. Which ones, the circuit that is on the wall says (electric.ts).
+ */
+export const STRIPES = 7;
+/**
  * The ground, for the graphics card (data.ts, Floor): setts in the road, a kerb, and slabs on the pavement. All of it goes along
  * the street where that bends. What is drawn here has no painting, so a line is never thinner than a pixel.
  */
-/** The tubes that stand upright on the walls: where, from how high to how high, and the colour that each of them throws on the wet stones. */
-const TUBES = [
-  [CIRCUIT.x, CIRCUIT.battery.z, CIRCUIT.low, CIRCUIT.high, "vec3(.10,.62,.74)"],
-  [CIRCUIT.x, CIRCUIT.switch.z, CIRCUIT.switch.low, CIRCUIT.high, "vec3(.16,.72,.34)"],
-  [WALL.x + 0.07, -3.48, 1.95, 4.95, "vec3(.08,.50,.62)"],
-  [WALL.x + 0.07, -3.64, 1.95, 4.95, "vec3(.80,.20,.46)"],
-  [HALF + 1.24, -9.27, 1.95, 5.15, "vec3(.70,.22,.52)"],
-] as const;
 const list = (kind: string, name: string, all: readonly string[]) =>
   `const ${kind} ${name}[${all.length}]=${kind}[${all.length}](${all.join(",")});`;
 const f3 = (...v: number[]) => v.map((n) => n.toFixed(3)).join(",");
@@ -78,14 +72,6 @@ const LIGHTS = `${list(
   "vec2",
   "POSTS",
   LAMPS.map(({ x, z }) => `vec2(${f3(x, z)})`),
-)}${list(
-  "vec4",
-  "LINES",
-  TUBES.map(([x, z, lo, hi]) => `vec4(${f3(x, z, lo, hi)})`),
-)}${list(
-  "vec3",
-  "TINTS",
-  TUBES.map(([, , , , tint]) => tint),
 )}`;
 export const FLOOR = `${LIGHTS}${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wide=fwidth(a)*.9+.002;vec2 q=vec2(dx,u.y*(1.+.00012*bz*bz));
  vec3 ink=vec3(.085,.075,.11),c=ink;float kb=a-${KERB.toFixed(2)},own=.5,join=1.,seen2=1.-smoothstep(.08,.30,far),near=1.-smoothstep(.012,.05,far);vec2 id=vec2(0.);kb=vP.y>.002?max(kb,0.):min(kb,-.005);
@@ -128,12 +114,12 @@ export const FLOOR = `${LIGHTS}${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wid
  c=mix(ink,c,smoothstep(press,press+.005+wide,kb+hand.x*.3+step(vP.y,${(RISE - 0.004).toFixed(3)})));}
  // Wet stone: every lamp that is lit draws a long stripe on it, towards whoever looks, and so does every tube on the walls. Each stone
  // takes its own part, as dabs of a brush, and the joints none.
- if(LC[0].r>.001||LC[5].b>.001){vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float flat2=length(v.xz);vec2 eye2=normalize(v.xz),turn=eye2/max(.05,flat2)*flat2;
+ if(LIT[0]+LIT[1]+LC[5].b>.001){vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float flat2=length(v.xz);vec2 eye2=normalize(v.xz),turn=eye2/max(.05,flat2)*flat2;
  float calm=clamp(pool+smoothstep(.03,.16,far),0.,1.),glint=mix(.10,1.,mix(join,1.,calm))*mix(.60+.75*own*own,.82,calm),thin3=1100.+1500.*vn(u*2.3),lean=(hash(id+1.)-.5)*.022*seen2,steep=v.y/max(.02,flat2);
  glint*=mix(.22,1.,smoothstep(.22,.5,vn(vec2(u.x*3.,u.y*5.))))*.36;
  for(int i=0;i<${LAMPS.length};i++){vec3 g=vec3(POSTS[i],6.05)-vP.xzy;float far2=length(g.xy);vec2 h=g.xy/far2;float off=turn.x*h.y-turn.y*h.x+lean,up=g.z/far2-steep;
- beam+=LC[min(i,4)]*vec3(1.,1.,.88)*exp(-off*off*thin3-up*up*(up>0.?13.:9.))*glint*smoothstep(-.1,.3,dot(h,eye2));}
+ if(LIT[i]<.001)continue;beam+=vec3(1.9,1.,.334)*LIT[i]*exp(-off*off*thin3-up*up*(up>0.?13.:9.))*glint*smoothstep(-.1,.3,dot(h,eye2));}
  float neon=min(1.,LC[5].b*6.)*mix(join,1.,calm)*(1.-.85*pool)*smoothstep(.18,.5,vn(vec2(u.x*5.,u.y*6.+3.)))*(1.-.6*on);
- if(neon>.01)for(int i=0;i<${TUBES.length};i++){vec4 b=LINES[i];vec2 g=b.xy-vP.xz;float far2=length(g);vec2 h=g/far2;float off=turn.x*h.y-turn.y*h.x+lean*.6,lo=(b.z-vP.y)/far2-steep,hi=(b.w-vP.y)/far2-steep,out2=max(0.,max(lo,-hi));
+ if(neon>.01)for(int i=0;i<${STRIPES};i++){if(TINTS[i].g<.001)continue;vec4 b=LINES[i];vec2 g=b.xy-vP.xz;float far2=length(g);vec2 h=g/far2;float off=turn.x*h.y-turn.y*h.x+lean*.6,lo=(b.z-vP.y)/far2-steep,hi=(b.w-vP.y)/far2-steep,out2=max(0.,max(lo,-hi));
  beam+=TINTS[i]*exp(-off*off*3800.-out2*out2*26.)*neon*mix(.25,1.,step(.42,hash(id+float(i)*3.+5.)));}
  beam=beam/(1.+.55*beam)*(1.-.5*on);}`;

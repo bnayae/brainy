@@ -78,11 +78,25 @@ export class Lesson {
   readonly #seed: () => number;
   readonly #keep?: (kept: unknown) => void;
 
-  constructor({ kept, seed, keep }: { kept?: unknown; seed: () => number; keep?: (kept: unknown) => void }) {
+  readonly #ready: readonly StageId[];
+
+  /** `ready`: the stages that one is led to. Without it all of them. */
+  constructor({
+    kept,
+    seed,
+    keep,
+    ready = STAGES,
+  }: {
+    kept?: unknown;
+    seed: () => number;
+    keep?: (kept: unknown) => void;
+    ready?: readonly StageId[];
+  }) {
+    this.#ready = ready;
     this.#kept = read(kept);
     this.#seed = seed;
     this.#keep = keep;
-    this.#stage = this.leads ?? "loop";
+    this.#stage = this.leads ?? ready.at(-1) ?? "loop";
     this.#enter(this.#stage);
   }
   #been(stage: StageId): Been {
@@ -166,7 +180,8 @@ export class Lesson {
   }
   /** The stage that is lit for the player. All the others are open too. */
   get leads(): StageId | null {
-    return next(Object.fromEntries(STAGES.map((s) => [s, this.#been(s).rung])));
+    const to = next(Object.fromEntries(STAGES.map((s) => [s, this.#been(s).rung])));
+    return to && this.#ready.includes(to) ? to : null;
   }
 
   /** The one thing that leads on: past what is new, or to the next circuit. */

@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 interface Told extends Hears {
   onReady(town: Town | null, street: Electric | null): void;
   onSpot(id: string | null): void;
+  /** Somebody came to one of the circles that one chooses from, or left it: then -1. */
+  onPick(i: number): void;
   onDoor(door: Door | null): void;
   onThrough(to: string): void;
   /** This device can't show it. */
@@ -64,7 +66,6 @@ export function World({
         live: (stage) => {
           street = new Electric(stage, {
             onTouch: (closed) => now.current.onTouch?.(closed),
-            onLight: () => now.current.onLight?.(),
             onLamp: (i) => now.current.onLamp?.(i),
             onDone: () => now.current.onDone?.(),
           });
@@ -74,6 +75,7 @@ export function World({
         },
         onProgress: setShare,
         onSpot: (id) => now.current.onSpot(id),
+        onPick: (i) => now.current.onPick(i),
         onDoor: (door) => now.current.onDoor(door),
         onThrough: (to) => now.current.onThrough(to),
         onLost: () => off("the graphics were taken away"),

@@ -90,15 +90,23 @@ const frame =
     from[1] + x * Math.sin(turn) + y * Math.cos(turn),
   ];
 
-function put(t: Tree, x: number, y: number, wide: number, place: Place, turn: number, wall: Wall) {
+/** `lies`: where it lies in the room that it has, from 0, where the way comes in, to 1. */
+function put(
+  t: Tree,
+  x: number,
+  y: number,
+  wide: number,
+  place: Place,
+  turn: number,
+  wall: Wall,
+  lies = 0.5,
+) {
   const own = size(t);
-  const gap = (wide - own.wide) / 2;
+  const gap = (wide - own.wide) * lies;
   const line = (points: At[], of: Flow, maybe?: string) =>
     wall.lines.push({ points, of, ...(maybe && { maybe }) });
-  if (gap > 1e-6) {
-    line([place(x, y), place(x + gap, y)], flow(t));
-    line([place(x + gap + own.wide, y), place(x + wide, y)], flow(t));
-  }
+  if (gap > 1e-6) line([place(x, y), place(x + gap, y)], flow(t));
+  if (wide - own.wide - gap > 1e-6) line([place(x + gap + own.wide, y), place(x + wide, y)], flow(t));
   const at = x + gap;
   if (isRow(t)) {
     let along = at;
@@ -172,11 +180,25 @@ const CORNER = 0.5;
 /** More than this along the top, and the parts go round the corners. */
 const LONG = 6.4;
 
-export function lay(board: Board, laid: { side: number; mirror: boolean }): Wall {
+export type Laid = { side: number; mirror: boolean };
+/** How many of the parts stand on each of the three sides that the cells leave free, and where on it they lie. */
+export interface Parted {
+  sides: readonly [number, number, number];
+  lie?: readonly [number, number, number];
+  /** The least that it has along the cells and across from them, without the corners. */
+  least?: readonly [number, number];
+}
+export function lay(board: Board, laid: Laid, parted?: Parted): Wall {
   const items = isRow(board.load) ? [...board.load.row] : [board.load];
   const long = items.reduce((a, t) => a + size(t).wide, 0);
   const sides: Tree[][] = [[], [], []];
-  if (long <= LONG || items.length < 3) sides[1] = items;
+  if (parted) {
+    let so = 0;
+    parted.sides.forEach((n, i) => {
+      sides[i] = items.slice(so, so + n);
+      so += n;
+    });
+  } else if (long <= LONG || items.length < 3) sides[1] = items;
   else {
     let so = 0;
     for (const t of items) {
@@ -189,20 +211,22 @@ export function lay(board: Board, laid: { side: number; mirror: boolean }): Wall
   const w = (all: Tree[]) => (all.length ? size(row(all)).wide : 0);
   const [left, top, right] = sides as [Tree[], Tree[], Tree[]];
   const cells: Tree = { row: [...board.cells] };
-  const wide = Math.max(w(top), size(cells).wide, 3) + 2 * CORNER;
-  const high = Math.max(w(left), w(right), 2.2) + 2 * CORNER;
+  const [along, across] = parted?.least ?? [3, 2.2];
+  const wide = Math.max(w(top), size(cells).wide, along) + 2 * CORNER;
+  const high = Math.max(w(left), w(right), across) + 2 * CORNER;
   const wall: Wall = { wide: 0, high: 0, spots: [], lines: [] };
   const whole = flow(board.load);
-  const edge = (all: Tree[], from: At, turn: number, length: number) => {
+  const edge = (all: Tree[], from: At, turn: number, length: number, lies = 0.5) => {
     const place = frame(from, turn);
     wall.lines.push({ points: [place(0, 0), place(CORNER, 0)], of: whole });
-    if (all.length) put(row(all), CORNER, 0, length - 2 * CORNER, place, turn, wall);
+    if (all.length) put(row(all), CORNER, 0, length - 2 * CORNER, place, turn, wall, lies);
     else wall.lines.push({ points: [place(CORNER, 0), place(length - CORNER, 0)], of: whole });
     wall.lines.push({ points: [place(length - CORNER, 0), place(length, 0)], of: whole });
   };
-  edge(left, [0, high], -Math.PI / 2, high);
-  edge(top, [0, 0], 0, wide);
-  edge(right, [wide, 0], Math.PI / 2, high);
+  const [a, b, c] = parted?.lie ?? [];
+  edge(left, [0, high], -Math.PI / 2, high, a);
+  edge(top, [0, 0], 0, wide, b);
+  edge(right, [wide, 0], Math.PI / 2, high, c);
   edge([cells], [wide, high], Math.PI, wide);
   return settle(wall, laid);
 }
@@ -246,3 +270,50 @@ function settle(wall: Wall, { side, mirror }: { side: number; mirror: boolean })
 export const along = (l: Line, now: Record<string, number>, turned: ReadonlySet<string>): number =>
   l.of.reduce((a, id) => a + (now[id] ?? 0) * (turned.has(id) ? -1 : 1), 0);
 export { amps };
+
+/** Where every line begins on the way around, from the plus on, and how long the whole way is. */
+export function begins(wall: Wall): { from: number[]; around: number; at: Map<string, number> } {
+  const key = ([x, y]: At) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+  const far = (a: At, b: At) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const ends = (s: Spot): [At, At] => {
+    const half = bodyOf(s.part) / 2;
+    const [c, d] = [Math.cos(s.turn) * half, Math.sin(s.turn) * half];
+    return [
+      [s.at[0] - c, s.at[1] - d],
+      [s.at[0] + c, s.at[1] + d],
+    ];
+  };
+  const pieces = [
+    ...wall.lines.map((l) => l.points),
+    ...wall.spots.filter((s) => bodyOf(s.part)).map((s) => ends(s)),
+  ];
+  const known = new Map<string, number>();
+  const first = wall.lines[0]?.points[0];
+  if (first) known.set(key(first), 0);
+  const from = pieces.map(() => -1);
+  for (let more = true; more; ) {
+    more = false;
+    pieces.forEach((points, i) => {
+      const [a, b] = [points[0] as At, points.at(-1) as At];
+      const start = known.get(key(a));
+      if ((from[i] ?? 0) >= 0 || start === undefined) return;
+      from[i] = start;
+      more = true;
+      const end = start + points.slice(1).reduce((s, p, k) => s + far(points[k] as At, p), 0);
+      if (!known.has(key(b))) known.set(key(b), end);
+    });
+  }
+  const long = pieces.map((points, i) =>
+    points.slice(1).reduce((s, p, k) => s + far(points[k] as At, p), from[i] ?? 0),
+  );
+  const lines = wall.lines.length;
+  return {
+    from: from.slice(0, lines).map((v) => Math.max(0, v)),
+    around: Math.max(...long),
+    at: new Map(
+      wall.spots
+        .filter((s) => bodyOf(s.part))
+        .map((s, i) => [s.part.id, (from[lines + i] ?? 0) + bodyOf(s.part) / 2]),
+    ),
+  };
+}

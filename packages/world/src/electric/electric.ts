@@ -8,143 +8,40 @@ import { Lamps } from "./lamps";
 import { Night } from "./night";
 import { evening, pen } from "./pen";
 import { spots } from "./place";
+import { CYAN, type Drawn, draws, GREEN, PINK, type Plan, SHINES } from "./plan";
 import { Strings } from "./strings";
-import { type Round, type Tube, Tubes } from "./tubes";
-import { BRIDGE, CIRCUIT as C, HALF, KERB, LAMPS, mid, onBridge, RISE, WALL } from "./way";
-
-const CYAN = "#3fd6f2";
-const PINK = "#ff4f93";
-const GOLD = "#ffb52e";
-const GREEN = "#62e84f";
+import { type Tube, Tubes } from "./tubes";
+import { BRIDGE, HALF, KERB, LAMPS, mid, ORDER, onBridge, RISE, STRIPES, WALL } from "./way";
+import { Words } from "./words";
 
 /** How fast the small lights run along a loop, in metres a second. They only show which way the current goes. */
-const RUNS = 1.5;
+const RUNS = 2.4;
 /** And how quickly all of it is gone when the circuit opens, in seconds. */
 const ENDS = 0.5;
 /**
- * The seconds after the switch has closed. The whole loop is alive at once, and only then its lamp shines. One looks at it for a
- * while, and then the other circuits are switched on one after another: the line to the sign, the sign, the first street lamp and
- * the next ones, and the houses, from one to the next in metres a second. The clock is far, so it is last.
+ * The seconds after all of the street may shine: the line to the sign, the sign, the street lamps that are still dark and the
+ * houses, from one to the next in metres a second. The clock is far, so it is last.
  */
-const AFTER = { lamp: 0.32, looks: 2, line: 2.3, sign: 2.75, lamps: 2.9, next: 0.42, houses: 4.9, goes: 15 };
+const AFTER = { line: 0.3, sign: 0.75, lamps: 0.9, next: 0.34, houses: 3.2, goes: 15 };
 /** As far as the light has to come to be everywhere, in metres. */
 const ALL = 175;
-/** How far the lever of the switch stands out while it is open. */
+/** How far the lever of the switch stands away while it is open. */
 const OPEN = 0.72;
+/** The tubes of the houses that the wet stones show once they are lit: where, from how high to how high, and their colour. */
+const HOUSES = [
+  [WALL.x + 0.07, -3.48, 1.95, 4.95, 0.08, 0.5, 0.62],
+  [WALL.x + 0.07, -3.64, 1.95, 4.95, 0.8, 0.2, 0.46],
+  [HALF + 1.24, -9.27, 1.95, 5.15, 0.7, 0.22, 0.52],
+] as const;
+/** What a tube of this colour throws on them. */
+const THROWS: Readonly<Record<string, readonly [number, number, number]>> = {
+  [CYAN]: [0.1, 0.62, 0.74],
+  [GREEN]: [0.16, 0.72, 0.34],
+};
 
-/** How thick the glass of the circuit is, in metres. */
-const R = 0.048;
-/** Where the wall with the circuit looks. */
-const OUT = [1, 0, 0] as const;
-
-const wire = (points: readonly (readonly [y: number, z: number])[]) =>
-  points.map(([y, z]) => [C.x, y, z] as const);
 const long = (points: readonly (readonly number[])[]) =>
   points.slice(1).reduce((s, p, i) => s + Math.hypot(...p.map((v, k) => v - (points[i]?.[k] ?? 0))), 0);
 
-/** The circuit, in the order in which the current goes around: from the long line of the battery, and back to the short one. */
-function circuit(): { tubes: Tube[]; rounds: Round[]; lever: number; around: number } {
-  const { battery: b, lamp, switch: s, low, high } = C;
-  const first = wire([
-    [b.y + b.gap, b.z],
-    [high, b.z],
-    [high, lamp.z + lamp.r],
-  ]);
-  const second = wire([
-    [high, lamp.z - lamp.r],
-    [high, s.z],
-    [s.high, s.z],
-  ]);
-  const third = wire([
-    [s.low, s.z],
-    [low, s.z],
-    [low, b.z],
-    [b.y - b.gap, b.z],
-  ]);
-  const at = long(first);
-  const after = at + 2 * lamp.r;
-  const lever = after + long(second);
-  const back = lever + s.high - s.low;
-  const ring = Array.from({ length: 25 }, (_, i) => {
-    const t = (i / 24) * 2 * Math.PI;
-    return [high + lamp.r * Math.sin(t), lamp.z + lamp.r * Math.cos(t)] as const;
-  });
-  const d = lamp.r * 0.7;
-  // The two clips that hold the lever: three drops of green glass each.
-  const clip = (y: number): Tube[] =>
-    [
-      [0.035, 0],
-      [-0.035, 0.035],
-      [-0.035, -0.035],
-    ].map(([a = 0, c = 0]) => ({
-      points: wire([
-        [y + a, s.z + c],
-        [y + a, s.z + c + 0.002],
-      ]),
-      colour: GREEN,
-      at: 0,
-      r: 0.042,
-      halo: 0,
-    }));
-  const shines = AFTER.lamp;
-  return {
-    tubes: [
-      { points: first, colour: CYAN, at: 0, flow: 0, r: R },
-      { points: wire(ring), colour: GOLD, at: shines, r: 0.046, halo: 0 },
-      {
-        points: wire([
-          [high - d, lamp.z - d],
-          [high + d, lamp.z + d],
-        ]),
-        colour: GOLD,
-        at: shines,
-        r: 0.036,
-        halo: 0.1,
-      },
-      {
-        points: wire([
-          [high - d, lamp.z + d],
-          [high + d, lamp.z - d],
-        ]),
-        colour: GOLD,
-        at: shines,
-        r: 0.036,
-        halo: 0.1,
-      },
-      { points: second, colour: CYAN, at: 0, flow: after, r: R },
-      { points: third, colour: CYAN, at: 0, flow: back, r: R },
-      {
-        points: wire([
-          [b.y + b.gap, b.z + 0.36],
-          [b.y + b.gap, b.z - 0.36],
-        ]),
-        colour: PINK,
-        at: 0,
-        r: 0.05,
-        halo: 0.8,
-      },
-      {
-        points: wire([
-          [b.y - b.gap, b.z + 0.19],
-          [b.y - b.gap, b.z - 0.19],
-        ]),
-        colour: PINK,
-        at: 0,
-        r: 0.05,
-        halo: 0.8,
-      },
-      ...clip(s.high),
-      ...clip(s.low),
-    ].map((t) => ({ ...t, wall: OUT })),
-    rounds: [
-      { at: [C.x, high, lamp.z], r: lamp.r, colour: GOLD, when: shines, halo: 0.9, wall: OUT },
-      { at: [C.x, s.high, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6, wall: OUT },
-      { at: [C.x, s.low, s.z], r: 0.04, colour: GREEN, when: 0, halo: 0.6, wall: OUT },
-    ],
-    lever,
-    around: back + long(third),
-  };
-}
 /** From the meters along the houses to the sign on the bridge: one line goes there, and one comes back. */
 function pairs(): { tubes: Tube[]; free: Tube[]; comes: number } {
   const x = WALL.x + 0.07;
@@ -251,6 +148,10 @@ class Ring implements Rings {
   light(color: string) {
     this.#floor.paint(color);
   }
+  /** Nothing is done there now. */
+  set off(is: boolean) {
+    this.#floor.group.visible = !is;
+  }
   wake() {}
   step(dt: number, inside: number, calm: boolean) {
     this.#floor.step(dt, inside, calm);
@@ -267,11 +168,9 @@ const glows = (t: number) =>
 
 /** What the street tells whoever plays there. */
 export interface Hears {
-  /** The switch touches, or lets go. */
+  /** The hand closes the circuit, or opens it. */
   onTouch?(closed: boolean): void;
-  /** One has seen the loop alive, and the light goes out into the street. */
-  onLight?(): void;
-  /** One more lamp of the street lights up: which one. */
+  /** A street lamp lights up: which one. */
   onLamp?(i: number): void;
   /** All of it is light, to the clock. */
   onDone?(): void;
@@ -290,6 +189,8 @@ if(vP.y>3.02&&vP.y<3.9&&warm>.0)t.rgb=vec3(.075,.12,.13);}`;
 /** And where the painting of a brick house has only a hint of bricks, they are drawn one by one. */
 const BRICKS = `{float l=dot(soft,vec3(.3,.59,.11)),wall=smoothstep(1.10,1.24,soft.r/max(.02,soft.g))*smoothstep(1.03,1.16,t.r/max(.02,t.g))*smoothstep(.46,.36,l)*step(4.9,vP.y);
 if(wall>.01){${rows("vec3(.335,.222,.21)", "vec3(.275,.185,.178)", "brick*1.16+vec3(.03,.03,.035)")}t.rgb=mix(t.rgb,brick*clamp(l/.27,.55,1.3),wall);solid=wall;}}`;
+const UP = new T.Vector3(0, 1, 0);
+const [way, aside] = [new T.Vector3(), new T.Vector3()];
 /** The street where the power is out, and the circuit that brings it back. */
 export class Electric implements Live {
   readonly glows: T.Object3D[] = [];
@@ -300,26 +201,36 @@ export class Electric implements Live {
   readonly #lamps: Lamps;
   readonly #strings = new Strings();
   readonly #night = new Night();
-  readonly #circuit: Tubes;
   readonly #pairs: Tubes;
   /** What goes through the air to the sign. On the wet stones it would only be scratches, so it isn't in their mirror. */
   readonly #free: Tubes;
-  readonly #lever: Tubes;
-  readonly #swing = new T.Group();
+  readonly #words = new Words();
   readonly #named = { value: 0 };
   readonly #load = newLoad();
+  readonly #lines = {
+    LINES: { value: Array.from({ length: STRIPES }, () => new T.Vector4()) },
+    TINTS: { value: Array.from({ length: STRIPES }, () => new T.Vector3()) },
+    LIT: { value: LAMPS.map(() => 0) },
+  };
+  /** The circuit that is on the wall: its tubes, the two wires of its lamp through the air, and the lever of its switch. */
+  #now: { drawn: Drawn; plan: Plan; all: Tubes; air: Tubes; lever: Tubes | null } | null = null;
+  /** What takes its place once the hand is there. */
+  #then: Plan | null = null;
+  readonly #swing = new T.Group();
   /** From 0, open, to 1, closed: where the lever is, and where it goes. */
   #closed = 0;
   #to = 0;
-  /** How long the hand has been on it: it reaches, moves the lever, and lets go. Negative: it does nothing. */
+  /** How long the hand has been on it: it reaches, moves it, and lets go. Negative: it does nothing. */
   #hand = -1;
   #holds = false;
-  /** How long the circuit has been closed, and how long it has been open again. */
+  /** How long there has been a current in the circuit, or less than nothing, and how long it has been gone. */
   #time = -1;
   #dark = 99;
-  /** What was lit when it opened. */
-  #was = { loop: 0, pairs: 0, lamps: LAMPS.map(() => 0), power: 0, strings: 0 };
-  #told = { light: false, lamps: 0, done: false };
+  /** How many street lamps stay lit, whatever is on the wall. The next one is the lamp of the circuit. */
+  #kept = 0;
+  /** How long all of the street has been coming back, or less than nothing. */
+  #whole = -1;
+  #told = { lamps: 0, done: false };
 
   constructor(stage: Stage, hears: Hears = {}) {
     this.#stage = stage;
@@ -377,31 +288,17 @@ export class Electric implements Live {
     add(this.#strings.group);
     add(this.#night.light);
 
-    const { tubes, rounds, lever, around } = circuit();
     const { tubes: lines, free, comes } = pairs();
-    this.#circuit = new Tubes(tubes, around, rounds);
     this.#pairs = new Tubes(lines, comes);
     this.#free = new Tubes(free, comes);
-    const { switch: s } = C;
-    this.#lever = new Tubes(
-      [
-        {
-          points: [
-            [0, 0, 0],
-            [0, s.high - s.low + 0.04, 0],
-          ],
-          colour: GREEN,
-          at: 0,
-          flow: lever,
-          r: 0.042,
-        },
-      ],
-      around,
-    );
-    this.#swing.position.set(C.x + 0.03, s.low, s.z);
-    this.#swing.add(this.#lever.group);
-    for (const o of [this.#circuit.group, this.#pairs.group, this.#free.group, this.#swing]) add(o);
+    for (const o of [this.#pairs.group, this.#free.group, this.#swing, this.#words.mesh]) add(o);
     scene.flat.push(this.#free.group);
+    const floor = scene.ground.material;
+    Object.assign(floor.uniforms, this.#lines);
+    floor.fragmentShader = floor.fragmentShader.replace(
+      "uniform float wet;",
+      `uniform float wet;uniform vec4 LINES[${STRIPES}];uniform vec3 TINTS[${STRIPES}];uniform float LIT[${LAMPS.length}];`,
+    );
     this.glows.push(this.#lamps.halo, this.#strings.halo);
     scene.power.value = 0;
     this.#set(0);
@@ -416,10 +313,84 @@ export class Electric implements Live {
   get light() {
     return Math.min(1, this.#stage.scene.power.value / ALL);
   }
+  /**
+   * Another circuit is on the wall, and it is dark. `kept`: so many street lamps stay lit, and its own is the next one.
+   * With `hand` the switch in it is moved by hand, and the plan is that of the closed one.
+   */
+  draw(plan: Plan, { kept = 0, hand = false, live = false } = {}) {
+    this.#kept = kept;
+    this.#told.lamps = kept;
+    this.#hand = -1;
+    this.#holds = false;
+    this.#then = null;
+    this.#closed = this.#to = live ? 1 : 0;
+    this.#time = live ? 99 : -1;
+    this.#dark = 99;
+    this.#hang(plan, hand);
+  }
+  #hang(plan: Plan, hand: boolean) {
+    this.#take();
+    const { scene } = this.#stage.scene;
+    const drawn = draws(plan, ORDER[this.#kept] ?? 0, hand);
+    const all = new Tubes(drawn.tubes, drawn.around, drawn.rounds);
+    const air = new Tubes(drawn.free, drawn.around);
+    const lever = drawn.lever
+      ? new Tubes(
+          [
+            {
+              points: [
+                [0, 0, 0],
+                [0, drawn.lever.long, 0],
+              ],
+              colour: GREEN,
+              at: 0,
+              flow: drawn.lever.flow,
+              back: drawn.lever.back,
+              r: 0.042,
+            },
+          ],
+          drawn.around,
+        )
+      : null;
+    if (lever && drawn.lever) {
+      this.#swing.position.set(...drawn.lever.at);
+      this.#swing.add(lever.group);
+    }
+    this.#now = { drawn, plan, all, air, lever };
+    scene.add(all.group, air.group);
+    this.#stage.scene.flat.push(air.group);
+    this.#words.write(drawn, plan.size);
+    this.#set(0);
+  }
+  #take() {
+    const was = this.#now;
+    if (!was) return;
+    this.#now = null;
+    const { flat } = this.#stage.scene;
+    flat.splice(flat.indexOf(was.air.group), 1);
+    for (const t of [was.all, was.air, was.lever]) {
+      t?.group.removeFromParent();
+      t?.dispose();
+    }
+  }
+  /** The circle at the switch is there only as long as something is done with it. */
+  calls(is: boolean) {
+    this.rings.off = !is;
+  }
   /** Somebody moves the switch by hand. */
   press(closed: boolean) {
     if (closed === this.closed && this.#hand < 0) return;
     this.#to = closed ? 1 : 0;
+    this.#reach();
+  }
+  /** Somebody changes the circuit: the hand goes to the wall, and then it is this one, and the current may go. */
+  tries(plan: Plan) {
+    this.#then = plan;
+    this.#closed = 0;
+    this.#to = 1;
+    this.#reach();
+  }
+  #reach() {
     this.#hand = this.#stage.calm ? 0.5 : 0;
     this.#holds = true;
   }
@@ -433,8 +404,12 @@ export class Electric implements Live {
     this.#hand = -1;
     this.#time = closed ? 99 : -1;
     this.#dark = 99;
-    this.#told = { light: closed, lamps: closed ? LAMPS.length : 0, done: closed };
-    this.#was = { loop: 0, pairs: 0, lamps: LAMPS.map(() => 0), power: 0, strings: 0 };
+  }
+  /** All of the street comes back: at once (`now`), or one after another. */
+  all(now = false) {
+    if (this.#whole >= 0) return;
+    this.#whole = now || this.#stage.calm ? 1e3 : 0;
+    if (now) this.#told = { lamps: LAMPS.length, done: true };
   }
   #grip(dt: number) {
     const { Right, Left } = this.#load.hands;
@@ -446,11 +421,10 @@ export class Electric implements Live {
     }
     this.#hand += dt;
     const t = this.#hand;
-    const { switch: s } = C;
-    // Near the free end of the lever, and it goes along with it.
-    const a = this.#swing.rotation.z;
-    const far = (s.high - s.low) * 0.8;
-    Left.at.set(this.#swing.position.x - Math.sin(a) * far + 0.02, s.low + Math.cos(a) * far, s.z - 0.02);
+    const lever = this.#now?.drawn.lever;
+    // Near the free end of the lever, and it goes along with it. With no lever it goes to the wall before whoever plays.
+    if (lever) this.#swing.localToWorld(Left.at.set(0.02, lever.long * 0.8, 0));
+    else Left.at.copy(this.#before);
     Left.along = [0.1, 0.72, 0.68];
     Left.palm = [-0.2, -0.3, 0.9];
     Left.round = 0.045;
@@ -463,55 +437,76 @@ export class Electric implements Live {
     if (this.#to && before < 1 && this.#closed >= 1) this.#touch(true);
     if (!this.#to && before >= 1 && this.#closed < 1) this.#touch(false);
     // It stays on the switch that it closed until one walks on.
-    if (t > 1.05 && !(this.#to && this.#holds)) this.#hand = -1;
+    if (t > 1.05 && !(this.#to && this.#holds && lever)) this.#hand = -1;
+  }
+  /** Where the hand goes when there is no switch: a little before the wall. */
+  readonly #before = new T.Vector3(WALL.x + 0.1, 1.35, 0);
+  /** Where whoever plays stands along the street. */
+  at(z: number) {
+    this.#before.z = z - 0.15;
   }
   #touch(closed: boolean) {
-    if (closed) {
-      this.#time = 0;
-      this.#dark = 99;
-      this.#told = { light: false, lamps: 0, done: false };
-    } else {
-      this.#was = this.#now();
-      this.#time = -1;
-      this.#dark = 0;
+    if (this.#then && closed) {
+      const plan = this.#then;
+      this.#then = null;
+      this.#hang(plan, false);
     }
+    this.#time = closed ? 0 : -1;
+    if (!closed) this.#dark = 0;
     this.#hears.onTouch?.(closed);
   }
   /** What is lit now. */
-  #now() {
-    if (this.#time < 0) {
-      const k = Math.max(0, 1 - this.#dark / ENDS);
-      const w = this.#was;
-      return {
-        loop: k > 0.5 ? w.loop : -1,
-        pairs: k > 0.5 ? w.pairs : -1,
-        lamps: w.lamps.map((v) => v * k * k),
-        power: w.power * k * k,
-        strings: w.strings * k,
-      };
-    }
-    const t = this.#time * (this.#stage.calm ? 1e3 : 1);
+  #lit() {
+    const calm = this.#stage.calm ? 1e3 : 1;
+    const gone = Math.max(0, 1 - this.#dark / ENDS);
+    const loop = this.#time >= 0 ? this.#time * calm : gone > 0.5 ? 9 : -1;
+    const lamp = this.#now?.plan.parts.some((p) => p.sign === "lamp" && p.on)
+      ? this.#time >= 0
+        ? glows(this.#time * calm - SHINES)
+        : gone * gone
+      : 0;
+    const t = this.#whole;
     // The houses one by one, and then faster, to the towers far behind them.
     const goes = Math.max(0, t - AFTER.houses) * AFTER.goes;
     return {
-      loop: t,
-      pairs: t - AFTER.line,
-      lamps: LAMPS.map((_, i) => glows(t - AFTER.lamps - i * AFTER.next)),
-      power: Math.min(ALL, goes + goes ** 2 / 110),
-      strings: ease((t - AFTER.sign - 0.3) / 0.5),
+      loop,
+      pairs: t < 0 ? -1 : t - AFTER.line,
+      lamps: LAMPS.map((_, k) => {
+        const i = ORDER.indexOf(k);
+        const all = t < 0 ? 0 : glows(t - AFTER.lamps - (i - this.#kept) * AFTER.next);
+        return Math.max(i < this.#kept ? 1 : i === this.#kept ? lamp : 0, all);
+      }),
+      power: t < 0 ? 0 : Math.min(ALL, goes + goes ** 2 / 110),
+      strings: t < 0 ? 0 : ease((t - AFTER.sign - 0.3) / 0.5),
     };
   }
   #set(dt: number, high = 1) {
-    const now = this.#now();
+    const now = this.#lit();
     const { scene } = this.#stage;
-    const runs = this.#time >= 0 ? dt * RUNS : 0;
-    this.#circuit.step(now.loop, runs);
-    this.#pairs.step(now.pairs, runs * 1.6);
-    this.#free.step(now.pairs, runs * 1.6);
-    this.#lever.step(now.loop, runs);
-    this.#swing.rotation.z = -OPEN * (1 - this.#closed);
-    this.#named.value = ease((now.pairs + AFTER.line - AFTER.sign) / 0.3);
+    const runs = dt * RUNS;
+    const is = this.#now;
+    if (is) {
+      const on = this.#time >= 0 ? runs : 0;
+      is.all.step(now.loop, on);
+      is.air.step(now.loop, on);
+      is.lever?.step(now.loop, on);
+      if (is.drawn.lever) {
+        // Open, it stands away from the wall, and a little to the side.
+        const { dir, side } = is.drawn.lever;
+        const a = OPEN * (1 - this.#closed);
+        way
+          .set(...dir)
+          .multiplyScalar(Math.cos(a))
+          .addScaledVector(aside.set(0.75, side[1] * 0.66, side[2] * 0.66), Math.sin(a));
+        this.#swing.quaternion.setFromUnitVectors(UP, way.normalize());
+        this.#swing.updateMatrixWorld();
+      }
+    }
+    this.#pairs.step(now.pairs, now.pairs > 0 ? runs : 0);
+    this.#free.step(now.pairs, now.pairs > 0 ? runs : 0);
+    this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
+    this.#lines.LIT.value = now.lamps;
     this.#strings.set(now.strings, high);
     scene.power.value = now.power;
     this.#night.step(this.#stage.calm ? 0 : dt, 1 - ease(now.power / 30), high);
@@ -520,18 +515,32 @@ export class Electric implements Live {
       const k = now.lamps[i] ?? 0;
       scene.lamp(i, lit[0] * k, lit[1] * k, lit[2] * k);
     }
-    const c = ease(now.loop / 0.2);
+    const on = is?.drawn.tubes.some((t) => t.flow !== undefined && t.at < 1) ? ease(now.loop / 0.2) : 0;
+    const c = Math.max(on, ease(now.pairs / 0.2));
     scene.lamp(5, 0.01 * c, 0.15 * c, 0.2 * c);
-    if (this.#time < 0) return;
-    if (!this.#told.light && now.loop > AFTER.looks) {
-      this.#told.light = true;
-      this.#hears.onLight?.();
-    }
+    this.#throw(on, ease(now.pairs / 0.2));
     const many = now.lamps.filter((v) => v > 0).length;
     for (; this.#told.lamps < many; this.#told.lamps++) this.#hears.onLamp?.(this.#told.lamps);
     if (!this.#told.done && now.power >= ALL) {
       this.#told.done = true;
       this.#hears.onDone?.();
+    }
+  }
+  /** The colour that the tubes throw on the wet stones: those of this very circuit, and those of the houses. */
+  #throw(loop: number, houses: number) {
+    const { LINES, TINTS } = this.#lines;
+    const own = (this.#now?.drawn.stripes ?? []).slice(0, STRIPES - HOUSES.length);
+    for (let i = 0; i < STRIPES; i++) {
+      const [line, tint] = [LINES.value[i] as T.Vector4, TINTS.value[i] as T.Vector3];
+      const house = HOUSES[i - (STRIPES - HOUSES.length)];
+      const one = own[i];
+      if (house) {
+        line.set(house[0], house[1], house[2], house[3]);
+        tint.set(house[4], house[5], house[6]).multiplyScalar(houses);
+      } else if (one) {
+        line.set(WALL.x + 0.06, one.z, one.lo, one.hi);
+        tint.set(...(THROWS[one.colour] ?? [0, 0, 0])).multiplyScalar(one.on ? loop : 0);
+      } else tint.set(0, 0, 0);
     }
   }
   step(
@@ -541,6 +550,7 @@ export class Electric implements Live {
     [, high, pixels]: readonly [number, number, number],
   ) {
     if (this.#time >= 0) this.#time += dt;
+    if (this.#whole >= 0) this.#whole += dt;
     this.#dark += dt;
     this.#grip(dt);
     this.#set(dt, high * pixels);
@@ -550,7 +560,9 @@ export class Electric implements Live {
     this.#lamps.dispose();
     this.#strings.dispose();
     this.#night.dispose();
-    for (const t of [this.#circuit, this.#pairs, this.#free, this.#lever]) t.dispose();
+    this.#take();
+    this.#words.dispose();
+    for (const t of [this.#pairs, this.#free]) t.dispose();
     for (const o of this.#made)
       if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh)) {
         o.geometry.dispose();

@@ -4,8 +4,10 @@ import {
   Button,
   Door,
   Frame,
+  Go,
   Help,
   Menu,
+  Next,
   SettingsButton,
   Stick,
   signsOf,
@@ -16,15 +18,17 @@ import {
   useMenu,
   Wash,
 } from "@brainy/ui";
-import { type Electric, electric, views } from "@brainy/world/electric";
+import { type Electric, electric } from "@brainy/world/electric";
 import { has3D, Sound } from "@brainy/world/street";
 import type { Door as At, Town } from "@brainy/world/town";
 import { placeById, titles } from "@brainy/world/town/places";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type Round, Session, soFar } from "../logic";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type Round, Street, soFar } from "../logic";
+import { Flat } from "./Flat";
 import { useKeys } from "./keys";
 import { Guide } from "./Pages";
-import { Drawn, lines } from "./signs";
+import { Scene } from "./scene";
+import { Drawn, lines, Said } from "./signs";
 import { World } from "./World";
 import "./game.css";
 
@@ -35,10 +39,10 @@ export const files = () => [electric.file, ...Object.values(electric.pictures)];
 const HOME = "square";
 
 /** What stays when the player goes to another place and comes back: it waits at the very same point. */
-const kept: { session?: Session; now?: Pick<GameProps<Round>, "onFinish" | "onMoment"> } = {};
+const kept: { street?: Street; now?: Pick<GameProps<Round>, "onFinish" | "onMoment" | "keep"> } = {};
 /** For a test: as if the app was just opened. */
 export const forget = () => {
-  kept.session = undefined;
+  kept.street = undefined;
 };
 
 export default function Game({
@@ -53,24 +57,28 @@ export default function Game({
   from,
   onMap,
   covered,
+  keep,
 }: GameProps<Round>) {
   const [sound] = useState(() => new Sound());
   const [loud, setLoud] = useState(sound.on);
   const [calm] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  kept.now = { onFinish, onMoment };
-  const [session] = useState(() => {
-    kept.session ??= new Session({
+  kept.now = { onFinish, onMoment, keep };
+  const [street] = useState(() => {
+    kept.street ??= new Street({
       rounds: content.items,
+      kept: keep?.read(),
+      keep: (now) => kept.now?.keep?.write(now),
       onFinish: (r) => kept.now?.onFinish(r),
       onMoment: (m) => kept.now?.onMoment?.(m),
     });
-    return kept.session;
+    return kept.street;
   });
-  const state = useSyncExternalStore(session.subscribe, () => session.state);
+  useSyncExternalStore(street.subscribe, street.turn);
+  const [show] = useState(() => new Scene(street, sound));
   const [town, setTown] = useState<Town | null>(null);
-  const street = useRef<Electric | null>(null);
   const [flat, setFlat] = useState(() => !has3D());
   const [spot, setSpot] = useState<string | null>(null);
+  const [pick, setPick] = useState(-1);
   const [door, setDoor] = useState<At | null>(null);
   const [menu, setMenu] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -82,22 +90,22 @@ export default function Game({
     town?.rest(!!covered);
     sound.quiet(!!covered);
   }, [town, sound, covered]);
+  const { scene, closed, lesson } = street;
   // Without the 3D the light is there at once.
   useEffect(() => {
-    if (flat && state.closed) session.arrived();
-  }, [flat, state.closed, session]);
+    if (!flat) return;
+    if (scene === "first" && closed) street.arrived();
+    if (scene === "solved") street.shone();
+  }, [flat, closed, scene, street]);
+  const turn = street.turn();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: whenever something changed, and only then
+  useEffect(() => show.update(), [turn, show]);
   const ready = useCallback(
-    (t: Town | null, s: Electric | null) => {
-      street.current = s;
+    (t: Town | null, live: Electric | null) => {
       setTown(t);
-      if (!t || !s) return;
-      // Whoever comes back finds the street as it was left.
-      const { closed } = session.state;
-      s.put(closed);
-      if (closed) session.arrived();
-      t.over(s.works);
+      show.enter(t, live);
     },
-    [session],
+    [show],
   );
 
   const came = ways?.find((w) => placeById(w.id));
@@ -105,62 +113,63 @@ export default function Game({
   // "אל הכיכר" in one word is "לכיכר".
   const homeward = `ל${(titles[home] ?? "").replace(/^ה/, "")}`;
   const out = came?.go ?? onLeave;
-  const { closed } = state;
-  const at = spot === "switch";
-  /** At the switch the camera shows the circuit, and the street once the light is on its way there. */
-  const looks = useRef(0);
-  const look = useCallback((t: Town | null, view: keyof typeof views | null) => {
-    clearTimeout(looks.current);
-    t?.look(view && views[view], "switch");
-  }, []);
-  useEffect(() => () => clearTimeout(looks.current), []);
+  const at = scene === "first" && spot === "switch";
+  const choices = scene === "ask" ? lesson.exercise.choices : [];
+  /** The one that one stands at, as long as it wasn't tried. */
+  const here = choices[pick]?.id === lesson.chosen ? undefined : choices[pick];
   const press = useCallback(() => {
-    session.press();
-    const on = session.state.closed;
-    look(town, "circuit");
-    // The hand is on the switch only once the feet have come there.
-    const since = performance.now();
-    const moves = () => {
-      if (!town || town.stands || performance.now() - since > 1600) return street.current?.press(on);
-      looks.current = window.setTimeout(moves, 40);
-    };
-    moves();
-  }, [session, town, look]);
+    street.press();
+    show.press();
+  }, [street, show]);
   const act = useCallback(() => {
-    if (at || flat) return press();
+    if (here) return street.choose(here.id);
+    if (at || (flat && scene === "first")) return press();
     town?.goIn();
-  }, [at, flat, press, town]);
+  }, [here, at, flat, scene, press, street, town]);
   const over = menu || guide;
   const walks = !!town && !over && !covered;
   const walk = useCallback(() => {
     help.set(false);
-    street.current?.lets();
-    look(town, null);
-  }, [help.set, town, look]);
+    show.walks();
+  }, [help.set, show]);
   useKeys(town, walks, act, walk);
 
   // The way back closes one thing at a time, and only then leaves.
   const signs = useMenu(menu, () => setMenu(false));
-  const deep = Number(help.open) + Number(guide);
+  const shown = scene === "example";
+  const deep = Number(help.open) + Number(guide) + Number(shown);
   const back = () => {
     if (menu) return signs.back();
     if (help.open) return help.set(false);
     if (guide) return setGuide(false);
+    if (shown) return street.close();
   };
   // Whoever goes away takes no steps along, so that the way back leads here and not into them.
   useBack(leaving ? 0 : menu ? signs.steps : deep, back, covered);
 
-  const { title, more } = session.told;
+  const { title, more } = street.told;
   const does = closed ? "לפתוח את המפסק" : "לסגור את המפסק";
   const say = at
     ? `הכפתור מימין: ${does}.`
     : door
       ? `כאן חוזרים ${homeward}.`
-      : "הולכים אל העיגול שליד הקיר.";
-  const mid = state.done
+      : scene === "ask"
+        ? "הולכים אל עיגול על המדרכה, ולוחצים על הכפתור מימין."
+        : "הולכים אל העיגול שליד הקיר.";
+  const ask = street.help;
+  const mid = street.whole
     ? undefined
     : { title, drawing: <Drawn d={lines.ring} />, help: () => setGuide(true) };
   const shows = (!!town || flat) && !over;
+  /** What leads on, when it isn't walking or choosing. */
+  const onward =
+    scene === "first"
+      ? street.lit && "למעגל הבא"
+      : scene === "meet"
+        ? "הבנתי"
+        : scene === "solved" || scene === "street"
+          ? "למעגל הבא"
+          : shown && (lesson.example?.end ? "חזרה למעגל שלי" : "הצעד הבא");
 
   return (
     <div className="es-all" onPointerDownCapture={() => sound.wake()} onKeyDownCapture={() => sound.wake()}>
@@ -173,11 +182,15 @@ export default function Game({
           <>
             <Help
               help={help}
-              about={`${closed} ${state.lit}`}
-              missed={false}
-              so={soFar(state)}
-              hint={session.hints && { more: false, go: () => session.hint() }}
-              steps={{ name: "מה זה מעגל חשמלי?", go: () => setGuide(true) }}
+              about={scene === "first" ? `${closed} ${street.lit}` : lesson.exercise.id}
+              missed={lesson.missed > 0 && scene === "ask"}
+              so={soFar(street)}
+              hint={(ask === "hint" || ask === "more") && { more: ask === "more", go: () => street.ask() }}
+              steps={
+                ask === "example"
+                  ? { name: "פותרים יחד מעגל אחר", go: () => street.ask() }
+                  : scene === "first" && { name: "מה זה מעגל חשמלי?", go: () => setGuide(true) }
+              }
             />
             <SettingsButton open={menu} onPress={() => setMenu(!menu)} />
           </>
@@ -185,7 +198,7 @@ export default function Game({
       >
         <div className="es" data-menu={menu || undefined}>
           {flat ? (
-            <div className="es-flat" />
+            <div className="es-flat">{!over && <Flat street={street} />}</div>
           ) : (
             <World
               character={character}
@@ -195,33 +208,77 @@ export default function Game({
               sound={sound}
               onReady={ready}
               onSpot={setSpot}
+              onPick={(i) => {
+                setPick(i);
+                show.at(i, choices.length);
+              }}
               onDoor={setDoor}
               onThrough={() => setLeaving({ go: () => out?.() })}
-              onTouch={() => sound.play("clang")}
-              onLight={() => {
-                looks.current = window.setTimeout(() => look(town, "street"), 250);
+              onTouch={() => {
+                sound.play("clang");
+                show.touched();
               }}
-              onLamp={(i) => i < 6 && sound.play("tap")}
+              onLamp={(i) => {
+                if (i < 9) sound.play("right");
+                street.arrived();
+                street.shone();
+              }}
               onDone={() => {
                 sound.play("bell");
-                session.arrived();
                 town?.glad();
               }}
               onOff={() => setFlat(true)}
             />
           )}
           {shows && (
-            <div className="b-panel b-over es-ask" data-told={state.lit ? "right" : "ask"} aria-live="polite">
-              <h2>{title}</h2>
-              <p>{more}</p>
+            <div
+              className="b-panel b-over es-ask"
+              data-told={onward && scene !== "meet" && !shown ? "right" : "ask"}
+              aria-live="polite"
+            >
+              <h2>
+                <Said>{title}</Said>
+              </h2>
+              <p>
+                <Said>{here ? here.name : more}</Said>
+              </p>
             </div>
           )}
-          {flat && !over && (
+          {shows && flat && (
             <div className="es-choices b-over">
-              <Button look="quiet" onClick={press}>
-                {does}
-              </Button>
+              {scene === "first" && (
+                <Button look="quiet" onClick={press}>
+                  {does}
+                </Button>
+              )}
+              {choices.map((c) => (
+                <Button
+                  key={c.id}
+                  look="quiet"
+                  disabled={c.id === lesson.chosen}
+                  onClick={() => street.choose(c.id)}
+                >
+                  {c.name}
+                </Button>
+              ))}
             </div>
+          )}
+          {shows && onward && (
+            <Next>
+              {shown && <Go to="back" look="quiet" name="הצעד הקודם" onClick={() => street.back()} />}
+              {at && street.lit && (
+                <button
+                  type="button"
+                  className="b-button b-go"
+                  data-look="quiet"
+                  aria-label={does}
+                  onClick={press}
+                >
+                  <Drawn className="es-icon" d={lines.hand} />
+                </button>
+              )}
+              <Go to="next" data-next name={onward} onClick={() => street.on()} />
+            </Next>
           )}
           {walks && (
             <Stick
@@ -234,15 +291,23 @@ export default function Game({
           {town && !over && (
             <>
               {door && <Door name={`חזרה ${homeward}`} ready beside={at} onPress={() => town.goIn()} />}
-              {at && (
-                <Action name={does} ready onPress={act}>
+              {((at && !street.lit) || here) && (
+                <Action name={here ? `לבחור: ${here.name}` : does} ready calls={!!here} onPress={act}>
                   <Drawn d={lines.hand} />
                 </Action>
               )}
               {tips && <Tip text={say} />}
               <p className="es-heard" role="status">
-                {at ? "המפסק של המעגל" : door ? `השער ${homeward}` : ""}
+                {here ? here.name : at ? "המפסק של המעגל" : door ? `השער ${homeward}` : ""}
               </p>
+              {/* With a keyboard or a screen reader one goes to a circle by its name. */}
+              <div className="es-heard">
+                {choices.map((c, i) => (
+                  <button type="button" tabIndex={-1} key={c.id} onClick={() => town.goToPick(i)}>
+                    {`ללכת אל: ${c.name}`}
+                  </button>
+                ))}
+              </div>
             </>
           )}
           {guide && <Guide onClose={() => setGuide(false)} />}

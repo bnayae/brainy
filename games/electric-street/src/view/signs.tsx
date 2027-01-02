@@ -13,3 +13,17 @@ export const Drawn = ({ d, className }: { d: string; className?: string }) => (
     <path d={d} strokeWidth="1.700" />
   </svg>
 );
+
+const FRACTION = /(\d*[½¼¾⅓⅔]|\d+\/\d+)/;
+/** A line of words. A number with a fraction stands as one writes it, also in the middle of Hebrew. */
+export const Said = ({ children }: { children: string }) =>
+  children.split(FRACTION).map((s, i) =>
+    i % 2 ? (
+      // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of a line have no other name
+      <bdi dir="ltr" key={i}>
+        {s}
+      </bdi>
+    ) : (
+      s
+    ),
+  );

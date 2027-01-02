@@ -13,6 +13,13 @@ const bar = (id: string, name: string, lets: boolean, mark?: string): Leaf => ({
   ...(mark && { mark }),
 });
 const lit = (b: Board, id = "lamp") => amps(run(b), id) > DARK;
+/** Whatever stops there gives way: the switch is closed, the gap is joined, and the material becomes copper. */
+const mend = (part: Leaf): Leaf =>
+  part.kind === "switch"
+    ? { ...part, shut: true }
+    : part.as === "bar"
+      ? bar(part.id, "נחושת", true, part.mark)
+      : through(part);
 const through: (part: Leaf) => Leaf = ({ id, mark }) => ({ id, kind: "wire", ...(mark && { mark }) });
 
 /** One place on the way: whole or cut, and what is said of it. */
@@ -54,11 +61,12 @@ const path: KindOf = {
         {
           id: "lights",
           name: "תאיר",
-          tells: stop ? `הנורה חשוכה. ב-${stop.mark} ${stop.says}, והמטענים עומדים בכל המעגל` : "הנורה מאירה",
+          tells: stop ? "הנורה חשוכה. באחד המקומות הדרך קטועה, והמטענים עומדים בכל המעגל" : "הנורה מאירה",
         },
         ...places.map(({ mark, says }) => ({
           id: mark,
           name: `נקטעת ב-${mark}`,
+          ...(mark === stop?.mark && { board: swap(board, { [`p${mark}`]: mend }) }),
           tells:
             mark === stop?.mark
               ? "מצאת את המקום שעוצר הכול"

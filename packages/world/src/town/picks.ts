@@ -16,6 +16,10 @@ export interface Offer {
   draw: readonly ((c: CanvasRenderingContext2D, wide: number) => void)[];
   /** Whoever goes further than this from the middle of them goes away from the question, in metres. */
   reach: number;
+  /** How high the ground is there, in metres, where it isn't the street itself. */
+  floor?: number;
+  /** Which way one looks at them: 0 is along the street, and a quarter of a turn is to the left. */
+  turn?: number;
   /** When the question comes one walks here first: in the picture, and in none of the circles. */
   start: readonly [x: number, z: number];
 }
@@ -52,7 +56,7 @@ export class Picks {
     this.#boards = offer.draw.map((draw) => {
       const board = new Board(320, 320, 1.6);
       board.draw((c, w) => draw(c, w));
-      board.mesh.rotation.x = -Math.PI / 2;
+      board.mesh.rotation.set(-Math.PI / 2, 0, offer.turn ?? 0);
       this.group.add(board.mesh);
       return board;
     });
@@ -61,6 +65,7 @@ export class Picks {
       this.#circles.size(i, offer.size);
     });
     this.group.add(this.#circles.group);
+    this.group.position.y = offer.floor ?? 0;
   }
   #place() {
     this.at.forEach(([x, z], i) => {

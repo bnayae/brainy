@@ -16,5 +16,11 @@ export const round = z.object({
   again: line,
   /** It says where to look, and never what to press. */
   hint: line,
+  /** What the circuit that waits is good for. */
+  waits: line,
+  /** One more circuit works, and its lamp shines. */
+  next: line,
+  /** All of them shine. */
+  street: line,
 });
 export type Round = z.infer<typeof round>;

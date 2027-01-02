@@ -1,0 +1,239 @@
+import { type Exercise, LADDER, Lesson, type Meet, type StageId } from "./lesson";
+import { type Board, cells, lamp, run } from "./lesson/board";
+import type { Round } from "./round";
+
+export interface Result {
+  correct: number;
+  total: number;
+  durationMs: number;
+}
+export interface Options {
+  rounds: readonly Round[];
+  onFinish(result: Result): void;
+  onMoment(name: string): void;
+  /** What was kept of this player, and where to keep it. */
+  kept?: unknown;
+  keep?(kept: unknown): void;
+  seed?(): number;
+  now?(): number;
+}
+
+/** The stages that already stand on the wall of the street. The others wait, and the way isn't lit to them. */
+export const READY: readonly StageId[] = ["loop"];
+
+/** The circuit that is there when one comes: a battery, a lamp and the switch, in one loop. */
+export const opening = (shut: boolean): Board => ({
+  cells: cells(1),
+  load: { row: [lamp("lamp"), { id: "switch", kind: "switch", shut }] },
+});
+/** One where a material lies in the way: it is shown before one has to choose between some. */
+const withBar: Board = {
+  cells: cells(1),
+  load: { row: [lamp("lamp"), { id: "bar", kind: "wire", as: "bar", name: "נחושת" }] },
+};
+/** Does the lamp shine? It isn't written anywhere: the circuit is solved. */
+export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? 0) > 0.1;
+
+/**
+ * The circuit of an exercise as it shines at last. Sometimes the answer itself is what stops it, such as the one material
+ * that lets nothing through: then that is seen first, and after it one that works.
+ */
+export function works(e: Exercise): Board {
+  const own = e.choices.find((c) => c.id === e.answer)?.board;
+  const all = [own, ...e.choices.map((c) => c.board), ...e.boards];
+  const good = all.find((b) => b && shines(b));
+  if (!good) throw new Error(`nothing makes it shine: ${e.id}`);
+  return good;
+}
+
+/** Where one is. */
+export type Scene =
+  /** The first circuit, with the switch that one moves by hand. */
+  | "first"
+  /** Something new is shown on a circuit that works. */
+  | "meet"
+  | "ask"
+  | "solved"
+  /** Another circuit is solved together, a step at a time. */
+  | "example"
+  /** All of the street is light again. */
+  | "street";
+
+/**
+ * The street from the blackout to the light: the first circuit, and then the lesson, where every circuit that is closed
+ * lights one more lamp. It never knows how anything looks. What takes time is told from outside when it is over.
+ */
+export class Street {
+  readonly lesson: Lesson;
+  readonly #o: Options;
+  readonly #heard = new Set<() => void>();
+  #turn = 0;
+  #first = true;
+  #closed = false;
+  /** The lamp of the first circuit shines, and it did at least once. */
+  #lit = false;
+  #done = false;
+  #hint = false;
+  /** What is read last: the hint that was asked for, or what came of a try. */
+  #asked = false;
+  /** All of the street came back. */
+  #whole: "no" | "now" | "was" = "no";
+  #since: number;
+  #clean = 0;
+  #made = 0;
+
+  constructor(o: Options) {
+    this.#o = o;
+    this.#since = this.#now();
+    let seeds = this.#now();
+    this.lesson = new Lesson({
+      kept: o.kept,
+      keep: o.keep,
+      seed: o.seed ?? (() => (seeds = (seeds * 48271 + 11) % 2147483647)),
+      ready: READY,
+    });
+    // Whoever lit all of it once finds it lit.
+    if (this.lesson.able("loop")) [this.#first, this.#whole] = [false, "was"];
+    else if (this.lesson.solved("loop")) this.#first = false;
+  }
+  #now() {
+    return this.#o.now?.() ?? Date.now();
+  }
+  #tell() {
+    this.#turn++;
+    for (const on of this.#heard) on();
+  }
+  readonly subscribe = (on: () => void) => {
+    this.#heard.add(on);
+    return () => void this.#heard.delete(on);
+  };
+  /** Another number whenever something changed. */
+  readonly turn = () => this.#turn;
+
+  get round(): Round {
+    const [round] = this.#o.rounds;
+    if (!round) throw new Error("there is nothing to play");
+    return round;
+  }
+  get scene(): Scene {
+    if (this.#first) return "first";
+    if (this.#whole === "now") return "street";
+    if (this.lesson.example) return "example";
+    return this.lesson.phase;
+  }
+  get closed() {
+    return this.#closed;
+  }
+  get lit() {
+    return this.#lit;
+  }
+  /** So many street lamps stay lit, whatever is on the wall now. */
+  get kept() {
+    if (this.#first) return 0;
+    return 1 + this.lesson.solved("loop") - (this.lesson.phase === "solved" ? 1 : 0);
+  }
+  get whole() {
+    return this.#whole !== "no";
+  }
+  get meet(): Meet | null {
+    return this.scene === "meet" ? this.lesson.meet : null;
+  }
+  /** What is on the wall, when it isn't the circuit of an exercise. */
+  get shown(): Board {
+    return this.meet?.sign === "bar" ? withBar : opening(true);
+  }
+
+  /** Somebody moves the switch. Both ways are free at any time: that is how one finds out what it does. */
+  press() {
+    if (!this.#first) return;
+    this.#closed = !this.#closed;
+    this.#lit = false;
+    this.#hint = false;
+    this.#tell();
+  }
+  /** The lamp of the first circuit has lit up. */
+  arrived() {
+    if (!this.#first || this.#lit || !this.#closed || !shines(opening(true))) return;
+    this.#lit = true;
+    if (!this.#done) this.#o.onMoment(this.round.id);
+    this.#done = true;
+    this.#tell();
+  }
+  /** The one thing that leads on. */
+  on() {
+    if (this.#first) {
+      if (!this.#lit) return;
+      this.#first = false;
+    } else if (this.scene === "street") {
+      this.#whole = "was";
+      this.lesson.on();
+    } else if (this.lesson.example) this.lesson.show(this.lesson.example.end ? "close" : "on");
+    else this.lesson.on();
+    this.#tell();
+  }
+  choose(id: string) {
+    const { lesson } = this;
+    if (this.scene !== "ask" || lesson.chosen === id) return;
+    lesson.choose(id);
+    this.#asked = false;
+    if (lesson.phase === "solved") {
+      this.#made++;
+      if (!lesson.missed) this.#clean++;
+    }
+    this.#tell();
+  }
+  /** The light of this circuit has come. When it was the last one that was needed, all of the street comes back. */
+  shone() {
+    if (this.scene !== "solved" || this.whole || !this.lesson.able("loop")) return;
+    this.#whole = "now";
+    this.#o.onMoment("loop");
+    this.#o.onFinish({ correct: this.#clean, total: this.#made, durationMs: this.#now() - this.#since });
+    this.#tell();
+  }
+  /** Back in an example, or out of it. */
+  back() {
+    this.lesson.show("back");
+    this.#tell();
+  }
+  close() {
+    this.lesson.show("close");
+    this.#tell();
+  }
+  /** What help there is now: a hint, or another circuit that is solved together. */
+  get help(): "hint" | "more" | "example" | null {
+    if (this.#first) return this.#closed || this.#hint ? null : "hint";
+    const help = this.lesson.help;
+    return this.scene !== "ask" || !help ? null : help === "look" ? "hint" : help === "step" ? "more" : help;
+  }
+  ask() {
+    this.#asked = true;
+    if (this.#first) this.#hint = true;
+    else this.lesson.ask();
+    this.#tell();
+  }
+
+  /** What one reads now: what is made and why it doesn't work yet, or what was made and why it works. */
+  get told(): { title: string; more: string } {
+    const { round, lesson } = this;
+    if (this.#first) {
+      if (this.#lit) return { title: round.done, more: round.because };
+      if (this.#closed) return { title: round.title, more: round.runs };
+      return { title: round.title, more: this.#hint ? round.hint : this.#done ? round.again : round.open };
+    }
+    const { scene, meet } = this;
+    if (meet) return { title: meet.word, more: meet.says };
+    const e = lesson.example;
+    if (e) return { title: e.exercise.ask, more: e.says };
+    if (scene === "street") return { title: round.street, more: LADDER[0]?.truth ?? "" };
+    if (scene === "solved") return { title: round.next, more: lesson.says ?? "" };
+    return { title: lesson.exercise.ask, more: (this.#asked && lesson.hint) || lesson.says || round.waits };
+  }
+}
+
+/** How it goes, for whoever listens. */
+export const soFar = (s: Street) => ({
+  wrong: s.scene === "first" ? 0 : s.lesson.missed,
+  right: s.kept,
+  over: s.whole,
+  at: s.scene === "first" ? "switch" : s.lesson.exercise.kind,
+});
