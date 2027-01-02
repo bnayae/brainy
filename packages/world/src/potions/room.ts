@@ -297,9 +297,10 @@ export class Room {
     );
     const beside = this.#who?.beside;
     if (beside) {
-      beside.at.set(CAULDRON.x, 1.15, CAULDRON.z + 1.4);
+      beside.at.set(CAULDRON.x, 1.15, CAULDRON.z + 2);
       beside.colour.setRGB(colour.x, colour.y, colour.z);
-      beside.much = Math.min(6, 7 * power);
+      // What is weak hardly reaches her, and what is strong lights all of her side.
+      beside.much = 3 * Math.min(1, power) + 17 * Math.max(0, power - 1.3);
     }
     this.pours.step(all, painting.stands);
     this.places.stands = this.places.at(this.#at.x, this.#at.z);

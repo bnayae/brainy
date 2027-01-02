@@ -23,6 +23,10 @@ vec3 back(vec3 s) {
   vec3 y = pow(min(s, 0.985), vec3(2.2));
   vec3 a = 2.51 - 2.43 * y, b = 0.03 - 0.59 * y;
   return (sqrt(b * b + 0.56 * a * y) - b) / (1.8 * a);
+}
+// What is strong lights the room around it, and not only itself.
+float thrown(float p) {
+  return p * (1.0 + smoothstep(1.3, 3.0, p));
 }`;
 
 const vertex = /* glsl */ `
@@ -101,7 +105,12 @@ vec3 ice(vec2 p, out float much) {
 void main() {
   vec3 light = back(texture2D(base, at).rgb);
   vec3 near = texture2D(mask, at).rgb;
-  light += back(texture2D(glow, at).rgb) / 2.6 * colour * power;
+  light += back(texture2D(glow, at).rgb) / 2.6 * colour * thrown(power);
+  // A strong potion lays its colour on the floor, and a little on the wall behind it, over the stones as they were painted.
+  vec2 off = (at - vec2(0.525, 0.70)) * vec2(980.0, 780.0);
+  off.y *= off.y > 0.0 ? 1.55 : 1.7;
+  float pool = smoothstep(0.9, 3.0, power) / (1.0 + dot(off, off) / 26000.0) * smoothstep(300.0, 80.0, length(off));
+  light = light * (1.0 - 0.72 * pool) + dot(light, vec3(0.45, 0.4, 0.15)) * pow(colour, vec3(1.8)) * 4.2 * pool;
   vec3 way = ahead + right * (at.x * 2.0 - 1.0) * spread.x + up * (1.0 - at.y * 2.0) * spread.y;
   if (near.r > 0.004) {
     // The glass before us: the ray meets it where it is as wide as it is there.
@@ -172,7 +181,7 @@ ${LIGHT}
 void main() {
   float a = texture2D(mask, at).b;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(look(back(texture2D(base, at).rgb) + back(texture2D(glow, at).rgb) / 2.6 * colour * power), a);
+  gl_FragColor = vec4(look(back(texture2D(base, at).rgb) + back(texture2D(glow, at).rgb) / 2.6 * colour * thrown(power)), a);
 }`;
 
 const linear = (hex: string, to = new T.Vector3()) => {
