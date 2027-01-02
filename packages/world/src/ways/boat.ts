@@ -264,7 +264,7 @@ export const kind: WayKind = {
   light: "#ffb35c",
   hole: [0.5, 1.1],
   stand: [0, 1.2],
-  tall: { from: [-3.8, 4.1, 4.085], to: [0.45, 0.25, -0.865], fov: 54 },
+  tall: { from: [-3.9, 4.2, 4.2], to: [0.26, 0.25, -0.865], fov: 57 },
   wide: { from: [-4.6, 3.3, 3.5], to: [0.9, 0.1, -1.5], fov: 44 },
   beyond: 0,
   // The sea is as high there as the stream is here.

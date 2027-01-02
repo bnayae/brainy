@@ -25,8 +25,8 @@ export interface Under {
   uniforms: Record<string, T.IUniform>;
 }
 /** Where one sits at the helm, in the boat, and where the lamp hangs. */
-export const SEAT = [0.04, -0.02, 1.05] as const;
-export const LAMP = [-0.3, 1, 1.62] as const;
+export const SEAT = [-0.01, -0.02, 1.5] as const;
+export const LAMP = [-0.27, 1, 1.9] as const;
 /** How far the water is from the middle of the boat to its side, at thirteen places from the bow to the stern. */
 const SIDES = "0.,.173,.274,.352,.415,.459,.476,.475,.446,.392,.315,.219,.113";
 /** Nothing of the water is inside the boat. `b` is a point, seen from the boat. */

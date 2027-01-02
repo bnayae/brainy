@@ -40,14 +40,16 @@ function noise() {
 }
 
 export const NOISE = `uniform sampler2D nz;float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz,(i+f+.5)/256.).r;}`;
+/** The air far away, where the water and the sky meet. */
+export const AIR = "const vec3 AIR=vec3(.57,.40,.52);";
 /** `lit`: the colour of a thing in this light. `mist`: and from as far away as it is. */
-export const LIGHT = `uniform vec3 lamp;const vec3 SUN=vec3(.577,.650,.577);
+export const LIGHT = `${AIR}uniform vec3 lamp;const vec3 SUN=vec3(.577,.650,.577);
 vec3 lit(vec3 c,vec3 n,vec3 p,float wet,float soft){n=normalize(n);vec3 v=normalize(cameraPosition-p);float b=(vn(p.xy*2.3+p.z*1.7)-.5)*.22,d=dot(n,SUN)+b,s=smoothstep(.10,.30,d),s2=smoothstep(.62,.74,d);
  if(soft>.5){float q=dot(n,normalize(vec3(.75,.45,.50)));s=.34+.66*smoothstep(-.35,.95,q+b*.5);s2=smoothstep(.72,.98,q)*.8;}
  vec3 o=c*mix(vec3(.30,.27,.50),mix(vec3(.92,.84,.98),vec3(1.16,1.02,1.),s2),s);float e=pow(1.-max(0.,dot(n,v)),2.6),back=smoothstep(.05,.55,dot(n,normalize(vec3(.35,.25,-.9)))+b);
  o+=vec3(1.,.52,.30)*back*(.16+e*.62)*(.35+.65*c);vec3 l=lamp-p;float a=max(0.,dot(n,normalize(l))*.7+.3)/(1.+dot(l,l)*.55);o+=c*vec3(.95,.55,.20)*smoothstep(.05,1.1,a*1.3);
  if(wet>0.)o+=vec3(.75,.85,1.)*smoothstep(.955,.985,dot(reflect(-v,n),normalize(vec3(.45,.75,.25))))*wet;return o;}
-vec3 mist(vec3 c,vec3 p){float d=length(cameraPosition-p);return mix(c,mix(vec3(.50,.36,.52),vec3(.33,.30,.52),smoothstep(0.,18.,p.y)),1.-exp(-max(0.,d-12.)*.0135));}`;
+vec3 mist(vec3 c,vec3 p){float d=length(cameraPosition-p);return mix(c,mix(AIR,vec3(.33,.30,.52),smoothstep(0.,18.,p.y)),1.-exp(-max(0.,d-12.)*.0135));}`;
 /** A line that is never the same width for long, and never wider than a pen from near by. */
 export const PEN =
   "vec4 pen(vec4 q,vec3 n,vec3 p,float w){float t=.55+.75*abs(sin(p.x*2.1+p.y*1.7+p.z*1.3));q.xyz+=normalize(n)*w*t*min(-q.z,16.);return q;}";
