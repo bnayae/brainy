@@ -9,9 +9,29 @@ import { made, metals } from "./metal";
 
 export type Point = readonly [x: number, y: number, z: number];
 /** What a press does now. */
-export type Does = "take" | "squeeze" | "cut" | "again" | "bite" | "share";
+export type Does =
+  | "take"
+  | "squeeze"
+  | "cut"
+  | "again"
+  | "bite"
+  | "share"
+  // What the one who plays does in its own hands, beside the box.
+  | "toss"
+  | "split"
+  | "give"
+  | "press"
+  | "serve";
 /** Something that is done by hand at the table. */
 export interface ByHand {
+  /** Which of them it is, when it happens in the hands of those who are there, and not at a table. */
+  readonly feat?: string;
+  /** The number of the task that is in it. */
+  readonly many?: number;
+  /** Where one stands for it, and which way one looks, as this stand sees it. Null: as one likes. */
+  readonly faces?: number | null;
+  /** It takes the fruit that is nearest to this. */
+  readonly near?: T.Vector3;
   /** What the next press does, and null when there is nothing left to do. */
   readonly does: Does | null;
   /** It waits for that press, and nothing moves meanwhile. */
@@ -95,11 +115,12 @@ export class Bench {
   #shone = 9;
   #many = 0;
 
-  constructor(craft: Craft, at: readonly [x: number, z: number], calm: boolean) {
+  /** `bare`: without the table, for what happens in the air. Then its height counts from the ground. */
+  constructor(craft: Craft, at: readonly [x: number, z: number], calm: boolean, bare = false) {
     this.craft = craft;
     this.calm = calm;
     this.map = metals(craft);
-    this.group.position.set(at[0], TOP, at[1]);
+    this.group.position.set(at[0], bare ? 0 : TOP, at[1]);
     craft.group.add(this.group);
     const [w, d] = [1.5, 1.02];
     const box = (x: number, y: number, z: number) => new T.BoxGeometry(x, y, z);
@@ -114,18 +135,19 @@ export class Bench {
         ),
       ),
     );
-    this.group.add(
-      thing(
-        craft,
-        joined([
-          made("wood", box(w, 0.06, d), [0, -0.03, 0]),
-          made("wood", box(w - 0.14, 0.1, d - 0.14), [0, -0.1, 0], [0, 0, 0], "#94705f"),
-          made("wood", box(w - 0.2, 0.04, 0.07), [0, -0.62, 0], [0, 0, 0], "#94705f"),
-          ...legs,
-        ]),
-        { map: this.map, line: 0.0014 },
-      ),
-    );
+    if (!bare)
+      this.group.add(
+        thing(
+          craft,
+          joined([
+            made("wood", box(w, 0.06, d), [0, -0.03, 0]),
+            made("wood", box(w - 0.14, 0.1, d - 0.14), [0, -0.1, 0], [0, 0, 0], "#94705f"),
+            made("wood", box(w - 0.2, 0.04, 0.07), [0, -0.62, 0], [0, 0, 0], "#94705f"),
+            ...legs,
+          ]),
+          { map: this.map, line: 0.0014 },
+        ),
+      );
     const glow = craft.own(soft());
     this.#shades = craft.own(
       new T.InstancedMesh(

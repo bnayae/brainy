@@ -5,6 +5,8 @@ import {
   type CrateLook,
   type CratePlace,
   type PlayOptions,
+  type Toss,
+  type Troupe,
 } from "@brainy/world/town/plays";
 import { type ApplesTask, apples } from "../logic";
 import { CHOOSE } from "./acts";
@@ -41,12 +43,20 @@ export function boxOf({ task: t, phase }: apples.State, said: number | null) {
 
 /** A cart with apples, a cloth over them, and a small monkey that takes some. */
 export const applesStation =
-  (tasks: readonly ApplesTask[]) =>
+  (tasks: readonly ApplesTask[], Feat?: typeof Toss) =>
   (o: PlayOptions, kept: (id: string) => unknown, keep: (kept: unknown) => void): Station<apples.Apples> => {
     const id = "apples";
     const game = new apples.Apples({ tasks, kept: apples.keptOf(kept(id)), keep });
-    const crate = new Crate(o.stage, "apple");
+    const troupe: Troupe = { over: (make) => o.over?.(make), come: (x, z) => o.come?.(x, z) };
+    let toss: Toss | null = null;
+    const by = Feat && ((c: Crate["craft"]) => (toss = new Feat(c, o.stage.calm, troupe)));
+    const crate = new Crate(o.stage, "apple", by);
     const cart = new AppleCart(crate, o.stage.calm);
+    const mine = toss as Toss | null;
+    if (mine) {
+      mine.monkey = cart.monkey;
+      mine.basket.copy(cart.basket);
+    }
     const { craft, pads: at } = crate;
     const circle = circles();
     let pads: Pads = { all: [], at };
@@ -65,6 +75,7 @@ export const applesStation =
       const nth = over ? s.solved - 1 : s.solved;
       const treat = !over ? null : apples.treatOf(s, nth) ? "prize" : "plain";
       const { cloth, ...box } = boxOf(s, game.picked);
+      if (mine) mine.many = t.take;
       const name = `${t.id} ${nth}`;
       cart.show({ name, takes: t.ask === "took" ? null : t.take, cloth });
       full = s.phase === "do";
@@ -86,6 +97,7 @@ export const applesStation =
       door: craft.spot(0, APPLE_CART.line),
       name: craft.out([0, 3.9, 0.6]),
       side: APPLE_CART.ground[2],
+      facing: () => (crate.hand.faces == null ? null : APPLE_CART.ground[2] + crate.hand.faces),
       big: BIG,
       holds: (x, z, on) => reach.apples(on, x, z),
       shot: (_at, upright) => crate.shot(upright),

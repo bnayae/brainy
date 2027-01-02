@@ -138,7 +138,8 @@ export class Crate {
   /** How large one place is, and how large the box is shown now. */
   #unit: number = PLACE.orange;
 
-  constructor(stage: Stage, kind: FruitKind = "orange") {
+  /** `by`: what one does by hand with it. Without it that is done at the table. */
+  constructor(stage: Stage, kind: FruitKind = "orange", by?: (craft: Craft) => ByHand) {
     this.#calm = stage.calm;
     this.#kind = kind;
     const [x, z, turn] = kind === "apple" ? APPLE_CART.ground : STAND;
@@ -177,7 +178,7 @@ export class Crate {
     this.#fruit = fruit(MOST);
     this.#loose = fruit(MOST);
     const Hand = { orange: Juicer, melon: Machete, apple: Star }[kind];
-    this.hand = new Hand(craft, BENCH, stage.calm);
+    this.hand = by?.(craft) ?? new Hand(craft, BENCH, stage.calm);
     this.#wells = new Alike(craft.own(new T.CircleGeometry(0.42, 22)), plain("#1d0b03", 0.62), MOST);
     // A broken ring, so that it isn't told by its colour alone.
     const ring = new T.BufferGeometry();
@@ -215,7 +216,7 @@ export class Crate {
     craft.add(this.#leans, 0, EDGE[0], EDGE[1]);
     craft.group.add(this.#loose.group);
     craft.solid(0, EDGE[1] - 0.5, 3, 1.4);
-    craft.solid(...BENCH, 1.4, 0.95);
+    if (!by) craft.solid(...BENCH, 1.4, 0.95);
     this.#side = new Mark("", [0, 0, 0], 0.66);
     this.#over = HUES.map(() => new Mark("", [0, 0, 0], 0.66));
     for (const { mesh } of [this.#side, ...this.#over]) {
@@ -317,7 +318,9 @@ export class Crate {
         { i, at: group.worldToLocal(this.#turns.localToWorld(new T.Vector3(x, y, this.#unit * 0.34))) },
       ];
     });
-    const near = all.sort((a, b) => b.at.x - a.at.x + a.at.y - b.at.y)[0];
+    const { near: to } = this.hand;
+    const far = ({ at }: { at: T.Vector3 }) => (to ? at.distanceTo(to) : at.y - at.x);
+    const near = all.sort((a, b) => far(a) - far(b))[0];
     if (!near) return;
     this.#one = near.i;
     this.hand.start(near.at, this.#unit * 0.86);

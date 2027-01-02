@@ -236,6 +236,11 @@ export class AppleCart {
     }
     this.#look = look;
   }
+  /** Who sits on the awning, and where its basket is. */
+  get monkey() {
+    return this.#monkey;
+  }
+  readonly basket = new T.Vector3(BASKET[0], BASKET[1] + 0.2, BASKET[2]);
   /** The box is covered, and the monkey has all that it wanted. */
   get ready() {
     return this.#calm || this.#time > this.#ends;

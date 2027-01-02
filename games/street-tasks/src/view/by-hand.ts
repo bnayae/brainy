@@ -35,6 +35,33 @@ const HANDS: Readonly<Record<Does, Act>> = {
     drawing:
       "M3 9.500c1 6 5 9.500 9 9.500s8-3.500 9-9.500h-4.500a2 2 0 0 1-3.300 1.300 2 2 0 0 1-3.200-.2A2 2 0 0 1 7.500 9.500zM9 14.500v.1M14.500 15v.1",
   },
+  // A fruit that flies up in an arc.
+  toss: {
+    name: "לזרוק לקוף",
+    drawing:
+      "M14.500 6.500a3 3 0 1 0 6 0 3 3 0 1 0-6 0M17.500 3.500c.1-.9.600-1.400 1.500-1.500M3.500 20.500c.3-5.500 3-9.500 7.500-11.500M8 8l3.300.8-1 3.200",
+  },
+  split: {
+    name: "לחתוך לשניים",
+    drawing:
+      "M3.500 16.500C8 17 14 13 17 7.500l-2.500-2C11.500 10 7.500 14 3.500 16.500zM17 7.500l3.500-3.500M6 20.500h12",
+  },
+  give: {
+    name: "חצי לכל אחד",
+    drawing:
+      "M10 5.500a6.500 6.500 0 0 0 0 13zM14 5.500a6.500 6.500 0 0 1 0 13zM2.500 12H1M23 12h-1.500M7 10v.1M7 14v.1M17 10v.1M17 14v.1",
+  },
+  // Half a fruit over a glass, and drops.
+  press: {
+    name: "לסחוט",
+    drawing:
+      "M6.500 8.500a5.500 5.500 0 0 1 11 0zM10 11v1.500M14 11v1.500M12 12v2M8 15l.7 6.500h6.600L16 15z",
+  },
+  // A glass with a straw, on its way.
+  serve: {
+    name: "להגיש לקוף",
+    drawing: "M4.500 9l1 11.500h7l1-11.500zM9 9l2-6.500h3M16.500 14h6M20 11.500l2.500 2.500-2.500 2.500",
+  },
   // A fruit in two, and each half goes to another side.
   share: {
     name: "לחלק",
@@ -62,9 +89,31 @@ const GOT: Readonly<Record<FruitKind, string>> = {
   melon: "טעים! רבע, פחות ביס אחד",
   apple: "חצי לך, וחצי לקוף",
 };
+/** What is said when it happens in the hands of those who are there. */
+const FEATS: Readonly<Record<string, { said: Partial<Record<Does, string>>; got(many: number): string }>> = {
+  toss: {
+    said: { take: "הקוף רעב. לוקחים תפוח אחד", toss: "זורקים לו אותו לפה!" },
+    got: (n) => `${n} באוויר, בדיוק כמו שלקח!`,
+  },
+  cleave: {
+    said: {
+      take: "לוקחים אבטיח אחד",
+      split: "מחליקים עליו אצבע, או לוחצים",
+      give: "יש שני חצאים. חצי לכל אחד?",
+    },
+    got: () => "חצי ועוד חצי: אבטיח שלם נאכל",
+  },
+  juice: {
+    said: { take: "הקוף צמא. לוקחים תפוז אחד", press: "לוחצים וסוחטים ביד", serve: "הכוס מלאה. מגישים?" },
+    got: () => "מיץ טרי, והקוף שמח",
+  },
+};
 /** What is said about it now, or nothing. */
-export const saidOf = ({ hand: { does, got } }: Crate, kind: FruitKind) =>
-  got ? GOT[kind] : does && SAID[kind][does];
+export const saidOf = ({ hand: { does, got, feat, many = 0 } }: Crate, kind: FruitKind) => {
+  const it = feat ? FEATS[feat] : null;
+  if (it) return got ? it.got(many) : does && it.said[does];
+  return got ? GOT[kind] : does && SAID[kind][does];
+};
 /** What the button does with it, or null when there is nothing to do. */
 export const handed = ({ hand }: Crate): Button | null => {
   const { does, waits } = hand;
@@ -74,17 +123,21 @@ export const handed = ({ hand }: Crate): Button | null => {
     ready: waits,
     press() {
       hand.press();
-      return does === "cut" || does === "again" ? "throw" : "place";
+      return CUTS.includes(does) || does === "toss" ? "throw" : "place";
     },
   };
 };
-/** A finger cuts, and the one button does the same. */
+/** What a finger does that goes through it, and what it does that only begins on it and goes up. */
+const CUTS: readonly Does[] = ["cut", "again", "split"];
+const UP = 0.1;
+/** A finger cuts or throws, and the one button does the same. */
 export const swiped = (crate: Crate, x: number, y: number, cam: PlayCamera, cut: () => void): Held | null => {
   const { does } = crate.hand;
-  if ((does !== "cut" && does !== "again") || !crate.under(x, y, cam)) return null;
+  if (!does || !(CUTS.includes(does) || does === "toss") || !crate.under(x, y, cam)) return null;
   let done = false;
   return (to, down) => {
-    if (done || !crate.through([x, y], [to, down], cam)) return;
+    if (done) return;
+    if (does === "toss" ? y - down < UP : !crate.through([x, y], [to, down], cam)) return;
     done = true;
     if (!crate.hand.waits) return;
     crate.hand.press();
