@@ -11,7 +11,7 @@ const goal = (more: Partial<Goal> = {}): Goal => ({
 });
 const walks = (arrive: Arrive, seconds: number, around: Partial<Around> = {}) =>
   Array.from({ length: Math.round(seconds / DT) }, () =>
-    arrive.step(DT, { goals: [goal()], at: null, busy: false, ...around }),
+    arrive.step(DT, { goals: [goal()], at: false, busy: false, ...around }),
   );
 
 test("what one sees needs no sign, and what one doesn't see has one at its side, without a flicker", () => {
@@ -65,7 +65,7 @@ test("close to it it calls sooner, and only once", () => {
 test("whoever is there or was there just now isn't called, and the sign still shows the way back", () => {
   const arrive = new Arrive();
   walks(arrive, 8);
-  expect(walks(arrive, ARRIVE.stayed + 1, { at: "doors" }).every((c) => c === null)).toBe(true);
+  expect(walks(arrive, ARRIVE.stayed + 1, { at: true }).every((c) => c === null)).toBe(true);
   const after = walks(arrive, ARRIVE.knows - 1, { goals: [goal({ far: 5, seen: false })] });
   expect(after.some((c) => c?.calls)).toBe(false);
   expect(after.at(-1)?.sign).toBe("left");
@@ -75,7 +75,7 @@ test("whoever is there or was there just now isn't called, and the sign still sh
 test("whoever only ran through it is called again after a rest, and not at once", () => {
   const arrive = new Arrive();
   walks(arrive, 8.5);
-  walks(arrive, 1, { at: "doors" });
+  walks(arrive, 1, { at: true });
   const calls = walks(arrive, 20).map((c) => !!c?.calls);
   expect(calls.indexOf(true) * DT).toBeCloseTo(ARRIVE.rests, 0);
 });
@@ -86,4 +86,12 @@ test("at a gate, or on the way that one asked for, all of it waits", () => {
   expect(walks(arrive, 5, { busy: true }).every((c) => c === null)).toBe(true);
   expect(walks(arrive, 1).some((c) => c?.calls)).toBe(false);
   expect(walks(new Arrive(), 5, { goals: [] }).every((c) => c === null)).toBe(true);
+});
+
+test("what one sees is called, and not something nearer behind one's back", () => {
+  const arrive = new Arrive();
+  const goals = [goal({ id: "behind", far: 5, seen: false }), goal({ id: "before", far: 18 })];
+  const calls = walks(arrive, ARRIVE.walks + 2, { goals }).filter((c) => c?.calls);
+  expect(calls.length).toBeGreaterThan(0);
+  expect(calls.every((c) => c?.id === "before" && c.sign === null)).toBe(true);
 });

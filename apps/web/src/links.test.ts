@@ -4,6 +4,8 @@ import orders from "../../../games/bronze-forge/src/packs/orders.json" with { ty
 import strait from "../../../games/monster-sea/src/packs/strait.json" with { type: "json" };
 import falls from "../../../games/physics-street/src/packs/rounds.json" with { type: "json" };
 import rounds from "../../../games/rain-cycle/src/packs/rounds.json" with { type: "json" };
+import winds from "../../../games/wind-sailing/src/packs/first-winds.json" with { type: "json" };
+import { inGames } from "./games";
 import { linkAfter, links } from "./links";
 
 /** What may happen in each of the games that a link comes from. */
@@ -11,6 +13,7 @@ const moments: Record<string, string[]> = {
   "bronze-forge": orders.items.map((o) => o.id),
   "monster-sea": strait.items.map((r) => r.id),
   "rain-cycle": rounds.items.map((r) => r.id),
+  "wind-sailing": winds.items.flatMap((r) => r.points.map((p) => p.id)),
   "physics-street": falls.items.map((r) => r.id),
 };
 /** Places that a link waits for. They leave this list when they come into the app. */
@@ -20,7 +23,7 @@ test("every link comes after something that happens, and leads to a place that i
   expect(new Set(links.map((l) => l.id)).size).toBe(links.length);
   for (const { id, from, to, title, why, taste } of links) {
     expect(moments[from.game], id).toContain(from.after);
-    expect([...places.map((p) => p.id), ...COMING], id).toContain(to);
+    expect([...places.map((p) => p.id), ...Object.keys(inGames), ...COMING], id).toContain(to);
     for (const words of [title, why, ...taste]) expect(words.length, id).toBeGreaterThan(3);
   }
 });

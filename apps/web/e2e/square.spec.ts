@@ -9,20 +9,36 @@ async function corners(page: Page, other: Page) {
     }),
   );
   const shot = (await page.screenshot()).toString("base64");
-  await page.addStyleTag({ content: ".tw-points, header { visibility: hidden !important }" }).then((s) => s.evaluate((e: Element) => e.id = "gone"));
+  await page
+    .addStyleTag({ content: ".tw-points, header { visibility: hidden !important }" })
+    .then((s) => s.evaluate((e: Element) => (e.id = "gone")));
   const bare = (await page.screenshot()).toString("base64");
   await page.evaluate(() => document.getElementById("gone")?.remove());
   return other.evaluate(
     async ([shot, bare, boxes, wide]) => {
       const read = async (b: string) => {
         const i = await createImageBitmap(await (await fetch(`data:image/png;base64,${b}`)).blob());
-        const c = new OffscreenCanvas(i.width, i.height).getContext("2d") as OffscreenCanvasRenderingContext2D;
+        const c = new OffscreenCanvas(i.width, i.height).getContext(
+          "2d",
+        ) as OffscreenCanvasRenderingContext2D;
         c.drawImage(i, 0, 0);
         return { c, k: i.width / wide };
       };
       const [a, b] = [await read(shot), await read(bare)];
-      const at = (s: typeof a, x: number, y: number) => s.c.getImageData(x * s.k, y * s.k, 1, 1).data.slice(0, 3).reduce((p, q) => p + q, 0) / 3;
-      return boxes.map(([x, y, w, h, name]) => [name, ...[[1.5, 1.5], [w - 1.5, 1.5], [1.5, h - 1.5], [w - 1.5, h - 1.5]].map(([p = 0, q = 0]) => Math.round(at(a, x + p, y + q) - at(b, x + p, y + q)))]);
+      const at = (s: typeof a, x: number, y: number) =>
+        s.c
+          .getImageData(x * s.k, y * s.k, 1, 1)
+          .data.slice(0, 3)
+          .reduce((p, q) => p + q, 0) / 3;
+      return boxes.map(([x, y, w, h, name]) => [
+        name,
+        ...[
+          [1.5, 1.5],
+          [w - 1.5, 1.5],
+          [1.5, h - 1.5],
+          [w - 1.5, h - 1.5],
+        ].map(([p = 0, q = 0]) => Math.round(at(a, x + p, y + q) - at(b, x + p, y + q))),
+      ]);
     },
     [shot, bare, boxes, page.viewportSize()?.width ?? 360] as const,
   );
@@ -53,6 +69,9 @@ test("the square", async ({ page, context }) => {
   };
   for (const round of [1, 2]) {
     await run(`as it is ${round}`, "");
-    await run(`without filter ${round}`, ".tw-points button, .tw-points [data-seen]::after { filter: none !important }");
+    await run(
+      `without filter ${round}`,
+      ".tw-points button, .tw-points [data-seen]::after { filter: none !important }",
+    );
   }
 });
