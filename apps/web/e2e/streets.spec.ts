@@ -1006,7 +1006,7 @@ test.describe("the laboratory of the living garden", () => {
   const row = (i: number, many: number, aside = 0) =>
     before((i - (many - 1) / 2) * (many > 3 ? 1.42 : 1.54) - aside, 3.55);
 
-  /** What there is to do at first lies in two rows, and in one where the screen is low (ROWS in view/lab.ts). */
+  /** What there is to do at first lies in two rows, and in one where the screen is low (FIRST_ROWS in view/reach.ts). */
   const first = (page: Page, i: number) => {
     const { width, height } = page.viewportSize() ?? { width: 0, height: 1 };
     // The last one lies by a bench, so one stands at its near side.
