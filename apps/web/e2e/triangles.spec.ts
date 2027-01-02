@@ -318,7 +318,15 @@ test.describe("in the street", () => {
         // One small step in a picture, or one runs past it before the key is up.
         await pace(page, 1);
         await page.keyboard.down("ArrowLeft");
-        await expect(thing(page, 1)).toHaveAttribute("aria-pressed", "true", slow);
+        // Looked at in every picture: on a quick computer one is through the circle before the next look of `expect`.
+        await page.waitForFunction(
+          (middle) =>
+            [...document.querySelectorAll("button[aria-pressed=true]")].some((b) =>
+              (b.getAttribute("aria-label") ?? b.textContent ?? "").includes(middle),
+            ),
+          sides[1] as string,
+          { polling: "raf", ...slow },
+        );
         await page.keyboard.up("ArrowLeft");
         await pace(page, 4);
       }
