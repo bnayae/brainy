@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>סולם הלימוד של רחוב החשמל</title>
+<meta name="claude:search" content="סולם לימוד של חשמל בתשעה שלבים: מעגל, פלוס ומינוס, זרם, מתח, התנגדות, טור ומקביל, חוק אוהם, הספק, קצר ונתיך. בכל שלב יש מעגל מצויר על קיר, ותרגיל שנוצר ברגע שלוחצים ונפתר במחשב מעגלים. Electric circuit lessons with generated exercises.">
+<style>
+/*FONTS*/
+:root{--ink:#fff;--soft:#c9cfdd;--paper:#14121f;--line:rgb(255 255 255/.55);--right:#7dffc0;--warm:#ffd68a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.06rem/1.5 "Rubik Variable",system-ui,sans-serif;text-shadow:0 1px 6px rgb(6 5 14/.9)}
+.top{position:relative;min-height:300px;background:url(TOP) 50% 30%/cover;display:grid;align-items:end}
+.top::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,var(--paper))}
+.top div{position:relative;z-index:1;max-width:680px;margin:0 auto;padding:0 20px 8px;width:100%}
+h1,h2{font-family:"Fredoka Variable","Rubik Variable",sans-serif;font-weight:600;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(1.9rem,7vw,2.7rem)}
+.top p{margin:.5rem 0 0;max-width:34em}
+main{max-width:680px;margin:0 auto;padding:8px 20px 60px}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin:12px 0 0;padding:0}
+nav a{color:var(--soft);text-decoration:none;padding:8px 0;font-size:1rem}
+nav a:hover{color:#fff}
+section{padding:44px 0 0;scroll-margin-top:0}
+header{display:flex;gap:12px;align-items:baseline}
+header i{font:600 2rem/1 "Fredoka Variable",sans-serif;color:var(--warm)}
+h2{font-size:1.75rem}
+.makes{font-weight:600;font-size:1.16rem;margin:.5rem 0 0}
+.why{margin:.1rem 0 0;color:var(--soft)}
+.play{margin:16px -20px 0;padding:18px 16px 18px;background:url(WALL) 50%/cover;position:relative;border-block:3px solid #0d0b16}
+.help{background-blend-mode:normal;box-shadow:inset 0 0 0 200px rgb(20 26 60/.42)}
+.tag{margin:0 0 8px;color:var(--warm);font-weight:600}
+.walls{display:flex;flex-wrap:wrap;gap:18px 22px;justify-content:center;align-items:end}
+figure{margin:0;display:flex;gap:6px;align-items:center;max-width:100%}
+figure b{font-size:1.3rem}
+.wall{position:relative;width:min(calc(var(--w)*var(--u)),100%);aspect-ratio:var(--w)/var(--h)}
+.n1 figure{width:100%;justify-content:center}
+.n2 .wall,.n3 .wall{width:calc(var(--w)*var(--u))}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font-family:"Rubik Variable",sans-serif;font-weight:700}
+.dots{stroke:#fff3cf;stroke-width:.13;stroke-dasharray:.001 .459}
+.ask{font-weight:600;font-size:1.16rem;text-align:center;margin:16px 0 10px;text-wrap:balance}
+.picks,.ways{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+button{font:inherit;color:#fff;background:rgb(20 18 31/.34);border:1px solid var(--line);border-radius:999px;min-height:48px;padding:8px 18px;cursor:pointer;text-shadow:inherit;box-shadow:0 6px 18px rgb(6 5 14/.4)}
+button:hover:not(:disabled){border-color:#fff}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--warm);outline-offset:3px}
+button:disabled{cursor:default;opacity:.62}
+button.right{border-color:var(--right);color:var(--right);opacity:1}
+button.near{border-style:dashed}
+.says{text-align:center;margin:12px auto 0;max-width:34em;text-wrap:pretty}
+.says.ok{color:var(--right)}
+.ways{margin-top:14px}
+.ways button{border-color:transparent;background:none;box-shadow:none;color:var(--soft)}
+.ways button.lead{border-color:var(--warm);color:var(--warm)}
+.ways span{color:var(--soft);font-size:1rem}
+.facts{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.facts b{font-weight:600}.facts em{font-style:normal;color:var(--right)}
+.badge{color:var(--warm)}
+.points{margin-top:12px}
+details{border-top:1px solid rgb(255 255 255/.16)}
+summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:10px;list-style:none;font-weight:500}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--warm);box-shadow:0 0 12px 3px rgb(255 190 90/.55);flex:none}
+details p{margin:0 20px 12px 0;color:var(--soft)}
+.more{padding-top:44px}.more h2{margin-bottom:8px}.more p{margin:.5rem 0}
+.more ul{padding:0 20px 0 0;margin:.4rem 0}.more li{margin:.35rem 0}
+.more a{color:#8fdcff}
+@media (min-width:720px){.play{margin-inline:-40px;padding:26px 30px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="halo"><stop offset="0" stop-color="#ffe7a8" stop-opacity=".95"/><stop offset=".4" stop-color="#ffbe4d" stop-opacity=".5"/><stop offset="1" stop-color="#ff9a2e" stop-opacity="0"/></radialGradient><filter id="glow" filterUnits="userSpaceOnUse" x="-2" y="-2" width="30" height="30"><feGaussianBlur stdDeviation=".13"/></filter><filter id="spray" x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="2.6" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale=".12" xChannelSelector="R" yChannelSelector="G"/></filter></defs></svg>
+<div class="top"><div><h1>סולם הלימוד של רחוב החשמל</h1><p>תשעה שלבים, מסגירת מעגל ועד נתיך. כל שלב מדליק חלק אחר ברחוב.</p></div></div>
+<main>
+<p>התרגילים כאן אמיתיים: הם נוצרים ברגע שלוחצים, והמעגל עצמו מחשב את התשובה. הנקודות שבחוט הן הזרם, מוגדל ומואט. כשהמעגל פתוח הן עומדות, וכשהוא נסגר כולן זזות יחד.</p>
+<nav id="nav" aria-label="השלבים"></nav>
+<div id="stages"></div>
+<div class="more"><h2>ואחר כך</h2>
+<p>שני מעגלים שכבר עובדים בחוקי הרחוב: חץ שנדלק רק כשהזרם בא מהצד הנכון (דיודה ולד), ופנס שנדלק לבד כשמחשיך (חיישן אור וטרנזיסטור). מי שבונה אותו מקבל את התג "ממציא הפנס".</p></div>
+<div class="more"><h2>למה בסדר הזה</h2>
+<ul>
+<li><b>הזרם לא נגמר, כבר בשלב 3.</b> זאת אחת הטעויות הנפוצות ביותר, וכל מה שאחריה נשען עליה.</li>
+<li><b>מתח לפני התנגדות.</b> בניסוי עם 790 תלמידים, מי שהתחילו מהדחיפה הבינו הרבה יותר מכיתות שלמדו כרגיל.</li>
+<li><b>חוק אוהם רק בשלב 7.</b> קודם אומרים במילים מה יגדל ומה יקטן, ורק אז מחשבים.</li>
+<li><b>הספק אחרי חוק אוהם,</b> כי הוא צריך גם מתח וגם זרם.</li>
+</ul></div>
+<div class="more"><h2>איך עוברים שלב</h2>
+<p>אחרי שכל סוגי התרגילים ברמה הגבוהה הצליחו בניסיון ראשון ובלי עזרה. מי שכבר יודע עובר מהר, ומי שטועה מקבל עוד תרגילים. כל השלבים פתוחים תמיד, והאור רק מראה מה כדאי עכשיו.</p></div>
+<div class="more"><h2>מקורות</h2>
+<ul>
+<li><a href="https://link.aps.org/doi/10.1103/PhysRevPhysEducRes.16.020153">מתח כדחיפה, 790 תלמידים</a></li>
+<li><a href="https://spark.iop.org/collections/modelling-simple-electrical-loops-teaching-and-learning-issues">טעויות נפוצות, המכון הבריטי לפיזיקה</a></li>
+<li><a href="https://pz.harvard.edu/sites/default/files/SimpleCircuits.pdf">מעגלים פשוטים, הרווארד</a></li>
+<li><a href="https://openstax.org/books/college-physics-2e/pages/20-1-current">זרם וכיוונו, OpenStax</a></li>
+<li><a href="https://openstax.org/books/college-physics-2e/pages/20-4-electric-power-and-energy">הספק ואנרגיה, OpenStax</a></li>
+<li><a href="https://spark.iop.org/fuses-and-earthing-safety">נתיך, המכון הבריטי לפיזיקה</a></li>
+<li><a href="https://www.ukpowernetworks.co.uk/power-up/under-11s/using-electricity-safely">בטיחות, UK Power Networks</a></li>
+</ul></div>
+</main>
+<script>/*CODE*/</script>
+</body></html>

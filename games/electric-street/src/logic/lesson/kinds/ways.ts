@@ -33,7 +33,8 @@ const out: KindOf = {
     const marks = LETTERS.slice(0, many(d, level));
     const board: Board = { cells: cells(2), load: string(d, marks, d.chance(50)) };
     const gone = d.pick(marks);
-    const after = run(swap(board, { [gone]: (p) => ({ id: p.id, kind: "block", mark: gone }) }));
+    const gap = swap(board, { [gone]: (p) => ({ id: p.id, kind: "block", mark: gone }) });
+    const after = run(gap);
     const left = marks.filter((m) => m !== gone && amps(after, m) > DARK);
     const dark = marks.filter((m) => m !== gone && !left.includes(m));
     const numbers = near(
@@ -47,7 +48,7 @@ const out: KindOf = {
     return {
       boards: [board],
       ask: `מוציאים את נורה ${gone}. כמה נורות ימשיכו להאיר?`,
-      choices: numbers.map((n) => ({ id: String(n), name: counted(n), tells: seen })),
+      choices: numbers.map((n) => ({ id: String(n), name: counted(n), board: gap, tells: seen })),
       answer: String(left.length),
       because: dark.length
         ? left.length

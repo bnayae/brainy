@@ -109,7 +109,9 @@ const guard: KindOf = {
     const gap: Leaf = { id: "guard", kind: "block", mark: "?" };
     const board: Board = {
       cells: cells(many),
-      load: { row: d.mix<Tree>([gap, lamp("lamp", own, { good, most: good * 1.2 })]) },
+      load: {
+        row: d.mix<Tree>([gap, { ...lamp("lamp", own, { good, most: good * 1.2 }), name: `${own}Ω` }]),
+      },
     };
     const ohms = near(
       d,

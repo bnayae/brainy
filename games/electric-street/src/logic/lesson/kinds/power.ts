@@ -5,7 +5,13 @@ import { type KindOf, near } from "../exercise";
 
 /** What a part turns into light and heat in every second, in watts. */
 export const watts = (now: Solution, id: string) => Math.abs((now.amps[id] ?? 0) * (now.volts[id] ?? 0));
-const one = (many: number, ohms: number): Board => ({ cells: cells(many), load: lamp("lamp", ohms) });
+const one = (many: number, ohms: number, name?: string): Board => ({
+  cells: cells(many),
+  load: { ...lamp("lamp", ohms), ...(name && { name }) },
+});
+/** What is written at a lamp: its amps, or at the top only its ohms, and then the amps have to be found first. */
+const sign = (many: number, ohms: number, level: number) =>
+  level < 2 ? `${say((many * CELL) / ohms)}A` : `${ohms}Ω`;
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Volts and amps together say how much light and heat comes out in a second. */
@@ -16,7 +22,7 @@ const rate: KindOf = {
     const many = d.whole(1, 4);
     const v = many * CELL;
     const ohms = d.pick([1, 2, 3, 4, 6, 9, 12]);
-    const board = one(many, ohms);
+    const board = one(many, ohms, sign(many, ohms, level));
     const now = run(board);
     const [i, p] = [amps(now, "lamp"), round(watts(now, "lamp"))];
     if (!say(i) || !Number.isInteger(p) || (level < 2 && !Number.isInteger(i))) return null;
@@ -59,7 +65,7 @@ const more: KindOf = {
       cells: d.whole(1, 4),
       ohms: d.pick([1, 2, 3, 4, 6, 9, 12]),
     }));
-    const boards = lamps.map((l) => one(l.cells, l.ohms));
+    const boards = lamps.map((l) => one(l.cells, l.ohms, sign(l.cells, l.ohms, level)));
     const all = boards.map((b) => {
       const now = run(b);
       return { v: round(Math.abs(now.volts.lamp ?? 0)), i: amps(now, "lamp"), p: round(watts(now, "lamp")) };
@@ -96,7 +102,7 @@ const energy: KindOf = {
     if (level === 1 || d.chance(40)) {
       const many = d.whole(1, 4);
       const ohms = d.pick([1, 2, 3, 6, 9]);
-      const board = one(many, ohms);
+      const board = one(many, ohms, `${(many * CELL) ** 2 / ohms}W`);
       const p = round(watts(run(board), "lamp"));
       const s = d.pick([2, 5, 10, 20, 60]);
       if (!Number.isInteger(p)) return null;
@@ -128,7 +134,7 @@ const energy: KindOf = {
     const answer = LETTERS[at] as string;
     return {
       // A lamp of p watts at 6 volts.
-      boards: lamps.map((l) => one(2, 36 / l.p)),
+      boards: lamps.map((l) => one(2, 36 / l.p, `${l.p}W`)),
       ask: `א: ${lamps
         .map((l) => `${l.p} ואט, ${l.h} שעות`)
         .join("; ב: ")

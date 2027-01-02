@@ -131,14 +131,12 @@ const switches: KindOf = {
   make(d, level) {
     const s = (mark: string): Leaf => ({ id: mark, kind: "switch", shut: false, mark });
     const [a, b, c] = d.mix(LETTERS.slice(0, 3)) as [string, string, string];
-    const on = (load: Tree, shut: readonly string[]) =>
-      lit({
-        cells: cells(2),
-        load: swap(
-          { cells: [], load },
-          Object.fromEntries(shut.map((m) => [m, (p: Leaf) => ({ ...p, shut: true }) as Leaf])),
-        ).load,
-      });
+    const with_ = (load: Tree, shut: readonly string[]): Board =>
+      swap(
+        { cells: cells(2), load },
+        Object.fromEntries(shut.map((m) => [m, (p: Leaf) => ({ ...p, shut: true }) as Leaf])),
+      );
+    const on = (load: Tree, shut: readonly string[]) => lit(with_(load, shut));
     if (level === 1) {
       const [x, y] = d.mix(["א", "ב"]) as [string, string];
       const row = d.chance(50);
@@ -155,10 +153,30 @@ const switches: KindOf = {
         boards: [board],
         ask: "מה צריך לסגור כדי שהנורה תאיר?",
         choices: [
-          { id: "both", name: "את שניהם", tells: one ? shown : "שניהם סגורים, והנורה מאירה" },
-          { id: "one", name: "מספיק אחד מהם", tells: one ? "אחד סגור, והנורה מאירה" : shown },
-          { id: "a", name: "רק את א", tells: one ? "א מספיק, אבל גם ב מספיק" : shown },
-          { id: "b", name: "רק את ב", tells: one ? "ב מספיק, אבל גם א מספיק" : shown },
+          {
+            id: "both",
+            board: with_(load, ["א", "ב"]),
+            name: "את שניהם",
+            tells: one ? shown : "שניהם סגורים, והנורה מאירה",
+          },
+          {
+            id: "one",
+            board: with_(load, ["א"]),
+            name: "מספיק אחד מהם",
+            tells: one ? "אחד סגור, והנורה מאירה" : shown,
+          },
+          {
+            id: "a",
+            board: with_(load, ["א"]),
+            name: "רק את א",
+            tells: one ? "א מספיק, אבל גם ב מספיק" : shown,
+          },
+          {
+            id: "b",
+            board: with_(load, ["ב"]),
+            name: "רק את ב",
+            tells: one ? "ב מספיק, אבל גם א מספיק" : shown,
+          },
         ],
         answer: one ? "one" : "both",
         because: one
@@ -192,6 +210,7 @@ const switches: KindOf = {
       choices: marks.map((m) => ({
         id: m,
         name: m,
+        board: with_(load, must ? marks.filter((o) => o !== m) : [m]),
         tells: must
           ? m === answer
             ? `בלי ${m} הנורה חשוכה, גם כששני האחרים סגורים`
