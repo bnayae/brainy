@@ -48,7 +48,10 @@
     "חלק מהסוגים עוד מתבלבלים. אפשר לראות איפה.": "Some of the kinds still get mixed up. You can see where.",
     "{0}ה{1} {2} הוא {3}.": "{0}The {1} {2} is {3}.",
     "לא הפעם. ": "Not this time. ",
-    "לסגור": "Close"
+    "לסגור": "Close",
+    "ישר זווית": "Right",
+    "קהה זווית": "Obtuse",
+    "חד זוויות": "Acute"
   },
   "games/geometry-triangles/src/logic/summary.ts": {
     "חמש המשימות נפתרו": "All five tasks are solved",

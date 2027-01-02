@@ -19,6 +19,6 @@
   "lines": ["Equator", "Tropic of Cancer", "Arctic Circle", "North Pole"],
   "sums": ["23 ÷ 4", "17 ÷ 5"],
   "shapes": "GEOMETRY",
-  "broken": ["FRACTIONS", "EQUAL PARTS"],
+  "broken": [["FRAC", "TIONS"], ["EQUAL", "PARTS"]],
   "sprayed": "think"
 }

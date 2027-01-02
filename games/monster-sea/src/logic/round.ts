@@ -1,8 +1,8 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
-const line = z.string().min(2).max(140);
+const line = said(2, 140);
 /** Something at the side that explains one thing. While it is open the sea waits. */
-const point = z.object({ id: z.string(), name: z.string().min(2).max(14), say: line });
+const point = z.object({ id: z.string(), name: said(2, 14), say: line });
 const told = {
   title: line,
   more: line,

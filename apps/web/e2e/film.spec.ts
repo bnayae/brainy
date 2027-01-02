@@ -32,7 +32,8 @@ const begins = async (page: Page, address: string) => {
   await page.goto(address);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await page.waitForTimeout(2500);
-  await page.clock.pauseAt(Date.now() + 1000);
+  // The clock of the page may have run ahead of ours while it loaded.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1500);
 };
 /** Walks with the stick, one picture after the other. */
 const goes = async (page: Page, [x, z]: readonly [number, number], near = 0.35, most = 160) => {

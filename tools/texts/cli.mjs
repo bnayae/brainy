@@ -2,6 +2,7 @@
 // node tools/texts/cli.mjs todo <language> [path…]   What waits for a translation, with all that a translator has to know.
 // node tools/texts/cli.mjs put <language> <file>     Takes translations in: {path: {Hebrew: said}}.
 // The whole way is in .agents/skills/add-language/SKILL.md.
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { books, gather, write } from "./books.mjs";
@@ -43,7 +44,11 @@ export function faults(he, said, { terms = {} } = {}) {
   let left = he;
   const here = Object.entries(terms)
     .sort(([a], [b]) => b.length - a.length)
-    .filter(([word]) => left.includes(word) && (left = left.replaceAll(word, " ")));
+    .filter(([word]) => {
+      const is = left.includes(word);
+      left = left.replaceAll(word, " ");
+      return is;
+    });
   for (const [word, { is, not = [] }] of here)
     for (const bad of not) {
       // "Not a row" holds only where nothing else in the text is a row.
@@ -121,6 +126,8 @@ function main([what = "check", language, ...rest]) {
     if (must)
       for (const m of missing.slice(0, 40)) console.error(`✗ ${m.path}: "${m.said}" has no translation`);
     bad ||= wrong.length > 0 || (must && missing.length > 0);
+    // And the places open with these words in them.
+    bad = spawnSync("node", ["tools/texts/opens.mjs", l], { stdio: "inherit" }).status !== 0 || bad;
   }
   if (bad) process.exit(1);
 }

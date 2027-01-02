@@ -1,7 +1,7 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 import { answer, metals, most } from "./alloy";
 
-const line = z.string().min(2).max(140);
+const line = said(2, 140);
 const count = z.number().int().min(1);
 /** Three ways to say why it worked, and one of them is right. Each of the others says what is wrong with it. */
 const why = z

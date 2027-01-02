@@ -1,6 +1,6 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
-const line = z.string().min(2).max(140);
+const line = said(2, 140);
 /** What one can do in the three circles. */
 export const acts = ["heat", "lift", "wind", "cold", "river", "ground", "plant"] as const;
 export type Act = (typeof acts)[number];

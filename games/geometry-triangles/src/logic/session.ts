@@ -28,6 +28,9 @@ export type Mark = "right" | "wrong" | null;
 /** What the player should hear or feel. How it sounds is up to the view. */
 export type Cue = "right" | "miss" | "saved";
 
+/** The kind, written below the one that was mistaken for another. */
+const below: Record<Kind, string> = { right: "ישר זווית", obtuse: "קהה זווית", acute: "חד זוויות" };
+
 /**
  * The place where the three triangles stand, as the game knows it. The view brings one: the street in 3D now,
  * and anything else later. Nothing here says how it looks, how big it is or where things are.
@@ -571,7 +574,7 @@ export function taskView({ state, open }: Pick<Session, "state" | "open">): Task
       shape,
       name: `ה${thingName[task.stand]} ${side[i]}`,
       mark: marks[i] ?? null,
-      kind: marks[i] === "wrong" ? kindName[kindOf(shape.angles)] : undefined,
+      kind: marks[i] === "wrong" ? below[kindOf(shape.angles)] : undefined,
       free: open && marks[i] !== "wrong",
     })),
   };

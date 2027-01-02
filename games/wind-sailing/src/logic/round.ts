@@ -1,7 +1,7 @@
-import { z } from "@brainy/game-sdk";
+import { said, z } from "@brainy/game-sdk";
 
-const line = z.string().min(2).max(140);
-const name = z.string().min(2).max(16);
+const line = said(2, 140);
+const name = said(2, 16);
 /** Something at the side that explains one thing. While it is open the boat waits. */
 const point = z.object({ id: z.enum(["wind", "sail", "keel", "hands", "never"]), name, say: line });
 const spot = z.object({ x: z.number(), z: z.number() });

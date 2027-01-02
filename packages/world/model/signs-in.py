@@ -204,25 +204,29 @@ def shapes(im):
 
 
 def broken(im, pieces):
-    """One word over a sign that broke in two, so each half has it as it hangs now."""
+    """A sign that broke in two: each half has its own part of the words, as it hangs now, and nothing falls into the crack."""
     solid = np.asarray(pieces.filter(ImageFilter.MinFilter(9))) > 0
     # The half that hangs lower has its frame where the other one has its letters.
-    for left, right, mid, tops in ((12, 440, 231, (114, 90)), (452, 882, 665, (90, 114))):
+    for left, right, mid, tops, apart in (
+        (12, 440, 231, (114, 90), ((-20, 20), (-42, 26))),
+        (452, 882, 665, (90, 114), ((-20, 20), (-26, 38))),
+    ):
         blue = (mid - 104, 172, mid + 98, 226)
         here = lambda box: solid[box[1] : box[3], box[0] : box[2]]
         for red in ((mid - 126, tops[0], mid, 172), (mid, tops[1], mid + 118, 172)):
             clear(im, red, lambda a, red=red: (a[..., 0] - a[..., 2] > 60) & (a[..., 1] < 165) & here(red), 9, 6, 2)
         clear(im, blue, lambda a: (a[..., 2] - a[..., 0] > 18) & (a[..., 0] < 175) & here(blue), 7, 6, 2)
-        for turn, a, b in ((-6, left, mid), (5, mid, right)):
+        for half, (turn, a, b) in enumerate(((-6, left, mid), (5, mid, right))):
             side = Image.new("L", im.size, 0)
             side.paste(255, (a, 0, b, im.height))
             only = ImageChops.multiply(side, pieces.filter(ImageFilter.MinFilter(3)))
-            for word, y, high, ink in (
-                (WORDS["broken"][0], 133, 50, (222, 84, 70)),
-                (WORDS["broken"][1], 196, 24, (52, 92, 140)),
-            ):
-                wide = (mid - 150, y - 32, mid + 150, y + 32)
-                m = mask_of(im.size, word, wide, high).rotate(turn, Image.BICUBIC, center=(mid, y))
+            for line, (y, high, ink) in enumerate(((133, 50, (222, 84, 70)), (196, 24, (52, 92, 140)))):
+                words = WORDS["broken"][line]
+                edge = mid + apart[line][half]
+                m = mask_of(im.size, words[half], (edge - 400, y - 32, edge + 400, y + 32), high)
+                # The left one ends at the crack, and the right one begins there.
+                x0, _, x1, _ = m.getbbox()
+                m = ImageChops.offset(m, edge - (x0 if half else x1), 0).rotate(turn, Image.BICUBIC, center=(mid, y))
                 im.paste(ink, (0, 0), ImageChops.multiply(m, only))
 
 
