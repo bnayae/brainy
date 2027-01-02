@@ -1,5 +1,5 @@
 import { Board } from "../yard/signs";
-import type { Drawn } from "./plan";
+import { DIAL, type Drawn } from "./plan";
 import { spray } from "./things";
 import { ROOM, WALL } from "./way";
 
@@ -29,7 +29,7 @@ const INK = "#14101f";
 /** What a material looks like, wherever it is painted. */
 export const paintOf = (name: string) => BARS[name] ?? "#8b929d";
 
-type Painted = Pick<Drawn, "words" | "bars" | "rings" | "things" | "on">;
+type Painted = Pick<Drawn, "words" | "bars" | "rings" | "things" | "dials" | "on">;
 /** What is painted on the concrete, in one picture: the real things behind their signs, the materials, and the letters beside them. */
 export class Words {
   readonly #board = new Board(Math.round(WIDE * DOTS), Math.round(HIGH * DOTS), 4);
@@ -58,7 +58,7 @@ export class Words {
   #paint() {
     if (!this.#last) return;
     const { drawn, size } = this.#last;
-    const { words, bars, rings, things, on } = drawn;
+    const { words, bars, rings, things, dials, on } = drawn;
     this.mesh.visible = words.length + bars.length + rings.length + things.length > 0;
     this.#board.draw((c) => {
       c.textAlign = "center";
@@ -101,6 +101,38 @@ export class Words {
         c.strokeText(name, 0, px * 0.06);
         c.fillStyle = "#fff8ea";
         c.fillText(name, 0, px * 0.06);
+        c.restore();
+      }
+      for (const { text, at, on: runs } of dials) {
+        // A dark face behind the glass, the marks of a scale above, and the number big enough to be read from the street.
+        c.save();
+        c.translate(...place(at));
+        c.beginPath();
+        c.arc(0, 0, DIAL * u, 0, 7);
+        c.fillStyle = "#12142a";
+        c.fill();
+        c.strokeStyle = "#e9ecff99";
+        c.lineWidth = 0.024 * u;
+        for (let i = 0; i < 7; i++) {
+          const a = (-150 + 20 * i) * (Math.PI / 180);
+          const [from, to] = [(i % 3 ? 0.31 : 0.28) * u, 0.345 * u];
+          c.beginPath();
+          c.moveTo(from * Math.cos(a), from * Math.sin(a));
+          c.lineTo(to * Math.cos(a), to * Math.sin(a));
+          c.stroke();
+        }
+        const px = (text.length > 2 ? 0.27 : 0.46) * u;
+        c.font = `700 ${px}px "Rubik Variable", sans-serif`;
+        c.fillStyle = runs ? "#ffdf95" : "#8d93ad";
+        if (runs) {
+          c.shadowColor = "#ffb52e";
+          c.shadowBlur = 0.1 * u;
+        }
+        c.fillText(text, 0, 0.035 * u);
+        c.shadowBlur = 0;
+        c.font = `700 ${0.15 * u}px "Rubik Variable", sans-serif`;
+        c.fillStyle = "#e9ecffcc";
+        c.fillText("A", 0, 0.295 * u);
         c.restore();
       }
       for (const at of rings) {

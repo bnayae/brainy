@@ -6,7 +6,7 @@ import type { On } from "./plan";
  * bulb changes: it is warm as long as its sign shines.
  */
 export interface Thing {
-  kind: "battery" | "lamp" | "switch";
+  kind: "battery" | "lamp" | "switch" | "meter";
   at: On;
   turn: number;
   mirror: boolean;
@@ -34,6 +34,10 @@ const TOP = "M.02 -.37H.30Q.36 -.37 .36 -.31V.31Q.36 .37 .30 .37H.02Z";
 const PLATE =
   "M-.64 -.20H.64Q.72 -.20 .72 -.12V.16Q.72 .24 .64 .24H-.64Q-.72 .24 -.72 .16V-.12Q-.72 -.20 -.64 -.20Z";
 
+/** The case of a meter, with its two ears, and the screws in them. */
+const CASE =
+  "M-.50 -.56H.50Q.58 -.56 .58 -.48V.56Q.58 .64 .50 .64H-.50Q-.58 .64 -.58 .56V-.48Q-.58 -.56 -.50 -.56Z";
+
 const coats: Readonly<Record<Thing["kind"], (lit: boolean) => readonly Coat[]>> = {
   battery: () => [
     [BODY, "#4b4468", 1],
@@ -49,6 +53,7 @@ const coats: Readonly<Record<Thing["kind"], (lit: boolean) => readonly Coat[]>> 
     ["M-.58 -.13H-.32V.17H-.58Z", "#9a6a44"],
     ["M.32 -.13H.58V.17H.32Z", "#9a6a44"],
   ],
+  meter: () => [[CASE, "#566083", 1]],
 };
 /** The light edge and the lines of the pen that are inside it. */
 const inside: Readonly<Record<Thing["kind"], readonly [light: string, lines: string]>> = {
@@ -58,19 +63,21 @@ const inside: Readonly<Record<Thing["kind"], readonly [light: string, lines: str
     "M-.25 .71H.25M-.25 .82H.25M-.10 .58L-.16 .30M.10 .58L.16 .30",
   ],
   switch: ["M-.61 -.19H.61", "M-.45 .07V.09M.45 .07V.09M-.25 .17H.25"],
+  meter: ["M-.46 -.49H.46", "M-.47 .54L-.41 .54M.41 .54L.47 .54M-.47 -.43L-.44 -.43M.44 -.43L.47 -.43"],
 };
 /** How far its paint goes, for the grains that fell beside it. */
 const spread: Readonly<Record<Thing["kind"], readonly [x: number, y: number, mid: number]>> = {
   battery: [0.5, 0.42, 0],
   lamp: [0.62, 0.72, 0.1],
   switch: [0.72, 0.24, 0],
+  meter: [0.58, 0.6, 0.04],
 };
 
 /** `u`: how many dots a unit is. The pen already stands in its middle. */
 export function spray(c: CanvasRenderingContext2D, t: Thing, u: number, lit: boolean) {
   c.save();
-  // A bulb stands upright however its wire goes. The others lie along it.
-  if (t.kind !== "lamp") {
+  // A bulb stands upright however its wire goes, and so does what has to be read. The others lie along it.
+  if (t.kind !== "lamp" && t.kind !== "meter") {
     c.rotate(t.turn);
     c.scale(t.turned ? -1 : 1, t.mirror ? -1 : 1);
   }
@@ -173,4 +180,5 @@ export const PAINTS = {
   "--es-air": "#cfd6e6",
   "--es-lit": "#ffc766",
   "--es-hot": "#fff3cf",
+  "--es-copper": "#b4603f",
 } as const;

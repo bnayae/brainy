@@ -46,8 +46,8 @@ const signOf = (p: Leaf): PlanPart["sign"] =>
     ? "battery"
     : p.kind === "lamp" || p.kind === "switch"
       ? p.kind
-      : p.as === "bar"
-        ? "bar"
+      : p.as === "bar" || p.as === "meter"
+        ? p.as
         : p.kind === "block"
           ? "gap"
           : "mark";

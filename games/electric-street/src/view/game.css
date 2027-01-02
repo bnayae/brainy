@@ -175,6 +175,43 @@
   stroke: var(--es-edge);
   stroke-width: 1.7;
 }
+.es-minus circle {
+  fill: var(--es-air);
+  stroke: var(--es-ink);
+}
+.es-minus path {
+  stroke: var(--es-ink);
+}
+.es-lights circle {
+  fill: var(--es-charge);
+  filter: drop-shadow(0 0 4px var(--es-charge));
+}
+.es-cell,
+.es-top,
+.es-knob,
+.es-inside {
+  fill: var(--es-crack);
+  stroke: var(--es-ink);
+  stroke-width: 4;
+}
+.es-top {
+  fill: var(--es-copper);
+}
+.es-knob {
+  fill: var(--es-air);
+}
+.es-inside {
+  fill: var(--es-core);
+  stroke-width: 2.6;
+}
+.es-word {
+  stroke: var(--es-chalk);
+  stroke-width: 4;
+}
+.es-push {
+  stroke: var(--es-chalk);
+  stroke-width: 2.6;
+}
 .es-way {
   stroke: var(--es-chalk);
   stroke-width: 3.4;
@@ -212,8 +249,14 @@
   [data-runs] .es-charges {
     animation: es-runs 0.9s linear infinite;
   }
+  .es-lights {
+    animation: es-lights 1.8s linear infinite;
+  }
   [data-waits] .es-charges {
     animation: es-steps 5s linear infinite;
+  }
+  [data-runs] .es-back .es-charges {
+    animation-direction: reverse;
   }
   .es-bridge {
     animation: es-bridge 5s ease-in-out infinite;
@@ -240,6 +283,11 @@
 @keyframes es-runs {
   to {
     transform: translateX(-17px);
+  }
+}
+@keyframes es-lights {
+  to {
+    transform: translateX(-34px);
   }
 }
 @keyframes es-steps {

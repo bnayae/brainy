@@ -1,5 +1,5 @@
 import { type Exercise, LADDER, Lesson, type Meet, type Point, type StageId } from "./lesson";
-import { type Board, cells, lamp, run } from "./lesson/board";
+import { type Board, cells, lamp, reads, run } from "./lesson/board";
 import type { Round } from "./round";
 
 export interface Result {
@@ -41,6 +41,8 @@ export const shines = (board: Board) => Math.abs(run(board).amps.lamp ?? 0) > 0.
  * that lets nothing through: then that is seen first, and after it one that works.
  */
 export function works(e: Exercise): Board {
+  // Here the current flows while one is asked, and the answer is what the meters show.
+  if (e.stage === "same") return reads(e.boards[0] as Board);
   const own = e.choices.find((c) => c.id === e.answer)?.board;
   const all = [own, ...e.choices.map((c) => c.board), ...e.boards];
   // Batteries that hold each other back: one of them is turned.

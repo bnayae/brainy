@@ -8,7 +8,7 @@ import { CLIMB, DUCT, KERB, LAMPS, RISE, ROOM, SHOPS, signX, WALL } from "./way"
  */
 export type On = readonly [x: number, y: number];
 export interface PlanPart {
-  sign: "battery" | "lamp" | "switch" | "bar" | "gap" | "mark";
+  sign: "battery" | "lamp" | "switch" | "bar" | "gap" | "mark" | "meter";
   at: On;
   /** Which way it points, in radians. y goes down, as on a page. */
   turn: number;
@@ -55,6 +55,9 @@ export const CYAN = "#3fd6f2";
 export const PINK = "#ff4f93";
 export const GOLD = "#ffb52e";
 export const GREEN = "#62e84f";
+export const WHITE = "#e9ecff";
+/** How far the edge of a meter is from its middle, in units. */
+export const DIAL = 0.4;
 /** Where the wall with the circuit looks. */
 const OUT = [1, 0, 0] as const;
 const R = 0.048;
@@ -157,6 +160,8 @@ export interface Drawn {
   words: { text: string; at: On; high: number }[];
   /** And the pieces of material that lie in the way, with their names on them. */
   bars: { name: string; at: On; upright: boolean }[];
+  /** What the meters show, each on its own face. */
+  dials: { text: string; at: On; on: boolean }[];
   /** The real things behind their signs. */
   things: Thing[];
   /** What a ring of chalk goes around. */
@@ -173,6 +178,7 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
   const free: Tube[] = [];
   const words: Drawn["words"] = [];
   const bars: Drawn["bars"] = [];
+  const dials: Drawn["dials"] = [];
   let lever: Drawn["lever"];
   let post: Drawn["post"];
   const at = (flows: boolean) => (flows ? 0 : NEVER);
@@ -268,6 +274,15 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
         dot(own(p.half * k, 0), GREEN, at(p.on));
         rounds.push({ at: own(p.half * k, 0), r: 0.04, colour: GREEN, when: at(p.on), halo: 0.5 });
       }
+    } else if (p.sign === "meter") {
+      // A round face with its number on it, in the white of what only looks: it gives nothing and takes nothing.
+      const ring = Array.from({ length: 29 }, (_, i) => {
+        const t = (i / 28) * 2 * Math.PI;
+        return own(DIAL * Math.cos(t), DIAL * Math.sin(t));
+      });
+      tubes.push({ points: ring, colour: WHITE, at: at(p.on), r: 0.036, halo: 0.45 });
+      for (const k of [-1, 1]) dot(own(p.half * k, 0), CYAN, at(p.on));
+      dials.push({ text: p.name ?? "", at: p.at, on: p.on });
     } else if (p.sign === "bar") bars.push({ name: p.name ?? "", at: p.at, upright: Math.abs(s) > 0.5 });
     else if (p.sign === "mark") dot(on(p.at), CYAN, at(p.on));
     else if (p.sign === "gap")
@@ -311,8 +326,9 @@ export function draws(plan: Plan, goal: Goal, hand = false): Drawn {
     stripes,
     words,
     bars,
+    dials,
     things: plan.parts.flatMap(({ sign, at: where, turn, mirror, turned }) =>
-      sign === "battery" || sign === "lamp" || sign === "switch"
+      sign === "battery" || sign === "lamp" || sign === "switch" || sign === "meter"
         ? [{ kind: sign, at: where, turn, mirror, turned }]
         : [],
     ),

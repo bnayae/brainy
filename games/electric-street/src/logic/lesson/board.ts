@@ -1,5 +1,5 @@
 import type { Element, Kind, Node } from "../circuits";
-import { type Solution, settle, solve } from "../circuits";
+import { type Solution, say, settle, solve } from "../circuits";
 
 /**
  * One part on the wall. What it does is its `Kind`, and the solver knows nothing else of it. The rest says how it is
@@ -106,3 +106,15 @@ export const meter = (id: string, mark: string, name = "?"): Leaf => ({
 export const amps = (s: Solution, id: string) => Math.abs(s.amps[id] ?? 0);
 /** Below this, in amps, a lamp is dark. */
 export const DARK = 1e-3;
+/** The same circuit, and every meter in it shows what goes through it. */
+export function reads(b: Board): Board {
+  const now = run(b);
+  return swap(
+    b,
+    Object.fromEntries(
+      leaves(b.load)
+        .filter((p) => p.as === "meter")
+        .map((p) => [p.id, (m: Leaf): Leaf => ({ ...m, name: say(amps(now, m.id)) ?? "?" })]),
+    ),
+  );
+}

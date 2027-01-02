@@ -37,6 +37,7 @@ const signs: Record<Exclude<PlanPart["sign"], "bar">, string> = {
   switch: "M-.45 0H.45",
   gap: "M-.45-.1V.1M.45-.1V.1",
   mark: "M0-.1V.1",
+  meter: "M.46 0A.46.46 0 1 1-.46 0A.46.46 0 1 1 .46 0",
 };
 function Part({ p, on }: { p: PlanPart; on: boolean }) {
   const turn = `rotate(${(p.turn * 180) / Math.PI}) scale(${p.turned ? -1 : 1} ${p.mirror ? -1 : 1})`;
@@ -63,6 +64,7 @@ function Part({ p, on }: { p: PlanPart; on: boolean }) {
           data-sign={p.sign}
         />
       )}
+      {p.sign === "meter" && <text>{p.name}</text>}
       {p.mark && (
         <text x={-p.out[0] * 0.72} y={-p.out[1] * 0.72}>
           {p.mark}
