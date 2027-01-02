@@ -1,0 +1,73 @@
+# Only on the branch of the languages, until it goes in: looks at the English build in a real browser.
+name: Try languages
+on:
+  push:
+    branches: [claude/project-thread-08kso2]
+permissions:
+  contents: read
+concurrency:
+  group: try-languages
+  cancel-in-progress: true
+env: { VITE_LANGUAGES: "he,en" }
+jobs:
+  pictures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: python3 -m pip install --break-system-packages -q "pillow>=11.3"
+      - run: LANGUAGE=en node packages/world/model/arrivals.mjs map:biology map:chemistry map:countries map:fractions map:times view:biology view:chemistry view:countries view:fractions view:square view:times biology chemistry countries times
+      - if: always()
+        run: |
+          for f in $(git ls-files --others --exclude-standard packages/world/assets | grep '\.en\.'); do
+            echo "FILE $f"; base64 -w 4000 "$f"; echo "END"
+          done
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - jets,cookie
+          - house,fruit
+          - apples,carts
+          - quays,fountain
+          - wall,boats
+          - barrels,towers
+          - boards,bridge
+          - pies,butterfly,columns
+          - nights,coil
+          - genes,jellyfish
+          - skin,copies,bones
+          - lands,hours,size
+          - island,plates,treasure
+          - freezing,molecules
+          - rust,acids,yard
+          - doors,geometry-triangles,geometry-areas
+          - geometry-mosaic,bronze-forge
+          - rain-cycle,monster-sea,wind-sailing
+          - vessel-journey,physics-street,live-mistakes
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: sh ci/browser.sh
+      - run: npm run build
+      - run: npm run e2e -- languages.spec.ts --project=${{ vars.TRY || 'galaxy-a16' }} --grep "all of it"
+        env: { ACTIVITIES: "${{ matrix.part }}" }
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          cd apps/web/shots 2>/dev/null || exit 0
+          which convert > /dev/null || (sudo apt-get update -qq; sudo apt-get install -y -qq imagemagick) > /dev/null
+          for f in *.png; do
+            [ -e "$f" ] || continue
+            convert "$f" -resize 780x780 -quality 66 /tmp/p.jpg
+            echo "PICTURE $f"; base64 -w 4000 /tmp/p.jpg; echo "END"
+          done
