@@ -188,8 +188,11 @@ export const STATIONS: readonly Station[] = [
       { id: "gap", from: "c", to: "minus" },
     ],
     parts: { copper, r200: resistor(200), diode: { name: "דיודה", kind: "diode", drop: 7 / 10, most: 1 } },
-    // It has to be the diode that lets it through, and the arrow has to last.
-    works: (now) => (now.amps.arrow ?? 0) > 1 / 80 && !now.burnt.length && now.volts.gap === 7 / 10,
+    // It has to be the diode that lets it through, in either place, and the arrow has to last.
+    works: (now) =>
+      (now.amps.arrow ?? 0) > 1 / 80 &&
+      !now.burnt.length &&
+      [now.volts.gap, now.volts.side].some((volts) => Math.abs((volts ?? 0) - 7 / 10) < 1e-6),
   },
   {
     id: "dusk",

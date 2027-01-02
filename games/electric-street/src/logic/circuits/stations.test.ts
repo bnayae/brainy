@@ -81,6 +81,10 @@ describe("what a wrong try shows", () => {
       "arrow",
     );
   });
+  it("the diode and the resistor may change places, and the arrow still shines", () => {
+    expect(go("oneway", { side: { part: "diode" }, gap: { part: "r200" } }).works).toBe(true);
+    expect(go("oneway", { side: { part: "r200" }, gap: { part: "r200" } }).works).toBe(false);
+  });
   it("the lamp of the stairs: on by night, off by day, and copper instead of the gate leaves it on all day", () => {
     const set = right.dusk as Try;
     expect(go("dusk", set, true).moments[0]?.amps.lamp).toBe(0);
