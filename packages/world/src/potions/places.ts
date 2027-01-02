@@ -2,9 +2,9 @@ import * as T from "three";
 
 /** Where one stands for each of three answers: on the floor before the cauldron, from the left. */
 export const PLACES = [
-  [-1.35, -1.6],
-  [0, -1.6],
-  [1.35, -1.6],
+  [-1.35, -1.7],
+  [0, -1.7],
+  [1.35, -1.7],
 ] as const;
 /** From where one sees all of the cauldron. */
 export const ASIDE = [-1.9, -1.3] as const;

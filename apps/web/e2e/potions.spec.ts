@@ -54,7 +54,7 @@ async function open(page: Page) {
 }
 /** Walks into the circle of an answer and presses the one button. */
 async function pick(page: Page, i: number, name: string) {
-  await walk(page, [PLACES[i] as number, -1.6], 0.25);
+  await walk(page, [PLACES[i] as number, -1.7], 0.25);
   await expect(page.locator(".b-action")).toHaveAccessibleName(name, slow);
   await page.locator(".b-action").click();
 }

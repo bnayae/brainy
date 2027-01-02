@@ -292,6 +292,7 @@
 }
 .po-spot[data-long] {
   height: 92px;
+  translate: 0 4px;
   font-size: var(--text-s);
 }
 .po-spot[data-on] {
@@ -588,11 +589,29 @@
     max-width: min(520px, 100cqw - 290px);
   }
 }
+/* In a wide picture the words lie where the necks of the bottles are, so the letters stand under them. */
+@container (min-aspect-ratio: 1 / 1) {
+  .po-letters:not([data-late]) {
+    translate: 0 30cqh;
+  }
+}
 /* On its side a phone is low. */
 @container (max-height: 520px) {
   .po-ask h2,
   .po-look h2 {
     font-size: 1.2rem;
+  }
+  .po-gauge,
+  .po-pours {
+    margin-top: 0;
+  }
+  .po-pours > li {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .po-number {
+    font-size: 1.35rem;
   }
   .po-page {
     min-height: 8em;
