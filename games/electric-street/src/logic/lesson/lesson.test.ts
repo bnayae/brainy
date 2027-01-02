@@ -27,12 +27,27 @@ describe("a stage", () => {
   it("shows what is new one at a time, and only the first time", () => {
     const { lesson, saved } = start();
     expect(lesson.stage).toBe("loop");
-    for (const m of MEETS.loop) {
-      expect([lesson.phase, lesson.meet]).toEqual(["meet", m]);
+    // The first circuit has cells and a lamp, and what it is made of is not asked yet.
+    expect(lesson.meet).toEqual(MEETS.loop[0]);
+    const first: (string | undefined)[] = [];
+    while (lesson.phase === "meet") {
+      first.push(lesson.meet?.word);
       lesson.on();
     }
-    expect(lesson.phase).toBe("ask");
-    expect(start(saved()).lesson.phase).toBe("ask");
+    expect(first.slice(0, 3)).toEqual(["מטענים", "סוללה", "נורה"]);
+    expect(first.length).toBeLessThanOrEqual(4);
+    expect(start(saved(), 1).lesson.phase).toBe("ask");
+  });
+  it("whoever goes straight to a later stage is shown what is on its wall", () => {
+    const { lesson } = start();
+    lesson.go("fuse");
+    const words: (string | undefined)[] = [];
+    while (lesson.phase === "meet") {
+      words.push(lesson.meet?.word);
+      lesson.on();
+    }
+    expect(words).toContain("סוללה");
+    expect(words).toContain("נורה");
   });
   it("the current waits until something is tried, and a try that fails shows what happens", () => {
     const { lesson } = start();
@@ -95,7 +110,7 @@ describe("a stage", () => {
     };
     const { lesson, saved } = start(undefined, 9);
     let most = 0;
-    for (let i = 0; i < 3000; i++) {
+    for (let i = 0; i < 9000; i++) {
       const acts = [
         () => lesson.on(),
         () => lesson.ask(),
@@ -116,7 +131,7 @@ describe("a stage", () => {
       most = all;
     }
     expect(most).toBeGreaterThan(30);
-    expect(Object.keys(read(saved())).length).toBe(STAGES.length);
+    expect(STAGES.every((s) => read(saved())[s])).toBe(true);
   });
   it("reads whatever was kept", () => {
     for (const bad of [

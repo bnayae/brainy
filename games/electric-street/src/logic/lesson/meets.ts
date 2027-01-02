@@ -1,6 +1,6 @@
 import type { Board, Leaf } from "./board";
 import { all } from "./board";
-import type { StageId } from "./exercise";
+import { type Exercise, STAGES, type StageId } from "./exercise";
 
 /** What can be seen on the wall, each with a sign of its own. */
 export type Sign =
@@ -23,9 +23,10 @@ export const signOf = (p: Leaf): Sign | null =>
         : null);
 export const signsOf = (b: Board): Sign[] => [...new Set(all(b).flatMap((p) => signOf(p) ?? []))];
 
-/** One at a time, and never more than four at a stage. Whoever met them goes straight to the circuits. */
+/** One at a time, and only what the next circuit needs. Whoever met them goes straight to the circuits. */
 export const MEETS: Readonly<Record<StageId, readonly Meet[]>> = {
   loop: [
+    { word: "מטענים", says: "חלקיקים זעירים שכבר נמצאים בתוך החוט. כשהם זזים יחד, זה זרם" },
     { sign: "battery", word: "סוללה", says: "יש לה שני קצוות, פלוס ומינוס. היא מזיזה את המטענים שבחוט" },
     { sign: "lamp", word: "נורה", says: "עיגול עם איקס הוא הסימן שלה. היא מאירה כשמטענים עוברים בה" },
     { sign: "switch", word: "מפסק", says: "גשר קטן בחוט. כשהוא סגור עוברים בו, וכשהוא פתוח הדרך קטועה" },
@@ -61,6 +62,22 @@ export const MEETS: Readonly<Record<StageId, readonly Meet[]>> = {
     { sign: "fuse", word: "נתיך", says: "חוט דק שניתך ראשון כשהזרם חזק מדי, ומנתק את המעגל" },
   ],
 };
+/**
+ * What is new in an exercise for somebody who met these words already: of its own stage also what has no sign, and of
+ * the stages before only what is on the wall, for whoever came here straight away.
+ */
+export function newIn(e: Exercise, met: readonly string[]): Meet[] {
+  const on = new Set([...e.boards, ...e.choices.flatMap((c) => c.board ?? [])].flatMap(signsOf));
+  const seen = new Set(met);
+  const out: Meet[] = [];
+  for (const stage of STAGES.slice(0, STAGES.indexOf(e.stage) + 1))
+    for (const m of MEETS[stage]) {
+      if (seen.has(m.word) || (m.sign ? !on.has(m.sign) : stage !== e.stage)) continue;
+      seen.add(m.word);
+      out.push(m);
+    }
+  return out;
+}
 /** The gap needs no name: one sees it. */
 export const SEEN: readonly Sign[] = ["gap"];
 /** Words that nobody has to know before they are met, and where that is. */

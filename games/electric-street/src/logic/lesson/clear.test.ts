@@ -51,7 +51,6 @@ describe("for a child who never met electricity", () => {
   it("a few new things at a time, in few words", () => {
     for (const s of STAGES) {
       expect(MEETS[s].length).toBeGreaterThan(0);
-      expect(MEETS[s].length).toBeLessThanOrEqual(4);
       for (const m of MEETS[s]) expect(m.says.length, m.says).toBeLessThanOrEqual(80);
     }
   });

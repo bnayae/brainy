@@ -3,22 +3,23 @@ import type { Board } from "./board";
 import { type Exercise, STAGES, type StageId, TOP } from "./exercise";
 import { hints } from "./help";
 import { alike, kindsOf } from "./make";
-import { MEETS, type Meet } from "./meets";
+import { MEETS, type Meet, newIn } from "./meets";
 import { able, after, draw, ground, next, type Rung } from "./way";
 
 /** What is kept of somebody between visits: how far they are in each stage, and how many circuits they closed there. */
 interface Been {
   rung: Rung;
   solved: number;
-  met: boolean;
 }
-type Kept = Partial<Record<StageId, Been>>;
-const fresh: Been = { rung: ground, solved: 0, met: false };
+type Kept = Partial<Record<StageId, Been>> & { met?: readonly string[] };
+const fresh: Been = { rung: ground, solved: 0 };
 
 /** Reads what was kept, whatever is there. */
 export function read(value: unknown): Kept {
   if (typeof value !== "object" || !value) return {};
-  const out: Kept = {};
+  const { met } = value as { met?: unknown };
+  const words = STAGES.flatMap((s) => MEETS[s].map((m) => m.word));
+  const out: Kept = { met: Array.isArray(met) ? words.filter((w) => met.includes(w)) : [] };
   for (const stage of STAGES) {
     const v = (value as Record<string, Partial<Been> | undefined>)[stage];
     if (!v || typeof v !== "object") continue;
@@ -27,7 +28,6 @@ export function read(value: unknown): Kept {
       Number.isInteger(n) ? Math.min(max, Math.max(0, n as number)) : 0;
     const kinds = kindsOf(stage, TOP);
     out[stage] = {
-      met: v.met === true,
       solved: whole(v.solved, 999),
       rung: {
         level: whole(r.level, TOP),
@@ -62,7 +62,8 @@ export type Phase =
 export class Lesson {
   #kept: Kept;
   #stage: StageId;
-  #meet = 0;
+  /** What is new in the circuit that waits, in the order in which it is shown. */
+  #new: readonly Meet[] = [];
   #exercise!: Exercise;
   #lately: Exercise[] = [];
   #chosen: string | null = null;
@@ -90,12 +91,12 @@ export class Lesson {
   #enter(stage: StageId) {
     this.#stage = stage;
     this.#lately = [];
-    this.#meet = this.#been(stage).met ? MEETS[stage].length : 0;
     this.#draw();
   }
   #draw() {
     const { exercise, lately } = draw(this.#stage, this.#been(this.#stage).rung, this.#lately, this.#seed());
     this.#exercise = exercise;
+    this.#new = newIn(exercise, this.#kept.met ?? []);
     this.#lately = lately;
     this.#chosen = null;
     this.#missed = 0;
@@ -105,8 +106,8 @@ export class Lesson {
     this.#example.close();
     this.#point = null;
   }
-  #save(been: Been) {
-    this.#kept = { ...this.#kept, [this.#stage]: been };
+  #save(more: Kept) {
+    this.#kept = { ...this.#kept, ...more };
     this.#keep?.(this.#kept);
   }
 
@@ -114,10 +115,10 @@ export class Lesson {
     return this.#stage;
   }
   get phase(): Phase {
-    return this.#meet < MEETS[this.#stage].length ? "meet" : this.#solved ? "solved" : "ask";
+    return this.#new.length ? "meet" : this.#solved ? "solved" : "ask";
   }
   get meet(): Meet | null {
-    return MEETS[this.#stage][this.#meet] ?? null;
+    return this.#new[0] ?? null;
   }
   get exercise() {
     return this.#exercise;
@@ -171,8 +172,9 @@ export class Lesson {
   /** The one thing that leads on: past what is new, or to the next circuit. */
   on() {
     if (this.phase === "meet") {
-      this.#meet++;
-      if (this.phase !== "meet") this.#save({ ...this.#been(this.#stage), met: true });
+      const [now, ...rest] = this.#new;
+      this.#new = rest;
+      this.#save({ met: [...(this.#kept.met ?? []), (now as Meet).word] });
     } else if (this.#solved) this.#draw();
   }
   choose(id: string) {
@@ -186,11 +188,8 @@ export class Lesson {
     }
     this.#solved = true;
     const been = this.#been(this.#stage);
-    this.#save({
-      ...been,
-      solved: been.solved + 1,
-      rung: after(been.rung, this.#exercise, this.#missed, this.#helped),
-    });
+    const rung = after(been.rung, this.#exercise, this.#missed, this.#helped);
+    this.#save({ [this.#stage]: { solved: been.solved + 1, rung } });
   }
   /** Asks for help: the next hint, or after the two of them the example. */
   ask() {
