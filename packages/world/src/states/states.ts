@@ -200,7 +200,7 @@ export class States implements Live {
       size: 16,
       colour: "#bfe9ff",
       at: camera.aspect < 1 ? at(2.6, 1.9, -30) : at(12.5, 1.3, -30),
-      show: 1,
+      show: 1 - this.#lens.shown,
     });
     if (level.value > 0.02)
       words.push({ key: "low", text: "H₂O", size: 15, colour: "#bfe9ff", at: at(gap.x - 3.6, lake(level.value), gap.z + 0.7), show: wall }); // biome-ignore format: in a line

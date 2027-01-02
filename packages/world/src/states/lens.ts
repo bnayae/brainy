@@ -2,7 +2,8 @@ import * as T from "three";
 import type { Now } from "./valley";
 
 const WIDE = 0.78;
-const AT = { x: 0.42, y: 1.72, z: -2.9 };
+/** On a long foot, so that it is seen over whoever stands before it. */
+const AT = { x: 0.42, y: 2.24, z: -2.9 };
 
 /**
  * A big magnifying glass on a foot: the snow from so near that one sees its grains, and what fills the room between them.
@@ -17,7 +18,7 @@ export class Lens {
 
   constructor(now: Now) {
     this.#glass = new T.Mesh(
-      new T.PlaneGeometry(2 * WIDE * 1.2, 2 * WIDE * 1.2 + 1.1).translate(0, -0.55, 0),
+      new T.PlaneGeometry(2 * WIDE * 1.2, 2 * WIDE * 1.2 + 1.62).translate(0, -0.81, 0),
       new T.ShaderMaterial({
         transparent: true,
         uniforms: { wet: now.wet, melt: now.melt, time: now.time, show: { value: 0 } },
@@ -27,7 +28,7 @@ export class Lens {
 vec2 h22(vec2 v){vec3 a=fract(v.xyx*vec3(.1031,.1030,.0973));a+=dot(a,a.yzx+33.33);return fract((a.xx+a.yz)*a.zy);}
 float box(vec2 q,vec2 b){vec2 d=abs(q)-b;return length(max(d,0.))+min(max(d.x,d.y),0.);}
 void main(){float r=length(p)/${WIDE.toFixed(3)};
-float foot=min(box(p-vec2(0.,-1.28),vec2(.045,.42)),box(p-vec2(0.,-1.66),vec2(.26,.045)))-.02,ring=abs(r-1.05)*${WIDE.toFixed(3)}-.055;
+float foot=min(box(p-vec2(0.,-1.54),vec2(.045,.68)),box(p-vec2(0.,-2.18),vec2(.26,.045)))-.02,ring=abs(r-1.05)*${WIDE.toFixed(3)}-.055;
 float metal=min(foot,ring);if(min(metal-.018,r-1.02)>0.)discard;
 vec2 q=p*3.3+vec2(11.3,4.1),c=floor(q);float f1=9.,f2=9.;vec2 near=q,id=c;
 for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 g=c+vec2(i,j),o=g+.5+(h22(g)-.5)*.62;float d=length(q-o)-.10*h22(g+7.).x;if(d<f1){f2=f1;f1=d;near=o;id=g;}else if(d<f2)f2=d;}
