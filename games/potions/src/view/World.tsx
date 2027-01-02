@@ -63,7 +63,10 @@ export function World({
           for (const el of over.current?.querySelectorAll<HTMLElement>("[data-at]") ?? []) {
             const [x = 0, y = 0, z = 0] = (el.dataset.at ?? "").split(" ").map(Number);
             const p = room?.seen(x, y, z);
-            if (p) el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+            if (!p) continue;
+            el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+            // Until it has its place nobody sees it.
+            el.style.visibility = "visible";
           }
         },
         onLost: () => off("the graphics were taken away"),

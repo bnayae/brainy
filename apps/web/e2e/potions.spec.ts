@@ -5,17 +5,7 @@ import { byMap, choose, help } from "./menu";
 import { shooter, slow, walk, where } from "./walk";
 
 // Its gate stands in the street of chemistry, before the house with the great flask.
-const save = shooter("potions");
-// TRY: the pictures are read from the log.
-const shot = async (page: Page, name: string) => {
-  const p = await page.screenshot({ type: "jpeg", quality: 60, scale: "css" });
-  console.log(`PICTURE ${test.info().project.name}-${name} ${p.toString("base64")}`);
-  return save(page, name);
-};
-test.afterEach(async ({ page }) => {
-  if (test.info().status !== test.info().expectedStatus)
-    await shot(page, `FAILED-${test.info().title.slice(0, 12).replace(/\W+/g, "-")}`).catch(() => {});
-});
+const shot = shooter("potions");
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 const title = (page: Page) => page.locator(".po-ask h2");
 /** Where the three circles are (packages/world/src/potions/places.ts). */
@@ -27,7 +17,7 @@ async function fits(page: Page) {
     const out: string[] = [];
     const all = [
       ...document.querySelectorAll(
-        "header .b-button, .po-ask, .b-next, .b-stick, .b-frame .b-action, .tw-points button, .po-spot, .po-shelf",
+        "header .b-button, .po-ask > *, .b-next, .b-stick, .b-frame .b-action, .tw-points button, .po-spot, .po-shelf",
       ),
     ]
       .filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -53,7 +43,9 @@ async function fits(page: Page) {
 async function now(page: Page) {
   const t = await page.evaluate(() => JSON.parse(localStorage.getItem("brainy.kept.potions") ?? "{}").task);
   const all = answers(t as Task);
-  return { task: t as Task, all, right: answerOf(t as Task) };
+  const { order } = t as Task;
+  // As they lie on the floor, from the left.
+  return { task: t as Task, all: order.map((i) => all[i]), right: order.indexOf(answerOf(t as Task)) };
 }
 async function open(page: Page) {
   const errors: string[] = [];
