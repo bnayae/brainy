@@ -241,11 +241,26 @@ const works = new Shape();
   plate([x, 0.62, 2.45 - NEAR], 0.42, 0.46, 0.18, left, small);
   plate([x, 1.55, -3.55], 0.62, 0.78, 0.22, left, box);
   plate([HALF + 1.26, 1.55, -9.28], 0.6, 0.78, 0.22, -left, box);
-  const copper = [meter(1330, 97), meter(1330, 126), meter(1400, 97)];
+  // One clean piece of the painted pipe, all along it.
+  const copper = [meter(1345, 97), meter(1345, 126), meter(1352, 97)];
+  /** A pipe bends, and has no corners. */
+  const bent = (points, r = 0.13) =>
+    points.flatMap(([y, z], i) => {
+      const [a, b] = [points[i - 1], points[i + 1]];
+      if (!a || !b) return [[y, z]];
+      const to = ([p, q]) => {
+        const long = Math.hypot(p - y, q - z);
+        return [y + ((p - y) / long) * r, z + ((q - z) / long) * r];
+      };
+      const [from, on] = [to(a), to(b)];
+      return [0, 0.25, 0.5, 0.75, 1].map((t) =>
+        [0, 1].map((k) => from[k] * (1 - t) ** 2 + 2 * [y, z][k] * t * (1 - t) + on[k] * t ** 2),
+      );
+    });
   const o = x + 0.1;
   const pipe = (points) =>
     works.pipe(
-      points.map(([y, z]) => [o, y, z === from ? z : z - NEAR]),
+      bent(points).map(([y, z]) => [o, y, z === from ? z : z - NEAR]),
       0.05,
       copper,
     );
@@ -367,7 +382,7 @@ const SHOPS = [
 // ---- What gives light by itself: the clock, the windows of the lamp shop, and the sign on the bridge
 const shines = new Shape();
 {
-  const { clock, shop, sign } = painted;
+  const { clock, sign } = painted;
   const T = TOWER;
   const [c, s] = [Math.cos(T.turn), Math.sin(T.turn)];
   const P = (a, b, o) => [T.x + a * c + o * s, T.clock + b, T.z - a * s + o * c];
@@ -395,16 +410,26 @@ const shines = new Shape();
   };
   hand(0, 2.15, 0.11);
   hand((3 / 12) * 2 * Math.PI, 1.4, 0.15);
-  for (const z of [-0.72, -4.2]) {
+  // The lamp shop: its door, and a window on this side of it and beyond. The one further on is its mirror image.
+  for (const [name, z, low, top, back] of [
+    ["door", 2.76, RISE, 3.08],
+    ["shop", -0.72, 0.5, 3.08],
+    ["shop", -4.2, 0.5, 3.08, true],
+  ]) {
+    const { x: l, y: t, wide, high } = atlas.bays[name];
+    const on = (a, b) => [
+      (l + (back ? 1 - a : a) * wide) / atlas.size[0],
+      1 - (t + b * high) / atlas.size[1],
+    ];
     const x = HALF + 1.3 - 0.16;
     shines.face(
       [
-        [x, 0.45, z - 1.55],
-        [x, 0.45, z + 1.55],
-        [x, 2.95, z + 1.55],
-        [x, 2.95, z - 1.55],
+        [x, low, z - 1.74],
+        [x, low, z + 1.74],
+        [x, top, z + 1.74],
+        [x, top, z - 1.74],
       ],
-      [shop(1962, 622), shop(2658, 622), shop(2658, 62), shop(1962, 62)],
+      [on(0, 1), on(1, 1), on(1, 0), on(0, 0)],
     );
   }
   shines.face(

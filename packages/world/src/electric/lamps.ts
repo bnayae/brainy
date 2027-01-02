@@ -24,7 +24,7 @@ const SIDE: readonly (readonly [high: number, r: number])[] = [
 const ROUND = 10;
 /** On the picture of the street (design/2027-01-02-electric-street/rects.json): the foot of the unlit lamp, how much a metre is there,
  * and how far beside it the lit one is. */
-const PICTURE = [2048, 1856] as const;
+const PICTURE = [2048, 1984] as const;
 const METRE = 210 * 0.68;
 const FOOT = [(1676 + 130 * 0.68) / PICTURE[0], 1 - (432 + 1452 * 0.68) / PICTURE[1]] as const;
 const LIT = (1860 - 1676) / PICTURE[0];

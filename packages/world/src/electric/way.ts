@@ -63,23 +63,47 @@ export const onBridge = (x: number, y: number, z: number): [number, number, numb
  * The ground, for the graphics card (data.ts, Floor): setts in the road, a kerb, and slabs on the pavement. All of it goes along
  * the street where that bends. What is drawn here has no painting, so a line is never thinner than a pixel.
  */
-export const FLOOR = `${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wide=fwidth(a)*.9+.002;vec2 q=vec2(dx,u.y*(1.+.00012*bz*bz));
+/** The tubes that stand upright on the walls: where, from how high to how high, and the colour that each of them throws on the wet stones. */
+const TUBES = [
+  [CIRCUIT.x, CIRCUIT.battery.z, CIRCUIT.low, CIRCUIT.high, "vec3(.10,.62,.74)"],
+  [CIRCUIT.x, CIRCUIT.switch.z, CIRCUIT.switch.low, CIRCUIT.high, "vec3(.16,.72,.34)"],
+  [WALL.x + 0.07, -3.48, 1.95, 4.95, "vec3(.08,.50,.62)"],
+  [WALL.x + 0.07, -3.64, 1.95, 4.95, "vec3(.80,.20,.46)"],
+  [HALF + 1.24, -9.27, 1.95, 5.15, "vec3(.70,.22,.52)"],
+] as const;
+const list = (kind: string, name: string, all: readonly string[]) =>
+  `const ${kind} ${name}[${all.length}]=${kind}[${all.length}](${all.join(",")});`;
+const f3 = (...v: number[]) => v.map((n) => n.toFixed(3)).join(",");
+const LIGHTS = `${list(
+  "vec2",
+  "POSTS",
+  LAMPS.map(({ x, z }) => `vec2(${f3(x, z)})`),
+)}${list(
+  "vec4",
+  "LINES",
+  TUBES.map(([x, z, lo, hi]) => `vec4(${f3(x, z, lo, hi)})`),
+)}${list(
+  "vec3",
+  "TINTS",
+  TUBES.map(([, , , , tint]) => tint),
+)}`;
+export const FLOOR = `${LIGHTS}${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wide=fwidth(a)*.9+.002;vec2 q=vec2(dx,u.y*(1.+.00012*bz*bz));
  vec3 ink=vec3(.085,.075,.11),c=ink;float kb=a-${KERB.toFixed(2)},own=.5,join=1.,seen2=1.-smoothstep(.08,.30,far),near=1.-smoothstep(.012,.05,far);vec2 id=vec2(0.);kb=vP.y>.002?max(kb,0.):min(kb,-.005);
  // The hand that draws is never quite straight, and presses harder here and there.
- vec2 hand=(vec2(vn(q*3.1),vn(q*3.1+17.))-.5)*.030+(vec2(vn(q*11.),vn(q*11.+5.))-.5)*.010;float press=.0025+.0075*vn(q*4.3+2.);soak=mix(.26,.60,smoothstep(.03,.22,far));keen=0.;
+ vec2 hand=(vec2(vn(q*3.1),vn(q*3.1+17.))-.5)*.030+(vec2(vn(q*11.),vn(q*11.+5.))-.5)*.010;float press=.0025+.0075*vn(q*4.3+2.);soak=mix(.26,.60,smoothstep(.03,.22,far));
  if(kb<0.){
  // The setts of the road, one by one: a row of them goes across the street. Each has its own tone, two flat shades, and a line of ink around it.
  vec2 k=q+hand;float bow=.22*vn(q*1.3),row=floor(k.y/.27+bow),inrow=fract(k.y/.27+bow),col=k.x/.42+.5*mod(row,2.)+.5*hash(vec2(row,3.))+.3*bow;id=vec2(floor(col),row);
  vec2 in2=vec2(fract(col),inrow),size=vec2(.42,.27),gap=min(in2,1.-in2)*size,o=.045-min(gap,.045);float back=.045-length(o)+min(max(gap.x-.045,0.),max(gap.y-.045,0.));own=hash(id+7.);
  float thin=min(wide+far,.05)*.55;join=mix(smoothstep(.001,.014+wide,gap.x),smoothstep(press*.7,press*.7+.003+thin,back),seen2);
  float worn=vn(q*2.1)*.6+vn(q*7.)*.4,brush=vn(vec2(k.x*5.+id.y*3.,k.y*26.));
- c=texture2D(map,q/2.05,-.8).rgb;c=vec3(dot(c,vec3(.33)));c=mix(vec3(.37,.355,.385),c*1.25,.52)*mix(.80,1.,smoothstep(.004,.020,far));
+ c=texture2D(map,q/2.05,-.8).rgb;c=vec3(dot(c,vec3(.33)));c=mix(vec3(.37,.355,.385),c*1.25,.52)*vec3(.80,.90,1.10)*mix(.80,1.,smoothstep(.004,.020,far));
  c*=mix(vec3(.98,.93,1.02),vec3(1.10,1.,.90),own)*(.74+.42*hash(id))*(.82+.30*worn);
  // The shade lies along the side that looks at us, with a hard edge, and a dry brush catches the other one.
  float side2=(1.-in2.y)*.27;float shade=1.-smoothstep(0.,.004+thin,side2-.040-.030*vn(vec2(k.x*6.,id.y)));c*=mix(1.,mix(1.,.66,shade),seen2);
  float top2=smoothstep(.052+thin,.046,abs(in2.y*.27-.052))*smoothstep(.45,.62,brush)*step(press+.012,back);c*=1.+.40*top2*near;beam+=vec3(.27,.18,.08)*top2*near*step(.66,hash(id+9.))*min(1.,LC[0].r);
  c*=1.-.16*near*smoothstep(.60,.68,vn(vec2(k.x*9.+k.y*30.,k.y*7.-k.x*3.)));
- c=mix(ink,c,join);gloss=mix(.25,.55+.5*hash(id+3.),join);keen=mix(.15,mix(.45,1.35,hash(id+5.)),join)*smoothstep(.20,.42,vn(vec2(u.x*2.3,u.y*5.)))*smoothstep(.005,.022,far);c*=mix(1.,.55,smoothstep(-.42,0.,kb));
+ c=mix(ink,c,mix(join,1.,.72*smoothstep(.025,.11,far)));gloss=mix(.25,.55+.5*hash(id+3.),join);c*=mix(1.,.55,smoothstep(-.42,0.,kb));
  // The puddles at the kerb, with the line of the pen around them and a light edge.
  float d=9.;${[PUDDLE, { x: -2.35, z: 4.15, wide: 0.95, deep: 0.5 }]
    .map(
@@ -87,13 +111,13 @@ export const FLOOR = `${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wide=fwidth(
        `{vec2 p=(u-vec2(${x.toFixed(2)},${z.toFixed(2)}))/vec2(${wide.toFixed(2)},${deep.toFixed(2)});d=min(d,(length(p)-1.)*${(deep / PUDDLE.deep).toFixed(3)});}`,
    )
    .join("")}
- if(d<.5){d+=.34*(vn(u*1.1+9.)-.5)+.16*(vn(u*3.1)-.5)+.05*(vn(u*8.)-.5);float t=min(.2,(far+wide)*.7);pool=smoothstep(t,-t,d);c=mix(c,ink,smoothstep(.040+t*1.5,.012,abs(d-.02+.018*(vn(u*5.)-.5)))*.95);
+ if(d<.5){d+=.34*(vn(u*1.1+9.)-.5)+.16*(vn(u*3.1)-.5)+.05*(vn(u*8.)-.5);float t=clamp(fwidth(d)*.7,.001,.2);pool=smoothstep(t,-t,d);c=mix(c,ink,smoothstep(.022+t*1.5,.018,abs(d-.02+.014*(vn(u*5.)-.5)))*.95);
  c*=1.+1.2*smoothstep(.035+t,.0,abs(d+.075));join=max(join,pool);soak=mix(soak,1.,pool);beam*=1.-pool;own=mix(own,.5,pool);c=mix(c,vec3(.17,.15,.18),pool*smoothstep(-.05,-.16,d));
- c+=pool*.30*vec3(.85,.95,1.)*smoothstep(.66,.70,vn(vec2(u.x*1.3+u.y*.6,u.y*15.)))*smoothstep(.0,-.1,d);}
+ c+=pool*.42*vec3(.80,.93,1.)*smoothstep(.70,.73,vn(vec2(u.x*1.1+u.y*.5,u.y*11.)))*smoothstep(.0,-.1,d);}
  }else if(kb>.3){
  vec2 k=q+hand*.7,w=vec2((abs(k.x)-${(KERB + 0.3).toFixed(2)})/.92,k.y/1.08);w.y+=.5*mod(floor(w.x),2.);vec2 e=min(fract(w),1.-fract(w))*vec2(.92,1.08);
  float worn=vn(q*1.9)*.55+vn(q*6.3)*.45;c=vec3(dot(texture2D(map,q/2.05+.37,-.6).rgb,vec3(.40)))*.46+vec3(.175,.158,.158);c*=(.84+.26*hash(floor(w)+step(0.,dx)*9.))*(.76+.44*worn);
- c*=1.-.14*near*smoothstep(.62,.70,vn(vec2(k.x*23.+k.y*8.,k.y*7.-k.x*5.)));c*=1.-.24*smoothstep(.020,.012,abs(vn(q*.9+4.)-.5)*.5)*near;
+ c*=1.-.14*near*smoothstep(.62,.70,vn(vec2(k.x*23.+k.y*8.,k.y*7.-k.x*5.)));
  c*=mix(1.,.78,smoothstep(.05+.03*vn(k*7.),.04,(1.-fract(w.y))*1.08)*seen2);on=.45;
  c=mix(ink,c,min(smoothstep(press*.8,press*.8+.004+wide,e.x),mix(smoothstep(press*.8,press*.8+.004+far,e.y),1.,smoothstep(.06,.30,far))));
  }else{
@@ -102,9 +126,14 @@ export const FLOOR = `${MID}float a=abs(dx),far=fwidth(u.y)*.9+.002,wide=fwidth(
  if(vP.y>.002){float rim=abs(kb-.3+hand.x*.12);c=mix(ink,c,smoothstep(press*.5,press*.5+.003+wide,rim))*mix(.50,1.,smoothstep(${(RISE - 0.02).toFixed(3)}-fwidth(vP.y)*1.5,${(RISE - 0.002).toFixed(3)},vP.y));
  // And a line along the edge of the kerb, where it goes down to the road.
  c=mix(ink,c,smoothstep(press,press+.005+wide,kb+hand.x*.3+step(vP.y,${(RISE - 0.004).toFixed(3)})));}
- // Wet stone: every lamp that is lit draws a long stripe on it, towards whoever looks. Each stone takes its own part, and the joints none.
- if(LC[0].r>.001){vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float glint=mix(.10,1.,join)*mix(.60+.75*own*own,1.,clamp(pool+.35*smoothstep(.16,.5,far),0.,1.)),thin3=420.+700.*vn(u*2.3),lean=(hash(id+1.)-.5)*.022*seen2;
- glint*=smoothstep(.12,.55,vn(vec2(u.x*4.1,u.y*9.)))*.42;float flat2=length(v.xz);vec2 eye2=normalize(v.xz);
- for(int i=0;i<5;i++){vec3 g=L[i]-vP;float far2=length(g.xz);vec2 h=g.xz/far2;float off=(v.x*h.y-v.z*h.x)/max(.05,flat2)+lean,up=g.y/far2-v.y/max(.02,flat2);
- beam+=LC[i]*vec3(1.,1.,.88)*exp(-off*off*thin3-up*up*(up>0.?9.:5.))*glint*smoothstep(-.1,.3,dot(h,eye2));}
- beam=beam/(1.+.55*beam);}`;
+ // Wet stone: every lamp that is lit draws a long stripe on it, towards whoever looks, and so does every tube on the walls. Each stone
+ // takes its own part, as dabs of a brush, and the joints none.
+ if(LC[0].r>.001||LC[5].b>.001){vec3 v=normalize(vP-cameraPosition);v.y=-v.y;float flat2=length(v.xz);vec2 eye2=normalize(v.xz),turn=eye2/max(.05,flat2)*flat2;
+ float calm=clamp(pool+smoothstep(.03,.16,far),0.,1.),glint=mix(.10,1.,mix(join,1.,calm))*mix(.60+.75*own*own,1.,calm),thin3=1100.+1500.*vn(u*2.3),lean=(hash(id+1.)-.5)*.022*seen2,steep=v.y/max(.02,flat2);
+ glint*=mix(.22,1.,smoothstep(.22,.5,vn(vec2(u.x*3.,u.y*5.))))*.36;
+ for(int i=0;i<${LAMPS.length};i++){vec3 g=vec3(POSTS[i],6.05)-vP.xzy;float far2=length(g.xy);vec2 h=g.xy/far2;float off=turn.x*h.y-turn.y*h.x+lean,up=g.z/far2-steep;
+ beam+=LC[min(i,4)]*vec3(1.,1.,.88)*exp(-off*off*thin3-up*up*(up>0.?13.:9.))*glint*smoothstep(-.1,.3,dot(h,eye2));}
+ float neon=min(1.,LC[5].b*6.)*mix(join,1.,calm)*(1.-.85*pool)*smoothstep(.18,.5,vn(vec2(u.x*5.,u.y*6.+3.)))*(1.-.6*on);
+ if(neon>.01)for(int i=0;i<${TUBES.length};i++){vec4 b=LINES[i];vec2 g=b.xy-vP.xz;float far2=length(g);vec2 h=g/far2;float off=turn.x*h.y-turn.y*h.x+lean*.6,lo=(b.z-vP.y)/far2-steep,hi=(b.w-vP.y)/far2-steep,out2=max(0.,max(lo,-hi));
+ beam+=TINTS[i]*exp(-off*off*3800.-out2*out2*26.)*neon*mix(.25,1.,step(.42,hash(id+float(i)*3.+5.)));}
+ beam=beam/(1.+.55*beam)*(1.-.5*on);}`;

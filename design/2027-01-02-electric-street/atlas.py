@@ -9,12 +9,11 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = HERE + "/../../packages/world/assets/town/electric"
-WIDE, HIGH = 2048, 1856
+WIDE, HIGH = 2048, 1984
 # name: painting, x, y, wide and high there, how large it is here, and where it lies here
 RECTS = {
     "wall": (1, 46, 54, 1182, 576, 1.0, 4, 4),
     "meter": (1, 1300, 56, 610, 672, .62, 1196, 4),
-    "shop": (1, 1952, 52, 716, 580, .62, 1584, 4),
     "bridge": (1, 52, 690, 1842, 646, .66, 4, 592),
     "tower": (2, 12, 20, 536, 1488, .5, 1232, 432),
     "clock": (2, 552, 32, 616, 616, .5, 4, 1040),
@@ -41,12 +40,12 @@ def evening(a, name):
     red = nd.gaussian_filter(np.clip((b[..., 0] - b[..., 2] - .10) / .10, 0, 1), 5); red = np.clip((red - .25) / .3, 0, 1)[..., None]
     calm = np.stack([nd.median_filter(b[..., c], 15) for c in range(3)], -1); off = (L - calm @ [.3, .59, .11])[..., None]
     # A dark line stays, and a light one becomes a soft dark one.
-    brick = calm * ([1.06, .90, .86] if name == "tower" else [.98, .84, .82]) * (1 + np.where(off < 0, off * .5, -off * (1.9 if name == "tower" else 1.1)))
+    brick = calm * ([1.06, .90, .86] if name == "tower" else [1.00, .92, .92]) * (1 + np.where(off < 0, off * .5, -off * (1.9 if name == "tower" else 1.1)))
     stone = (b * .45 + L[..., None] * .55) * ([.80, .74, .80] if name == "tower" else [.62, .58, .62])
     return (np.clip(brick * red + stone * (1 - red), 0, 1) * 255).astype(np.uint8)
 
 
-def sign(text, wide, high, letters, frame, size):
+def sign(text, wide, high, letters, frame, size, thin=False):
     """A sign of glass tubes, as it is when it is lit. The street takes its light away when the power is off."""
     import io
     from fontTools.ttLib import TTFont
@@ -57,18 +56,18 @@ def sign(text, wide, high, letters, frame, size):
     def face(s): ttf.seek(0); return ImageFont.truetype(ttf, s * k)
     im = Image.new("RGB", (wide * k, high * k), "#211d2e")
     d = ImageDraw.Draw(im); d.rectangle((0, 0, wide * k - 1, high * k - 1), outline="#0f0e16", width=6 * k)
-    line = Image.new("L", im.size); e = ImageDraw.Draw(line); m = 17 * k
-    e.rounded_rectangle((m, m, wide * k - m, high * k - m), 22 * k, outline=255, width=9 * k)
+    line = Image.new("L", im.size); e = ImageDraw.Draw(line); m = (5 if thin else 17) * k
+    e.rounded_rectangle((m, m, wide * k - m, high * k - m), (9 if thin else 22) * k, outline=255, width=(3 if thin else 9) * k)
     word = Image.new("L", im.size); w = ImageDraw.Draw(word); w.text((wide * k / 2, high * k / 2), text, 255, face(size), "mm")
     for mask, colour in ((line, frame), (word, letters)):
         # The tube throws its colour on the board, then comes its dark edge, its colour and the white in its middle.
-        halo = mask.filter(ImageFilter.GaussianBlur(11 * k)).point(lambda v: min(255, int(v * .75)))
+        halo = mask.filter(ImageFilter.GaussianBlur((3 if thin else 11) * k)).point(lambda v: min(255, int(v * .95)))
         im.paste(colour, mask=halo)
         im.paste("#14121c", mask=mask.filter(ImageFilter.MaxFilter(4 * k + 1)))
         im.paste(colour, mask=mask)
         thin = mask
         for _ in range(5): thin = thin.filter(ImageFilter.MinFilter(k * 1 + 1))
-        im.paste("#ffffff", mask=thin.filter(ImageFilter.GaussianBlur(k)).point(lambda v: int(v * .6)))
+        im.paste("#ffffff", mask=thin.filter(ImageFilter.GaussianBlur(k)).point(lambda v: int(v * (.34 if mask is word else .6))))
     return im.resize((wide, high), Image.LANCZOS)
 
 
@@ -119,6 +118,68 @@ def home(person):
     return im.resize(HOME, Image.LANCZOS)
 
 
+# The window of the lamp shop and its door, as large as they are in the street: x and y there, wide and high. A metre is 150 to 184 dots.
+BAYS = {"shop": (652, 1500, 640, 474), "door": (1300, 1500, 520, 441)}
+
+
+def crisp(im, k=1.1):
+    """Made larger, and its edges pulled together again: every dot looks a little further away from the edge that it lies at."""
+    a = np.asarray(im).astype(float); L = nd.gaussian_filter(a @ [.3, .59, .11], .8) / 255
+    gy, gx = np.gradient(L); long = np.hypot(gx, gy) + .004; way = np.clip(nd.laplace(L) * 40, -1, 1) * k
+    y, x = np.indices(L.shape)
+    return Image.fromarray(np.stack([nd.map_coordinates(a[..., c], [y - gy / long * way, x - gx / long * way], order=1, mode="nearest") for c in range(3)], -1).clip(0, 255).astype(np.uint8))
+
+
+def shop(wide, high):
+    """Two windows of the lamp shop out of the approved drawing (window.webp), seen from the front again, in one frame."""
+    from PIL import ImageDraw
+    sheet = Image.open(HERE + "/window.webp").convert("RGB"); im = Image.new("RGB", (wide, high), "#22403b"); d = ImageDraw.Draw(im)
+    for (x0, x1), corners in (((26, 404), ((905, 325), (900, 1376), (1594, 1486), (1594, 190))), ((430, 614), ((204, 487), (204, 1228), (495, 1299), (495, 388)))):
+        W, H = x1 - x0, high - 52
+        pane = sheet.transform((W, H), Image.QUAD, [v / 3 for p in corners for v in p], Image.BICUBIC)
+        im.paste(crisp(pane), (x0, 24)); d.rectangle((x0 - 3, 21, x1 + 2, high - 26), outline="#0e1413", width=4)
+    d.rectangle((0, 0, wide - 1, high - 1), outline="#0e1413", width=5)
+    for x in (9, 417, 628): d.line((x, 12, x, high - 12), fill="#3c6a60", width=3)
+    for y in (11, high - 13): d.line((10, y, wide - 10, y), fill="#3c6a60", width=3)
+    return im
+
+
+def door(wide, high):
+    """The door of the shop between its two stone posts: dark wood, warm glass, and a small sign that says it is open."""
+    from PIL import ImageDraw, ImageFilter
+    k = 3; W, H = wide * k, high * k; rng = np.random.default_rng(3); hexed = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float)
+    y, x = np.indices((H, W)) / k; blot = nd.gaussian_filter(rng.normal(0, 1, (H, W)), 26); blot /= np.abs(blot).max()
+    a = hexed("#7b705f") * (1 + .16 * blot)[..., None]
+    a = np.where((x + y * .5 > 190) [..., None] & (x < 260)[..., None], a * .72, a)
+    a = np.where((np.abs(x - wide / 2) < 176)[..., None], hexed("#1d302e") * (1 + .12 * blot)[..., None], a)
+    for side in (-1, 1):
+        cx = wide / 2 + side * 84; on = (np.abs(x - cx) < 58) & (y > 74) & (y < high - 96)
+        far = np.hypot((x - cx - side * -20) / 90, (y - 170) / 190) + .10 * blot
+        warm = hexed("#f0c774") + (hexed("#a8632c") - hexed("#f0c774")) * np.clip(far, 0, 1)[..., None]
+        a = np.where(on[..., None], warm, a)
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); P = lambda *v: [c * k for c in v]; ink = "#0f1211"
+    for side in (-1, 1):
+        cx = wide / 2 + side * 84
+        # What one sees inside: shelves with boxes, and a lamp that hangs there.
+        for s in (190, 262):
+            d.line(P(cx - 58, s, cx + 58, s), fill="#6d3d1e", width=5 * k)
+            for i in range(4):
+                h = 16 + int(rng.integers(0, 22)); bx = cx - 52 + i * 27
+                d.rectangle(P(bx, s - 3 - h, bx + 19, s - 3), fill=["#8a5a30", "#a4512f", "#5f6b58", "#b98a45"][int(rng.integers(0, 4))], outline="#4a2a18", width=2 * k)
+        d.line(P(cx, 74, cx, 104), fill="#3a2414", width=2 * k); d.ellipse(P(cx - 13, 103, cx + 13, 131), fill="#fff0b8", outline="#4a2a18", width=2 * k)
+        d.polygon(P(cx + 10, 74, cx + 34, 74, cx - 30, high - 96, cx - 54, high - 96), fill=None); d.rectangle(P(cx - 60, 72, cx + 60, high - 94), outline=ink, width=4 * k)
+        d.rectangle(P(cx - 74, 52, cx + 74, high - 8), outline=ink, width=3 * k); d.rectangle(P(cx - 58, high - 78, cx + 58, high - 24), outline=ink, width=3 * k)
+        d.line(P(cx - 55, high - 74, cx + 55, high - 74), fill="#47685f", width=2 * k); d.line(P(cx - 71, 55, cx - 71, high - 12), fill="#3f5f57", width=2 * k)
+        hx = cx - side * 67; d.rounded_rectangle(P(hx - 4, 200, hx + 4, 268), 4 * k, fill="#c9973f", outline=ink, width=2 * k)
+    d.rectangle(P(wide / 2 - 176, 4, wide / 2 + 176, 44), fill="#16282a", outline=ink, width=3 * k)
+    for px in (2, 76): 
+        d.line(P(px, 0, px, high), fill=ink, width=3 * k); d.line(P(wide - px, 0, wide - px, high), fill=ink, width=3 * k)
+    for py in (60, high - 70): d.line(P(0, py, 80, py), fill=ink, width=2 * k); d.line(P(wide - 80, py, wide, py), fill=ink, width=2 * k)
+    d.line(P(0, high - 3, wide, high - 3), fill=ink, width=4 * k)
+    im = im.resize((wide, high), Image.LANCZOS); glow = sign("פתוח", 92, 52, "#ffd25a", "#62e84f", 27, thin=True); im.paste(glow, (wide // 2 - 84 - 46, 146))
+    return im
+
+
 def leaf(colour, side):
     """A leaf from above, with its ribs, in ink and two tones."""
     from PIL import ImageDraw
@@ -152,8 +213,10 @@ if __name__ == "__main__":
         page[y:y + side, x:x + side] = np.asarray(leaf(colour, side)); used[y:y + side, x:x + side] = True
     for name, (x, y) in HOMES.items():
         page[y:y + HOME[1], x:x + HOME[0]] = np.asarray(home(name == "person")); used[y:y + HOME[1], x:x + HOME[0]] = True
+    for name, (x, y, w, h) in BAYS.items():
+        page[y:y + h, x:x + w] = np.asarray({"shop": shop, "door": door}[name](w, h)); used[y:y + h, x:x + w] = True
     page = np.where(used[..., None], page, page[tuple(nd.distance_transform_edt(~used, return_indices=True)[1])])
     im = Image.fromarray(page)
     im.save(OUT + "/street.avif", quality=66, subsampling="4:4:4", speed=4); im.save("/tmp/atlas.png")
     print(im.size, os.path.getsize(OUT + "/street.avif") // 1000, "KB")
-    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "leaves": {n: {"x": v[0], "y": v[1], "side": v[3]} for n, v in LEAVES.items()}, "homes": {n: {"x": x, "y": y, "wide": HOME[0], "high": HOME[1]} for n, (x, y) in HOMES.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent="\t")
+    json.dump({"size": [WIDE, HIGH], "rects": {n: dict(zip(("sheet", "x", "y", "wide", "high", "scale", "toX", "toY"), r)) for n, r in RECTS.items()}, "leaves": {n: {"x": v[0], "y": v[1], "side": v[3]} for n, v in LEAVES.items()}, "homes": {n: {"x": x, "y": y, "wide": HOME[0], "high": HOME[1]} for n, (x, y) in HOMES.items()}, "bays": {n: dict(zip(("x", "y", "wide", "high"), v)) for n, v in BAYS.items()}, "signs": {n: {"x": v[1], "y": v[2], "wide": v[3], "high": v[4]} for n, v in SIGNS.items()}}, open(HERE + "/rects.json", "w"), indent="\t")

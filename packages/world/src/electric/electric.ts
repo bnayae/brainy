@@ -146,7 +146,7 @@ function circuit(): { tubes: Tube[]; rounds: Round[]; lever: number; around: num
   };
 }
 /** From the meters along the houses to the sign on the bridge: one line goes there, and one comes back. */
-function pairs(): { tubes: Tube[]; comes: number } {
+function pairs(): { tubes: Tube[]; free: Tube[]; comes: number } {
   const x = WALL.x + 0.07;
   const r = HALF + 1.3 - 0.06;
   const all = [0, 0.15].flatMap((o, k): Tube[] => {
@@ -171,7 +171,11 @@ function pairs(): { tubes: Tube[]; comes: number } {
       { ...one, points: points.slice(-2) },
     ]);
   });
-  return { tubes: all, comes: long(all[0]?.points ?? []) };
+  return {
+    tubes: all.filter((t) => t.wall),
+    free: all.filter((t) => !t.wall),
+    comes: long(all[0]?.points ?? []),
+  };
 }
 
 /** A part as a shape, where it stands. */
@@ -273,13 +277,19 @@ export interface Hears {
   onDone?(): void;
 }
 
-/** Bricks on the plaster of the house across the street, between its stone sills, each with its own tone and a line of ink. */
-const BRICKS = `if(vP.x>6.5&&vP.z>-9.&&vP.y>.5){float warm=smoothstep(.10,.24,t.r-t.b),l=dot(t.rgb,vec3(.3,.59,.11));vec2 b=vec2(vP.z/.30,vP.y/.105);
-b.x+=.5*mod(floor(b.y),2.);vec2 id=floor(b),in2=fract(b),far=fwidth(b);vec2 gap=min(in2,1.-in2)*vec2(.30,.105);float seen=1.-smoothstep(.25,.7,max(far.x,far.y));
-float one=hash(id+.5),line=min(smoothstep(.002,.008+far.x*.15,gap.x),smoothstep(.002,.008+far.y*.055,gap.y));
-float wall=step(5.05,vP.y)*(1.-warm)*smoothstep(.34,.44,l)*smoothstep(.86,.78,l);
-vec3 brick=mix(vec3(.40,.28,.26),vec3(.50,.36,.32),one)*(.80+.34*hash(id+4.))*(.35+.95*l);brick=mix(brick*.42,brick,line);
-t.rgb=mix(t.rgb*mix(vec3(.70,.61,.59),vec3(.74,.72,.72),warm),mix(vec3(.44,.31,.28)*(.35+.85*l),brick,seen),wall);solid=wall;}`;
+/** Rows of bricks on a wall, each with its own tone. `line`: what the joint between two of them is, next to them. */
+const rows = (light: string, dark: string, line: string) =>
+  `vec3 way=cross(dFdx(vP),dFdy(vP));float along=abs(way.x)>abs(way.z)?vP.z:vP.x;vec2 b=vec2(along/.30,vP.y/.105);b.x+=.5*mod(floor(b.y),2.);vec2 id=floor(b),in2=fract(b),far=fwidth(b);vec2 gap=min(in2,1.-in2)*vec2(.30,.105);
+float seen=1.-smoothstep(.25,.7,max(far.x,far.y)),one=hash(id+.5),joint=min(smoothstep(.002,.008+far.x*.15,gap.x),smoothstep(.002,.008+far.y*.055,gap.y));
+vec3 flat2=mix(${dark},${light},.5)*.97,brick=mix(${dark},${light},one)*(.86+.24*hash(id+4.))*(.93+.14*vn(vec2(along*9.,vP.y*31.)));brick=mix(${line},brick,joint);brick=mix(flat2,brick,seen);`;
+/** The pale house across the street gets bricks between its stone sills, and the board over its shop goes down to the awning. */
+const ACROSS = `if(vP.x>6.5&&vP.z>-9.&&vP.y>.5){float warm=smoothstep(.10,.24,t.r-t.b),l=dot(t.rgb,vec3(.3,.59,.11));
+${rows("vec3(.44,.325,.30)", "vec3(.35,.255,.245)", "brick*.42")}float wall=step(5.05,vP.y)*(1.-warm)*smoothstep(.34,.44,l)*smoothstep(.86,.78,l);
+t.rgb=mix(t.rgb*mix(vec3(.68,.62,.61),vec3(.74,.72,.72),warm),brick*(.35+.95*l),wall);solid=wall;
+if(vP.y>3.02&&vP.y<3.9&&warm>.0)t.rgb=vec3(.075,.12,.13);}`;
+/** And where the painting of a brick house has only a hint of bricks, they are drawn one by one. */
+const BRICKS = `{float l=dot(soft,vec3(.3,.59,.11)),wall=smoothstep(1.10,1.24,soft.r/max(.02,soft.g))*smoothstep(1.03,1.16,t.r/max(.02,t.g))*smoothstep(.46,.36,l)*step(4.9,vP.y);
+if(wall>.01){${rows("vec3(.335,.222,.21)", "vec3(.275,.185,.178)", "brick*1.16+vec3(.03,.03,.035)")}t.rgb=mix(t.rgb,brick*clamp(l/.27,.55,1.3),wall);solid=wall;}}`;
 /** The street where the power is out, and the circuit that brings it back. */
 export class Electric implements Live {
   readonly glows: T.Object3D[] = [];
@@ -292,6 +302,8 @@ export class Electric implements Live {
   readonly #night = new Night();
   readonly #circuit: Tubes;
   readonly #pairs: Tubes;
+  /** What goes through the air to the sign. On the wet stones it would only be scratches, so it isn't in their mirror. */
+  readonly #free: Tubes;
   readonly #lever: Tubes;
   readonly #swing = new T.Group();
   readonly #named = { value: 0 };
@@ -323,10 +335,16 @@ export class Electric implements Live {
     // Every painting here is drawn with a fine pen: what is darker than what lies around it gets darker still.
     scene.sky.material.fragmentShader = evening(scene.sky.material.fragmentShader);
     if (tex.sky) tex.sky.wrapS = T.RepeatWrapping;
-    // The pale house across the street is of brick, as in the drawing, so that the lamps are what one sees. Its windows stay.
-    const walls = new Set([...scene.houses.values()].flat().map((o) => o.material));
-    for (const m of walls)
-      m.fragmentShader = pen(m.fragmentShader).replace("vec3 n=normalize", `${BRICKS}vec3 n=normalize`);
+    // In the evening of the drawing the stone of the sills is dark grey, and in the paintings of the town it is nearly white.
+    const DIM =
+      "{float l=dot(t.rgb,vec3(.3,.59,.11)),grey=(1.-smoothstep(.07,.17,max(t.r,max(t.g,t.b))-min(t.r,min(t.g,t.b))))*smoothstep(.36,.56,l);t.rgb*=mix(vec3(.93),vec3(.64,.66,.69),grey*(1.-solid));}";
+    // The houses wear the paintings of the town, which are small for a street that one sees from so near. What smears in them is drawn.
+    for (const [sheet, all] of scene.houses)
+      for (const m of new Set(all.map((o) => o.material)))
+        m.fragmentShader = pen(m.fragmentShader).replace(
+          "vec3 n=normalize",
+          `${sheet === "left" ? BRICKS : sheet === "right" ? `${BRICKS}${ACROSS}` : ""}${/^(left|right|far)$/.test(sheet) ? DIM : ""}vec3 n=normalize`,
+        );
     const add = (o: T.Object3D) => {
       this.#made.push(o);
       scene.scene.add(o);
@@ -345,7 +363,7 @@ export class Electric implements Live {
         .replace("void main(){", "uniform float called;void main(){")
         .replace(
           "vec3 n=normalize",
-          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4397&&vU.y>.195;float named=vU.y>.3211?called:reached(vP);if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
+          "bool sign=vU.x>.155&&vU.x<.595&&vU.y<.4758&&vU.y>.2469;float named=vU.y>.3650?called:reached(vP);if(sign){float q=max(t.r,max(t.g,t.b));t.rgb=mix(vec3(.55,.57,.66)*(q*q*1.15+.10),t.rgb*(1.+.3*q),named);}vec3 n=normalize",
         )
         .replace(
           /}$/,
@@ -360,9 +378,10 @@ export class Electric implements Live {
     add(this.#night.light);
 
     const { tubes, rounds, lever, around } = circuit();
-    const { tubes: lines, comes } = pairs();
+    const { tubes: lines, free, comes } = pairs();
     this.#circuit = new Tubes(tubes, around, rounds);
     this.#pairs = new Tubes(lines, comes);
+    this.#free = new Tubes(free, comes);
     const { switch: s } = C;
     this.#lever = new Tubes(
       [
@@ -381,7 +400,8 @@ export class Electric implements Live {
     );
     this.#swing.position.set(C.x + 0.03, s.low, s.z);
     this.#swing.add(this.#lever.group);
-    for (const o of [this.#circuit.group, this.#pairs.group, this.#swing]) add(o);
+    for (const o of [this.#circuit.group, this.#pairs.group, this.#free.group, this.#swing]) add(o);
+    scene.flat.push(this.#free.group);
     this.glows.push(this.#lamps.halo, this.#strings.halo);
     scene.power.value = 0;
     this.#set(0);
@@ -487,6 +507,7 @@ export class Electric implements Live {
     const runs = this.#time >= 0 ? dt * RUNS : 0;
     this.#circuit.step(now.loop, runs);
     this.#pairs.step(now.pairs, runs * 1.6);
+    this.#free.step(now.pairs, runs * 1.6);
     this.#lever.step(now.loop, runs);
     this.#swing.rotation.z = -OPEN * (1 - this.#closed);
     this.#named.value = ease((now.pairs + AFTER.line - AFTER.sign) / 0.3);
@@ -529,7 +550,7 @@ export class Electric implements Live {
     this.#lamps.dispose();
     this.#strings.dispose();
     this.#night.dispose();
-    for (const t of [this.#circuit, this.#pairs, this.#lever]) t.dispose();
+    for (const t of [this.#circuit, this.#pairs, this.#free, this.#lever]) t.dispose();
     for (const o of this.#made)
       if (o instanceof T.Mesh && !(o instanceof T.InstancedMesh)) {
         o.geometry.dispose();

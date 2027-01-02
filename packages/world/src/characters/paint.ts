@@ -185,7 +185,7 @@ void main() {
   vec4 view = viewMatrix * world;
   // A copy that is inside out has its way out against the direction of its faces.
   // From far away the line of the pen stays as fine as a pen is, and doesn't vanish: at least a dot and a bit of a sharp phone.
-  float fine = clamp(-view.z / projectionMatrix[1][1] * 0.0017 / max(wide, 0.0001), 1.0, 3.5);
+  float fine = clamp(-view.z / projectionMatrix[1][1] * 0.0022 / max(wide, 0.0001), 1.0, 3.2);
   view.xy += n * wide * fine * out_ * paint.a;
   view.z -= deep;
   gl_Position = projectionMatrix * view;
@@ -398,7 +398,7 @@ function strips({ geometry: g, skeleton }: SkinnedMesh) {
   const index = g.getIndex();
   for (let i = 0; i < (index?.count ?? p.count); i += 3) {
     const which = [0, 1, 2].map((k) => index?.getX(i + k) ?? i + k);
-    at.forEach((v, k) => v.fromBufferAttribute(p, which[k] as number));
+    for (const k of [0, 1, 2] as const) at[k].fromBufferAttribute(p, which[k] as number);
     const [a, b, c] = at;
     const long = Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a));
     const wide = side.subVectors(b, a).cross(other.subVectors(c, a)).length() / (long || 1);

@@ -22,7 +22,7 @@ export const electric: TownPlace = {
     tower: new URL("../../assets/town/square/tower.avif", import.meta.url).href,
   },
   size: 1_050_000,
-  people: { sun: "#e6e4ff", shade: "#7f83bd", edge: "#ffb66e", bright: 1.2, from: [0.5, 0.62, 0.6] },
+  people: { sun: "#fbeeea", shade: "#7a78ad", edge: "#ffb66e", bright: 1.1, from: [0.5, 0.62, 0.6] },
 };
 
 /** Where one stands at the switch. */

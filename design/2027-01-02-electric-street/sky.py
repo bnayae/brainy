@@ -54,18 +54,18 @@ if __name__ == "__main__":
     big = fbm(11, 9, 2, wx * .6, wy * .6) * .66 + fbm(30, 26, 5, wx, wy, .60) * .34
     far = fbm(20, 30, 2, wx * .5, wy * .3) * .66 + fbm(56, 60, 4, wx, wy, .58) * .34
     E = el[:, None]
-    line = .520 - .012 * np.clip((E - 30) / 20, 0, 1)
+    line = .508 - .012 * np.clip((E - 30) / 20, 0, 1)
     edge = lambda v, l, soft: np.clip((v - l) / soft + .5, 0, 1)
     smooth = lambda t: t * t * (3 - 2 * t)
     # Mostly the paper was wet and the colour ran. Here and there the brush left an edge.
-    wet = .045 + .13 * np.clip((fbm(16, 12, 3) - .44) * 5 + .2, 0, 1)
-    body = smooth(edge(big, line + .01, wet)) * .62 + smooth(edge(big, line + .045, .10)) * .38
+    wet = .028 + .10 * np.clip((fbm(16, 12, 3) - .44) * 5 + .2, 0, 1)
+    body = smooth(edge(big, line + .01, wet)) * .78 + smooth(edge(big, line + .045, .10)) * .22
     low = smooth(edge(far, .545, wet * .9)) * np.clip((32 - E) / 8, 0, 1) * np.clip((E - 6) / 5, 0, 1)
     page = air * (1.04 + .34 * (fbm(13, 16, 5, wx, wy, .6) - .5))[..., None]
     # Light catches the air right beside a cloud.
     rim = np.clip(nd.gaussian_filter(body, (22, 34), mode="wrap") * 2 - body * 3, 0, 1)
     page = page * (1 + .22 * rim[..., None])
-    inside = dark * (1.04 + .75 * (fbm(20, 24, 5, wx, wy, .6) - .5)[..., None])
+    inside = dark * (.96 + .75 * (fbm(20, 24, 5, wx, wy, .6) - .5)[..., None])
     page = page * (1 - body[..., None]) + inside * body[..., None]
     page = page * (1 - low[..., None] * .85) + (dark * 1.08) * low[..., None] * .85
     page = page.astype(np.float32); page = strokes(page, 5) * .5 + nd.gaussian_filter(page, (1.2, 1.2, 0), mode="wrap") * .5

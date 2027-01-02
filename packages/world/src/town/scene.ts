@@ -527,7 +527,7 @@ export class PlaceScene {
         vertexShader:
           "varying vec3 vP;varying vec2 vU;varying float vS;void main(){vS=1.;vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}",
         fragmentShader: `${HEAD}uniform sampler2D table,mir;uniform mat4 mv;uniform float wet;${F.dry ? "uniform sampler2D litMap;" : ""}
- void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.,keen=0.;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
+ void main(){float on=0.,t2,soak=wet,pool=0.,gloss=1.;vec3 beam=vec3(0.);vec2 u=vP.xz;${F.paint}
  ${
    F.dry && sun
      ? `vec3 up=normalize(cross(dFdx(vP),dFdy(vP)));c=grade(c,1.);vec2 q=(u-${V([sun.middle[0], sun.middle[2]])})/${f(2 * sun.wide)}+.5;float lit=q.x<0.||q.x>1.||q.y<0.||q.y>1.?1.:texture2D(litMap,q).r;c=up.y>.5?mix(c*${V(sun.shade)},c*${V(sun.colour)},lit):sunny(c,vP,up);gl_FragColor=vec4(mist(c,vP),1.);${END}}`
@@ -535,10 +535,8 @@ export class PlaceScene {
        ? "c=lamps(grade(c,1.),vP,vec3(0.,1.,0.))+beam;gl_FragColor=vec4(mist(c,vP),1.);}"
        : ` c=grade(c,1.)*mix(.80,1.,on);c=lamps(c,vP,vec3(0.,1.,0.));
  float n=vn(u*.42+4.)*.6+vn(u*1.3)*.28+vn(u*4.5)*.12,pud=smoothstep(.56,.60,n)*soak,edge=smoothstep(.535,.56,n)*(1.-pud)*soak;pud=max(pud,pool);edge*=1.-pool;
- vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w,s0=s;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0015,pud))).rgb;r/=5.;
- float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud+.22*pool,0.,.88)*(1.-.45*on)*mix(gloss,1.,pud))+beam;
- // Bright coloured light draws a long straight stroke on wet stone.
- if(keen>0.){vec3 g=vec3(0.);float side=(vn(vec2(u.x*2.,u.y*9.))-.5)*.006;float drop=vn(vec2(u.x*46.,u.y*7.))*.7+vn(vec2(u.x*17.,u.y*3.))*.3;for(int k=0;k<9;k++){vec3 z=texture2D(mir,s0+vec2(side,(float(k)-4.5+1.6*drop)*.011)).rgb;float q=max(z.r,max(z.g,z.b));g+=z*smoothstep(.26,.52,q-min(z.r,min(z.g,z.b)))*smoothstep(.60,.88,q)*mix(2.,.75,smoothstep(.22,.45,z.r-z.b));}g*=.26*keen;c+=g/(1.+.5*g)*(1.-.8*pud);}gl_FragColor=vec4(mist(c,vP),1.);}`
+ vec4 m=mv*vec4(vP,1.);vec2 s=m.xy/m.w;s+=(vec2(vn(u*7.),vn(u*7.+31.))-.5)*mix(.020,.003,pud);vec3 r=vec3(0.);for(int k=0;k<5;k++)r+=texture2D(mir,s+vec2(0.,(float(k)-2.)*mix(.020,.0006,pud))).rgb;r/=5.;
+ float f=pow(1.-max(0.,normalize(cameraPosition-vP).y),2.2);c*=1.-.40*pud-.16*edge;c=mix(c,r*vec3(.92,.94,1.05),clamp((.10+.62*f)*mix(.46,1.,pud)*soak+.16*pud+.22*pool,0.,.88)*(1.-.45*on)*mix(gloss,1.,pud))+beam;gl_FragColor=vec4(mist(c,vP),1.);}`
  }`,
       }),
     );
