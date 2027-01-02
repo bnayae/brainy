@@ -233,7 +233,7 @@ export class Lay {
     const both = now.includes(lay.on) && now.includes(lay.over);
     if (over) {
       // Touching the other one turns the two round. A third word may come once it was told what moved in these two.
-      if (id === over.id) this.#set({ word: over, over: word });
+      if (id === over.id) this.#set({ word: over, over: word, missed: null });
       else if (id !== word.id && step === "told") this.#set({ word: this.#word(id), over: word });
       return;
     }

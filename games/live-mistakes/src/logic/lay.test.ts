@@ -104,6 +104,9 @@ test("where only the throat tells them apart one finds it there, and nothing say
   expect([lay.state.step, lay.state.missed]).toEqual(["where", "same"]);
   lay.feel("lips");
   expect([lay.state.step, lay.state.missed]).toEqual(["where", "less"]);
+  // Whoever turns the two round looks again, and nothing of the miss stays.
+  lay.touch("this");
+  expect([lay.state.word.id, lay.state.missed]).toEqual(["this", null]);
   lay.feel("throat");
   expect(lay.state.step).toBe("told");
 });
