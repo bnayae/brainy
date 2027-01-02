@@ -184,6 +184,37 @@ const mexico = {
   flag: new URL("../../../assets/town/flags/mexico.avif", import.meta.url).href,
   sheets: new URL("../../../assets/town/globe-mexico/sheets.avif", import.meta.url).href,
 };
+const netherlands = {
+  face: new URL("../../../assets/town/globe-netherlands/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-netherlands/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-netherlands/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-netherlands/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-netherlands/ground.avif", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-netherlands/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-netherlands/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-netherlands/sheets.avif", import.meta.url).href,
+};
+const usa = {
+  face: new URL("../../../assets/town/globe-usa/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-usa/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-usa/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-usa/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-usa/ground.avif", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-usa/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-usa/edge.webp", import.meta.url).href,
+  flag: new URL("../../../assets/town/flags/usa.avif", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-usa/sheets.avif", import.meta.url).href,
+};
+const madagascar = {
+  face: new URL("../../../assets/town/globe-madagascar/face.webp", import.meta.url).href,
+  far: new URL("../../../assets/town/globe-madagascar/far.avif", import.meta.url).href,
+  farUp: new URL("../../../assets/town/globe-madagascar/far-up.avif", import.meta.url).href,
+  near: new URL("../../../assets/town/globe-madagascar/near.avif", import.meta.url).href,
+  ground: new URL("../../../assets/town/globe-madagascar/ground.avif", import.meta.url).href,
+  shadow: new URL("../../../assets/town/globe-madagascar/shadow.webp", import.meta.url).href,
+  edge: new URL("../../../assets/town/globe-madagascar/edge.webp", import.meta.url).href,
+  sheets: new URL("../../../assets/town/globe-madagascar/sheets.avif", import.meta.url).href,
+};
 
 /** The far painting, and before it the two sides of what is near: an upright picture, and one on its side. */
 const paintings = (
@@ -581,6 +612,89 @@ export const lands: readonly Land[] = [
       shadow: { picture: mexico.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
       wall: { picture: mexico.edge, behind: 6.4, high: 0.62, tile: 5 },
       told: { flag: mexico.flag, sheets: mexico.sheets },
+    },
+  },
+  {
+    id: "NL",
+    find: ["היא בצפון מערב אירופה, לחוף הים הצפוני", "שכנה של גרמניה ושל בלגיה"],
+    fact: "בערך רבע מהשטח שלה נמוך מפני הים.",
+    source: "https://www.pbl.nl/en/correction-wording-flood-risks-for-the-netherlands-in-ipcc-report",
+    face: { picture: netherlands.face, west: 3.2, south: 50.6, side: 4.2 },
+    waits: true,
+    // Windmills along a canal, and a brick house with a bicycle at its door.
+    landscape: {
+      boards: paintings(
+        netherlands,
+        0.769,
+        {
+          far: { at: [-222, -130], size: [444, 790], water: [0, 0.33] },
+          high: 262,
+          left: [-204, 234],
+          right: [9, 234],
+        },
+        {
+          far: { at: [-470, -92], size: [940, 529], water: [0, 0.32] },
+          high: 236,
+          left: [-412, 34],
+          right: [232, 34],
+        },
+      ),
+      ground: { picture: netherlands.ground, tile: [5.4, 4.2] },
+      shadow: { picture: netherlands.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: netherlands.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: netherlands.sheets },
+    },
+  },
+  {
+    id: "US",
+    find: ["היא בצפון אמריקה, בין שני אוקיינוסים", "שכנה של קנדה ושל מקסיקו"],
+    fact: "נהר הקולורדו חפר בה קניון בעומק של כקילומטר וחצי.",
+    source: "https://www.nps.gov/grca/learn/management/statistics.htm",
+    face: { picture: usa.face, west: -171, south: 17, side: 105 },
+    waits: true,
+    // The Grand Canyon towards evening, with a condor over it and a cabin on its edge.
+    landscape: {
+      boards: paintings(
+        usa,
+        0.834,
+        {
+          far: { at: [-222, -20], size: [444, 790], water: [0, 0.37] },
+          high: 262,
+          left: [-204, 234],
+          right: [-9, 234],
+        },
+        {
+          far: { at: [-395, -20], size: [940, 529], water: [0, 0.28] },
+          high: 236,
+          left: [-412, 34],
+          right: [216, 34],
+        },
+      ),
+      ground: { picture: usa.ground, tile: [5.8, 3.7] },
+      shadow: { picture: usa.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: usa.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { flag: usa.flag, sheets: usa.sheets },
+    },
+  },
+  {
+    id: "MG",
+    find: ["אי גדול ליד אפריקה", "ממזרח למוזמביק, באוקיינוס ההודי"],
+    fact: "יותר מ־100 מינים של למורים חיים במדגסקר, ובשום מקום אחר בעולם אין למורים בטבע.",
+    source: "https://lemur.duke.edu/protect/overview-madagascar-conservation-programs/why-madagascar-matters",
+    face: { picture: madagascar.face, west: 42.6, south: -26.2, side: 15 },
+    waits: true,
+    // The road between the baobabs, a white lemur, and a house by the rice fields.
+    landscape: {
+      boards: paintings(
+        madagascar,
+        0.82,
+        { far: { at: [-222, -130], size: [444, 790] }, high: 262, left: [-204, 234], right: [-5, 234] },
+        { far: { at: [-470, -92], size: [940, 529] }, high: 236, left: [-412, 34], right: [219, 34] },
+      ),
+      ground: { picture: madagascar.ground, tile: [5.8, 3.5] },
+      shadow: { picture: madagascar.shadow, up: [-2.6, -7.6], wide: [6.2, -3.4] },
+      wall: { picture: madagascar.edge, behind: 6.4, high: 0.62, tile: 5 },
+      told: { sheets: madagascar.sheets },
     },
   },
 ];

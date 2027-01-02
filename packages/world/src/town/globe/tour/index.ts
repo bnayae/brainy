@@ -374,7 +374,7 @@ export class Tour {
     const { here, home, near } = p.people;
     for (const [g, to] of [
       // A few of them stand further from those of Israel, so that both names have room.
-      [has.here, here - Math.max(0, 3 - has.here.first) * 0.4],
+      [has.here, here - Math.max(0, 3 - has.here.first) * 0.6],
       [has.home, home],
     ] as const) {
       g.group.position.copy(this.#site.foot).setY(0).addScaledVector(RIGHT, to).addScaledVector(BACK, near);
