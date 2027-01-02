@@ -167,6 +167,11 @@ export class Tubes {
     };
     this.group.add(this.#mesh);
   }
+  /** How far its small lights have gone, how far they are from each other, and how many there are. */
+  get lights() {
+    const { run, loop, many } = this.#u;
+    return { run: run.value, apart: loop.value / many.value, many: many.value };
+  }
   /** `dt`: how far what flows goes on, in metres. Less than nothing: the other way around. */
   step(time: number, dt: number) {
     const loop = this.#u.loop.value;

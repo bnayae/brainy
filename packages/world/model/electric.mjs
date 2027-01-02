@@ -2,7 +2,20 @@
 // The houses, the gate and the city are those of our town, taken out of its files. What is new here is the wall with its meters, the
 // bridge and the clock tower, and they wear the painting of design/2027-01-02-electric-street (atlas.py makes it first).
 import { mkdirSync, readFileSync } from "node:fs";
-import { BRIDGE, FLOOR, HALF, KERB, LAMPS, mid, onBridge, RISE, SHOPS, signX, TOWER, WALL } from "../src/electric/way.ts";
+import {
+  BRIDGE,
+  FLOOR,
+  HALF,
+  KERB,
+  LAMPS,
+  mid,
+  onBridge,
+  RISE,
+  SHOPS,
+  signX,
+  TOWER,
+  WALL,
+} from "../src/electric/way.ts";
 import { open, save, squeeze } from "./place-file.mjs";
 
 const town = (name) => open(new URL(`../assets/town/${name}/place.bin`, import.meta.url));

@@ -18,7 +18,7 @@ export const MID = `float bz=max(0.,${TURNS.toFixed(1)}-u.y),md=-bz*bz*${BEND},d
 /** The front of the concrete wall, and from where to where it goes along the street. */
 export const WALL = { x: -5.47, from: 11.08, painted: 2.94, to: -5.2, high: 4.7 } as const;
 /** Where on it a circuit may be: along the street, and how high. */
-export const ROOM = { from: 2.45, to: -2.95, low: 0.86, high: 4.3 } as const;
+export const ROOM = { from: 2.45, to: -2.72, low: 0.86, high: 4.3 } as const;
 /** Where one stands to work the switch. */
 export const STAND = { x: -4.95, z: -2.75 } as const;
 
@@ -34,25 +34,21 @@ export const ORDER: readonly number[] = [0, 1].flatMap((side) =>
   LAMPS.flatMap((_, i) => (i % 2 === side ? [i] : [])),
 );
 /**
- * The wires of the street run as in a real one: taut, and all of them as high as the sockets of the lamps. One goes past each side of a
- * socket and touches it there, on a bracket under it, so nothing hangs and nothing goes up or down on the way. ARM is how high that is,
- * and APART how far each of the two is from the middle.
+ * The two wires from the circuit to what it lights. They come down the wall beside it, go along its foot, and then in a shallow channel in
+ * the stone, where nobody stands or chooses: over the pavement, along the kerb, and into the foot of one post after another.
+ * The first of each pair is the one that lies lower on the wall and nearer to the kerb. They never cross.
  */
-export const ARM = RISE + 4.8;
-export const APART = 0.31;
-/** On each bracket, where its two wires are held. The first post across the street is a corner, so there it stands aslant. */
-export const HELD: readonly (readonly [Held, Held])[] = LAMPS.map(({ x, z }, i) => {
-  const [a, b] = i === 1 ? [APART * 0.72, APART * 0.72] : [APART, 0];
-  return [
-    { x: x - a, z: z - b },
-    { x: x + a, z: z + b },
-  ];
-});
-/** And on the one of the wall: one near it, and one further out. */
-export const HOOKS: readonly [Held, Held] = [
-  { x: WALL.x + 0.15, z: ROOM.to - 0.43 },
-  { x: WALL.x + 0.15 + 2 * APART, z: ROOM.to - 0.26 },
-];
+export const DUCT = {
+  /** Where they come down, how high they go along the foot of the wall, and where they leave it. */
+  down: [-2.98, -3.14],
+  foot: [RISE + 0.13, RISE + 0.29],
+  out: [-4.6, -4.76],
+  /** How far each of the two is from the middle of the channel, and how high it lies in it. */
+  apart: [0.08, -0.08],
+  lies: 0.03,
+} as const;
+/** How high in a lamp they go: from its foot, through its post, to the glass. */
+export const CLIMB = 5.02;
 /**
  * The signs of the shops, in the order in which they light up: on which side of the street, where along it, how high, how wide, and how
  * many times as wide as high. `room`: from where to where along the street the shop behind it is.
@@ -64,10 +60,6 @@ export const SHOPS = [
 ] as const;
 /** The middle of a sign, across the street. */
 export const signX = ({ side, z, wide }: (typeof SHOPS)[number]) => mid(z) + side * (HALF + 1.12 - wide / 2);
-interface Held {
-  x: number;
-  z: number;
-}
 /** The puddle in front of the wall: its middle, and how far it goes across the street and along it. */
 export const PUDDLE = { x: -1.5, z: 6.4, wide: 1.75, deep: 1.5 } as const;
 /** How high the middle of its bulb is over the pavement. */

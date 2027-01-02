@@ -6,7 +6,7 @@ import { drawingOf } from "./picks";
 import { firstPlan, plans } from "./plan";
 
 /** How long one sees the circuit work before the picture goes out to its lamp, in milliseconds. */
-const LOOKS = 900;
+const LOOKS = 300;
 
 /** And how long one sees what stops it, before one that works takes its place. */
 const STOPS = 1700;
@@ -63,7 +63,8 @@ export class Scene {
   }
   /** The hand has closed the circuit. */
   touched() {
-    if (this.#street.scene !== "solved") return;
+    const { scene, closed } = this.#street;
+    if (scene !== "solved" && !(scene === "first" && closed)) return;
     clearTimeout(this.#later);
     if (this.#stops) {
       const { exercise } = this.#street.lesson;

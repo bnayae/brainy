@@ -43,9 +43,10 @@ export const views = {
     tall: { from: [3.9, 4.4, 1.5], to: [-5.5, 1.5, -0.42], fov: 69 },
     circles: true,
   },
+  /** Near the first post, where one sees the current go up in it. A piece of the circuit is still there. */
   lamp: {
-    wide: { from: [1.9, 2.0, 5.2], to: [-5.0, 3.0, -3.4], fov: 52 },
-    tall: { from: [4.5, 1.9, 10.1], to: [-6, 4.1, -3.6], fov: 60 },
+    wide: { from: [0.9, 2.1, 2.9], to: [-4.9, 3.0, -4.9], fov: 50 },
+    tall: { from: [1.3, 2.1, 3.3], to: [-4.9, 3.15, -5.1], fov: 62 },
   },
   /** The shops across the street, from the pavement of the wall. */
   across: {

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { draws, type Plan, type PlanPart } from "./plan";
+import { draws, type Goal, type Plan, type PlanPart } from "./plan";
 import type { Tube } from "./tubes";
-import { ARM, LAMPS, ORDER, SHOPS, signX } from "./way";
+import { CLIMB, DUCT, LAMPS, ORDER, RISE, SHOPS } from "./way";
 
 const part = (
   sign: PlanPart["sign"],
@@ -35,42 +35,58 @@ const plan = (turn: 0 | 1): Plan => ({
 const far = (a: readonly number[], b: readonly number[]) =>
   Math.hypot(...a.map((v, i) => v - (b[i] as number)));
 
-test("two straight wires go from the wall to the socket of the lamp, and side by side they come back", () => {
+const pairs = (p: Plan, goal: Goal) => {
+  const { free } = draws(p, goal);
+  const [there, back] = free.map((t) => t.points) as [Tube["points"], Tube["points"]];
+  return [there, [...back].reverse()] as const;
+};
+test("the two wires come down the wall, lie in the stone, and go into the foot of the post", () => {
   for (const turn of [0, 1] as const)
     for (const lamp of ORDER) {
       const { x, z } = LAMPS[lamp] as (typeof LAMPS)[number];
-      const { free, tubes } = draws(plan(turn), { lamp });
-      expect(free).toHaveLength(2);
-      const [there, back] = free.map((t) => t.points) as [Tube["points"], Tube["points"]];
-      const home = [...back].reverse();
-      for (const one of [there, home]) {
-        // Under the glass, at the socket, on both sides of it.
-        expect(far(one.at(-1) as never, [x, ARM, z])).toBeLessThan(0.2);
-        // All of it is as high as the sockets: nothing hangs, and nothing goes up or down.
-        for (const p of one) expect(p[1]).toBe(ARM);
+      const drawn = draws(plan(turn), { lamp });
+      const both = pairs(plan(turn), { lamp });
+      for (const one of both) {
+        expect(far(one.at(-1) as never, [x, RISE + DUCT.lies, z])).toBeLessThan(0.1);
+        // Nothing of them is over the ground, where somebody runs.
+        for (const p of one) expect(p[1]).toBeLessThanOrEqual(RISE + DUCT.lies);
       }
-      expect(far(there.at(-1) as never, home.at(-1) as never)).toBeGreaterThan(0.3);
-      // They never meet on their way.
-      there.slice(0, -1).forEach((p, i) => {
-        expect(far(p, home[i] as never)).toBeGreaterThan(0.3);
-      });
-      // What goes through the air begins where the wire on the wall ends.
-      const ends = tubes.flatMap((t) => [t.points[0], t.points.at(-1)] as [number, number, number][]);
-      for (const one of [there, home])
+      // What lies in the stone begins where the wire on the wall ends.
+      const ends = drawn.tubes.flatMap((t) => [t.points[0], t.points.at(-1)] as [number, number, number][]);
+      for (const one of both)
         expect(Math.min(...ends.map((p) => far(p, one[0] as never)))).toBeLessThan(1e-9);
+      // One goes up in the post, and the other comes back where it went in, without a gap on the way around.
+      expect((drawn.post?.down ?? 0) - (drawn.post?.up ?? 0)).toBeCloseTo(CLIMB);
+      expect(drawn.free[1]?.flow).toBeCloseTo((drawn.post?.down ?? 0) + CLIMB);
+    }
+});
+test("the two wires never cross, on the wall and in the stone", () => {
+  type P = readonly number[];
+  const side = (a: P, b: P, c: P) =>
+    Math.sign(
+      ((b[0] ?? 0) - (a[0] ?? 0)) * ((c[1] ?? 0) - (a[1] ?? 0)) -
+        ((b[1] ?? 0) - (a[1] ?? 0)) * ((c[0] ?? 0) - (a[0] ?? 0)),
+    );
+  const cross = (one: readonly P[], two: readonly P[]) =>
+    one.slice(1).some((b, i) =>
+      two.slice(1).some((d, k) => {
+        const [a, c] = [one[i] as P, two[k] as P];
+        return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+      }),
+    );
+  for (const goal of [...ORDER.map((lamp) => ({ lamp })), ...SHOPS.map((_, shop) => ({ shop }))])
+    for (const turn of [0, 1] as const) {
+      const [a, b] = pairs(plan(turn), goal).map((l) => l.map(([x, , z]) => [x, z])) as [
+        number[][],
+        number[][],
+      ];
+      expect(cross(a, b), JSON.stringify(goal)).toBe(false);
+      const { tubes } = draws(plan(turn), goal);
+      const walls = tubes.filter((t) => t.points.length === 6).map((t) => t.points.map(([, y, z]) => [y, z]));
+      expect(walls).toHaveLength(2);
+      expect(cross(walls[0] as number[][], walls[1] as number[][])).toBe(false);
     }
 });
 test("behind the sign of a battery, a lamp and a switch is the real thing", () => {
   expect(draws(plan(0), { lamp: 0 }).things.map((t) => t.kind)).toEqual(["battery", "lamp", "switch"]);
-});
-test("the wires of a shop end at its sign, and on the same side of the street they come from above", () => {
-  SHOPS.forEach((s, shop) => {
-    for (const { points } of draws(plan(0), { shop }).free) {
-      const end = [points[0], points.at(-1)].find(
-        (p) => Math.abs((p?.[2] ?? 0) - s.z) < 0.2,
-      ) as unknown as number[];
-      expect(Math.abs((end[0] as number) - signX(s))).toBeLessThanOrEqual(s.wide / 2 + 1e-9);
-      expect(Math.abs((end[1] as number) - s.y)).toBeLessThanOrEqual(s.wide / s.flat / 2 + 1e-9);
-    }
-  });
 });

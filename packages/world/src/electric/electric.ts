@@ -4,7 +4,7 @@ import type { Doer, Doing } from "../characters/strike";
 import { Circles, RADIUS } from "../street/circles";
 import type { Part } from "../town/data";
 import type { Live, Rings, Stage } from "../town/live";
-import { Arms } from "./arms";
+import { channel } from "./channel";
 import { Lamps } from "./lamps";
 import { Night } from "./night";
 import { evening, pen } from "./pen";
@@ -17,6 +17,8 @@ import { Words } from "./words";
 
 /** How fast the small lights run along a loop, in metres a second. They only show which way the current goes. */
 const RUNS = 2.4;
+/** How long one sees into more and more of a post, from its foot to its socket, in seconds. */
+const CLIMBS = 1.15;
 /** And how quickly all of it is gone when the circuit opens, in seconds. */
 const ENDS = 0.5;
 /**
@@ -228,7 +230,6 @@ export class Electric implements Live {
   readonly #hears: Hears;
   readonly #made: T.Object3D[] = [];
   readonly #lamps: Lamps;
-  readonly #arms = new Arms();
   readonly #strings = new Strings();
   readonly #night = new Night();
   readonly #pairs: Tubes;
@@ -243,8 +244,15 @@ export class Electric implements Live {
     TINTS: { value: Array.from({ length: STRIPES }, () => new T.Vector3()) },
     LIT: { value: LAMPS.map(() => 0) },
   };
-  /** The circuit that is on the wall: its tubes, the two wires of its lamp through the air, and the lever of its switch. */
-  #now: { drawn: Drawn; plan: Plan; all: Tubes; air: Tubes; lever: Tubes | null } | null = null;
+  /** The circuit that is on the wall: its tubes, its two wires in the stone and the channel that they lie in, and the lever of its switch. */
+  #now: {
+    drawn: Drawn;
+    plan: Plan;
+    all: Tubes;
+    air: Tubes;
+    stone: ReturnType<typeof channel>;
+    lever: Tubes | null;
+  } | null = null;
   /** What takes its place once the hand is there. */
   #then: Plan | null = null;
   readonly #swing = new T.Group();
@@ -327,7 +335,6 @@ export class Electric implements Live {
     this.#lamps = new Lamps(scene, tex.street);
     add(this.#lamps.mesh);
     add(this.#lamps.halo);
-    add(this.#arms.mesh);
     add(this.#strings.group);
     add(this.#night.light);
 
@@ -419,9 +426,10 @@ export class Electric implements Live {
       this.#swing.position.set(...drawn.lever.at);
       this.#swing.add(lever.group);
     }
-    this.#now = { drawn, plan, all, air, lever };
-    scene.add(all.group, air.group);
-    this.#stage.scene.flat.push(air.group);
+    const stone = channel(drawn.channel);
+    this.#now = { drawn, plan, all, air, stone, lever };
+    scene.add(all.group, air.group, stone);
+    this.#stage.scene.flat.push(air.group, stone);
     this.#words.write(drawn, plan.size);
     this.#set(0);
   }
@@ -430,7 +438,10 @@ export class Electric implements Live {
     if (!was) return;
     this.#now = null;
     const { flat } = this.#stage.scene;
-    flat.splice(flat.indexOf(was.air.group), 1);
+    for (const o of [was.air.group, was.stone]) flat.splice(flat.indexOf(o), 1);
+    was.stone.removeFromParent();
+    was.stone.geometry.dispose();
+    was.stone.material.dispose();
     for (const t of [was.all, was.air, was.lever]) {
       t?.group.removeFromParent();
       t?.dispose();
@@ -538,20 +549,32 @@ export class Electric implements Live {
     const calm = this.#stage.calm ? 1e3 : 1;
     const gone = Math.max(0, 1 - this.#dark / ENDS);
     const loop = this.#time >= 0 ? this.#time * calm : gone > 0.5 ? 9 : -1;
-    const own = this.#now?.plan.parts.some((p) => p.sign === "lamp" && p.on)
-      ? this.#time >= 0
-        ? glows(this.#time * calm - SHINES)
-        : gone * gone
-      : 0;
+    const flows = !!this.#now?.plan.parts.some((p) => p.sign === "lamp" && p.on);
+    const own = flows ? (this.#time >= 0 ? glows(this.#time * calm - SHINES) : gone * gone) : 0;
     const t = this.#whole;
+    /** The same for what one sees in the posts: each opens from its foot up, and only then its lamp shines. */
+    const opens = (i: number) => {
+      const next = i - this.#kept.lamps;
+      const since = Math.max(
+        next < 0 ? 99 : -1,
+        this.#ends === "lamps" ? this.#coming - (next + 1) * AFTER.next : -1,
+        t < 0 ? -1 : t - AFTER.lamps - next * AFTER.next,
+      );
+      const is = i === this.#at && this.#goal === "lamps" && flows;
+      return Math.max(
+        ease(since / CLIMBS),
+        is ? (this.#time >= 0 ? ease((this.#time * calm) / CLIMBS) : gone) : 0,
+      );
+    };
     /** How much one of these is lit: what was lit before, what this circuit lights, and what comes by itself. */
     const much = (what: keyof Lit, i: number) => {
-      const kept = this.#kept[what];
-      const next = i - kept;
+      const next = i - this.#kept[what];
+      // Before a lamp shines one sees in its post how the current comes.
+      const waits = what === "lamps" ? SHINES : 0;
       return Math.max(
         next < 0 ? 1 : i === this.#at && what === this.#goal ? own : 0,
-        this.#ends === what ? glows(this.#coming - (next + 1) * AFTER.next) : 0,
-        t < 0 ? 0 : glows(t - AFTER[what] - next * AFTER.next),
+        this.#ends === what ? glows(this.#coming - (next + 1) * AFTER.next - waits) : 0,
+        t < 0 ? 0 : glows(t - AFTER[what] - next * AFTER.next - waits),
       );
     };
     // The houses one by one, and then faster, to the towers far behind them.
@@ -561,6 +584,7 @@ export class Electric implements Live {
       pairs: t < 0 ? -1 : t - AFTER.line,
       own,
       lamps: LAMPS.map((_, k) => much("lamps", ORDER.indexOf(k))),
+      posts: LAMPS.map((_, k) => opens(ORDER.indexOf(k))),
       shops: Array.from({ length: MANY.shops }, (_, i) => much("shops", i)),
       power: t < 0 ? 0 : Math.min(ALL, goes + goes ** 2 / 110),
       strings: t < 0 ? 0 : ease((t - AFTER.sign - 0.3) / 0.5),
@@ -594,6 +618,11 @@ export class Electric implements Live {
     this.#words.light(now.own > 0.3);
     this.#named.value = this.#whole < 0 ? 0 : ease((this.#whole - AFTER.sign) / 0.3);
     this.#lamps.set(now.lamps, high);
+    this.#lamps.inside(
+      now.posts,
+      this.still ? 0 : runs,
+      is?.drawn.post && { ...is.drawn.post, ...is.air.lights },
+    );
     for (const i of [0, 1, 2]) {
       this.#shops.SIGNS.value.setComponent(i, now.shops[2 * i] ?? 0);
       this.#shops.ROOMS.value.setComponent(i, now.shops[2 * i + 1] ?? 0);
@@ -634,8 +663,8 @@ export class Electric implements Live {
         line.set(house[0], house[1], house[2], house[3]);
         tint.set(house[4], house[5], house[6]).multiplyScalar(houses);
       } else if (one) {
-        line.set(WALL.x + 0.06, one.z, one.lo, one.hi);
-        tint.set(...(THROWS[one.colour] ?? [0, 0, 0])).multiplyScalar(one.on ? loop : 0);
+        line.set(one.x, one.z, one.lo, one.hi);
+        tint.set(...(THROWS[one.colour] ?? [0, 0, 0])).multiplyScalar(one.on ? loop * one.much : 0);
       } else tint.set(0, 0, 0);
     }
   }
@@ -656,7 +685,6 @@ export class Electric implements Live {
   dispose() {
     for (const o of this.#made) o.removeFromParent();
     this.#lamps.dispose();
-    this.#arms.dispose();
     this.#strings.dispose();
     this.#night.dispose();
     this.#take();
