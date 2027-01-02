@@ -269,7 +269,7 @@ test("on the bridge of the quarters a jump comes down on the next mark, and neve
   page,
 }) => {
   const errors = watch(page);
-  await opens(page, "fractions", "רחוב השברים");
+  await opens(page, "fractions", "אזור השברים");
   await walk(page, [-6.3, 5], 0.7);
   await walk(page, [-1.5, 5], 0.6);
   await pace(page, 2);
