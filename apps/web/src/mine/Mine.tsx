@@ -3,7 +3,7 @@ import { Go, type MenuPage } from "@brainy/ui";
 import { type Onward, Sky } from "@brainy/ui/cards";
 import { characterById } from "@brainy/world/characters/list";
 import { titles, views } from "@brainy/world/town/places";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import BagPage from "../bag/Page";
 import { areas } from "../bag/things";
 import { sets, useCards } from "../cards";
@@ -11,12 +11,14 @@ import { today } from "../count/count";
 import { home, inGames } from "../games";
 import { Line } from "../path/line";
 import { Mountain } from "../path/Mountain";
-import type { Frame } from "../path/mountain";
 import { type Lit, lit } from "../path/path";
 import { sitting } from "../path/pictures";
 import bag from "../path/pictures/bag.webp";
+import { newOf, wasSeen } from "../path/seen";
+import { Tools } from "../path/Tools";
 import { Way } from "../path/Way";
 import { cardBy, codeOf, LONG, written } from "./codes";
+import { behind, inRows, rowsOf } from "./sky";
 import "./mine.css";
 
 const CODE = "code";
@@ -35,7 +37,11 @@ const LEADS: Record<string, [place: string, name?: string][]> = {
 /** What is one's own, in one place and from every menu. It lies over the game, and the way back leads to the same point. */
 const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) => {
   const [known] = useState(lit);
+  const [young] = useState(() => newOf(known));
+  // Seen from now on. Only the first look at them lights them.
+  useEffect(() => wasSeen(known), [known]);
   const [who] = useState(() => characterById(localStorage.getItem("brainy.character")).id);
+  const [help, setHelp] = useState(false);
   const [subject, setSubject] = useState<string>();
   const [page, one] = inside?.split("/") ?? [];
   const go = (place: string) => {
@@ -63,7 +69,10 @@ const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) =
         {
           id: "mine",
           title: "האזור שלי",
-          cards: all.flatMap((s) => s.cards),
+          cards: inRows(
+            all.flatMap((s) => s.cards),
+            held,
+          ),
           ties: all.flatMap((s) => s.ties),
         },
       ]
@@ -92,7 +101,13 @@ const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) =
   const area = !page || page === BAG;
   const open = one === undefined ? null : one;
   return (
-    <div className="mn" role="dialog" aria-modal="true" aria-label="האזור שלי">
+    <div
+      className="mn"
+      role="dialog"
+      aria-modal="true"
+      aria-label="האזור שלי"
+      style={{ "--rows": rowsOf(Math.max(1, held.length)).rows } as CSSProperties}
+    >
       {page === WAY ? (
         <Way
           lit={known}
@@ -128,7 +143,19 @@ const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) =
           />
         )
       )}
-      {area && <Hill lit={known} who={who} onInside={onInside} />}
+      {area && <Hill lit={known} young={young} who={who} cards={held.length} onInside={onInside} />}
+      {!page && (
+        <>
+          <Tools onMenu={onMenu} help={help} onHelp={() => setHelp(!help)} />
+          {help && (
+            <div className="pw-help mn-help b-over" role="status">
+              <p>כל כוכב הוא קלף של משהו שגיליתם. לוחצים עליו, והוא מתהפך.</p>
+              <p>כל פנס על ההר הוא דבר שכבר הבנתם.</p>
+              <p>בתיק נמצא מה שמצאתם בדרך.</p>
+            </div>
+          )}
+        </>
+      )}
       {page === BAG && (
         <BagPage
           area={areas["geometry-fields"] as (typeof areas)[string]}
@@ -146,25 +173,20 @@ const Mine: MenuPage["Page"] = ({ inside, onInside, onBack, onMenu, onClose }) =
 };
 export default Mine;
 
-/** How the mountain lies behind the cards: far away, and the moon on the other side. */
-const behind =
-  (line: Line) =>
-  (w: number, h: number): Frame => {
-    const wide = w > h;
-    const long = line.who.x - (line.lanterns[0]?.x ?? 0);
-    const most = wide ? Math.max(56, h / 9) : 66;
-    return {
-      w,
-      h,
-      unit: Math.max(most * 0.6, Math.min(most, ((wide ? 0.2 : 0.55) * w) / Math.max(0.1, long))),
-      end: wide ? [0.8, 0.5] : [0.77, 0.56],
-      foot: wide ? [0.58, 0.7] : [0.2, 0.74],
-      moon: 0.72,
-      empty: true,
-    };
-  };
 /** The hill across the valley: whoever plays sits there beside the bag and looks at the mountain. */
-function Hill({ lit, who, onInside }: { lit: readonly Lit[]; who: string; onInside(to: string): void }) {
+function Hill({
+  lit,
+  young,
+  who,
+  cards,
+  onInside,
+}: {
+  lit: readonly Lit[];
+  young: readonly number[];
+  who: string;
+  cards: number;
+  onInside(to: string): void;
+}) {
   const line = useMemo(
     () =>
       new Line(
@@ -173,7 +195,7 @@ function Hill({ lit, who, onInside }: { lit: readonly Lit[]; who: string; onInsi
       ),
     [lit],
   );
-  const frame = useMemo(() => behind(line), [line]);
+  const frame = useMemo(() => behind(cards), [cards]);
   const [sits, setSits] = useState<string>();
   useEffect(() => {
     let here = true;
@@ -187,7 +209,7 @@ function Hill({ lit, who, onInside }: { lit: readonly Lit[]; who: string; onInsi
   }, [who]);
   return (
     <div className="mn-hill">
-      <Mountain line={line} character={who} frame={frame} onPress={() => onInside(WAY)} />
+      <Mountain line={line} character={who} frame={frame} young={young} onPress={() => onInside(WAY)} />
       <button type="button" className="mn-way" onClick={() => onInside(WAY)}>
         ההתקדמות שלי
       </button>

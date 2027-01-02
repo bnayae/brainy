@@ -22,7 +22,7 @@ test("the path never goes down, whatever the time between two of them", () => {
     last = z;
   }
   expect(flatFor(0)).toBeLessThan(flatFor(5));
-  expect(flatFor(1000)).toBe(0.32);
+  expect(flatFor(1000)).toBe(0.5);
 });
 test("the strips lie one beside the other, and each thing of the picture has one place", () => {
   const line = new Line(many, 60);

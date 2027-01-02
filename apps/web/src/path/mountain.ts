@@ -28,6 +28,9 @@ const OFF = of(1 / 2, 1 / 2, LAMP);
 const LIGHT = { lamp: [0.06, 0.19], who: [0.14, 0.45] } as const;
 /** So far one part of the rock goes on over the next one. Up to here its first step is flat. */
 const SOFT = 0.35;
+const LEDGE = 0.1;
+/** What leans is laid in parts of this width. */
+const PART = 0.05;
 /** Where the rock goes on under the end of its picture. */
 const LOWER = 3.3;
 /** Lanterns are never drawn smaller than in a mountain of this unit. */
@@ -161,11 +164,14 @@ export function drawMountain(
   {
     t = 0,
     chosen = -1,
+    young = [],
     scale = 1,
     part,
   }: {
     t?: number;
     chosen?: number;
+    /** Lanterns that nobody saw lit yet, by their order. They are lit now, one after the other. */
+    young?: readonly number[];
     scale?: number;
     /** Only what stays the same while nobody moves it, or only what lives over that. */
     part?: "still" | "alive";
@@ -202,17 +208,38 @@ export function drawMountain(
     const R = p.rock;
     const px = wideOf(R) / (ROCK.left + PERIOD);
     const tall = ROCK.top + ROCK.deep;
+    let ink = c;
     /** A part of the picture, between two points of it and two of the screen. `z`: how high the picture is at its two ends. */
     const lay = (from: number, to: number, x0: number, x1: number, z0: number, z1 = z0) => {
       const a = Math.round(x0 * scale) / scale;
       const b = Math.round(x1 * scale) / scale;
       if (b <= 0 || a >= w || b <= a) return;
-      c.save();
+      ink.save();
       // It leans, and so it has no steps of its own.
-      c.transform(1, (atY(z1) - atY(z0)) / (b - a), 0, 1, a, atY(ROCK.top + z0));
+      ink.transform(1, (atY(z1) - atY(z0)) / (b - a), 0, 1, a, atY(ROCK.top + z0));
       const left = Math.max(0, (ROCK.left + from) * px);
-      c.drawImage(R, left, 0, Math.max(0.5, (to - from) * px), highOf(R), 0, 0, b - a, tall * U);
-      c.restore();
+      ink.drawImage(R, left, 0, Math.max(0.5, (to - from) * px), highOf(R), 0, 0, b - a, tall * U);
+      ink.restore();
+    };
+    /** Draws a piece that comes or goes little by little from one side to the other, so that no edge is seen. */
+    const faded = (from: number, to: number, comes: boolean, draw: () => void) => {
+      // On whole pixels, or a thin line is left at its sides.
+      const [x0, x1] = [from, to].map((x) => Math.round(x * scale) / scale) as [number, number];
+      if (x1 <= 0 || x0 >= w) return;
+      const [piece, g] = sheet(Math.ceil((x1 - x0) * scale), Math.ceil(h * scale));
+      g.scale(scale, scale);
+      g.translate(-x0, 0);
+      g.imageSmoothingQuality = "high";
+      ink = g;
+      draw();
+      ink = c;
+      const k = g.createLinearGradient(x0, 0, x1, 0);
+      k.addColorStop(comes ? 1 : 0, "#000");
+      k.addColorStop(comes ? 0 : 1, "transparent");
+      g.globalCompositeOperation = "destination-in";
+      g.fillStyle = k;
+      g.fillRect(x0, 0, x1 - x0, h);
+      c.drawImage(piece, x0, 0, piece.width / scale, piece.height / scale);
     };
     const ends = atX(line.end);
     const rock = (down: number) => {
@@ -225,14 +252,52 @@ export function drawMountain(
       }
       lay(-ROCK.left, ROCK.run / 2, edge, atX(0), -down);
       let [last, top] = [0, 0];
-      for (const s of line.strips) {
+      const after: (() => void)[] = [];
+      /** What is drawn only under the line of the path, so that the path itself stays sharp. */
+      const under = (x: number, wide: number, draw: () => void) => {
+        c.save();
+        c.beginPath();
+        c.moveTo(atX(x), h * 9);
+        for (let i = 0; i <= 8; i++) {
+          const at = x + (i / 8) * wide;
+          c.lineTo(atX(at), atY(line.at(at) - down - 0.05));
+        }
+        c.lineTo(atX(x + wide), h * 9);
+        c.clip();
+        draw();
+        c.restore();
+      };
+      for (const [i, s] of line.strips.entries()) {
         const turn = Math.floor(s.from / ROCK.steps);
         const [from, to] = [s.from, s.to].map((v) => (v - turn * ROCK.steps) * ROCK.run) as [number, number];
-        lay(from, to, atX(s.x), atX(s.x + s.w), turn * HIGHER - down);
+        const high = turn * HIGHER - down;
+        // A wide ledge isn't a narrow one that is drawn out: it goes on with the rock of the slope, laid flat.
+        const own = Math.min(s.w, Math.max(to - from, 0.1));
+        if (s.from % 1 || s.w <= 0.24) lay(from, to, atX(s.x), atX(s.x + s.w), high);
+        else {
+          lay(from, from + own, atX(s.x), atX(s.x + own), high);
+          const level = line.at(s.x + s.w / 2) - down;
+          const first = -ROCK.left + 0.1 + ((i * 0.37) % (ROCK.left - s.w - 0.2));
+          /** The flat rock between two points of the ledge, which may lie a little over its ends. */
+          const flat = (x0: number, x1: number) => {
+            for (let x = x0; x < x1 - 1e-6; x += PART) {
+              const at = first + x;
+              const on = Math.min(PART, x1 - x);
+              lay(at, at + on, atX(s.x + x), atX(s.x + x + on), level - before(at), level - before(at + on));
+            }
+          };
+          faded(atX(s.x + own - LEDGE), atX(s.x + own), true, () => flat(own - LEDGE, own));
+          flat(own, s.w);
+          after.push(() =>
+            under(s.x + s.w, LEDGE, () =>
+              faded(atX(s.x + s.w), atX(s.x + s.w + LEDGE), false, () => flat(s.w, s.w + LEDGE)),
+            ),
+          );
+        }
         [last, top] = [to, turn * HIGHER];
       }
+      for (const draw of after) draw();
       // What nobody knows yet is the slope again, in short parts that rise more and more.
-      const PART = 0.05;
       const z = (over: number) => line.at(line.end + over);
       for (let k = 0; ends + k * ROCK.left * U < w; k++) {
         const start = k * ROCK.left;
@@ -248,22 +313,24 @@ export function drawMountain(
             z(over) - before(from) - down,
             z(to) - before(from + PART) - down,
           );
-          // The one before it goes on a little over the new one, and fades.
-          if (x >= SOFT) continue;
-          c.globalAlpha = 1 - (x + PART / 2) / SOFT;
-          if (k) lay(x, x + PART, ends + over * U, ends + to * U, z(over) - down, z(to) - down);
-          else {
-            // So do the steps, but for what stands above the slope.
-            const [at, high] = last + x > PERIOD ? [last + x - PERIOD, top + HIGHER] : [last + x, top];
-            c.save();
-            c.beginPath();
-            c.rect(0, atY(z(over) - down - 0.03), w, h * 9);
-            c.clip();
-            lay(at, at + PART, ends + over * U, ends + to * U, high - down);
-            c.restore();
-          }
-          c.globalAlpha = 1;
         }
+        // The one before it goes on a little over the new one, and fades. So do the steps, under the slope.
+        const x0 = ends + start * U;
+        const [from, high] = last + SOFT > PERIOD ? [last - PERIOD, top + HIGHER] : [last, top];
+        under(line.end + start, SOFT, () =>
+          faded(x0, x0 + SOFT * U, false, () => {
+            if (!k) return lay(from, from + SOFT, x0, x0 + SOFT * U, high - down);
+            for (let x = 0; x < SOFT - 1e-6; x += PART)
+              lay(
+                x,
+                x + PART,
+                x0 + x * U,
+                x0 + (x + PART) * U,
+                z(start + x) - down,
+                z(start + x + PART) - down,
+              );
+          }),
+        );
       }
     };
     // The picture ends somewhere, and fades there. On a high screen it goes on lower down, behind itself.
@@ -271,8 +338,12 @@ export function drawMountain(
     rock(0);
     // Trees, from those that are far to those that are close.
     const shown = Math.ceil((line.lanterns.length + 2) / ROCK.steps);
+    const stand: [number, number][] = [];
     const fir = (x: number, z: number, k: number, kind: number) => {
       const [a, b] = [atX(x), atY(z)];
+      // A short path brings them together, and then some of them stay out.
+      if (stand.some(([c, d]) => Math.abs(c - a) < 0.15 * k * U && Math.abs(d - b) < 0.16 * k * U)) return;
+      stand.push([a, b]);
       if (a > -40 && a < w + 40 && b > 0 && b < h + 60) put(p.firs, of(kind / 4, 1 / 4, FIR), a, b, k);
     };
     for (const [x, down, k, kind] of firs as [number, number, number, number][]) {
@@ -292,17 +363,19 @@ export function drawMountain(
     const air = c.createLinearGradient(0, h * 0.35, 0, h);
     const tint = (r: number, g: number, b: number, a: number) =>
       p.paper ? `rgba(255, 255, 255, ${a})` : `rgba(${r}, ${g}, ${b}, ${a})`;
-    air.addColorStop(0, tint(92, 88, 176, 0.05));
-    air.addColorStop(0.6, tint(66, 60, 140, 0.2));
-    air.addColorStop(1, tint(52, 46, 120, 0.84));
+    air.addColorStop(0, tint(92, 88, 176, 0));
+    air.addColorStop(0.55, tint(60, 54, 130, 0.03));
+    air.addColorStop(1, tint(30, 26, 80, 0.72));
     c.fillStyle = air;
     c.fillRect(0, 0, w, h);
   }
   if (part === "still") return c.restore();
   const wide = Math.max(w * 1.5, 700);
+  // Only low clouds: the rock itself stays dark and sharp. Behind the hill of one's own place they lie lower still.
+  const low = look.empty ? 0.07 : 0.03;
   for (const [k, y, a, v] of [
-    [1, 0.66, 0.75, 5],
-    [1.25, 0.78, 0.95, -8],
+    [1, 0.7 + low, 0.45, 5],
+    [1.25, 0.81 + low, 0.8, -8],
   ] as const) {
     c.globalAlpha = a;
     // Every second one is turned round, so that it goes on where the one before it ends.
@@ -323,11 +396,12 @@ export function drawMountain(
     c.globalAlpha = a;
     c.drawImage(p.glow, x - r, y - r, 2 * r, 2 * r);
   };
-  const light = (x: number, y: number, i: number) => {
-    const lives = 1 + 0.06 * Math.sin(t * 2.1 + i * 1.7) + 0.03 * Math.sin(t * 5.3 + i);
+  const light = (x: number, y: number, i: number, room = 1) => {
+    // Lanterns that stand close have smaller lights, so that each of them is still seen by itself.
+    const lives = room * (1 + 0.06 * Math.sin(t * 2.1 + i * 1.7) + 0.03 * Math.sin(t * 5.3 + i));
     // On paper a light can only be a colour.
     c.globalCompositeOperation = p.paper ? "multiply" : "lighter";
-    glow(x, y + 6, 0.44 * Math.max(U, LEAST) * lives, 0.2);
+    glow(x, y + 6, 0.44 * Math.max(U, LEAST) * lives, 0.2 * room);
     glow(x, y, 0.13 * Math.max(U, LEAST) * lives, 0.75);
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = 1;
@@ -339,8 +413,11 @@ export function drawMountain(
   put(p.lamps, OFF, atX(line.next.x), atY(line.next.z), k);
   for (const [i, { x, z }] of line.lanterns.entries()) {
     if (!near(atX(x))) continue;
-    put(p.lamps, ON, atX(x), atY(z), k);
-    light(atX(x + lx * k), atY(z + lz * k), i);
+    const born = young.includes(i) ? t - lightsAt(young.indexOf(i)) : 9;
+    put(p.lamps, born < 0 ? OFF : ON, atX(x), atY(z), k);
+    if (born < 0) continue;
+    const far = Math.min(x - (line.lanterns[i - 1]?.x ?? -9), (line.lanterns[i + 1]?.x ?? 99) - x) * U;
+    light(atX(x + lx * k), atY(z + lz * k), i, Math.min(1, Math.max(0.55, far / 34)) * flares(born));
   }
   if (!look.empty && near(atX(line.who.x))) {
     const { x, z } = line.who;
@@ -358,6 +435,11 @@ export function drawMountain(
   }
   c.restore();
 }
+
+/** When each of the new lanterns is lit, in seconds from the moment that one came. */
+const lightsAt = (i: number) => 0.9 + i * 0.55;
+/** A light that was just lit is large for a moment, and then as all the others. */
+const flares = (s: number) => 1 + 1.9 * Math.min(1, s / 0.18) * Math.exp(-2.6 * s);
 
 /** Where the light of a lantern is on the screen. */
 export const lampAt = (line: Line, look: Look, i: number): [x: number, y: number] => {

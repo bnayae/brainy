@@ -745,7 +745,8 @@ button.b-card {
   stroke-linejoin: round;
 }
 /* A soft light around what one may go on to. */
-.b-glow {
+.b-glow,
+.b-over .b-button.b-glow {
   box-shadow: 0 0 24px 5px var(--card-glow);
 }
 /* Something went well, and inside there is a way to show it. It breathes softly and asks for nothing. */

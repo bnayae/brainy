@@ -1,4 +1,3 @@
-import { SettingsButton } from "@brainy/ui";
 import { titles, views } from "@brainy/world/town/places";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { today } from "../count/count";
@@ -7,6 +6,7 @@ import { type Mark, Mountain } from "./Mountain";
 import type { Frame } from "./mountain";
 import type { Lit } from "./path";
 import { dayName, howOf, months, nextStep, subjects, toldOf } from "./steps";
+import { Tools } from "./Tools";
 import "./path.css";
 
 /** One unit as large as it is drawn, and smaller while all of the path still fits into the picture. */
@@ -120,21 +120,7 @@ export function Way({
           else if (next && !told) onGo(next.place);
         }}
       />
-      <div className="pw-tools">
-        <SettingsButton open={false} onPress={onMenu} />
-        <button
-          type="button"
-          className="b-button b-help-sign"
-          data-look="quiet"
-          aria-label="מה רואים כאן?"
-          aria-expanded={help}
-          onClick={() => setHelp(!help)}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M8.700 9.100a3.400 3.400 0 1 1 5.200 2.900c-1.300.8-1.900 1.400-1.900 2.800M12 18.400v.1" />
-          </svg>
-        </button>
-      </div>
+      <Tools onMenu={onMenu} help={help} onHelp={() => setHelp(!help)} />
       <header>
         <h2>ההתקדמות שלי</h2>
         <p>{all.length ? "כל פנס הוא דבר שכבר הבנתי" : "הפנס הראשון יידלק כשתבינו משהו חדש"}</p>

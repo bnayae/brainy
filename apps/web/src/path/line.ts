@@ -15,8 +15,14 @@ const { run: R, up: UP, steps: K, left: LEFT } = ROCK;
 /** Where in a step the path rises. The rest of it is flat. */
 const [RISE, FLAT] = [0.5, 0.95];
 
-/** How wide the flat after a lantern is: a longer time without a new one is a longer way, and never a fall. */
-export const flatFor = (days: number) => Math.min(0.32, 0.075 + 0.06 * Math.log2(1 + Math.max(0, days) / 3));
+/**
+ * How wide the flat after a lantern is: a longer time without a new one is a longer way, and never a fall. What came day
+ * after day is steep, and after two weeks there is a ledge to stand on.
+ */
+export const flatFor = (days: number) => {
+  const d = Math.max(0, days);
+  return Math.min(0.5, 0.05 + 0.033 * Math.log2(1 + d / 2.5) + 0.012 * Math.max(0, d - 12));
+};
 /** And the rise itself. */
 const RISES = 0.1;
 /** Whoever plays stands on the last flat, so there is room. */

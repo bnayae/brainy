@@ -133,11 +133,11 @@ test("the card of the sea tells one thing more in each of its buttons", async ({
   await page.waitForTimeout(700);
   expect(await whole(page)).toEqual([]);
   await shot(page, "sea");
-  await mine(page).getByRole("button", { name: "מחזור" }).click();
+  await mine(page).getByRole("button", { name: "מחזור", exact: true }).click();
   await expect(card).toContainText("מה זה מחזור?");
   await page.waitForTimeout(700);
   await shot(page, "sea-more");
-  await mine(page).getByRole("button", { name: "מחזור" }).click();
+  await mine(page).getByRole("button", { name: "מחזור", exact: true }).click();
   await expect(card).toContainText("מה שחוזר, אפשר לחזות");
   expect(errors).toEqual([]);
 });
@@ -157,10 +157,7 @@ test("the mountain grows from what was understood, and a lantern tells when and 
   await page.waitForTimeout(1500);
   expect(await whole(page)).toEqual([]);
   await shot(page, "way");
-  await mine(page)
-    .getByRole("button", { name: /מכנה משותף/ })
-    .focus();
-  await page.keyboard.press("Enter");
+  await mine(page).getByRole("button", { name: "4 פנסים. לעבור עליהם" }).click();
   await expect(mine(page).getByText("בהתחלה עם רמז.")).toBeVisible();
   await page.waitForTimeout(900);
   expect(await whole(page)).toEqual([]);

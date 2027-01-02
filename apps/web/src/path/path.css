@@ -63,7 +63,8 @@
 .pw-help {
   position: absolute;
   z-index: 2;
-  top: calc(env(safe-area-inset-top) + 190px);
+  /* Under the moon, for words on it are not read. */
+  top: 37%;
   inset-inline: 24px;
   display: grid;
   gap: 8px;

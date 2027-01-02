@@ -20,22 +20,29 @@ const marked = (
   y: number,
   css: CSSStyleDeclaration,
 ) => {
-  const first = all[0];
-  const last = all.at(-1);
+  c.font = `600 16px ${css.fontFamily}`;
+  const halfOf = (m: Mark) => c.measureText(m.text).width / 2;
+  // Today is always there, and a month that is too close to what comes after it isn't written.
+  const shown = all.reduceRight<Mark[]>((kept, m) => {
+    const after = kept[0];
+    return after && at(after.x) - at(m.x) < halfOf(after) + halfOf(m) + 18 ? kept : [m, ...kept];
+  }, []);
+  const first = shown[0];
+  const last = shown.at(-1);
   if (!first || !last) return;
   c.strokeStyle = c.fillStyle = css.color;
   c.lineWidth = 1.5;
   c.beginPath();
   c.moveTo(at(first.x), y);
   c.lineTo(at(last.x), y);
-  for (const { x } of all) {
+  for (const { x } of shown) {
     c.moveTo(at(x), y - 5);
     c.lineTo(at(x), y + 5);
   }
   c.stroke();
   c.textAlign = "center";
   c.direction = "rtl";
-  for (const { x, text, now } of all) {
+  for (const { x, text, now } of shown) {
     c.fillStyle = now ? css.getPropertyValue("--sky-tie") : css.color;
     c.font = `${now ? 600 : 500} 16px ${css.fontFamily}`;
     const half = c.measureText(text).width / 2 + 8;
@@ -53,6 +60,7 @@ export function Mountain({
   character,
   frame,
   chosen = -1,
+  young,
   marks,
   onPress,
   onRing,
@@ -61,6 +69,8 @@ export function Mountain({
   character: string;
   frame(w: number, h: number): Frame;
   chosen?: number;
+  /** Lanterns that are lit while one looks, by their order. */
+  young?: readonly number[];
   /** What lies at the foot of it, and how high, from the top. */
   marks?: { all: readonly Mark[]; high(w: number, h: number): number };
   /** The lantern that was pressed: the last one and one more is the next step. Null: beside them. */
@@ -71,8 +81,8 @@ export function Mountain({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [pictures, setPictures] = useState<Pictures>();
   const way = useRef(1);
-  const now = useRef({ line, frame, chosen, marks, onPress, onRing });
-  now.current = { line, frame, chosen, marks, onPress, onRing };
+  const now = useRef({ line, frame, chosen, young, marks, onPress, onRing });
+  now.current = { line, frame, chosen, young, marks, onPress, onRing };
   const draw = useRef<(again?: boolean) => void>(undefined);
   useEffect(() => {
     let here = true;
@@ -99,13 +109,13 @@ export function Mountain({
     const paint = (t: number) => {
       const [w, h] = size;
       if (!w || !h) return;
-      const { line, frame, chosen, marks, onRing } = now.current;
+      const { line, frame, chosen, young, marks, onRing } = now.current;
       const look = lookAt(line, frame(w, h), way.current);
       if (fresh) drawMountain(s, pictures, line, look, { scale, part: "still" });
       fresh = false;
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.drawImage(still, 0, 0);
-      drawMountain(c, pictures, line, look, { scale, t, chosen, part: "alive" });
+      drawMountain(c, pictures, line, look, { scale, t, chosen, young: calm() ? [] : young, part: "alive" });
       c.setTransform(scale, 0, 0, scale, 0, 0);
       if (marks && chosen < 0) marked(c, marks.all, (x) => (x - look.x) * look.unit, marks.high(w, h), css);
       const ring = chosen < 0 ? null : lampAt(line, look, chosen);
