@@ -1,4 +1,5 @@
 import * as T from "three";
+import { unmirrored } from "../reflected";
 import type { Craft } from "./craft";
 import { ball } from "./fruits";
 import { Crowd, chance, flying } from "./inked";
@@ -130,7 +131,7 @@ export class Steps {
       ),
     );
     this.#shades.frustumCulled = false;
-    this.group.add(this.#shades);
+    this.group.add(unmirrored(this.#shades));
     const shines = (color: string, over = false) =>
       new T.Sprite(
         craft.own(
@@ -155,6 +156,7 @@ export class Steps {
     this.go("");
     this.#drop = [];
     this.#drops.done(0);
+    this.#shades.visible = false;
     this.light.visible = this.#flash.visible = false;
     this.#shone = 9;
   }
@@ -220,6 +222,7 @@ export class Steps {
       );
     });
     this.#shades.count = all.length;
+    this.#shades.visible = all.length > 0;
     this.#shades.instanceMatrix.needsUpdate = true;
   }
 }

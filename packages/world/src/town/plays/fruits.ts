@@ -28,9 +28,10 @@ const leaf = (at: At, turn: At) =>
   put(new T.SphereGeometry(0.16, 7, 5).scale(1, 0.22, 0.5), "#4f9a3a", at, turn);
 
 /** As wide as 1, with its stem up. */
-export const orange = () =>
+/** `round`: how finely it is made. Where many lie together fewer are enough. */
+export const orange = (round = 18) =>
   joined([
-    ball(0.5, "#f58a1f", [0, 0, 0], [18, 12]),
+    ball(0.5, "#f58a1f", [0, 0, 0], [round, Math.round(round * 0.66)]),
     leaf([0.15, 0.53, 0], [0, 0, 0.25]),
     put(new T.CylinderGeometry(0.05, 0.07, 0.05, 6), "#3e5a22", [0, 0.5, 0]),
   ]);
@@ -332,7 +333,8 @@ export function stripes(craft: Craft): T.Texture {
   return map;
 }
 /** A whole watermelon. Its skin is painted with the stripes. */
-export const melon = () => toned(new T.SphereGeometry(0.5, 22, 14).rotateZ(0.5), "#ffffff");
+export const melon = (round = 22) =>
+  toned(new T.SphereGeometry(0.5, round, Math.round(round * 0.64)).rotateZ(0.5), "#ffffff");
 
 // What a fruit as wide as 1 is cut into. A half lies with its cut side up, and a quarter lies on its skin with its edge up.
 // The quarters are the halves cut along x: one of them turned back by an eighth, and the other one forward.

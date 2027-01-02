@@ -1,5 +1,6 @@
 import * as T from "three";
 import { bytes, unpack } from "../../street/load";
+import { unmirrored } from "../reflected";
 import { sheet } from "./capuchin";
 import type { Craft } from "./craft";
 import { Crowd, chance, type Paint, SUN } from "./inked";
@@ -175,7 +176,7 @@ export class Van {
     const before = new T.Mesh(flat, this.#warm);
     before.scale.set(5.6, 1, 4.2);
     before.position.set(0, 0.021, 4 + back);
-    for (const o of [under, before]) o.renderOrder = 1;
+    for (const o of [under, before]) unmirrored(o).renderOrder = 1;
     group.add(under, before);
     this.#heaps = goods.map((it, i) => this.#heap(craft, it, i, goods.length, low, beside));
     for (const h of this.#heaps) group.add(h.crowd.group);
@@ -201,7 +202,7 @@ export class Van {
       for (const m of [skin, line]) {
         const o = new T.Mesh(shape, m);
         o.frustumCulled = false;
-        group.add(o);
+        group.add(m === line ? unmirrored(o) : o);
       }
       group.add(this.#bulbs(craft, file.bulbs));
     });
@@ -287,7 +288,7 @@ export class Van {
     at.forEach(([x, y, z], i) => void all.setMatrixAt(i, M.makeTranslation(x, y, z + 0.05)));
     all.frustumCulled = false;
     all.renderOrder = 7;
-    return all;
+    return unmirrored(all);
   }
   /** Its edge, where something may hang from it, once it is open. */
   edge(x: number, to = new T.Vector3()) {
@@ -323,6 +324,7 @@ export class Van {
     this.#light.value = this.lit;
     this.#glow.opacity = 0.42 * this.lit;
     this.#warm.opacity = 0.5 * this.lit;
+    for (const m of [this.#glow, this.#warm]) m.visible = this.lit > 0;
     const shows = this.open > 0.12;
     if (shows === this.#shown) return;
     this.#shown = shows;

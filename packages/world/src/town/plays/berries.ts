@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Stage } from "../live";
+import { unmirrored } from "../reflected";
 import { Mark } from "./choices";
 import { type Crate, PAPERS } from "./crate";
 import { berry, seeded } from "./fruits";
@@ -184,7 +185,7 @@ export class BerryVan {
     for (const { mesh } of [...this.#many, ...this.#and]) {
       for (const m of [mesh.material].flat()) m.depthTest = false;
       mesh.renderOrder = 8;
-      stage.scene.scene.add(mesh);
+      stage.scene.scene.add(unmirrored(mesh));
       stage.scene.glows.push(mesh);
     }
   }

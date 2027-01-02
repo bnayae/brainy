@@ -1,6 +1,7 @@
 import * as T from "three";
 import { bytes, unpack } from "../../street/load";
 import { picture } from "../../yard/picture";
+import { unmirrored } from "../reflected";
 import { SUN } from "./inked";
 import { Shared } from "./shared";
 
@@ -156,7 +157,7 @@ export function rigged({ file: f, shape, coat }: Made): Rig {
     uniforms: { bones: held, thick: { value: 0.0015 } },
   });
   const group = new T.Group();
-  group.add(new T.Mesh(shape, skin), new T.Mesh(shape, line));
+  group.add(new T.Mesh(shape, skin), unmirrored(new T.Mesh(shape, line)));
   for (const o of group.children) o.frustumCulled = false;
   return {
     group,

@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Craft } from "./craft";
+import { STAND } from "./crate";
 import { joined, thing } from "./inked";
 import { made, metals } from "./metal";
 import { Monkey } from "./monkey";
@@ -72,6 +73,7 @@ export class Corner {
   readonly #van: Van;
   constructor(craft: Craft, calm: boolean, goods: readonly Goods[]) {
     this.#craft = craft;
+    craft.bounds = STAND;
     this.#van = new Van(craft, calm, BLUE, goods, { back: BACK });
     const map = metals(craft);
     craft.add(thing(craft, barrel(), { map, line: 0.0013 }), BARREL[0], 0, BARREL[1]);
@@ -89,9 +91,11 @@ export class Corner {
   /** `me`: where whoever plays is, as the stand sees it. */
   step(
     dt: number,
+    cam: T.Camera,
     me: readonly [x: number, z: number] | null,
     near: readonly [x: number, z: number] | null = me,
   ) {
+    this.#craft.step(dt, cam, !!me);
     this.#van.step(dt, near);
     this.monkey.step(dt, me ? Math.max(-1, Math.min(1, (me[0] - SEAT[0]) / 3)) : 0);
   }

@@ -66,8 +66,8 @@ export class FruitHands {
     this.#troupe = troupe;
     const craft = new Craft(stage, ...FRUIT.ground);
     this.corner = new Corner(craft, stage.calm, [
-      { shape: orange(), skin: { shine: 1 }, wide: 0.185 },
-      { shape: melon(), skin: { shine: 0.7, map: stripes(craft) }, wide: 0.32 },
+      { shape: orange(10), skin: { shine: 1 }, wide: 0.185 },
+      { shape: melon(14), skin: { shine: 0.7, map: stripes(craft) }, wide: 0.32 },
     ]);
   }
   of(kind: "orange" | "melon", craft: Craft): ByHand {

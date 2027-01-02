@@ -183,7 +183,7 @@ export const fruitStation =
         show();
         const near = me && craft.in(me[0], me[1]);
         crate.step(dt, cam, !!me, near);
-        hands.corner.step(dt, near, at && craft.in(at[0], at[1]));
+        hands.corner.step(dt, cam, near, at && craft.in(at[0], at[1]));
       },
       dispose() {
         for (const [, one] of crates) one.dispose();

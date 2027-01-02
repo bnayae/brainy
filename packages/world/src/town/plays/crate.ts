@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Shot, Stage } from "../live";
+import { unmirrored } from "../reflected";
 import { Mark } from "./choices";
 import { Craft } from "./craft";
 import { apple, berry, blush, melon, orange, seeded, stripes } from "./fruits";
@@ -9,6 +10,8 @@ import { APPLE_CART, BERRY_STAND, FRUIT } from "./stands";
 import { type ByHand, ease } from "./steps";
 import { Timber } from "./timber";
 
+/** A whole stand with its van is inside this ball. */
+export const STAND = new T.Sphere(new T.Vector3(0, 1.5, 1.3), 4.9);
 /** The circles lie as far before both of them. */
 const { pads: PADS } = FRUIT;
 /** What lies in the box. The fruit stand has the first two, and one comes after the other. */
@@ -185,6 +188,7 @@ export class Crate {
     const [x, z, turn] = GROUND[kind].ground;
     const craft = new Craft(stage, x, z, turn);
     this.craft = craft;
+    craft.bounds = STAND;
     const map = metals(craft);
     const beams = ["#75503f", "#d9bfa2", "#d9bfa2", "#cdb192", "#e0c6a8"];
     this.#box = new Timber(craft, map, beams);
@@ -238,7 +242,7 @@ export class Crate {
     hot.side = T.DoubleSide;
     this.#rings = new Alike(craft.own(ring), hot, MOST);
     this.#rings.mesh.renderOrder = 5;
-    for (const a of [this.#wells, this.#rings]) craft.own(a.mesh);
+    for (const a of [this.#wells, this.#rings]) craft.own(unmirrored(a.mesh));
     this.#turns.add(
       this.#box.group,
       ...this.#parts,
@@ -258,7 +262,7 @@ export class Crate {
     for (const { mesh } of [this.#side, ...this.#over]) {
       for (const m of [mesh.material].flat()) m.depthTest = false;
       mesh.renderOrder = 8;
-      stage.scene.scene.add(mesh);
+      stage.scene.scene.add(unmirrored(mesh));
       stage.scene.glows.push(mesh);
     }
   }

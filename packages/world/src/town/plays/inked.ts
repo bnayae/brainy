@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { unmirrored } from "../reflected";
 import type { Craft } from "./craft";
 
 // Round things with a plain colour, as they are painted in the streets: light from the left above in three tones, and a
@@ -164,7 +165,9 @@ export const flying = (m: T.Matrix4, at: T.Vector3, v: T.Vector3, size: number) 
 export function thing(craft: Craft, shape: T.BufferGeometry, paint: Paint = {}): T.Group {
   const all = new T.Group();
   craft.own(shape);
-  for (const p of paints(craft, paint)) all.add(new T.Mesh(shape, p));
+  paints(craft, paint).forEach(
+    (p, i) => void all.add(i ? unmirrored(new T.Mesh(shape, p)) : new T.Mesh(shape, p)),
+  );
   return all;
 }
 /** Many that are alike, each in its own place, and in two goes together with the line around them. */
@@ -181,7 +184,7 @@ export class Crowd {
       return m;
     });
     const [first, second] = this.#all;
-    if (first && second) second.instanceMatrix = first.instanceMatrix;
+    if (first && second) unmirrored(second).instanceMatrix = first.instanceMatrix;
   }
   set(i: number, place: T.Matrix4) {
     this.#all[0]?.setMatrixAt(i, place);
