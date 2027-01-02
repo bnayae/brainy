@@ -45,7 +45,7 @@ const arm = (shoulder: number, elbow: number, wrist: number): Arm => ({
 
 /** The mallet on the chisel, as high as it goes before a blow, and held low between them. */
 const ON = arm(-47.5, -67.5, 53);
-const UP = arm(-51.5, -96.5, 37);
+const UP = arm(-43, -90, 39);
 const LOW = arm(-8, -30, 6);
 const ROUND = 5.6;
 const BLOW = 0.82;
