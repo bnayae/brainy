@@ -28,6 +28,7 @@ export class Joins {
   readonly #all: Stage[];
   readonly #gate: Gate;
   readonly #waters: Waters;
+  readonly #gather: Gather;
   #now: Stage | null = null;
   #here = false;
   #look = 0;
@@ -54,9 +55,10 @@ export class Joins {
     const ladder = new Ladder();
     this.#waters = new Waters(o.compile);
     this.#gate = new Gate(o.onSound, ladder);
+    this.#gather = new Gather(o, ladder, this.#waters);
     this.#all = [
       new Build(o.onSound, ladder),
-      new Gather(o, ladder, this.#waters),
+      this.#gather,
       new Change(o.onSound, ladder, this.#waters),
       this.#gate,
       new Ice(o.onSound),
@@ -99,6 +101,10 @@ export class Joins {
   facing(x: number, z: number): number | null {
     const to = this.#now?.view(true).to;
     return to ? Math.atan2(to[0] - x, to[2] - z) : null;
+  }
+  /** An element that somebody took from the wall itself. False: nobody asked for one. */
+  takes(symbol: string): boolean {
+    return this.#gather.takes(symbol);
   }
   act() {
     this.#now?.act();

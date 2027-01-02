@@ -15,6 +15,10 @@ export interface Mover {
   /** The stick: to the right, and forward or up. */
   stick: { x: number; y: number };
 }
+/** What one asks for: a short touch does what fits here, and the others say it themselves. */
+export type Ask = "tap" | "up" | "down" | "aside";
+/** What came of it. */
+export type Did = "jump" | "flip" | "rolls" | "climbs" | "off";
 /** From how near one reaches for a wall, in metres before it, and how much one may look past it. */
 const REACHES = 2;
 const FACES = 0.5;
@@ -59,15 +63,27 @@ export class Moves {
       }) ?? null
     );
   }
-  /** The button. */
-  press(): "jump" | "flip" | "climbs" | "off" | null {
+  /** What a touch would do here that isn't a jump: up a wall, or off it. */
+  get can(): "climbs" | "off" | null {
+    if (this.climb) return "off";
+    return !this.leads && this.leap.phase !== "air" && this.near() ? "climbs" : null;
+  }
+  /** What was asked for, if it can be done now. */
+  does(ask: Ask = "tap"): Did | null {
     const { climb, leap } = this;
     if (climb) {
+      // Up is for the stick.
+      if (ask === "up") return null;
       this.#leaves(climb);
+      if (ask === "aside") leap.somersaults();
       return "off";
     }
-    const wall = leap.phase === "air" ? null : this.near();
-    if (!wall) return leap.press();
+    // On the way up one is already doing it.
+    if (this.#to) return null;
+    if (ask === "down") return leap.rolls();
+    if (ask === "aside") return leap.somersaults();
+    const wall = leap.phase === "air" || this.leads ? null : this.near();
+    if (!wall) return ask === "up" ? leap.jumps() : (leap.press() as Did | null);
     const { u } = before(wall, this.#at.x, this.#at.z);
     const high = wall.edge - HANDS - HIPS + 0.12;
     // So high that the hands come over the edge.

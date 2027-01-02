@@ -92,6 +92,63 @@ describe("a jump", () => {
   });
 });
 
+describe("a swipe", () => {
+  const speeds = [0, 5.4, 7.2];
+  it("is a somersault from the ground, over before one is down again", () => {
+    for (const speed of speeds) {
+      const leap = new Leap();
+      leap.step(DT, 0, speed);
+      expect(leap.somersaults()).toBe("flip");
+      expect(leap.phase).toBe("air");
+      let most = 0;
+      for (let t = 0; t < 0.3; t += DT) {
+        leap.step(DT, 0, speed);
+        if (leap.flip) most++;
+      }
+      expect(most).toBeGreaterThan(5);
+      expect(leap.flip?.back).toBe(speed === 0);
+      expect(leap.somersaults()).toBe(null);
+      while (leap.flip) leap.step(DT, 0, speed);
+      expect(leap.high).toBeGreaterThan(0);
+      until(leap, speed, speed ? "rolls" : "lands");
+    }
+  });
+  it("is a roll that gets one on, also from standing, and then one is on one's feet", () => {
+    const leap = new Leap();
+    leap.step(DT, 0, 0);
+    expect(leap.rolls()).toBe("rolls");
+    expect(leap.rolls()).toBe(null);
+    let far = 0;
+    for (let t = 0; t < 1; t += DT) {
+      far += leap.pushes * DT;
+      leap.step(DT, 0, 0);
+    }
+    expect(far).toBeGreaterThan(1.3);
+    expect(far).toBeLessThan(1.9);
+    expect(leap.busy).toBe(false);
+  });
+  it("rolls with the landing when it was asked for in the air, and only then", () => {
+    const leap = new Leap();
+    leap.step(DT, 0, 0);
+    leap.jumps();
+    for (let t = 0; t < 0.2; t += DT) leap.step(DT, 0, 0);
+    expect(leap.rolls()).toBe(null);
+    until(leap, 0, "rolls");
+    for (let t = 0; t < 1; t += DT) leap.step(DT, 0, 0);
+    leap.jumps();
+    until(leap, 0, "lands");
+  });
+  it("up never turns into a somersault", () => {
+    const leap = new Leap();
+    leap.step(DT, 0, 5.4);
+    leap.jumps();
+    leap.step(DT, 0, 5.4);
+    expect(leap.jumps()).toBe(null);
+    for (let t = 0; t < 0.3; t += DT) leap.step(DT, 0, 5.4);
+    expect(leap.flip).toBe(null);
+  });
+});
+
 describe("a climb", () => {
   const sticks = [
     [0, 1],
@@ -162,31 +219,51 @@ describe("the button", () => {
     run(moves, { ...at, turn: 0 }, 0.1);
     expect(moves.near()).toBe(null);
     run(moves, { ...at }, 0.1);
-    expect(moves.press()).toBe("climbs");
+    expect(moves.does()).toBe("climbs");
   });
   it("gets one onto the wall, off it again, and back onto one's feet where one can walk", () => {
     const moves = new Moves();
     moves.walls = [wall];
     const now = { ...at };
     run(moves, now, 0.1);
-    moves.press();
+    moves.does();
     run(moves, now, 1.2);
     expect(moves.climb).not.toBe(null);
     run(moves, Object.assign(now, { stick: { x: 0, y: 1 } }), 4);
     expect(moves.leap.high + HIPS).toBeGreaterThan(7.5);
     expect(now.z).toBeCloseTo(-10 + 0.1 + FROM_WALL, 1);
-    expect(moves.press()).toBe("off");
+    expect(moves.does()).toBe("off");
     expect(run(moves, Object.assign(now, { stick: { x: 0, y: 0 } }), 3)).toBe("lands");
     expect(moves.busy).toBe(false);
     expect(moves.leads).toBe(false);
     expect(now.z).toBeGreaterThan(-8.5);
+  });
+  it("lets go with a swipe down or to the side, and up is for the stick", () => {
+    for (const ask of ["down", "aside"] as const) {
+      const moves = new Moves();
+      moves.walls = [wall];
+      const now = { ...at };
+      run(moves, now, 0.1);
+      expect(moves.can).toBe("climbs");
+      moves.does("up");
+      expect(moves.does("aside")).toBe(null);
+      run(moves, now, 1.2);
+      expect(moves.can).toBe("off");
+      run(moves, Object.assign(now, { stick: { x: 0, y: 1 } }), 3);
+      expect(moves.does("up")).toBe(null);
+      expect(moves.does(ask)).toBe("off");
+      run(moves, Object.assign(now, { stick: { x: 0, y: 0 } }), 0.2);
+      expect(!!moves.leap.flip).toBe(ask === "aside");
+      expect(run(moves, now, 3)).toBe("lands");
+      expect(moves.leads).toBe(false);
+    }
   });
   it("lets one climb down to the ground as well", () => {
     const moves = new Moves();
     moves.walls = [wall];
     const now = { ...at };
     run(moves, now, 0.1);
-    moves.press();
+    moves.does();
     run(moves, now, 1.2);
     run(moves, Object.assign(now, { stick: { x: 0, y: -1 } }), 4);
     expect(moves.busy).toBe(false);

@@ -1,3 +1,4 @@
+import { runs } from "@brainy/world/moves/keys";
 import type { Town } from "@brainy/world/town";
 import { useEffect, useRef } from "react";
 
@@ -23,11 +24,20 @@ const globes: Record<string, (street: Town) => void> = {
   _: (s) => s.zoom(-1),
 };
 
-/** Walking in a street from the keyboard: arrows or WASD to run, space or enter to go in. */
-export function useKeys(street: Town | null, on: boolean, atGlobe: boolean, onWalk: () => void) {
+/**
+ * Walking in a street from the keyboard: arrows or WASD to run, and enter for the action and to go in. The space bar jumps,
+ * and the other moves have keys too (moves/keys.ts). `act`: what the action button does, when that isn't up to the street.
+ */
+export function useKeys(
+  street: Town | null,
+  on: boolean,
+  atGlobe: boolean,
+  onWalk: () => void,
+  act?: () => void,
+) {
   // Whoever holds the stick or a letter walks on, also when they come to the globe and go away from it.
-  const now = useRef({ atGlobe, onWalk });
-  now.current = { atGlobe, onWalk };
+  const now = useRef({ atGlobe, onWalk, act });
+  now.current = { atGlobe, onWalk, act };
   /** What is held down, and what to do when that changes. */
   const held = useRef<{ down: Set<string>; steer(): void } | null>(null);
   useEffect(() => {
@@ -53,17 +63,26 @@ export function useKeys(street: Town | null, on: boolean, atGlobe: boolean, onWa
         down.add(e.code);
         steer();
         e.preventDefault();
-      } else if (e.code === "Space" || e.code === "Enter") {
+      } else if (now.current.atGlobe && e.code === "Space") {
         if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
         e.preventDefault();
         street.enter();
+      } else if (runs(street, e)) {
+        return;
+      } else if (e.code === "Enter") {
+        if (e.repeat || (e.target instanceof Element && e.target.closest("button, a, input"))) return;
+        e.preventDefault();
+        if (now.current.act) now.current.act();
+        else street.enter();
       }
     };
     const release = (e: KeyboardEvent) => {
+      runs(street, e);
       if (down.delete(e.code)) steer();
     };
     const blur = () => {
       down.clear();
+      street.run(false);
       steer();
     };
     addEventListener("keydown", press);
@@ -74,6 +93,7 @@ export function useKeys(street: Town | null, on: boolean, atGlobe: boolean, onWa
       removeEventListener("keydown", press);
       removeEventListener("keyup", release);
       removeEventListener("blur", blur);
+      street.run(false);
       street.steer(0, 0);
     };
   }, [street, on]);

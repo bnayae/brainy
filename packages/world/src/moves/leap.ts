@@ -20,6 +20,10 @@ const DEEP = 2.3;
 /** How long a landing and a roll take. */
 export const LANDS = 0.34;
 export const ROLLS = 0.62;
+/** So long after leaving the ground a somersault begins that was meant from the start. */
+const OPENS = 0.09;
+/** How fast a roll goes over the ground, for whoever stood. */
+export const ROLLING = 3.1;
 /** The somersault is over a little before the ground, so that the legs are there first. */
 const READY = 0.88;
 /** What is less deep than this is a step, and one walks down it. */
@@ -61,8 +65,10 @@ export class Leap {
   /** How long ago a press was that is still waiting. */
   #waits = 9;
   #speed = 0;
+  /** What was asked for and comes as soon as it can: a somersault in the air, or a roll on the ground. */
+  #then: "flip" | "rolls" | null = null;
 
-  /** The button: a jump, and in the air a somersault. What it did, or null when it waits for the ground. */
+  /** A short touch: a jump, and in the air a somersault. What it did, or null when it waits for the ground. */
   press(): "jump" | "flip" | null {
     if (this.phase === "air") {
       if (!this.#flipped && untilGround(this.high, this.up) > EARLY) return this.#turns();
@@ -77,6 +83,35 @@ export class Leap {
     this.#jumps();
     return "jump";
   }
+  /** A jump, and nothing else: in the air it waits for the ground. */
+  jumps(): "jump" | null {
+    if (this.phase !== "air") return this.press() as "jump" | null;
+    this.#waits = 0;
+    return null;
+  }
+  /** A somersault, from the ground too. */
+  somersaults(): "flip" | null {
+    if (this.phase === "air")
+      return this.#flipped || untilGround(this.high, this.up) < EARLY ? null : this.#turns();
+    if (this.phase === "rolls" && this.t < ROLLS * 0.8) return null;
+    this.#jumps();
+    this.#then = "flip";
+    return "flip";
+  }
+  /** A roll over the shoulder. In the air it comes with the landing. */
+  rolls(): "rolls" | null {
+    if (this.phase === "rolls") return null;
+    if (this.phase === "air") {
+      this.#then = "rolls";
+      return null;
+    }
+    this.count++;
+    return this.lands(true) as "rolls";
+  }
+  /** How fast one goes over the ground at least, because of what one does. */
+  get pushes() {
+    return this.phase === "rolls" && this.t < ROLLS * 0.85 ? ROLLING : 0;
+  }
   #jumps() {
     this.ran = this.#speed > RUNS;
     this.up = this.ran ? PUSH.run : PUSH.stand;
@@ -89,6 +124,7 @@ export class Leap {
     this.#flipped = false;
     this.#top = this.high;
     this.#waits = 9;
+    this.#then = null;
   }
   #turns(): "flip" {
     this.up = Math.max(this.up, LIFT);
@@ -111,6 +147,7 @@ export class Leap {
     this.t = this.high = this.up = 0;
     this.flip = null;
     this.#floor = null;
+    this.#then = null;
     this.#waits = 9;
   }
   /** `floor`: how high the ground is where one is now. `speed`: how fast one goes over it. What has just happened comes back. */
@@ -146,12 +183,16 @@ export class Leap {
     this.up = Math.max(-MOST, this.up - (this.up > 0 ? RISES : FALLS) * dt);
     this.high += ((was + this.up) / 2) * dt;
     this.#top = Math.max(this.#top, this.high);
+    if (this.#then === "flip" && this.t >= OPENS) {
+      this.#then = null;
+      this.#turns();
+    }
     if (this.flip) {
       this.flip.t += dt;
       if (this.flip.t >= this.flip.long) this.flip = null;
     }
     if (this.high > 0 || this.up > 0) return null;
-    return this.lands(speed > RUNS && (this.#flipped || this.#top > DEEP));
+    return this.lands(this.#then === "rolls" || (speed > RUNS && (this.#flipped || this.#top > DEEP)));
   }
   /** One is on the ground again. */
   lands(rolls = false): "lands" | "rolls" {
@@ -161,6 +202,7 @@ export class Leap {
     this.hard = Math.min(1, -this.up / MOST);
     this.up = 0;
     this.flip = null;
+    this.#then = null;
     this.phase = rolls ? "rolls" : "lands";
     this.t = 0;
     return this.phase;

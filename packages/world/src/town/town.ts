@@ -19,7 +19,7 @@ import { type Host, summonHost } from "../characters/host";
 import { learn } from "../characters/learn";
 import type { Doer, Doing } from "../characters/strike";
 import { Warm } from "../characters/warm";
-import { Moves } from "../moves";
+import { type Ask, Moves } from "../moves";
 import { pacer } from "../pace";
 import { Circles, RADIUS } from "../street/circles";
 import { bytes, unpack } from "../street/load";
@@ -63,6 +63,10 @@ const PICK = "pick-";
 const GLANCE = { yaw: 1.15, place: 0.52, up: -0.3, down: 0.3, stays: 1.2 } as const;
 const WALK = 1.7;
 const RUN = 5.4;
+/** With the button for running held. The stick alone runs as it always did. */
+const SPRINT = 7;
+/** So long it is held without the stick until one runs ahead, in seconds: a swipe is over by then. */
+const AHEAD = 0.3;
 /** How long one walks on at the end of a place until the map opens, in seconds. */
 const OUT = 0.55;
 /** How long one pushes against a gate until one goes in, in seconds. Running past it doesn't count. */
@@ -111,6 +115,10 @@ export interface TownOptions {
   onSaid?(told: Told | null): void;
   /** Someone is at the globe: what it says, and what the button does. Null when one has left it. */
   onGlobe?(says: GlobeSays | null): void;
+  /** What a touch on the button for running does here that isn't a jump: up a wall, or off it. */
+  onCan?(what: Moves["can"]): void;
+  /** What is before somebody who climbs, and can be chosen there. Null when they don't. */
+  onClimb?(at: { symbol: string; name: string } | null): void;
   /** Someone is where one joins atoms or molecules: what is asked there. Null when one has left it. */
   onTask?(task: Task | null): void;
   /** Where the ring around the globe is, in every picture. It is always the same object. */
@@ -513,6 +521,11 @@ export class Town {
     // The tests walk by it, on every screen and however slow the machine is.
     Object.assign(canvas, {
       where: () => this.where,
+      moves: () => {
+        const { leap, climb } = this.#moves;
+        const { high, phase, flip } = leap;
+        return { high, phase: climb ? "climbs" : phase, flips: !!flip, speed: this.#speed };
+      },
       picks: () => this.#picks?.at.map(([x, z]) => this.seen(point.set(x, 0, z))) ?? [],
       land: (lon: number, lat: number) => this.#globe?.page([lon, lat]),
     });
@@ -893,33 +906,44 @@ export class Town {
     return this.#climbs;
   }
   #climbs: { z: number; symbol: string; name: string; colour: string } | null = null;
-  /** The button of the jump. In the air it is a somersault, before a wall one climbs on it, and on a wall one lets go. */
-  jump() {
+  /** The button for running is held, for how long, and whether the stick had a say meanwhile. */
+  #runs: { t: number; steered: boolean } | null = null;
+  /**
+   * Held, one runs faster, wherever the stick leads. Without the stick one runs ahead, so that one thumb is enough. The
+   * stick alone gets one everywhere too.
+   */
+  run(on: boolean) {
+    if (on === !!this.#runs) return;
+    this.#runs = on ? { t: 0, steered: false } : null;
+    if (on) this.#o.sound.wake();
+  }
+  /** What was asked for with the same button: a touch jumps, and climbs before a wall, and so on (moves/). */
+  does(ask: Ask = "tap") {
     if (this.#gone || this.#ways.going || (this.#view && !this.#view.free) || this.#globe?.on) return;
-    this.stay();
     if (this.#who.sending) return;
+    const moves = this.#moves;
     const before = this.#ways.at();
     // Into a pool that is open one jumps, as one walks into it.
-    if (before && !this.#moves.busy && this.#ways.leaps(before)) return this.#ways.enter(before);
-    const did = this.#moves.press();
+    if (ask !== "down" && before && !moves.busy && this.#ways.leaps(before)) return this.#ways.enter(before);
+    const did = moves.does(ask);
+    if (did === "climbs") this.stay();
     if (did) this.#o.sound.play(did === "off" ? "tap" : "throw");
-  }
-  /** For whoever draws the button: what it would do now. */
-  get moving() {
-    return this.#moves;
   }
   /** Beside the head of whoever climbs, in the world: to the right (1) or to the left (-1). */
   beside(side: 1 | -1): Point3 {
     const { climb } = this.#moves;
     return climb ? climb.at(climb.u + side * 1.05, climb.v + 0.95, 0.45) : [0, -99, 0];
   }
-  /** What the action button does on the wall: this element, and no other. */
+  /** What the action button does on the wall: this element, and no other. Whoever builds a molecule takes it along. */
   take() {
-    const told = this.#climbs && this.#place.lab?.picks(this.#climbs.z);
+    const { lab } = this.#place;
+    const at = this.#climbs;
+    const told = at && lab?.picks(at.z);
     if (!told) return;
-    this.#told = told;
+    const along = lab?.joins.takes(at.symbol);
+    this.#told = along ? { ...told, text: "הוא נלקח, ומחכה על הרצפה עם האטומים האחרים." } : told;
     this.#o.sound.play("right");
-    this.#o.onSaid?.(told);
+    this.#o.onSaid?.(this.#told);
   }
   /** The stick or the keys: x goes right and y goes forward, from -1 to 1. */
   steer(x: number, y: number) {
@@ -1302,7 +1326,17 @@ export class Town {
   #frame(dt: number, long = dt, drawn = true) {
     const { walk } = this.#data;
     const lead = this.#lead;
-    const { x, y } = this.#ways.going || (this.#view && !this.#view.free) ? { x: 0, y: 0 } : this.#stick;
+    const waits = this.#ways.going || (this.#view && !this.#view.free);
+    let { x, y } = waits ? { x: 0, y: 0 } : this.#stick;
+    const runs = waits || this.#moves.climb ? null : this.#runs;
+    if (runs) {
+      runs.t += dt;
+      runs.steered ||= !!x || !!y;
+      if (!runs.steered && runs.t > AHEAD) {
+        y = 1;
+        this.stay();
+      }
+    }
     let much = Math.min(1, Math.hypot(x, y));
     // The power is on its way, or has just arrived: then it is time to go.
     if (this.#calls && this.#gates.called >= 0 && !this.#who.sending && !this.goTo(this.#calls.to))
@@ -1324,9 +1358,11 @@ export class Town {
     const want = trip
       ? WALK + ((RUN - WALK) * (much - 0.25)) / 0.75
       : much > 0.12 && !this.#gone
-        ? much < 0.6
-          ? WALK
-          : RUN
+        ? runs
+          ? SPRINT
+          : much < 0.6
+            ? WALK
+            : RUN
         : 0;
     this.#speed += (want - this.#speed) * (1 - Math.exp(-dt * 7));
     this.#looked = this.#finger ? 0 : this.#looked + dt;
@@ -1366,11 +1402,13 @@ export class Town {
     const at = this.#at;
     const old = { x: at.x, z: at.z };
     const moves = this.#moves;
-    if (this.#speed > 0.05 && !moves.leads)
+    // A roll gets one on, also from standing.
+    const goes = Math.max(this.#speed, this.#ways.going ? 0 : moves.leap.pushes);
+    if (goes > 0.05 && !moves.leads)
       [at.x, at.z] = stand(
         walk,
-        at.x + Math.sin(this.#turn) * this.#speed * dt,
-        at.z + Math.cos(this.#turn) * this.#speed * dt,
+        at.x + Math.sin(this.#turn) * goes * dt,
+        at.z + Math.cos(this.#turn) * goes * dt,
       );
     if (lead && !want) this.#led(lead, dt);
     this.#hold();
@@ -1497,6 +1535,8 @@ export class Town {
     if (hinted?.awake) this.#fetch(this.#o.place.hint?.to ?? "");
     this.#through(dt, trip ? 1 : much, drawn);
   }
+  /** What was last said about it. */
+  #can = "null undefined";
   /** What is beyond walking: a jump, a roll or a climb. */
   #leaps(dt: number, x: number, y: number) {
     const [moves, at] = [this.#moves, this.#at];
@@ -1509,11 +1549,19 @@ export class Town {
       if (to.did === "lands" || to.did === "rolls") this.#o.sound.play("step");
     }
     const { climb, leap } = moves;
-    const lift = climb ? leap.high : leap.high * (moves.leads ? 1 : 0.34);
+    // Whoever wants less motion keeps a quiet picture, and on a wall they are still seen.
+    const lift = leap.high * (moves.leads ? 1 : this.#o.calm ? 0 : 0.34);
     this.#lift += (lift - this.#lift) * (1 - Math.exp(-dt * (climb ? 7 : moves.leads ? 13 : 5)));
     // The camera stands before the wall, unless a finger turns it.
     if (climb && this.#looked > 0.8) this.#comes(climb.wall.turn, dt);
     this.#climbs = this.#place.lab?.climbed(climb) ?? null;
+    const { can } = moves;
+    const says = `${can} ${this.#climbs?.symbol}`;
+    if (says !== this.#can) {
+      this.#can = says;
+      this.#o.onCan?.(can);
+      this.#o.onClimb?.(this.#climbs);
+    }
     this.#who.acts = moves.busy || this.#who.acts ? { moves, speed: this.#speed } : null;
   }
   #inside = false;
