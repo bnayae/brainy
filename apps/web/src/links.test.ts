@@ -12,7 +12,7 @@ import { linkAfter, links } from "./links";
 const moments: Record<string, string[]> = {
   "bronze-forge": bronze.items.flatMap((s) => s.orders.map((o) => o.id)),
   "monster-sea": strait.items.map((r) => r.id),
-  "rain-cycle": rounds.items.map((r) => r.id),
+  "rain-cycle": rounds.items.map((r) => r.kind),
   "wind-sailing": winds.items.flatMap((r) => r.points.map((p) => p.id)),
   "physics-street": falls.items.map((r) => r.id),
 };
