@@ -3,7 +3,7 @@ import { fromGround, type PlayOptions, TROVE, TroveField } from "@brainy/world/t
 import { type Spot, type TroveTask, trove } from "../../logic";
 import type { Point, Station } from "../fractions/station";
 import { drawingOf } from "./trove-drawings";
-import { REASONS, words } from "./trove-words";
+import { shown as example, REASONS, words } from "./trove-words";
 
 const DIG: Act = {
   name: "לחפור כאן",
@@ -45,7 +45,7 @@ export const troveStation =
         stands: task.stands,
         dug: did.dug,
         found: over ? task.hidden : null,
-        digs: game.open,
+        digs: game.free,
         map: {
           turned: task.ask === "turned" ? task.turned : 0,
           cross: task.ask === "map" || task.ask === "turned" ? task.hidden : null,
@@ -93,6 +93,7 @@ export const troveStation =
         },
       }),
       words: () => words(game.state),
+      example,
       step(dt, me: Point | null, cam) {
         const cell = me && field.cell(me[0], me[1]);
         here = cell ? [cell[0], cell[1]] : null;
@@ -101,7 +102,7 @@ export const troveStation =
       },
       /** A finger on a step brings one to its middle. */
       tap: ([x, z]) => {
-        const cell = game.open ? field.cell(x, z) : null;
+        const cell = game.free ? field.cell(x, z) : null;
         return cell ? field.spot(cell) : null;
       },
       dispose: () => field.dispose(),

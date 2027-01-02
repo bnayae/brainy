@@ -52,6 +52,14 @@ const rules: PickRules<BoatsTask, Side, Reason> = {
     const all = shuffled([right, ...others], random);
     return { all, right: all.indexOf(right) };
   },
+  example: {
+    kind: ({ by }) => by,
+    // What comes out is which of these two goes further, so any other two are another question.
+    answer: ({ two }) => two.map(say).sort().join(),
+    tells: ({ two }) => [two.map(say).sort().join()],
+    size: ({ two: [a, b] }) => a.of + b.of,
+    steps: () => [false, false, true],
+  },
 };
 export type State = PickState<BoatsTask, Reason>;
 export const keptOf = (value: unknown): Kept => kept(value, LEVELS - 1);

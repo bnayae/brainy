@@ -1,4 +1,4 @@
-import { butterfly } from "../../logic";
+import { type ButterflyTask, butterfly } from "../../logic";
 import { over, SAYS } from "./say";
 import type { Words } from "./station";
 
@@ -18,7 +18,7 @@ export function words(s: butterfly.State, wants: butterfly.Tie | null): Words {
     return {
       name: "✓ הפרפר שלם. מה התשובה?",
       text: hints
-        ? `הכנפיים למעלה: ${p} ${sign} ${q}. הגוף למטה: ${body}`
+        ? `מה ${does === "add" ? "מחברים" : "מחסרים"}, ומה המכנה המשותף? בודקים כל אחד`
         : next("הולכים אל מה שכותבים מהכנפיים ומהגוף"),
     };
   const wrong = reasons?.all[chosen ?? -1];
@@ -37,11 +37,12 @@ export function words(s: butterfly.State, wants: butterfly.Tie | null): Words {
         : `כי ${over(a)} הם ${over({ n: p ?? 0, of: body ?? 1 })}, ו-${over(b)} הם ${over({ n: q ?? 0, of: body ?? 1 })}`,
     };
   const tie = wants && butterfly.TIES[wants];
-  const [x, y] = tie ? [all[tie[0]], all[tie[1]]] : [0, 0];
+  const x = tie ? all[tie[0]] : 0;
   const help = [
     wants === "body" ? "הגוף מחבר את שני המספרים שלמטה" : "כנף עוברת באלכסון: מלמעלה אל המספר שלמטה בצד השני",
-    `עכשיו ${wants === "body" ? "הגוף" : "הכנף"}: ${x} ו-${y}`,
-    `${x} × ${y} = ${(x ?? 0) * (y ?? 0)}`,
+    wants === "body"
+      ? "עומדים על אחד מהם, לוקחים סרט והולכים אל השני"
+      : `מתחילים מ-${x} שלמעלה. מי למטה, בצד השני?`,
   ];
   const hint = help[hints - 1];
   if (phase === "off" && miss) {
@@ -62,12 +63,31 @@ export function words(s: butterfly.State, wants: butterfly.Tie | null): Words {
     name,
     text:
       hint ??
-      next(
+      (next(
         !did.tied.length
-          ? "עולים על מספר למעלה ולוקחים סרט"
+          ? "מוצאים חלקים באותו גודל. לוקחים סרט ממספר למעלה"
           : wants === "body"
-            ? "נשאר הגוף: שני המספרים שלמטה"
-            : "ועכשיו הכנף השנייה",
-      ),
+            ? "הגוף הוא הגודל המשותף: שני המספרים שלמטה"
+            : "הכנף סופרת חלקים כאלה. ועכשיו השנייה",
+      ) ||
+        "מוצאים חלקים באותו גודל"),
   };
+}
+/** Another butterfly, tied step by step. */
+export function shown(task: ButterflyTask): readonly Words[] {
+  const { a, b, does } = task;
+  const sum = butterfly.answer(task);
+  const sign = does === "add" ? "+" : "−";
+  const [p, q, body] = butterfly.ALL.map((t) => butterfly.product(task, t));
+  const line = `${over(a)} ${sign} ${over(b)}`;
+  return [
+    { name: `${line} = ?`, text: "החלקים בגדלים שונים. הפרפר נותן להם גודל אחד" },
+    { name: `כנף ראשונה: ${a.n} × ${b.of} = ${p}`, text: `מ-${a.n} למעלה אל ${b.of} למטה, בצד השני` },
+    { name: `כנף שנייה: ${b.n} × ${a.of} = ${q}`, text: "אותו דבר, מהצד השני" },
+    { name: `הגוף: ${a.of} × ${b.of} = ${body}`, text: "שני המספרים שלמטה. זה המכנה המשותף" },
+    {
+      name: `${line} = ${over(sum)}`,
+      text: `הגוף למטה, והכנפיים למעלה: ${p} ${sign} ${q} = ${sum.n}`,
+    },
+  ];
 }

@@ -117,6 +117,8 @@ export interface Moved {
   boxes: readonly (readonly [number, number, number, number, number])[];
   /** Where its sign hangs, seen from it. */
   sign?: readonly [number, number, number];
+  /** What the place has there otherwise: things of a name that stand closer than so many metres. */
+  clears?: { names: readonly string[]; near: number };
 }
 /** What stands in a place of the world: written by packages/world/model/town.mjs. */
 export interface PlaceData {
@@ -244,7 +246,10 @@ export async function readPlace(
       place.walk.solids.push([...there, 0, high]);
     }
     const gate = place.gates.find((g) => g.to === to);
-    if (gate && !sleeps) Object.assign(gate, { x, z, turn, stops: { boxes: [], solids: [] } });
+    const spot = { to, x, z, turn, stops: { boxes: [], solids: [] } };
+    if (gate && !sleeps) Object.assign(gate, spot);
+    // It stands where there never was a ring.
+    else if (!sleeps) place.gates.push(spot);
   }
   for (const { stops } of place.gates) {
     place.walk.boxes.push(...stops.boxes);
@@ -267,6 +272,8 @@ export async function readPlace(
         const [c, s] = [Math.cos(it.turn), Math.sin(it.turn)];
         return [[it.x + a * c + d * s, (at[1] ?? 0) + b, it.z - a * s + d * c, it.turn, ...at.slice(4)]];
       });
+  const cleared = (name: string, [x = 0, , z = 0]: number[]) =>
+    moved.some((w) => w.clears?.names.includes(name) && Math.hypot(x - w.x, z - w.z) < w.clears.near);
   const real = (v: Uint16Array, [lo, step]: [number[], number[]]) => {
     const n = lo.length;
     return Float32Array.from(v, (a, i) => (lo[i % n] ?? 0) + a * (step[i % n] ?? 0));
@@ -284,7 +291,7 @@ export async function readPlace(
       apart,
       spots: gate
         ? spots.map((spot) => turned(spot, wide, gate, { x: startX, z: startZ }))
-        : spotsOf(name, spots),
+        : spotsOf(name, spots).filter((at) => !cleared(name, at)),
       xyz,
       uv: real(blob[`U${i}`] as Uint16Array, on),
       shade: blob[`S${i}`] as Uint8Array,

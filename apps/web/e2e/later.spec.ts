@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { choose } from "./menu";
 import { type Fake, phone } from "./phone";
+import { walk } from "./walk";
 
 const slow = { timeout: 90_000 };
 const shot = (page: Page, name: string) =>
@@ -96,13 +97,121 @@ test("the gate to a street that isn't here yet waits closed, says why, and opens
   expect(errors).toEqual([]);
 });
 
+test("the hall of skeletons comes while one plays in the living garden, and without a net one goes on", async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const missing = await phone(page, ["places"]);
+  const fake = (does: "good" | "bad") =>
+    page.evaluate((does) => (window as unknown as { fake: Fake }).fake[does].body?.(), does);
+  const asked = () => page.evaluate(() => "body" in (window as unknown as { fake: Fake }).fake.good);
+  const waits = page.locator(".tw-wait");
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  // In the square nobody needs it yet. Its address leads to the garden, and there it begins to come.
+  await page.waitForTimeout(4000);
+  expect(await asked()).toBe(false);
+  await page.goto("/#/place/body");
+  await expect(page).toHaveURL(/#\/place\/biology$/, slow);
+  await expect(page.getByRole("heading", { name: "הגן החי", exact: true })).toBeVisible(slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await expect.poll(asked, slow).toBe(true);
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("body", 0.3));
+  await walk(page, [-7.4, 17.6]);
+  await walk(page, [-14.1, 13], 0.4);
+  await expect(waits).toHaveText("היכל השלדים בדרך לכאן, 30%", slow);
+  await shot(page, "hall-coming");
+  await fake("bad");
+  await expect(waits).toHaveText("היכל השלדים: צריך אינטרנט כדי להביא", slow);
+  await shot(page, "hall-no-net");
+  // One walks away from there as always.
+  await walk(page, [-7.4, 17.6]);
+  await expect(waits).toBeHidden(slow);
+  // The net is back.
+  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await walk(page, [-14.1, 13], 0.4);
+  await expect(waits).toContainText("היכל השלדים בדרך לכאן", slow);
+  await page.waitForTimeout(3000);
+  await fake("good");
+  await expect(waits).toBeHidden(slow);
+  await page.waitForTimeout(3000);
+  await shot(page, "hall-open");
+  await expect(page).toHaveURL(/#\/place\/biology$/);
+  await page.getByRole("button", { name: "להיכנס אל היכל השלדים" }).click();
+  await expect(page).toHaveURL(/#\/place\/body$/, slow);
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await shot(page, "hall-in");
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("the street of the words comes while one is in the square, its gate says how far it is, and without a net why it waits", async ({
+  page,
+}) => {
+  test.setTimeout(900_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const missing = await phone(page, ["places"]);
+  const asked = () => page.evaluate(() => "languages" in (window as unknown as { fake: Fake }).fake.good);
+  const fake = (does: "good" | "bad") =>
+    page.evaluate((does) => (window as unknown as { fake: Fake }).fake[does].languages?.(), does);
+  const waits = page.locator(".tw-wait");
+  const map = page.getByRole("dialog", { name: "מפה" });
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await expect.poll(asked, slow).toBe(true);
+  // So does everything else whose gate stands here, and the address of the app alone is enough for that.
+  const others = () => page.evaluate(() => Object.keys((window as unknown as { fake: Fake }).fake.good));
+  await expect.poll(others, slow).toEqual(expect.arrayContaining(["languages", "physics", "sea"]));
+  expect(new URL(page.url()).hash).toBe("");
+  // On a slow line one sees how much is here, and everything else is open.
+  await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("languages", 0.4));
+  await page.getByRole("button", { name: "מפה", exact: true }).click();
+  await map.getByRole("button", { name: "כל העולם" }).click();
+  await expect(map.getByRole("button", { name: /^רחוב המילים/ })).toBeDisabled();
+  await expect(map.getByRole("button", { name: /^אזור השברים/ })).toBeEnabled();
+  await map.getByRole("button", { name: "מקרוב" }).click();
+  await map.getByRole("button", { name: "רחוב המילים" }).click();
+  await expect(waits).toHaveText("רחוב המילים בדרך לכאן, 40%", { timeout: 300_000 });
+  await shot(page, "words-coming");
+  await fake("bad");
+  await expect(waits).toHaveText("רחוב המילים: צריך אינטרנט כדי להביא", slow);
+  await shot(page, "words-no-net");
+  // What comes only in that street waits for the same thing, and says so.
+  await page.getByRole("button", { name: "הגדרות" }).click();
+  await page.getByRole("textbox", { name: "חיפוש בתפריט" }).fill("הטעות");
+  await expect(
+    page.getByRole("group", { name: "חיפוש" }).getByRole("button", { name: /^הטעות קמה לחיים/ }),
+  ).toContainText("צריך אינטרנט כדי להביא");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  // The net is back.
+  await page.evaluate(() => {
+    delete (window as unknown as { fake: Fake }).fake.good.languages;
+    dispatchEvent(new Event("online"));
+  });
+  await expect.poll(asked, slow).toBe(true);
+  await expect(waits).toContainText("רחוב המילים בדרך לכאן", slow);
+  await fake("good");
+  await expect(waits).toBeHidden(slow);
+  await page.waitForTimeout(3000);
+  await expect(page).not.toHaveURL(/languages/);
+  await page.getByRole("button", { name: "מפה", exact: true }).click();
+  await map.getByRole("button", { name: "רחוב המילים" }).click();
+  await expect(page).toHaveURL(/#\/place\/languages$/, { timeout: 400_000 });
+  await expect(page.locator(".b-loading")).toBeHidden(slow);
+  await shot(page, "words-here");
+  expect(missing).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the mouths come to the phone only in the street of languages, and the street goes on meanwhile", async ({
   page,
 }) => {
   test.setTimeout(600_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const missing = await phone(page, ["places"]);
+  const missing = await phone(page, ["places", "languages"]);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   const asked = () =>
     page.evaluate(() => Object.keys((window as unknown as { fake: Fake }).fake.good).includes("mouths"));
@@ -116,7 +225,7 @@ test("the mouths come to the phone only in the street of languages, and the stre
   await (await find()).click();
   await expect(page).toHaveURL(/#\/place\/languages$/, slow);
   await expect(page.locator(".b-loading")).toBeHidden(slow);
-  await expect.poll(asked).toBe(true);
+  await expect.poll(asked, slow).toBe(true);
   const row = await find();
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("mouths", 0.3));
   await expect(row).toContainText("בדרך לכאן, 30%");
@@ -127,7 +236,12 @@ test("the mouths come to the phone only in the street of languages, and the stre
   await page.keyboard.press("Escape");
   // Without a net the map and the way out are open, and with one it comes by itself.
   await expect(page.getByRole("button", { name: "מפה", exact: true })).toBeEnabled();
-  await page.evaluate(() => dispatchEvent(new Event("online")));
+  await page.evaluate(() => {
+    delete (window as unknown as { fake: Fake }).fake.good.mouths;
+    dispatchEvent(new Event("online"));
+  });
+  // It is asked for in a quiet moment, and not at once.
+  await expect.poll(asked, slow).toBe(true);
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.good.mouths?.());
   await (await find()).click();
   await expect(page).toHaveURL(/#\/game\/live-mistakes$/, slow);

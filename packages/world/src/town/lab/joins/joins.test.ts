@@ -7,7 +7,7 @@ import { placeById } from "../../places";
 import { stand } from "../../walk";
 import type { Task } from "../data";
 import { placeOf, type Tile, tilesOf } from "../table";
-import { formOf, goals, handsOf, rungs, tryOut } from "./goals";
+import { atoms, formOf, goals, handsOf, readLike, readSteps, reads, rungs, tryOut } from "./goals";
 import { APART, ring } from "./ice";
 import { Joins } from "./index";
 import { chain } from "./proteins";
@@ -259,27 +259,41 @@ describe("the laboratory: the elements are looked for on the wall", () => {
     p.go(...MEET);
     expect(p.task).toMatchObject({ act: "bond", ready: true });
   });
-  test("the help says how many hands there are, and then shows where the next one is", () => {
+  test("the help says how one reads the formula, and never what is missing", () => {
     const p = play(true, false, 1);
     p.go(0.4, -21);
     p.joins.hint();
     p.wait(0.1);
-    expect(p.task).toMatchObject({ text: "לחמצן יש שתי ידיים, וכל יד צריכה אטום.", asks: { hints: 1 } });
-    // The tile that is lit can be beyond the edge of an upright screen, so the way there is said too.
+    expect(p.task?.text).toContain("H₂O");
+    p.joins.hint();
     p.joins.hint();
     p.wait(0.1);
-    expect(p.task?.text).toBe("חסר חמצן. הוא מאיר בטבלה, והולכים אליו ימינה.");
+    expect(p.task).toMatchObject({ asks: { hints: 2, more: false, example: true } });
+    for (const said of ["חמצן", "מימן", "שני", "2"]) expect(p.task?.text).not.toContain(said);
+    // Another molecule is read instead, and what was taken is still there after it.
     p.go(...before("O"));
-    expect(p.task?.text).toBe("זה חמצן. לוחצים, ולוקחים אותו.");
     p.joins.act();
-    p.wait(0.1);
-    expect(p.task?.text).toBe("חסר מימן. הוא מאיר בטבלה, והולכים אליו שמאלה.");
-    for (const _ of "HH") {
-      p.go(...before("H"));
+    p.joins.example("open");
+    for (let step = 0; step < 3; step++) {
+      p.wait(0.1);
+      expect(p.task?.example).toEqual({ step, of: 3 });
       p.joins.act();
     }
     p.wait(0.1);
-    expect(p.task?.text).toBe("כל האטומים כאן. מחברים על האבן שמאירה.");
+    expect(p.task?.example).toBeUndefined();
+    expect(p.joins.lit).toEqual(["O"]);
+  });
+  test("an example is another molecule, and its numbers aren't those of one's own", () => {
+    for (const goal of goals)
+      for (let turn = 0; turn < 5; turn++) {
+        const like = readLike(goal, turn);
+        expect(like.formula).not.toBe(goal.name);
+        const own = [goal.middle, ...goal.parts.map((p) => p.atom)];
+        for (const { name, many } of like.of)
+          expect(own.filter((a) => atoms[a].name === name).length, `${goal.id} ${like.name}`).not.toBe(many);
+        expect(readSteps(like)).toHaveLength(3);
+        for (const text of reads(goal)) for (const a of own) expect(text).not.toContain(atoms[a].name);
+      }
   });
   test("whoever asked for less motion gets the same steps", () => {
     const p = play(true, true, 1);

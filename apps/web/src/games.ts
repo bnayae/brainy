@@ -3,23 +3,35 @@ import type { GameDefinition, GameSign, GameView } from "@brainy/game-sdk";
 import { fields, mosaic, stage } from "@brainy/geometry-areas/sign";
 import { sign as triangles } from "@brainy/geometry-triangles/sign";
 import { sign as mistakes } from "@brainy/live-mistakes/sign";
+import { sign as sea } from "@brainy/monster-sea/sign";
+import { sign as physics } from "@brainy/physics-street/sign";
 import { sign as quickQuiz } from "@brainy/quick-quiz/sign";
 import { sign as rain } from "@brainy/rain-cycle/sign";
+import { sign as vessel } from "@brainy/vessel-journey/sign";
+import { sign as winds } from "@brainy/wind-sailing/sign";
 import type { Part } from "@brainy/world/later";
 
 /**
  * Every game that a player can get to, by its sign alone: the app opens with this list, and the rest comes with the game
  * (docs/speed.md). A game comes in only after an owner approved how it looks and plays (AGENTS.md).
  */
-export const games = [triangles, stage, fields, mosaic, forge, rain, mistakes] as unknown as [
-  GameSign,
-  ...GameSign[],
-];
+export const games = [
+  triangles,
+  stage,
+  fields,
+  mosaic,
+  forge,
+  rain,
+  vessel,
+  mistakes,
+  physics,
+  sea,
+] as unknown as [GameSign, ...GameSign[]];
 /**
  * Not at that standard yet, and nothing leads to them: they are opened by their address. They exist only in the build of
  * the checks, so the code they share doesn't break meanwhile.
  */
-const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz] : []) as unknown as GameSign[];
+const waiting = (import.meta.env.VITE_WAITING_GAMES ? [quickQuiz, winds] : []) as unknown as GameSign[];
 
 export const gameById = (id: string) => [...games, ...waiting].find((g) => g.id === id);
 
@@ -29,6 +41,8 @@ interface Opened {
   Game: GameView["default"];
   view: GameView;
 }
+/** Places that something in a game leads on to, next to where one came from. */
+export const leadsOn: Readonly<Record<string, readonly string[]>> = { "bronze-forge": ["chemistry"] };
 const opened = new Map<string, Promise<Opened>>();
 /** Brings all of a game at once. It is brought once, and again only after it failed. */
 export function opening(sign: GameSign): Promise<Opened> {
@@ -57,7 +71,10 @@ export const inGames: Record<string, string> = {
   mosaic: mosaic.id,
   forge: forge.id,
   rain: rain.id,
+  vessel: vessel.id,
+  physics: physics.id,
   mirrors: mistakes.id,
+  sea: sea.id,
 };
 
 /** The gate that leads into a game. */
@@ -67,7 +84,21 @@ export const partOf: Record<string, Part> = {
   [forge.id]: "places",
   [mosaic.id]: "places",
   [rain.id]: "places",
+  [vessel.id]: "body",
+  [physics.id]: "physics",
   [mistakes.id]: "mouths",
+  [sea.id]: "sea",
+  // Only where it can be opened, so that nothing of it is in the app before.
+  ...(import.meta.env.VITE_WAITING_GAMES ? { [winds.id]: "sea" as const } : {}),
+};
+
+/** A part that not everybody gets comes to whoever is in this place, because the way to what it holds begins there. */
+export const comesIn: Partial<Record<Part, string>> = {
+  body: "biology",
+  languages: "square",
+  mouths: "languages",
+  physics: "square",
+  sea: "square",
 };
 
 /** Those whose game waits for an owner: no gate leads there, and they aren't on the map. */

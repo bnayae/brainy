@@ -4,7 +4,7 @@ import { BREAK } from "./acts";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
-import { words } from "./towers-words";
+import { shown as example, words } from "./towers-words";
 
 const PADS = [-1.65, 0, 1.65];
 const LINE = LINES.towers;
@@ -84,6 +84,7 @@ export const towersStation =
           return game.state.phase === "why" ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state),
       step(dt, at, cam) {
         show();

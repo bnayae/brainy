@@ -10,7 +10,7 @@ import { FIRES, LANDS, MOVES, type PlatesTask, plates, SPOTS } from "../../logic
 import { CHOOSE } from "../acts";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./plates-drawings";
-import { LETTERS, REASONS, unders, words } from "./plates-words";
+import { shown as example, LETTERS, REASONS, unders, words } from "./plates-words";
 
 const AT = [-1.85, 0, 1.85];
 const BIG = 0.88;
@@ -19,6 +19,8 @@ const STAYS = [3.1, 1.3, 4.7] as const;
 const BEGINS = 1.3;
 /** The middle of the map lies in the ocean that the fires go around. */
 const MID = 192;
+/** What one sees far behind, by how its plates move. */
+const BEHIND = { apart: "fire", together: "snow", aside: "fault" } as const;
 const DREW: readonly string[] = ["rift", "mount", "broken"];
 
 /** Somebody is at it. `on`: they were before. */
@@ -47,6 +49,7 @@ export const platesStation =
         asked: `${t.id} ${solved}`,
         moves: null,
         sea: false,
+        behind: "fire",
         arrows: null,
         says: [],
         map: null,
@@ -55,11 +58,17 @@ export const platesStation =
         // Whatever one chooses is done, and one sees what comes of it.
         case "make": {
           const moves = MOVES[did.pick ?? -1] ?? null;
-          return { ...all, moves, arrows: moves };
+          return { ...all, moves, arrows: moves, behind: BEHIND[LANDS[t.land].moves] };
         }
         case "comes": {
           const { moves } = LANDS[t.land];
-          return { ...all, moves: over ? moves : null, arrows: moves };
+          // What comes of it is the question, so it is seen only when it was answered.
+          return {
+            ...all,
+            moves: over ? moves : null,
+            arrows: moves,
+            behind: over ? BEHIND[moves] : "hills",
+          };
         }
         case "sinks":
         case "fire":
@@ -74,6 +83,7 @@ export const platesStation =
         case "quakes":
           return {
             ...all,
+            behind: "fault",
             map: {
               mid: MID,
               fires: FIRES,
@@ -118,6 +128,7 @@ export const platesStation =
       id,
       title: "הלוחות שזזים",
       game,
+      around: ground.around,
       door: craft.spot(0, PLATES.line),
       name: craft.out([0, 2.6, 0.6]),
       side: PLATES.ground[2],
@@ -139,9 +150,10 @@ export const platesStation =
         },
       }),
       words: () => words(game.state),
-      step(dt, me, cam) {
+      example,
+      step(dt, me, cam, player) {
         show();
-        ground.step(dt, cam, !!me);
+        ground.step(dt, cam, !!me, player);
       },
       dispose: () => ground.dispose(),
     };

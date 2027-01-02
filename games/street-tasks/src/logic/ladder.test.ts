@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { climb, ground, type Rung, rungOf } from "./ladder";
+import { climb, ground, type Rung, rungOf, soFar } from "./ladder";
 
 const TOP = 5;
 const walk = (from: Rung, ...all: readonly (readonly [missed: number, hints: number])[]) =>
@@ -36,4 +36,10 @@ test("the fast way is for who begins: it is kept between visits, and nobody gets
   });
   expect(rungOf({ at: 2, run: 1 }, TOP)).toEqual({ at: 2, run: 1 });
   expect(rungOf({ at: 99, run: -1, fast: "yes" }, TOP)).toEqual({ at: TOP, run: 0 });
+});
+
+test("whoever listens hears how it goes: in a street each task is a round", () => {
+  const s = { missed: 2, solved: 1, task: { id: "a" } };
+  expect(soFar({ ...s, phase: "off" })).toEqual({ wrong: 2, right: 1, over: false, at: "a" });
+  expect(soFar({ ...s, phase: "done" }).over).toBe(true);
 });

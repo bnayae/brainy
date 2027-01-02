@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Made, Task, Three } from "../data";
 import type { Dot, Molecule } from "../glass";
@@ -65,6 +66,8 @@ export interface Stage {
   says(): Task;
   act(): void;
   hint(): void;
+  /** Looks at another one of the same kind, and turns its steps. */
+  example?(way: Showing): void;
   /** What is asked of somebody who is on no stage. */
   errand?(her: T.Vector3): Task | null;
   /** What is finished, for whoever wants to say more about it. */

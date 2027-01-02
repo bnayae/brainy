@@ -1,3 +1,4 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Player } from "../../characters";
 import type { Sound } from "../../street/sound";
@@ -32,10 +33,9 @@ const NEAR = 30;
 const TIMES: Record<string, string> = {
   עכשיו: "now",
   "כל יום": "days",
-  אתמול: "before",
-  "עוד מעט": "soon",
+  "שלושה זמנים": "thrice",
   הפעמון: "bell",
-  הדלת: "done",
+  כבר: "done",
 };
 /** From how near a place has its name over it, in metres. */
 const CLOSE = 11;
@@ -166,10 +166,9 @@ export class WordStreet {
         ["סיפורים", 0, 3.6, -27.4],
         ["עכשיו", 0.6, 2.9, -12.1],
         ["כל יום", -6.3, 1.9, 12],
-        ["אתמול", -4.9, 2.4, 2.8],
-        ["עוד מעט", -1.1, 2.7, -18.8],
-        ["הפעמון", 5.6, 1.9, -11],
-        ["הדלת", -5.5, 2.7, -24.6],
+        ["שלושה זמנים", -4.9, 2.4, 2.8],
+        ["הפעמון", 5, 2.9, -13.6],
+        ["כבר", -5.5, 2.7, -24.6],
         ["שיחה", ...Talk.sign],
       ] as const
     ).flatMap(([name, ...at]) => {
@@ -228,6 +227,12 @@ export class WordStreet {
   }
   hint() {
     if (this.#here) this.#now?.hint();
+  }
+  example(way: Showing) {
+    if (this.#here) this.#now?.example?.(way);
+  }
+  easier() {
+    if (this.#here) this.#now?.easier?.();
   }
   get asks() {
     return this.#here;
@@ -340,7 +345,9 @@ export class WordStreet {
       // And only what is well inside the picture, so that none comes under the buttons.
       const far = words === lead.words ? -99 : at.distanceTo(cam.position);
       const { x, y, z } = seen.copy(at).project(cam);
-      if (!open || Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6) || z >= 1) return [];
+      if (!open || z >= 1) return [];
+      // Where one goes next is written there in any case, so the others make room for it.
+      if (words !== lead.words && (Math.abs(x) >= 0.86 || Math.abs(y) >= (up ? 0.72 : 0.6))) return [];
       const { half, shown } = words;
       // It always stays whole on the page.
       const most = Math.max(0, page[0] / 2 - half[0] - 10);

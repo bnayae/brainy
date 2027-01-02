@@ -6,6 +6,8 @@
 export interface Land {
   /** Its two letters, as in ISO 3166. */
   id: string;
+  /** How one finds it: its continent, and then its neighbours or its sea. */
+  find: readonly [where: string, near: string];
   /** One thing about it, in one sentence, and where that was checked. */
   fact: string;
   source: string;
@@ -200,6 +202,7 @@ const withMore = (
 export const lands: readonly Land[] = [
   {
     id: "BR",
+    find: ["היא בדרום אמריקה, ותופסת כמעט חצי ממנה", "שכנה של ארגנטינה ושל ונצואלה, לחוף האוקיינוס האטלנטי"],
     fact: "גובלת בכל מדינות דרום אמריקה, חוץ מצ'ילה ומאקוודור.",
     source: "https://kids.nationalgeographic.com/geography/countries/article/brazil",
     face: { picture: brazil.face, west: -75, south: -35, side: 42 },
@@ -249,6 +252,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "JP",
+    find: ["היא באסיה, בקצה המזרחי שלה", "שרשרת של איים, ממזרח לקוריאה"],
     fact: "בנויה מארבעה איים גדולים ומאלפי איים קטנים.",
     source: "https://kids.nationalgeographic.com/explore/countries/japan/",
     face: { picture: japan.face, west: 123, south: 24, side: 23.5 },
@@ -279,6 +283,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "EG",
+    find: ["היא באפריקה, בפינה הצפון־מזרחית שלה", "ממזרח ללוב, לחוף הים התיכון"],
     fact: "רוב האנשים בה גרים ברצועה צרה לאורך נהר הנילוס.",
     source: "https://kids.nationalgeographic.com/geography/countries/article/egypt",
     face: { picture: egypt.face, west: 24, south: 21, side: 13.5 },
@@ -314,6 +319,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "TZ",
+    find: ["היא באפריקה, בצד המזרחי שלה", "מדרום לקניה, לחוף האוקיינוס ההודי"],
     fact: "ההר הגבוה ביותר באפריקה, קילימנג'רו, נמצא בה.",
     source: "https://kids.nationalgeographic.com/geography/countries/article/tanzania",
     face: { picture: tanzania.face, west: 29, south: -12.2, side: 12.2 },
@@ -344,6 +350,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "PE",
+    find: ["היא בדרום אמריקה, בצד המערבי שלה", "מדרום לאקוודור, לחוף האוקיינוס השקט"],
     fact: "באזור אגם טיטיקקה התחילו לגדל תפוחי אדמה לפני כ־8,000 שנה.",
     source: "https://cipotato.org/potato/native-potato-varieties/",
     face: { picture: peru.face, west: -82, south: -19, side: 19.4 },
@@ -378,6 +385,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "IS",
+    find: ["היא באירופה, רחוק בצפון", "אי באוקיינוס האטלנטי, ממזרח לגרינלנד"],
     fact: "רוב הבתים בה מתחממים מחום שמגיע מתוך האדמה.",
     source: "https://government.is/topics/business-and-industry/energy",
     face: { picture: iceland.face, west: -24.8, south: 62.6, side: 11.6 },
@@ -412,6 +420,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "GR",
+    find: ["היא באירופה, בדרום־מזרח שלה", "ממערב לטורקיה, לחוף הים התיכון"],
     fact: "יש בה כ־6,000 איים, ואנשים גרים רק ב־227 מהם.",
     source: "https://www.visitgreece.gr/en/did-you-know",
     face: { picture: greece.face, west: 19.2, south: 34.4, side: 9.8 },
@@ -441,6 +450,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "NO",
+    find: ["היא באירופה, רחוק בצפון", "ממערב לשוודיה, לאורך הים"],
     fact: "בקצה הצפוני שלה השמש לא שוקעת מאמצע מאי ועד סוף יולי.",
     source: "https://www.visitnorway.com/things-to-do/nature-attractions/midnight-sun/",
     face: { picture: norway.face, west: 3.5, south: 57, side: 31 },
@@ -471,6 +481,7 @@ export const lands: readonly Land[] = [
   },
   {
     id: "IL",
+    find: ["היא באסיה, בקצה המערבי שלה", "מדרום ללבנון, לחוף הים התיכון"],
     fact: "במכתש רמון מים ורוח חפרו עמק ענק, באורך של כ־40 קילומטר.",
     source: "https://science.nasa.gov/earth/earth-observatory/israels-heart-shaped-crater-146528/",
     face: { picture: israel.face, west: 33.6, south: 29.3, side: 4.3 },

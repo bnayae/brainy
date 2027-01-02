@@ -1,4 +1,7 @@
+import type { Showing } from "@brainy/game-sdk";
 import * as T from "three";
+import type { Doer, Doing } from "../../characters/strike";
+import type { Door } from "../../ways/way";
 import type { Task } from "../lab/data";
 import type { Shot, Stage } from "../live";
 
@@ -16,6 +19,15 @@ export interface PlayOptions {
   power(at: readonly [x: number, y: number, z: number]): Promise<void>;
   /** The player is glad for a moment. */
   glad(): void;
+  /** What the player does with its whole body for now (characters/carry.ts). Null: nothing. */
+  over?(make: ((o: Doer) => Doing) | null): void;
+  /** The player goes there by itself. Whoever takes the stick goes on alone. */
+  come?(x: number, z: number): void;
+  /** A way through this street that is a secret, and opens only for whoever plays here well. */
+  door?(to: string): Door | null;
+  /** Whether one can go on to another place now, and goes there as through a gate, because whoever plays chose it. */
+  leads?(to: string): boolean;
+  go?(to: string): void;
   /** What stays on this device between visits. */
   memory: { read(): unknown; write(value: unknown): void };
 }
@@ -28,6 +40,19 @@ export function nowhere(): PlayCamera {
   cam.lookAt(0, -999, 0);
   cam.updateMatrixWorld(true);
   return cam;
+}
+/** Where a finger went on to, from the left and from the top. */
+export type Held = (x: number, y: number) => void;
+/** Where in a street one learns, for whoever isn't there yet. */
+export interface PlayGoal {
+  id: string;
+  /** What one learns there, in a few words, and a line of it in a square of 24. */
+  name: string;
+  drawing: string;
+  /** Where one runs to. */
+  at: readonly [x: number, z: number];
+  /** What one sees of it from afar. */
+  sight: readonly [x: number, y: number, z: number];
 }
 /** Something that is learned by walking in a street. The street calls it in every picture. */
 export interface Play {
@@ -45,14 +70,38 @@ export interface Play {
   ): void;
   /** From which side the camera looks at it, as an angle. */
   readonly side: number;
+  /** One is at it, and the camera is the one of the street: one looks around freely, or is on the way to another place of it. */
+  readonly loose?: boolean;
   /** Which way one faces who stands still there, or null. */
   facing(x: number, z: number): number | null;
   act(): void;
   /** So much more or less of what the task sets. Gives how much really changed. */
   turn?(by: number): number;
   hint(): void;
+  /** Another one of the same kind, whose steps one turns oneself (docs/game-patterns.md). */
+  example?(way: Showing): void;
+  /** Takes an easier one instead. */
+  easier?(): void;
+  /** One of the points at the sides was pressed. */
+  point?(id: string): void;
+  /**
+   * With these nobody has to look for it: while none of them is in the picture a sign leads to the nearest, and whoever
+   * doesn't get there is called (Arrive in the SDK). A street that says where they are has all of it.
+   */
+  readonly goals?: readonly PlayGoal[];
+  /** This one calls on the ground now. Null: none does. */
+  calls?(id: string | null): void;
   /** Where on the ground a finger points to, when one can go there. From 0 to 1, from the left and from the top. */
   tap(x: number, y: number, cam: T.PerspectiveCamera): [x: number, z: number] | null;
+  /**
+   * A finger that begins on something that one moves, cuts or strokes. Gives what hears where it goes on to, and then it
+   * doesn't turn the camera. From 0 to 1, as `tap`.
+   */
+  hold?(x: number, y: number, cam: T.PerspectiveCamera): Held | null;
+  /** What is learned here has a place of its own, and that is the whole picture now. The street needn't be drawn. */
+  readonly whole?: boolean;
+  /** Draws that place over the street. `guests`: whoever plays, who stands in it too. */
+  draw?(gl: T.WebGLRenderer, cam: T.PerspectiveCamera, guests: readonly T.Object3D[]): void;
   dispose(): void;
 }
 export type MakePlay = (o: PlayOptions) => Play;

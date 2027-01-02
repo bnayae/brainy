@@ -9,13 +9,22 @@ import type { Grows } from "./hints";
 import above from "./maps.json" with { type: "json" };
 
 /** A place of the world that one can walk in. Its shapes and what stands where are made by model/town.mjs. */
+export interface Greets {
+  stands: [x: number, z: number, turn: number];
+  /** How far up one looks: less than 0 is up. */
+  tilt: number;
+  /** The signs of the elements that are lit in the house that is their table. */
+  lights: readonly string[];
+  name: string;
+  text: string;
+}
 export interface TownPlace {
   id: string;
   title: string;
   /** What one finds there, in a few words. */
   summary: string;
   file: string;
-  /** The part that brings it, when it isn't in the install of the Android app (later.ts). */
+  /** The part that brings it, when it isn't in the install of the Android app (later.ts). It may use what is in "places". */
   part?: Part;
   /** The paintings by their name. */
   pictures: Record<string, string>;
@@ -27,6 +36,8 @@ export interface TownPlace {
   lab?: true;
   /** A language is learned there. Its code comes with it (words/index.ts). */
   words?: true;
+  /** The body is learned there. The shapes of that street, and its code comes with it (body/index.ts). */
+  body?: string;
   /** Where the cloud leads that gathers over its pool (lab/wakes.ts). It is a hint, and no gate. */
   cloud?: string;
   /**
@@ -34,6 +45,8 @@ export interface TownPlace {
    * way one looks. Without it a gate of this street leads there, and one comes out of that.
    */
   hint?: { to: string; grows: Grows; stands?: [x: number, z: number, turn: number] };
+  /** What somebody who comes from a certain place is shown first: where they stand and which way they look, what is lit, and what is said about it. */
+  greets?: Readonly<Record<string, Greets>>;
   /** Something in it breaks and falls when one comes near, and the code of that comes with it (breaking.ts). */
   breaks?: true;
   /** What stands in the way of the eye where one plays, and steps aside: the tree at x and z, and where to. */
@@ -56,6 +69,8 @@ export interface TownPlace {
   people: Pick<Paint, "sun" | "shade" | "edge" | "bright"> & { shadow?: number } & {
     from: [number, number, number];
   };
+  /** It is the yard of chalk. Its code comes with it (math/index.ts). */
+  chalk?: true;
   /** Who lives there and guides, if anyone does. He comes once the place can be played. */
   lives?: Lives;
 }
@@ -216,6 +231,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
       garden: new URL("../../assets/town/biology/garden.avif", import.meta.url).href,
       gate: new URL("../../assets/town/biology/gate.avif", import.meta.url).href,
       helix: new URL("../../assets/town/biology/helix.avif", import.meta.url).href,
+      planks: new URL("../../assets/town/body/boards.avif", import.meta.url).href,
       props: new URL("../../assets/town/biology/props.avif", import.meta.url).href,
       sky: new URL("../../assets/town/biology/sky.avif", import.meta.url).href,
       things: new URL("../../assets/town/biology/things.webp", import.meta.url).href,
@@ -233,7 +249,7 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     summary: "בוחרים שפה, ולומדים מילים בדוכן",
     words: true,
     file: new URL("../../assets/town/languages/place.bin", import.meta.url).href,
-    part: "places",
+    part: "languages",
     pictures: {
       boards: new URL("../../assets/town/languages/boards.avif", import.meta.url).href,
       gate: new URL("../../assets/town/languages/gate.avif", import.meta.url).href,
@@ -314,10 +330,63 @@ export const places: readonly [TownPlace, ...TownPlace[]] = [
     size: 790_000,
     lab: true,
     cloud: "rain",
+    greets: {
+      forge: {
+        stands: [4.6, -18.8, Math.PI + 0.2],
+        tilt: -0.28,
+        lights: ["Cu", "Sn"],
+        name: "הטבלה המחזורית",
+        text: "כאן גרים כל היסודות. הנחושת (Cu) והבדיל (Sn) מהנפחייה מאירים, כל אחד במקום שלו.",
+      },
+    },
     people: { sun: "#ebe0ff", shade: "#8075bd", edge: "#ff9dba", bright: 0.98, from: [-0.6, 0.5, 0.6] },
   },
+  {
+    id: "body",
+    title: "היכל השלדים",
+    summary: "שלדים, לב שפועם ומוח, באולם אבן באור ערב",
+    file: new URL("../../assets/town/body/place.bin", import.meta.url).href,
+    body: new URL("../../assets/town/body/things.bin", import.meta.url).href,
+    part: "body",
+    // The ring is that of the geometry, and the paving and the sky are those of the forge.
+    pictures: {
+      blocks: new URL("../../assets/town/body/blocks.avif", import.meta.url).href,
+      gate: new URL("../../assets/town/geometry/gate.avif", import.meta.url).href,
+      paving: new URL("../../assets/town/forge/paving.avif", import.meta.url).href,
+      planks: new URL("../../assets/town/body/boards.avif", import.meta.url).href,
+      plate: new URL("../../assets/town/body/plate.avif", import.meta.url).href,
+      sky: new URL("../../assets/town/forge/sky.avif", import.meta.url).href,
+      slab: new URL("../../assets/town/body/slab.avif", import.meta.url).href,
+    },
+    size: 1_200_000,
+    hint: { to: "biology", grows: "strand" },
+    people: { sun: "#ffd9ae", shade: "#8a6f8c", edge: "#ffcf9a", bright: 1.0, from: [0.62, 0.64, -0.3] },
+  },
 ];
-export const placeById = (id?: string | null) => places.find((p) => p.id === id);
+/**
+ * What nobody is told of: it isn't on the map and not in the search, and no sign leads there. One finds it by oneself, and
+ * the way in is only open for whoever works it out.
+ */
+export const secrets: readonly (TownPlace & { from: string })[] = [
+  {
+    id: "math",
+    from: "square",
+    title: "חצר המתמטיקה",
+    summary: "ארבע דלתות שמצוירות בגיר",
+    file: new URL("../../assets/town/math/place.bin", import.meta.url).href,
+    pictures: {
+      chalk: new URL("../../assets/town/math/chalk.avif", import.meta.url).href,
+      sky: new URL("../../assets/town/math/sky.avif", import.meta.url).href,
+    },
+    size: 18_000,
+    chalk: true,
+    people: { sun: "#f2f8f6", shade: "#7f93a6", edge: "#bfe6ee", bright: 1.02, from: [-0.45, 0.66, 0.6] },
+  },
+];
+/** The place that one is in on the map, while one is in a secret one. */
+export const outside = (id: string) => secrets.find((p) => p.id === id)?.from;
+export const placeById = (id?: string | null): TownPlace | undefined =>
+  places.find((p) => p.id === id) ?? secrets.find((p) => p.id === id);
 
 /** Some gates lead into a game. Which one it is, the app knows. */
 export const intoGames = {
@@ -327,6 +396,9 @@ export const intoGames = {
   mosaic: "הפסיפס",
   forge: "הנפחייה",
   rain: "מעגל הגשם",
+  physics: "רחוב הפיזיקה",
+  sea: "ים המפלצות",
+  vessel: "המסע בכלי הדם",
   mirrors: "הטעות קמה לחיים",
 } as const;
 /** The place whose gate leads into each of them. */
@@ -337,14 +409,24 @@ export const inside: Record<string, string> = {
   mosaic: "geometry",
   forge: "square",
   rain: "countries",
+  physics: "square",
+  sea: "square",
+  vessel: "body",
   mirrors: "languages",
 };
+/** A street that one reaches only through another one, and not from the square. */
+export const beyond: Record<string, string> = { body: "biology" };
+/** Where one is when one has gone out of a place or a game. Nothing is outside of the square. */
+export const homeOf = (id: string): string | undefined =>
+  id === "square" ? undefined : (outside(id) ?? inside[id] ?? beyond[id] ?? "square");
 export const titles: Record<string, string> = {
-  ...Object.fromEntries(places.map((p) => [p.id, p.title])),
+  ...Object.fromEntries([...places, ...secrets].map((p) => [p.id, p.title])),
   ...intoGames,
 };
-/** Where one can go from a place, for a device that can't show it. The same gates as in its file. */
-export const waysFrom = (id: string) => {
+/** Where one can go from a place, for a device that can't show it. The same gates as in its file, but for the secret ones. */
+export const waysFrom = (id: string): string[] => {
+  const from = outside(id);
+  if (from) return [from, "times", "harbour", "fractions", "geometry"];
   const games = Object.keys(inside).filter((to) => inside[to] === id);
   if (id === "square")
     return [
@@ -358,12 +440,13 @@ export const waysFrom = (id: string) => {
       "chemistry",
       ...games,
     ];
-  return ["square", ...games];
+  const further = Object.keys(beyond).filter((to) => beyond[to] === id);
+  return [beyond[id] ?? "square", ...games, ...further];
 };
 
 /**
  * Where every place lies on the map of the world: column and row. Each is on the side of the square that it is on from
- * close too (atlas.ts), so one learns where things are only once.
+ * close too (atlas.ts), so one learns where things are only once. What lies before the first row or column has -1.
  */
 export const lies: Record<string, [column: number, row: number]> = {
   biology: [0, 0],
@@ -377,12 +460,14 @@ export const lies: Record<string, [column: number, row: number]> = {
   times: [2, 2],
   fields: [0, 3],
   forge: [2, 3],
+  body: [0, -1],
 };
 /** The same on a screen that is wider than high, where a fourth row has no room: a fourth column stands beside them. */
 export const aside: Record<string, [column: number, row: number]> = {
   ...lies,
   fields: [3, 0],
   forge: [3, 2],
+  body: [-1, 0],
 };
 /** The places close to a place. The square is close to all of them, and the fields lie behind the geometry. */
 const roads: Record<string, string[]> = {
@@ -403,7 +488,8 @@ const roads: Record<string, string[]> = {
   times: ["square", "fractions", "languages"],
   languages: ["square", "times", "chemistry"],
   countries: ["square", "biology", "chemistry"],
-  biology: ["square", "countries", "geometry"],
+  biology: ["square", "countries", "geometry", "body"],
+  body: ["biology", "square"],
   chemistry: ["square", "countries", "languages"],
   fields: ["geometry", "harbour", "square"],
   forge: ["square"],
@@ -418,6 +504,7 @@ const gateTo = (id: string) => {
  * close to the one with the gate to it, and to what is close to that.
  */
 export const nearTo = (id: string) => {
+  if (outside(id)) return waysFrom(id);
   const street = inside[id] ?? gateTo(id) ?? "geometry";
   const fresh = places.map((p) => p.id).filter((to) => to !== id && !roads[to] && gateTo(to) === id);
   return roads[id] ? [...roads[id], ...fresh] : [street, ...(roads[street] ?? [])];
@@ -430,6 +517,7 @@ export const filesOf = (id: string): Files => {
   const lies = place.lying && lyingMap(place.lying);
   return [
     place.file,
+    ...(place.body ? [place.body] : []),
     ...Object.values(place.pictures),
     ...(spots[id] ? [sheet.url] : []),
     ...(lies ? [lies] : []),
@@ -453,6 +541,11 @@ export const views: Record<string, string> = {
   forge: new URL("../../assets/town/views/forge.webp", import.meta.url).href,
   mosaic: new URL("../../assets/town/views/mosaic.webp", import.meta.url).href,
   rain: new URL("../../assets/town/views/rain.webp", import.meta.url).href,
+  physics: new URL("../../assets/town/views/physics.webp", import.meta.url).href,
+  sea: new URL("../../assets/town/views/sea.avif", import.meta.url).href,
+  vessel: new URL("../../assets/town/views/vessel.webp", import.meta.url).href,
+  body: new URL("../../assets/town/views/body.webp", import.meta.url).href,
+  math: new URL("../../assets/ways/to/math.avif", import.meta.url).href,
   mirrors: new URL("../../assets/town/views/mirrors.webp", import.meta.url).href,
 };
 
@@ -475,6 +568,7 @@ const pictures: Record<string, string> = {
   languages: new URL("../../assets/town/maps/languages.webp", import.meta.url).href,
   countries: new URL("../../assets/town/maps/countries.webp", import.meta.url).href,
   chemistry: new URL("../../assets/town/maps/chemistry.webp", import.meta.url).href,
+  body: new URL("../../assets/town/maps/body.webp", import.meta.url).href,
 };
 export function mapOf(id: string): PlaceMap | undefined {
   const it = (above as unknown as Record<string, Omit<PlaceMap, "url" | "on"> & { ground: number[][] }>)[id];

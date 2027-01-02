@@ -1,3 +1,4 @@
+import { quiet } from "@brainy/world/ahead";
 import { allHere, bring, isHere, type Part } from "@brainy/world/later";
 import { useEffect, useState } from "react";
 
@@ -12,26 +13,36 @@ export interface Far {
 }
 
 /**
- * Brings a part, and tells how far it is. In a browser everything is a request away. `wanted`: nobody needs it yet, so one
- * only looks whether it came another time.
+ * Brings a part, and tells how far it is. In a browser everything is a request away. Everybody gets it at once, or only
+ * who comes near it, while `near` says so: then it is fetched quietly, after the place one is in was built. What began to
+ * come goes on when one walks away, and what didn't come is asked for again with a net, or when one comes near again.
  */
-export function usePart(part: Part, wanted = true): Far {
+export function usePart(part: Part, near?: boolean): Far {
   const [far, setFar] = useState<Far>(() => ({ here: allHere() || undefined, share: 0 }));
+  // Which one it is, is known from the start, so that nobody waits for what was here all along.
   useEffect(() => {
     if (allHere()) return;
+    let gone = false;
+    void isHere(part).then((here) => !gone && setFar((now) => (now.here ? now : { ...now, here })));
+    return () => {
+      gone = true;
+    };
+  }, [part]);
+  const wanted = near !== false && far.here === false;
+  useEffect(() => {
+    if (!wanted) return;
     let gone = false;
     let trying = false;
     const get = async () => {
       if (trying) return;
       trying = true;
+      setFar({ here: false, share: 0 });
       try {
-        if (!(await isHere(part))) {
-          if (!gone) setFar({ here: false, share: 0 });
-          if (!wanted) return;
-          await bring(part, (share) => !gone && setFar({ here: false, share }));
-        }
-        if (!gone) setFar({ here: true, share: 1 });
-        removeEventListener("online", get);
+        if (near) await quiet(() => !gone);
+        if (gone) return;
+        await bring(part, (share) => !gone && setFar({ here: false, share }));
+        // Also for whoever has walked away meanwhile.
+        setFar({ here: true, share: 1 });
       } catch {
         if (!gone) setFar({ here: false, share: 0, failed: true });
       } finally {
@@ -44,6 +55,6 @@ export function usePart(part: Part, wanted = true): Far {
       gone = true;
       removeEventListener("online", get);
     };
-  }, [part, wanted]);
+  }, [part, near, wanted]);
   return far;
 }

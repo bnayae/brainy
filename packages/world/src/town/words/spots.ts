@@ -158,6 +158,8 @@ export class Words {
   /** The gap for an end, from the middle of its words, in dots of its canvas. */
   #gap: readonly [x: number, y: number, tall: number, wide: number] = [0, 0, 1, 1];
   shown = false;
+  /** How strong it is while it is shown. */
+  much = 1;
   /** How many dots of the page its letters are high. */
   readonly #size: number;
   readonly #lines: number;
@@ -300,7 +302,7 @@ export class Words {
     calm: boolean,
   ) {
     const { show } = this.#u;
-    show.value += ((this.shown ? 1 : 0) - show.value) * (calm ? 1 : 1 - Math.exp(-dt * 9));
+    show.value += ((this.shown ? this.much : 0) - show.value) * (calm ? 1 : 1 - Math.exp(-dt * 9));
     const was = this.mesh.visible;
     this.mesh.visible = show.value > 0.01;
     // What nobody reads now takes no room on the graphics chip, and it is there again once it is shown.

@@ -1,7 +1,7 @@
 import type { Act } from "@brainy/world/town";
 import { CORNERS, Meadow, type PlayOptions } from "@brainy/world/town/plays";
 import { butterfly, type FractionsTask } from "../../logic";
-import { words } from "./butterfly-words";
+import { shown as example, words } from "./butterfly-words";
 import { circles } from "./circles";
 import { holds, LINES } from "./reach";
 import type { Pads, Station } from "./station";
@@ -84,6 +84,7 @@ export const butterflyStation =
           return game.state.did.tied.length > many ? "right" : "throw";
         },
       }),
+      example,
       words: () => words(game.state, game.wants),
       step(dt, me, cam) {
         show();

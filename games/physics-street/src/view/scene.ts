@@ -1,0 +1,299 @@
+import {
+  type Hangs,
+  type Idea as InWater,
+  type Physics,
+  type Scene as Seen,
+  STANDS,
+  type StageName,
+  spots,
+  type Thought,
+  type Tilt,
+  views,
+} from "@brainy/world/physics";
+import type { Sound } from "@brainy/world/street";
+import type { Town } from "@brainy/world/town";
+import { type Act, type Id, type Layer, MARKS, type Session, type Show, type State, slips } from "../logic";
+import { layerNames } from "./signs";
+
+/** Metres from the middle of the circles: nearer than the first one chooses, and further than the second one went away. */
+const NEAR = 2.9;
+const AWAY = 3.6;
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+/** How steep the board is while one chooses, in degrees. */
+const REST = 6;
+const stages: Partial<Record<Id, StageName>> = {
+  ...{ float: "water", same: "water", around: "earth" },
+  ...{ layer: "slope", grain: "slope", tilt: "slope", start: "slope", load: "slope", dare: "slope" },
+};
+const stageOf = (id: Id): StageName => stages[id] ?? "tree";
+const hangs: Partial<Record<Id, Hangs>> = { first: "iron", twins: "twins", next: "apple" };
+/** From the camera for a round of each place. */
+const from = { tree: views.tree, water: views.water, slope: views.slope, earth: views.hill };
+/** From right to left. One alone is in the middle, and two have the middle between them. */
+const places = ({ choices: [a, b, c] }: State["round"]) =>
+  (c ? [a, b, c] : b ? [a, null, b] : [null, a, null]).map((it) => it ?? null);
+/** What is in this circle now, if anything. */
+export function choiceAt(state: State, spot: string | null) {
+  const i = spots.findIndex((s) => s.id === spot);
+  const s = spots[i];
+  if (!s || state.opens || state.done || state.angle !== null || s.stage !== stageOf(state.round.id))
+    return null;
+  return places(state.round)[i % 3] ?? null;
+}
+/** What one already knows from the rounds before. The last one tells of both sides of its answer, and not of it. */
+const known: Partial<Record<Id, readonly Layer[]>> = {
+  ...{ layer: [], grain: [], dare: ["ice", "smooth", "coarse", "rubber"], tilt: ["ice", "rubber"] },
+};
+const markOf = (on: Layer) => ({ name: layerNames[on], at: slips(on) });
+/** What the board shows when it stands still. */
+function tiltOf({ round: { id }, done, tried, picked, point, angle, show }: State): Tilt {
+  const marks =
+    id === "dare"
+      ? [{ name: "הסימן", at: slips("rough"), colour: "green" }]
+      : id === "tilt"
+        ? picked && picked in MARKS
+          ? [{ name: "סימנת כאן", at: MARKS[picked as keyof typeof MARKS] }]
+          : []
+        : id === "layer" || id === "grain"
+          ? [...tried, ...(done && !show && picked && !tried.includes(picked) ? [picked] : [])].map((a) =>
+              markOf(a as Layer),
+            )
+          : [];
+  const on =
+    id === "layer" || id === "grain" || id === "dare"
+      ? done && picked
+        ? picked
+        : id === "grain"
+          ? "smooth"
+          : "wood"
+      : "wood";
+  return {
+    on: on as Layer,
+    angle: done ? slips(on as Layer) : (angle ?? REST),
+    slid: done,
+    two: id === "load",
+    marks,
+    known: (known[id] ?? (["ice", "wood", "rubber"] as const)).map(markOf),
+    forces: id === "tilt" && angle !== null,
+    idea: point as Thought | null,
+  };
+}
+/** What is seen when nothing moves. */
+const seen = (state: State): Seen =>
+  stageOf(state.round.id) === "slope"
+    ? { hour: "dusk", hangs: null, fell: 0, tilt: tiltOf(state) }
+    : orchardOf(state);
+const orchardOf = ({ round: { id }, done, tried, picked, point }: State): Seen => ({
+  hour: id === "around" ? "night" : "noon",
+  hangs: id === "story" && !done ? null : (hangs[id] ?? null),
+  fell: id === "next" ? (done ? 4 : 3) : done && hangs[id] ? 4 : 0,
+  guess: id === "next" && !done && tried.length ? Number(picked ?? tried.at(-1)) : null,
+  water: id === "float" ? "pair" : id === "same" ? "cubes" : null,
+  wet: done,
+  idea: point as InWater | null,
+  speeds: id === "around" ? [...tried, ...(done ? (["8"] as Act[]) : [])].map(Number) : [],
+});
+
+/**
+ * What the orchard shows for what is done. It only follows the session, and tells it when something that takes time is
+ * over. Without the 3D (`town` and `orchard` are null) the same goes on, and only faster.
+ */
+export class Scene {
+  #session: Session;
+  #sound: Sound;
+  #town: Town | null = null;
+  #orchard: Physics | null = null;
+  #stop: () => void;
+  #was: State;
+  #gone = false;
+  /** Counts what was begun, so that what is over already says nothing. */
+  #turn = 0;
+  #changes = false;
+  /** The camera stands where one sees the circles. */
+  #chooses = false;
+
+  constructor(session: Session, sound: Sound) {
+    this.#session = session;
+    this.#sound = sound;
+    this.#was = session.state;
+    this.#stop = session.subscribe(() => this.#follow());
+  }
+  /** The place is ready, or gone. Whoever left in the middle of something finds it as it is afterwards. */
+  attach(town: Town | null, orchard: Physics | null) {
+    this.#town = town;
+    this.#orchard = orchard;
+    this.#turn++;
+    this.#changes = false;
+    this.#session.shown();
+    const now = this.#session.state;
+    this.#was = now;
+    orchard?.set(seen(now));
+    this.#chooses = false;
+    if (orchard) orchard.every = () => this.#near();
+    if (orchard) town?.over(orchard.wonders);
+    if (now.opens) town?.look(views.way);
+    this.#signs();
+  }
+  dispose() {
+    this.#gone = true;
+    this.#stop();
+  }
+  /** Whoever wants to walk does, whatever is being shown. */
+  walk() {
+    if (this.#session.state.opens) this.#session.next();
+    if (!this.#chooses) this.#town?.look(null);
+  }
+  /** Whether one chooses now, and stands by the circles. Then one sees all of them, and what they are about. */
+  #close(): boolean {
+    const { round, opens, done, show, angle } = this.#session.state;
+    if (!this.#town || opens || done || show || angle !== null) return false;
+    const { x, z } = this.#town.at;
+    const at = STANDS[stageOf(round.id)];
+    return Math.hypot(x - at.x, z - at.z) < (this.#chooses ? AWAY : NEAR);
+  }
+  #near() {
+    const { show, angle } = this.#session.state;
+    if (this.#close() !== this.#chooses && !show && angle === null) this.#back();
+  }
+  /** The camera goes to where one chooses, or back to the player. */
+  #back() {
+    const { round, opens, done } = this.#session.state;
+    this.#chooses = this.#close();
+    if (this.#chooses) this.#town?.look(from[stageOf(round.id)]);
+    // What was solved is looked at as long as one wants to.
+    else if (!done && !opens) this.#town?.look(null);
+  }
+
+  #follow() {
+    const now = this.#session.state;
+    const was = this.#was;
+    this.#was = now;
+    if (now.show && now.show !== was.show) void this.#play(now.show);
+    else if (now.point !== was.point) this.#think(now);
+    else if (now.angle !== was.angle) this.#turns(now, was);
+    else if (now.round !== was.round || (was.done && !now.done) || now.opens !== was.opens)
+      this.#begin(now, stageOf(was.round.id) !== stageOf(now.round.id));
+    this.#signs();
+  }
+  /** One looks up the way, to where it goes on, and may walk meanwhile. */
+  async #ahead(turn: number) {
+    this.#town?.look(views.ahead);
+    await wait(2600);
+    if (!this.#gone && turn === this.#turn) this.#back();
+  }
+  #think({ round, point }: State) {
+    if (stageOf(round.id) === "slope") this.#orchard?.slope.think(point as Thought | null);
+    else this.#orchard?.water.think(point as InWater | null);
+  }
+  /** One turns the board up by oneself, and meanwhile whoever plays stands aside. */
+  #turns(now: State, was: State) {
+    if (now.angle === null) return this.#back();
+    if (was.angle === null) {
+      this.#chooses = false;
+      this.#town?.look(views.slides);
+      this.#orchard?.slope.pin(tiltOf(now));
+    }
+    this.#orchard?.slope.turn(now.angle);
+  }
+  /** `goes`: it goes on at another place. */
+  #begin(now: State, goes: boolean) {
+    const turn = ++this.#turn;
+    this.#chooses = false;
+    if (now.opens) this.#town?.look(views.way);
+    else this.#back();
+    if (goes && stageOf(now.round.id) === "slope" && !this.#chooses) void this.#ahead(turn);
+    if (!this.#orchard) return;
+    // The circles come once what was there before is gone.
+    this.#changes = true;
+    void this.#orchard.to(seen(now)).then(() => {
+      if (this.#gone || turn !== this.#turn) return;
+      this.#changes = false;
+      this.#signs();
+    });
+  }
+  /** The circles of this round, and once it is solved there are none. */
+  #signs() {
+    const { round, done, show, opens, angle } = this.#session.state;
+    const over = opens || done || !!show || angle !== null || this.#changes;
+    this.#orchard?.rings.show(
+      stageOf(round.id),
+      places(round).map((c) => (c && !over ? c.word : null)),
+    );
+    // Only where there is a single one. Among several, the one that calls would be taken for the answer.
+    const calls = !over && round.choices.length === 1 ? `${stageOf(round.id)}-1` : null;
+    this.#town?.beckon(calls);
+  }
+  async #play(show: Show) {
+    const turn = ++this.#turn;
+    this.#changes = false;
+    const on = () => !this.#gone && turn === this.#turn;
+    const [town, orchard] = [this.#town, this.#orchard];
+    if (town && orchard) {
+      const view =
+        show.what === "story"
+          ? views.legend
+          : show.what === "throw"
+            ? views.earth
+            : show.what === "drop"
+              ? views.drop
+              : show.what === "raise" || show.what === "lower"
+                ? views.slides
+                : views.fall;
+      town.look(view);
+      // First one stands there and the camera too, so that nothing of it is missed.
+      for (let i = 0; i < 40 && on() && !town.stands; i++) await wait(50);
+      if (on()) await wait(450);
+      if (on()) await this.#shows(orchard, show);
+    } else await wait(300);
+    if (!on()) return;
+    const { done, missed, round } = this.#session.state;
+    if (done && !missed) {
+      this.#sound.play("right");
+      if (round.id !== "story") town?.glad();
+    }
+    // It is looked at for a moment, and then one chooses again.
+    if (!done && town) await wait(900);
+    if (!on()) return;
+    this.#session.shown();
+    if (!done) this.#back();
+  }
+  #slides() {
+    this.#sound.play("throw");
+  }
+  async #shows(orchard: Physics, show: Show) {
+    switch (show.what) {
+      case "story": {
+        const over = orchard.legend();
+        await wait(820);
+        this.#sound.play("thud");
+        return over;
+      }
+      case "fall":
+        this.#sound.play("throw");
+        return orchard.fall();
+      case "next":
+        this.#sound.play("throw");
+        return orchard.fall(4);
+      case "mark":
+        return orchard.guess(show.units);
+      case "drop": {
+        const over = orchard.water.drop();
+        await wait(480);
+        this.#sound.play("thud");
+        return over;
+      }
+      case "raise":
+        await orchard.slope.raise(show.on, show.to, show.two);
+        this.#slides();
+        await orchard.slope.slide();
+        return orchard.slope.pin(tiltOf({ ...this.#session.state, show: null }));
+      case "lower":
+        await orchard.slope.raise(show.on, show.from);
+        this.#slides();
+        return orchard.slope.slide(show.to);
+      case "throw":
+        this.#sound.play("throw");
+        return orchard.throwAt(show.speed);
+    }
+  }
+}

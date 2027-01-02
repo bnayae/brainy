@@ -3,7 +3,7 @@ import { figures, fromGround, HOURS, HoursMap, type PlayOptions } from "@brainy/
 import { CITIES, type HoursTask, hours } from "../../logic";
 import type { Pads, Station } from "../fractions/station";
 import { drawingOf } from "./hours-drawings";
-import { degOf, REASONS, words } from "./hours-words";
+import { degOf, shown as example, REASONS, words } from "./hours-words";
 
 const TELL: Act = {
   name: "כאן",
@@ -48,7 +48,7 @@ export const hoursStation =
       const s = game.state;
       const { task, did, phase } = s;
       // One sees what is on a line that one stands on. What was chosen stays until one goes on to another.
-      const stands = game.open && here >= 0 && !did.tried.includes(here) ? here : null;
+      const stands = game.free && here >= 0 && !did.tried.includes(here) ? here : null;
       const i = stands ?? did.pick;
       const key = JSON.stringify([task.id, s.solved, i, phase, did.tried]);
       if (key === shown) return;
@@ -73,6 +73,13 @@ export const hoursStation =
           lon === undefined || !tells
             ? hours.say(hours.sunAt(task, from))
             : hours.say(clock === null ? sun : clock),
+        // In a circle the sky is the one of its line, and between two of them it goes on from one hour to the next.
+        sky:
+          task.ask !== "hour"
+            ? lon === undefined
+              ? null
+              : sun
+            : hours.sunAt(task, lines[did.pick ?? -1] ?? task.from),
         cities:
           task.ask === "clock"
             ? task.offers.map((c) => ({ text: CITIES[c].name, at: [CITIES[c].lon, CITIES[c].lat] }))
@@ -93,6 +100,7 @@ export const hoursStation =
       game,
       door: craft.spot(0, HOURS.line),
       name: craft.out([0, 2.6, 0]),
+      around: map.around,
       side: HOURS.ground[2],
       big: 0.7,
       holds: atHours,
@@ -117,10 +125,11 @@ export const hoursStation =
         },
       }),
       words: (i) => words(game.state, i),
-      step(dt, me, cam) {
-        here = me && game.open ? nearest(me, pads.at) : -1;
+      example,
+      step(dt, me, cam, player) {
+        here = me && game.free ? nearest(me, pads.at) : -1;
         show();
-        map.step(dt, cam, !!me);
+        map.step(dt, cam, !!me, player);
       },
       dispose: () => map.dispose(),
     };

@@ -1,3 +1,4 @@
+import { Example, type ExamplePage, type Showing, show } from "@brainy/game-sdk";
 import { fitOf, HALVES, type Half, type HelixTask, KINDS, otherSide, sideOf } from "./helix-item";
 import { climb, ground, pick, type Rung, rungOf, shuffled } from "./ladder";
 
@@ -57,6 +58,8 @@ export interface HelixState {
   hints: number;
   helped: number;
   solved: number;
+  /** This is another ladder that one looks at, and which step of it. */
+  shows?: ExamplePage;
 }
 export interface HelixOptions {
   tasks: readonly HelixTask[];
@@ -64,7 +67,9 @@ export interface HelixOptions {
   keep(kept: HelixKept): void;
   random?(): number;
 }
-export const HELIX_HINTS = 3;
+export const HELIX_HINTS = 2;
+/** After so many mistakes one is also offered an easier one. */
+export const HELIX_HARD = 2;
 /** So many steps are asked about when a side is gone. */
 export const GONE = 3;
 
@@ -74,6 +79,8 @@ export class Helix {
   #random: () => number;
   #rung: HelixKept;
   #state: HelixState;
+  readonly #example = new Example<HelixState>();
+  #looked = 0;
 
   constructor(o: HelixOptions) {
     this.#o = o;
@@ -81,8 +88,9 @@ export class Helix {
     this.#rung = o.kept;
     this.#state = this.#begin(0);
   }
+  /** What is seen now: one's own ladder, or the example. */
   get state(): HelixState {
-    return this.#state;
+    return this.#example.now ?? this.#state;
   }
   get level() {
     return this.#rung.at;
@@ -109,6 +117,7 @@ export class Helix {
   }
   /** A half goes up to the step that waits. */
   send(i: number) {
+    if (this.#example.on) return;
     this.back();
     const s = this.#state;
     const half = KINDS[i];
@@ -142,6 +151,7 @@ export class Helix {
   choose(i: number) {
     const s = this.#state;
     const { task } = s;
+    if (this.#example.on) return;
     if (!["why", "find", "unsure"].includes(s.phase) || s.tried.includes(i)) return;
     const side = s.sides[i];
     const right =
@@ -165,12 +175,100 @@ export class Helix {
   }
   /** Goes away in the middle: what was solved is over, and anything else waits as it is. */
   leave() {
+    this.#example.close();
     this.back();
     this.next();
   }
   hint() {
     const s = this.#state;
-    if (s.phase === "done" || s.hints >= HELIX_HINTS) return;
+    if (!this.more || this.#example.on) return;
     this.#state = { ...s, hints: s.hints + 1, helped: s.helped + 1 };
   }
+  get more() {
+    return this.#state.phase !== "done" && this.#state.hints < HELIX_HINTS;
+  }
+  get hard() {
+    return this.#state.phase !== "done" && this.#state.missed >= HELIX_HARD;
+  }
+  /** Another ladder of the same kind, step by step. What was done here waits. */
+  example(way: Showing) {
+    if (way === "open") this.back();
+    const s = this.#state;
+    if (way === "open" && s.phase === "done") return;
+    show(this.#example, way, () => {
+      const all = likeOf(s, this.#o.tasks);
+      const steps = all[this.#looked++ % all.length] ?? [];
+      if (steps.length) this.#state = { ...s, helped: s.helped + 1 };
+      return steps.map((one, step, { length: of }) => ({ ...one, shows: { step, of } }));
+    });
+  }
+  /** Leaves this one and takes an easier one. Nothing is counted. */
+  easier() {
+    const { solved, task } = this.#state;
+    this.#example.close();
+    this.#rung = {
+      at: Math.max(0, this.#rung.at - 1),
+      run: 0,
+      lately: [...this.#rung.lately, task.id].slice(-LATELY),
+    };
+    this.#o.keep(this.#rung);
+    this.#state = this.#begin(solved);
+  }
+}
+/** Whether the two are halves of the same pair, so that one of them would tell of the other. */
+const akin = (a: Half | undefined, b: Half | undefined) => !!a && !!b && (a === b || fitOf(a) === b);
+/** Other ladders to look at, each in three steps: where nothing of it is what is asked now. */
+export function likeOf(s: HelixState, tasks: readonly HelixTask[]): HelixState[][] {
+  const base = {
+    off: null,
+    sides: [],
+    tried: [],
+    chosen: null,
+    missed: 0,
+    hints: 0,
+    helped: 0,
+    solved: s.solved,
+  };
+  const own = s.task;
+  if (own.ask === "changed") {
+    const at = (t: HelixTask) =>
+      t.ask === "changed" ? [...t.strand].findIndex((h, i) => h !== t.now[i]) : -1;
+    return tasks
+      .filter((t) => t.ask === "changed" && at(t) !== at(own))
+      .map((task) =>
+        (["find", "find", "done"] as const).map((phase) => ({
+          ...base,
+          task,
+          phase,
+          left: sideOf(task.strand),
+          right: otherSide(task.strand),
+          at: task.strand.length,
+          chosen: phase === "done" ? at(task) : null,
+        })),
+      );
+  }
+  const gone = s.phase !== "fill" && s.phase !== "off";
+  const mine = gone ? s.left.at(-GONE) : s.left[s.at];
+  return tasks.flatMap((task) => {
+    if (task.ask !== "fill" || task.id === own.id) return [];
+    const left = sideOf(task.strand);
+    const at = gone
+      ? left.length - GONE
+      : left.findIndex((h, i) => i >= left.length - task.open && !akin(h, mine));
+    if (at < 0 || akin(left[at], mine)) return [];
+    const upTo = (n: number) => otherSide(task.strand).map((h, i) => (i < n ? h : null));
+    const ends = [at, at + (gone ? 1 : 0), gone ? left.length : at + 1];
+    return [
+      ends.map(
+        (n): HelixState => ({
+          ...base,
+          task,
+          phase: gone ? "why" : "fill",
+          left,
+          right: upTo(n).map((h, i) => (gone && i < at ? null : h)),
+          at,
+        }),
+      ),
+    ];
+  });
 }

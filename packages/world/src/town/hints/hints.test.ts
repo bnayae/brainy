@@ -9,6 +9,7 @@ import type { PlaceScene } from "../scene";
 import { stand } from "../walk";
 import { Hinted } from ".";
 import { make as makeDrop } from "./drop";
+import { spotOf } from "./elements";
 import type { HintOptions } from "./hint";
 
 const own = places.filter((p) => p.hint);
@@ -92,4 +93,14 @@ test("the crates in rows stand far from those that one loads", async () => {
   const { hinted } = await street("harbour");
   const { at, wide } = hinted.hint;
   for (const [x, z] of ROUNDS) expect(Math.hypot(at.x - x, at.z - z) - wide).toBeGreaterThan(8);
+});
+
+test("over the furnace each element has its own place, and the two of bronze aren't neighbours", () => {
+  const all = Array.from({ length: 118 }, (_, i) => spotOf(i + 1));
+  for (const [i, a] of all.entries())
+    for (const b of all.slice(i + 1)) expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(0.28);
+  const [cu, sn] = [spotOf(29), spotOf(50)];
+  // Three columns to the right, and a row down.
+  expect(Math.round((sn[0] - cu[0]) / 0.29)).toBe(3);
+  expect(sn[1]).toBeLessThan(cu[1]);
 });

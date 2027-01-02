@@ -1,12 +1,14 @@
+import { Example, type Showing, show } from "@brainy/game-sdk";
 import * as T from "three";
 import type { Task } from "../lab/data";
 import type { PlaceScene } from "../scene";
 import type { Walk } from "../walk";
 import { held, own } from "./goods";
+import { otherOf, pressed } from "./helps";
 import { Kit, paper } from "./kit";
 import { MOMENT } from "./moment";
 import { type Deed, type Language, type Pack, type Scene, type Time, times } from "./pack";
-import { Known, Turns } from "./rounds";
+import { HARD, HINTS, Known, STEPS, Turns } from "./rounds";
 import { print, SHEET } from "./sheet";
 import { Choice, drawn, Words } from "./spots";
 import type { Hands, Now, Shot, Stage } from "./stage";
@@ -58,6 +60,9 @@ export class Press implements Stage {
   #at: Time | null = null;
   #wrong: Time | null = null;
   #hints = 0;
+  /** Another picture that one looks at step by step, while one's own waits. */
+  readonly #example = new Example<{ scene: Scene; step: number }>();
+  #looked = 0;
   #here = false;
 
   constructor(scene: PlaceScene, hands: Hands, people: T.Texture, walk: Walk) {
@@ -131,8 +136,12 @@ export class Press implements Stage {
     const [bx, bz] = from(0, SHEET_AT);
     return Math.atan2(bx - x, bz - z);
   }
+  /** What is printed now: one's own, or the example. */
+  get #scene(): Scene | undefined {
+    return this.#example.now?.scene ?? this.#round?.now;
+  }
   #print(time: Time | null) {
-    const now = this.#round?.now;
+    const now = this.#scene;
     const figures = this.#figures;
     if (!now || !this.#pack || !figures) return;
     const deed = this.#deed(now.deed);
@@ -149,7 +158,7 @@ export class Press implements Stage {
     this.#sheet.needsUpdate = true;
   }
   #lay() {
-    const now = this.#round?.now;
+    const now = this.#scene;
     if (!now) return;
     const { forms } = this.#deed(now.deed);
     for (const { time, spot, name } of this.#spots) {
@@ -172,7 +181,39 @@ export class Press implements Stage {
     else this.#lay();
   }
   leave() {
+    this.#example.close();
     this.#hands.say("");
+  }
+  /** How one finds the sentence of another picture, step by step. */
+  example(way: Showing) {
+    const round = this.#round;
+    const was = this.#example.on;
+    if (!round || !this.#pack) return;
+    if (!was && (way !== "open" || this.#phase === "right" || this.#phase === "done")) return;
+    const { scenes } = this.#pack;
+    show(this.#example, way, () => {
+      const scene = otherOf.press(scenes, round.now, this.#looked++);
+      return scene ? STEPS.map((step) => ({ scene, step })) : [];
+    });
+    const { now } = this.#example;
+    if (!now && !was) return;
+    const hints = this.#hints;
+    if (!now || !was) this.#lay();
+    this.#hints = hints;
+    this.#t = 0;
+    if (!now) {
+      for (const s of this.#spots) s.spot.off = round.missed.includes(s.time);
+      return;
+    }
+    this.#print(now.step === 2 ? now.scene.time : null);
+    this.#hands.sound(now.step === 2 ? "right" : "tap");
+    if (now.step === 2) this.#hear(now.scene.time);
+  }
+  /** Another picture instead, one that is easier. */
+  easier() {
+    if (this.#example.on || !this.#round?.instead()) return;
+    this.#lay();
+    this.#hands.sound("tap");
   }
   #next() {
     const round = this.#round;
@@ -188,18 +229,28 @@ export class Press implements Stage {
     this.#lay();
   }
   #whole(time: Time) {
-    const now = this.#round?.now as Scene;
+    const now = this.#scene as Scene;
     const [a, b] = (this.#pack as Pack).sentence;
     return own(`${a}${this.#deed(now.deed).forms[time]}${b}`);
   }
   #why(time: Time) {
-    const { now } = this.#round as Turns<Scene>;
+    const now = this.#scene as Scene;
     const { id, forms } = this.#deed(now.deed);
     return (this.#pack as Pack).seen(forms[time], time, id);
   }
   says(): Task {
     const round = this.#round as Turns<Scene>;
     const { now } = round;
+    const { page } = this.#example;
+    const scene = this.#scene as Scene;
+    if (page) {
+      const all = [
+        { name: "מה קורה בציור?", text: pressed.hints[0] },
+        { name: `בציור זה ${pressed.when[scene.time]}`, text: "מחפשים משפט שאומר את זה." },
+        { name: this.#whole(scene.time), text: this.#why(scene.time) },
+      ] as const;
+      return { ...all[page.step as 0 | 1 | 2], act: "next", ready: true, example: page };
+    }
     if (this.#phase === "done")
       return {
         name: "סיבוב שלם!",
@@ -215,7 +266,14 @@ export class Press implements Stage {
       act: this.#at ? ("pick" as const) : ("hear" as const),
       ready: true,
       heard: times.map((t) => forms[t]).join(", "),
-      asks: { id: `${now.id}-${round.found.length}`, missed: round.missed.length > 0, hints: this.#hints },
+      asks: {
+        id: `${now.id}-${round.found.length}`,
+        missed: round.missed.length > 0,
+        hints: this.#hints,
+        more: this.#hints < HINTS,
+        example: true,
+        easier: round.misses >= HARD && !!round.easier,
+      },
     };
     if (this.#phase === "miss" && this.#wrong)
       return {
@@ -224,25 +282,20 @@ export class Press implements Stage {
         text: `${this.#why(this.#wrong)} מסתכלים שוב על הציור.`,
         act: "hear",
       };
-    const when = { every: "קורה כל יום", now: "קורה עכשיו", before: "כבר קרה אתמול" }[now.time];
     return {
       ...task,
       name: "מה קורה בציור?",
-      text:
-        this.#hints > 1
-          ? `${this.#whole(now.time)} העיגול שלו מאיר.`
-          : this.#hints
-            ? `בציור זה ${when}.`
-            : "הולכים אל המשפט שמתאים לציור, ולוחצים.",
+      text: pressed.hints[this.#hints - 1] ?? "הולכים אל המשפט שמתאים לציור, ולוחצים.",
     };
   }
   #hear(...all: Time[]) {
-    const now = this.#round?.now;
+    const now = this.#scene;
     if (now) this.#hands.say(all.map((t) => `${now.deed}-${t}`).join(" "));
   }
   act() {
     const round = this.#round;
     if (!round) return;
+    if (this.#example.on) return this.example("on");
     if (this.#phase === "done") return this.#t > GOES ? this.#hands.run(...MOMENT) : undefined;
     if (this.#phase === "right") return this.#t > GOES ? this.#next() : undefined;
     const time = this.#at;
@@ -269,13 +322,13 @@ export class Press implements Stage {
   }
   hint() {
     if (!this.#round || this.#phase === "right" || this.#phase === "done") return;
+    if (this.#example.on || this.#hints >= HINTS) return;
     this.#phase = "ask";
     this.#hints++;
-    if (this.#hints > 1) this.#hear(this.#round.now.time);
-    else this.#hands.sound("tap");
+    this.#hands.sound("tap");
   }
   circles() {
-    return this.#here && this.#phase !== "done"
+    return this.#here && this.#phase !== "done" && !this.#example.on
       ? this.#spots.map((s) => s.spot).filter((s) => s.shown && !s.off)
       : [];
   }
@@ -284,18 +337,20 @@ export class Press implements Stage {
     this.#t += dt;
     const round = this.#round;
     const was = this.#at;
+    const shown = this.#example.now;
     this.#at = null;
     const near = !!this.#pack && Math.hypot(her.x - PRESS[0], her.z - PRESS[1]) < 22;
     for (const { time, spot, name, under } of this.#spots) {
-      const inside = here && this.#phase !== "done" && !spot.off && spot.has(her);
+      const inside = here && !shown && this.#phase !== "done" && !spot.off && spot.has(her);
       if (inside) this.#at = time;
       spot.shown = near && (here ? this.#phase !== "done" : free);
-      spot.calls = here && this.#hints > 1 && this.#phase === "ask" && time === round?.now.time;
+      // Only an example shows which one it is.
+      spot.calls = here && shown?.step === 2 && time === shown.scene.time;
       spot.step(dt, inside, calm);
       name.shown = here && this.#phase !== "done";
       name.step(dt, under, cam, page, calm);
     }
-    if (!here) return;
+    if (!here || shown) return;
     if (this.#phase === "right" && this.#t > GOES && !this.#at) this.#next();
     if (this.#phase === "miss" && (this.#at || this.#t > 5)) this.#phase = "ask";
     // The sentence goes from the sheet again, for another try.
