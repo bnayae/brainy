@@ -117,11 +117,11 @@
 .lm-laid[data-on] path {
   opacity: 1;
 }
-.lm-laid g {
+.lm-laid :is(.lm-wide, .lm-hum) {
   opacity: 0;
   transition: opacity 0.3s;
 }
-.lm-laid g[data-on] {
+.lm-laid :is(.lm-wide, .lm-hum)[data-on] {
   opacity: 1;
 }
 .lm-laid g circle {
@@ -132,6 +132,17 @@
 }
 .lm-laid g circle + circle {
   animation-delay: 0.95s;
+}
+/* The throat hums, in every word and whoever looks for it finds it. */
+.lm-laid .lm-hum path {
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-dasharray: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 3px var(--tone));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lm-hums 0.16s linear infinite alternate;
 }
 .lm-laid .lm-here {
   stroke: var(--ink);

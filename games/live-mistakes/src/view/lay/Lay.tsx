@@ -2,7 +2,7 @@ import { Action, Close, Go, Next, Steps } from "@brainy/ui";
 import { type PointerEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { gaps, keyTime, meant, type Point, type Lay as Session, slowly, stageAt } from "../../logic";
-import { Drawn, lines } from "../signs";
+import { Drawn, lines, marks } from "../signs";
 import { type LiveMouth, pointsOf, Soft } from "./soft";
 import { Track } from "./Track";
 import "./lay.css";
@@ -15,6 +15,16 @@ const parts = [
 ] as const;
 /** How far from a line a finger still means it, in the units of the glass. */
 const REACH = 26;
+/** And how far from the lips, or from the throat. */
+const NEAR = { lips: 20, throat: 24 } as const;
+/** From how much on one sees that the throat hums. */
+const HUMS = 0.3;
+/** What is told of a place that isn't the one. It never says which one is. */
+const misses = {
+  little: ["כאן היא זזה רק קצת", "איפה הקווים הכי רחוקים?"],
+  less: ["כאן זה כמעט אותו דבר", "מחליפים בין המילים, ומחפשים מה משתנה."],
+  same: ["הלשון עומדת באותו מקום", "אז מה כן משתנה? מחליפים בין המילים."],
+} as const;
 
 /** One mouth and a few words: touch them, listen, and lay the tongue of one over the other. */
 export default function Lay({
@@ -43,6 +53,7 @@ export default function Lay({
   const own = useRef<SVGPathElement>(null);
   const other = useRef<SVGPathElement>(null);
   const wide = useRef<SVGGElement>(null);
+  const hums = useRef<SVGGElement>(null);
   /** What comes when the word is over: the same once more, slowly. */
   const then = useRef<"slow" | null>(null);
   const now = useRef({ over, held, step });
@@ -73,6 +84,14 @@ export default function Lay({
     };
   }, [mouth, session, soft, speech]);
 
+  // The next set is worked out while one is still in this one.
+  const { sets } = session;
+  useEffect(() => {
+    mouth.ready(session.words);
+    const next = sets[state.at + 1];
+    if (next) mouth.ready(session.wordsOf(next));
+  }, [mouth, session, sets, state.at]);
+
   useEffect(() => {
     const frame = () => {
       const { share, goes, s } = speech.slow;
@@ -94,11 +113,19 @@ export default function Lay({
         setHeld(true);
       }
       own.current?.setAttribute("d", mouth.tongue());
+      const [hx, hy] = mouth.throat;
+      hums.current?.setAttribute("transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)})`);
+      hums.current?.toggleAttribute("data-on", (speech.now?.hum ?? 0) > HUMS);
       if (!over || !now.current.held || !other.current) return;
       const line = mouth.tongue(soft.of(over));
       other.current.setAttribute("d", line);
       const [one, two] = [pointsOf(mouth.tongue()), pointsOf(line)];
-      const [x, y] = one[gaps(one, two).widest] ?? [0, 0];
+      const { where } = session.state.lay;
+      const [x, y] = where.includes("tongue")
+        ? (one[gaps(one, two).widest] ?? [0, 0])
+        : where.includes("lips")
+          ? (mouth.lips[1] ?? [0, 0])
+          : mouth.throat;
       wide.current?.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
     };
     frames.add(frame);
@@ -136,6 +163,10 @@ export default function Lay({
     setTouched(one[i] ?? null);
     session.found(i, g);
   };
+  const feel = (place: "lips" | "throat") => {
+    setTouched(place === "lips" ? (mouth.lips[0] ?? null) : mouth.throat);
+    session.feel(place);
+  };
   const point = (e: PointerEvent<HTMLButtonElement>) => {
     if (!over || !held) return;
     const box = e.currentTarget.getBoundingClientRect();
@@ -148,7 +179,12 @@ export default function Lay({
     const i = meant(p, one, two);
     const [x, y] = one[i] ?? [99, 99];
     const [x1, y1] = two[i] ?? [99, 99];
-    if (Math.min(Math.hypot(p[0] - x, p[1] - y), Math.hypot(p[0] - x1, p[1] - y1)) < REACH) find(i);
+    const to = ([a, b]: Point) => Math.hypot(p[0] - a, p[1] - b);
+    const tongue = Math.min(to([x, y]), to([x1, y1]));
+    const lips = Math.min(...mouth.lips.map(to));
+    if (lips < NEAR.lips && lips < tongue) feel("lips");
+    else if (tongue < REACH) find(i);
+    else if (to(mouth.throat) < NEAR.throat) feel("throat");
   };
   // Two that lie exactly on each other have no place to look for, so it is told.
   useEffect(() => {
@@ -167,14 +203,14 @@ export default function Lay({
     hear: [next ? "נוגעים במילה ושומעים" : "", goes ? word.stages[stage]?.say : `עכשיו ${next}`],
     lay: ["שתי מילים, שתי לשונות", goes ? word.stages[stage]?.say : "מניחים לשון אחת על השנייה."],
     where: missed
-      ? ["כאן היא זזה רק קצת", "איפה הקווים הכי רחוקים?"]
+      ? misses[missed]
       : [
-          "איפה הלשון זזה?",
+          "איפה ההבדל?",
           hint
-            ? "מסתכלים שוב, לאט: איפה הקווים מתרחקים?"
+            ? "שוב, לאט: מסתכלים על הלשון, על השפתיים ועל הגרון."
             : moves
               ? word.stages[stage]?.say
-              : "נוגעים במקום שבו הקווים הכי רחוקים.",
+              : `נוגעים ב-${over?.id} כדי להחליף, ואז במקום שמשתנה.`,
         ],
     told: [
       session.what ? "זה ההבדל" : `‎${word.id}, ${over?.id ?? ""}`,
@@ -193,15 +229,20 @@ export default function Lay({
           <svg viewBox="-65.2 -65.2 130.4 130.4" aria-hidden="true">
             <path ref={other} data-tone={over ? tone(over.id) : undefined} />
             <path ref={own} data-tone={tone(word.id)} data-own="" />
-            <g ref={wide} data-on={(shows && step === "told") || undefined}>
+            <g ref={wide} className="lm-wide" data-on={(shows && step === "told") || undefined}>
               <circle r="9" />
               <circle r="9" />
+            </g>
+            <g ref={hums} className="lm-hum" data-tone={tone(word.id)}>
+              <g transform="scale(0.55) translate(-20 -20)">
+                <path d={marks.throat} />
+              </g>
             </g>
             {touched && missed && <circle className="lm-here" cx={touched[0]} cy={touched[1]} r="5" />}
           </svg>
           <button
             type="button"
-            aria-label={step === "where" && shows ? "לגעת במקום שבו הלשון זזה" : `לשמוע את ${word.id}`}
+            aria-label={step === "where" && shows ? "לגעת במקום שבו יש הבדל" : `לשמוע את ${word.id}`}
             data-calls={(step === "where" && shows) || undefined}
             onPointerUp={(e) => (step === "where" && shows ? point(e) : undefined)}
             onClick={() => !(step === "where" && shows) && touch(word.id)}
@@ -285,13 +326,19 @@ export default function Lay({
               {name}
             </button>
           ))}
+          <button type="button" onClick={() => feel("lips")}>
+            השפתיים
+          </button>
+          <button type="button" onClick={() => feel("throat")}>
+            הגרון
+          </button>
         </div>
       )}
       {step === "told" || step === "end" ? (
         <Next>
           <Go
             to={step === "end" ? "again" : "next"}
-            name={step === "end" ? "שוב מההתחלה" : "הלאה"}
+            name={step === "end" ? "עוד מילים" : "הלאה"}
             data-next
             onClick={on}
           />
