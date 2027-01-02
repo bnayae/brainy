@@ -66,7 +66,11 @@ function Screens() {
   // What the install of the Android app doesn't hold, and everyone gets.
   const far = usePart("places");
   // What is in these uses what is in those, so they are asked for after them.
-  const near = (part: Part) => !!far.here && screen === "place" && id === comesIn[part];
+  // The app opens in the square with no address at all, and so does an address of nothing. That counts as being there.
+  const elsewhere =
+    screen === "account" || screen === "street-check" || (screen === "game" && !!gameById(id ?? ""));
+  const stands = elsewhere ? undefined : screen === "place" && placeById(id) ? id : home;
+  const near = (part: Part) => !!far.here && !!stands && stands === comesIn[part];
   const body = usePart("body", near("body"));
   const words = usePart("languages", near("languages"));
   const mouths = usePart("mouths", near("mouths"));

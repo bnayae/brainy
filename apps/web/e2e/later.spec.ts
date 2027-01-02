@@ -160,6 +160,10 @@ test("the street of the words comes while one is in the square, its gate says ho
   const map = page.getByRole("dialog", { name: "מפה" });
   await expect(page.locator(".b-loading")).toBeHidden(slow);
   await expect.poll(asked, slow).toBe(true);
+  // So does everything else whose gate stands here, and the address of the app alone is enough for that.
+  const others = () => page.evaluate(() => Object.keys((window as unknown as { fake: Fake }).fake.good));
+  await expect.poll(others, slow).toEqual(expect.arrayContaining(["languages", "physics", "sea"]));
+  expect(new URL(page.url()).hash).toBe("");
   // On a slow line one sees how much is here, and everything else is open.
   await page.evaluate(() => (window as unknown as { fake: Fake }).fake.say?.("languages", 0.4));
   await page.getByRole("button", { name: "מפה", exact: true }).click();
