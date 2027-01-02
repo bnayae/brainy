@@ -32,7 +32,23 @@ vec3 lit(){a_=spread(texture2D(la,q).rgb);b_=spread(texture2D(lb,q).rgb);
  b_.r*=mix(1.,mix(.10,1.,max(open,smoothstep(-7.2,-7.9,P.z))),door);
  return a_.r*lights[0]+a_.g*lights[1]+a_.b*lights[2]+b_.r*lights[3]+b_.g*lights[4]+b_.b*lights[5];}`;
 
-const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D grain;uniform vec3 shaft;${LIT}${FILM}${MIST}
+const WATER = /* glsl */ `
+float h2(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.);}
+float soft2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+/** How much water stands at this point of the floor. */
+float water(vec2 p){float k=soft2(p*.62+4.7)*.62+soft2(p*1.7+1.3)*.28+soft2(p*5.1)*.10;return smoothstep(.575,.625,k);}
+/** What the water shows: the round sky at the top of the shaft, and every lamp as a long streak. */
+vec3 mirror(vec3 p,vec3 v){
+ vec2 w=vec2(soft2(p.xz*7.+time*.55),soft2(p.xz*7.-time*.5+9.))-.5;
+ vec3 r=reflect(-v,normalize(vec3(w.x*.045,1.,w.y*.045)));float skin=.10+.90*pow(1.-max(v.y,0.),4.);
+ vec3 o=vec3(.020,.024,.045);
+ vec2 up=p.xz+r.xz*((shaft.y-p.y)/max(r.y,.05))-shaft.xz;
+ o+=lights[0]*(1.9*smoothstep(1.55,1.15,length(up))+.10*exp(-dot(up,up)*.05));
+ for(int i=0;i<8;i++){if(lamps[i].w<-.5)break;vec3 d=lamps[i].xyz-p;float a=dot(d,r);if(a<0.)continue;
+  vec3 e=d-r*a;e.y*=.34;float q=dot(e,e);o+=lights[int(lamps[i].w)]*(1.7*exp(-q*26.)+.16*exp(-q*2.2));}
+ return o*skin*2.1;}`;
+
+const rock = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform sampler2D grain;uniform vec3 shaft;uniform vec4 lamps[8];uniform float time;${LIT}${FILM}${MIST}${WATER}
 void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-P;float far=length(V);V/=far;
  // Close to it one sees the grain of the stone, from the side that it looks to.
  vec2 s,sx,sy;vec3 u,v;
@@ -54,6 +70,9 @@ void main(){vec3 n=normalize(N),w=abs(n),dx=dFdx(P),dy=dFdy(P),V=cameraPosition-
  vec3 to=normalize(shaft-P);
  float wet=pow(max(dot(r,to),0.),18.)*.9+pow(max(dot(r,mid),0.),9.)*.10;
  c+=wet*(a_.r*lights[0]*.10+a_.g*lights[1]*.05+b_.r*lights[3]*.05+b_.g*lights[4]*.05)*(.35+1.3*g.r);
+ // Here and there water stands between the stones, and in it one sees the shaft and the lamps once more.
+ float pool=P.y<.16&&N.y>.8?water(P.xz):0.;
+ if(pool>.001){vec3 m=mirror(P,V);c=mix(c,c*.42+m,pool);}
  gl_FragColor=vec4(film(misty(c,far)),1.);}`;
 
 const things = /* glsl */ `precision highp float;varying vec3 P,N;varying vec2 q;varying float M;uniform vec3 shaft;${LIT}${FILM}${MIST}
@@ -104,6 +123,8 @@ export class Hall {
           open: lights.open,
           door: { value: name === "air" ? 1 : 0 },
           shaft: { value: shaft },
+          time: lights.time,
+          lamps: { value: lights.mirrored(name) },
         },
       });
     const [stone, wood] = [wears("rock"), wears("things")];

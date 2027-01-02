@@ -1,10 +1,9 @@
 name: Try
 on: { push: { branches: [claude/project-thread-d2zrh8] } }
 permissions: { contents: read }
-concurrency: { group: try-mine-film, cancel-in-progress: true }
+concurrency: { group: try-mine-last, cancel-in-progress: true }
 jobs:
   play:
-    if: false
     runs-on: ubuntu-24.04
     strategy: { fail-fast: false, matrix: { size: [galaxy-a16, galaxy-a16-sideways, desktop] } }
     timeout-minutes: 40

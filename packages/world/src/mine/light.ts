@@ -84,6 +84,15 @@ export class Lights {
       ],
     };
   }
+  /** The lamps and the fires of a hall as water shows them: where each is, and which light of `WRITTEN` it is. */
+  mirrored(hall: HallName) {
+    const all = this.#lamps[hall]
+      .filter((l) => l.kind !== "cold")
+      .slice(0, 8)
+      .map((l) => new T.Vector4(...l.at, WRITTEN[hall].indexOf(l.kind)));
+    while (all.length < 8) all.push(new T.Vector4(0, 0, 0, -1));
+    return all;
+  }
   /** For the pictures of a hall. */
   of(hall: HallName) {
     return { value: this.#uniforms[hall] };

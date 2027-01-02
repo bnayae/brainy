@@ -31,7 +31,7 @@ export const views = {
   /** It begins with those who wait for air. */
   opens: both(
     shot([3.0, 1.7, -9.3], [4.1, 1.42, -13.2], 46),
-    shot([2.75, 1.7, -9.2], [4.05, 1.5, -13.2], 54),
+    shot([2.85, 1.75, -8.5], [3.98, 1.58, -13.2], 54),
   ),
   /** Under the shaft, where the feather falls. */
   shaft: both(
