@@ -863,7 +863,12 @@ test.describe("what grows in the lands", () => {
 
   test("the sun on the earth, and the mountain", async ({ page }) => {
     const errors = watch(page);
-    await remembers(page, "lands-grow", 1, ["weather-rain", "weather-desert", "weather-poles"]);
+    await remembers(
+      page,
+      "lands-grow",
+      1,
+      ["rain", "desert", "poles", "steamy", "clouds", "four"].map((at) => `weather-${at}`),
+    );
     await page.goto("/#/place/countries");
     await expect(page.locator(".b-loading")).toBeHidden(slow);
     await expect(told(page)).toContainText("הולכים אל כדור הארץ", slow);
@@ -1007,7 +1012,12 @@ test.describe("the laboratory of the living garden", () => {
     await walk(page, row(0, 1), 0.3);
     await press(page, "להיכנס פנימה");
     await expect(told(page)).toContainText("46 כרומוזומים", slow);
-    await walk(page, row(2, 3), 0.3);
+    // They lie in another order each time.
+    for (let i = 0; i < 3 && !(await says(page)).includes("העיניים"); i++) {
+      await walk(page, row(i, 3), 0.3);
+      await expect(told(page)).toContainText("יש אות של", slow);
+      await page.waitForTimeout(500);
+    }
     await expect(told(page)).toContainText("ב-15 יש אות של העיניים", slow);
     await shot(page, "cell-1-pairs");
     await press(page, "להיכנס פנימה");
