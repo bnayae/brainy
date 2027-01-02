@@ -28,8 +28,8 @@ jobs:
           name: journey-${{ matrix.size }}-${{ matrix.what }}
           path: apps/web/shots
           retention-days: 7
-      # Pictures kept there can't be opened from everywhere, so small ones are in the log as well.
-      - name: Small pictures
+      # The second round. Pictures kept there can't be opened from everywhere, so small ones are in the log as well.
+      - name: Small pictures, for the log
         if: always()
         run: |
           sudo apt-get install -y -qq imagemagick webp > /dev/null
