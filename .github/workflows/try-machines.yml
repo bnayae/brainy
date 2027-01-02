@@ -1,0 +1,44 @@
+# Only a trial, never on main: which free machine plays the same tests sooner.
+name: Try machines
+on:
+  push:
+    branches: [claude/faster-release-q76ywk]
+permissions:
+  contents: read
+jobs:
+  try:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: ubuntu-24.04, name: x64-plain, args: "--workers=1" }
+          - { on: ubuntu-24.04, name: x64-no-trace, args: "--workers=1 --trace=off" }
+          - { on: ubuntu-24.04, name: x64-two, args: "--workers=2 --fully-parallel" }
+          - { on: ubuntu-24.04-arm, name: arm-plain, args: "--workers=1" }
+          - { on: ubuntu-24.04-arm, name: arm-two, args: "--workers=2 --fully-parallel" }
+          - { on: macos-15, name: mac-plain, args: "--workers=1" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Browser only, no system packages
+        run: time npx -w @brainy/web playwright install --only-shell chromium
+      - name: Is anything missing
+        if: runner.os == 'Linux'
+        run: |
+          lscpu | head -20
+          ldd $(find ~/.cache/ms-playwright -name "*headless*shell*" -type f -perm -u+x | head -1) | grep "not found" || echo "nothing is missing"
+      - if: runner.os == 'Linux' && contains(matrix.on, 'arm')
+        run: sh ci/browser.sh
+      - name: Play
+        run: |
+          npm run build
+          if [ "$RUNNER_OS" = Linux ]; then vmstat 5 > cpu.txt & fi
+          cd apps/web
+          time npx playwright test forge.spec streets.spec fractions.spec --project=desktop ${{ matrix.args }} --grep "from the first bar to a plate|finds a bone in everybody|butterfly: one ties|the jets come one by one" || true
+          cd ../..
+          if [ -f cpu.txt ]; then awk 'NR>3{u+=$13;s+=$14;i+=$15;n++} END{print "cpu user",u/n,"system",s/n,"idle",i/n}' cpu.txt; fi

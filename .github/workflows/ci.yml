@@ -8,6 +8,7 @@ name: CI
 
 on:
   push:
+    branches-ignore: [claude/faster-release-q76ywk] # only while trying
   workflow_dispatch:
     inputs:
       upload:
